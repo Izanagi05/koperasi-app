@@ -1,0 +1,28 @@
+[
+  {
+    "id_transaksi_keuangan": 1,
+    "id_jenis_transaksi": 1,
+    "nominal": 500000,
+    "tanggal_transaksi": "@-1d",
+    "deskripsi": "Setoran simpanan sukarela",
+    "jenis_referensi": "transaksi_simpanan",
+    "id_referensi": 1,
+    "dicatat_oleh": 2,
+    "status": "Selesai",
+    "dibuat_pada": "2025-06-01T08:00:00.000Z",
+    "diperbarui_pada": "2025-06-01T08:00:00.000Z"
+  },
+  {
+    "id_transaksi_keuangan": 2,
+    "id_jenis_transaksi": 2,
+    "nominal": 6000000,
+    "tanggal_transaksi": "@-30d",
+    "deskripsi": "Pencairan PJM-2025-003",
+    "jenis_referensi": "pencairan_pinjaman",
+    "id_referensi": 1,
+    "dicatat_oleh": 2,
+    "status": "Selesai",
+    "dibuat_pada": "2025-06-01T08:00:00.000Z",
+    "diperbarui_pada": "2025-06-01T08:00:00.000Z"
+  }
+]

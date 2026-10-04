@@ -1,0 +1,15 @@
+[
+  {
+    "id_pencairan": 1,
+    "id_pinjaman": 3,
+    "nominal": 6000000,
+    "tanggal_pencairan": "@-30d",
+    "metode_pembayaran": "Transfer Bank",
+    "nomor_referensi": "TRF-0001",
+    "status": "Selesai",
+    "id_transaksi_keuangan": 2,
+    "diproses_oleh": 2,
+    "catatan": null,
+    "dibuat_pada": "2025-06-01T08:00:00.000Z"
+  }
+]

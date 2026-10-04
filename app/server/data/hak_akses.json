@@ -1,0 +1,482 @@
+[
+  {
+    "id_hak_akses": 1,
+    "kode": "dashboard.lihat",
+    "nama": "Lihat Dashboard",
+    "modul": "dashboard",
+    "aksi": "lihat",
+    "dibuat_pada": "2025-06-01T08:00:00.000Z"
+  },
+  {
+    "id_hak_akses": 2,
+    "kode": "anggota.lihat",
+    "nama": "Lihat Anggota",
+    "modul": "anggota",
+    "aksi": "lihat",
+    "dibuat_pada": "2025-06-01T08:00:00.000Z"
+  },
+  {
+    "id_hak_akses": 3,
+    "kode": "anggota.tambah",
+    "nama": "Tambah Anggota",
+    "modul": "anggota",
+    "aksi": "tambah",
+    "dibuat_pada": "2025-06-01T08:00:00.000Z"
+  },
+  {
+    "id_hak_akses": 4,
+    "kode": "anggota.ubah",
+    "nama": "Ubah Anggota",
+    "modul": "anggota",
+    "aksi": "ubah",
+    "dibuat_pada": "2025-06-01T08:00:00.000Z"
+  },
+  {
+    "id_hak_akses": 5,
+    "kode": "anggota.hapus",
+    "nama": "Hapus Anggota",
+    "modul": "anggota",
+    "aksi": "hapus",
+    "dibuat_pada": "2025-06-01T08:00:00.000Z"
+  },
+  {
+    "id_hak_akses": 6,
+    "kode": "simpanan.lihat",
+    "nama": "Lihat Simpanan",
+    "modul": "simpanan",
+    "aksi": "lihat",
+    "dibuat_pada": "2025-06-01T08:00:00.000Z"
+  },
+  {
+    "id_hak_akses": 7,
+    "kode": "simpanan.tambah",
+    "nama": "Tambah Simpanan",
+    "modul": "simpanan",
+    "aksi": "tambah",
+    "dibuat_pada": "2025-06-01T08:00:00.000Z"
+  },
+  {
+    "id_hak_akses": 8,
+    "kode": "simpanan.ubah",
+    "nama": "Ubah Simpanan",
+    "modul": "simpanan",
+    "aksi": "ubah",
+    "dibuat_pada": "2025-06-01T08:00:00.000Z"
+  },
+  {
+    "id_hak_akses": 9,
+    "kode": "simpanan.hapus",
+    "nama": "Hapus Simpanan",
+    "modul": "simpanan",
+    "aksi": "hapus",
+    "dibuat_pada": "2025-06-01T08:00:00.000Z"
+  },
+  {
+    "id_hak_akses": 10,
+    "kode": "transaksi_simpanan.lihat",
+    "nama": "Lihat Transaksi Simpanan",
+    "modul": "transaksi_simpanan",
+    "aksi": "lihat",
+    "dibuat_pada": "2025-06-01T08:00:00.000Z"
+  },
+  {
+    "id_hak_akses": 11,
+    "kode": "transaksi_simpanan.tambah",
+    "nama": "Tambah Transaksi Simpanan",
+    "modul": "transaksi_simpanan",
+    "aksi": "tambah",
+    "dibuat_pada": "2025-06-01T08:00:00.000Z"
+  },
+  {
+    "id_hak_akses": 12,
+    "kode": "transaksi_simpanan.ubah",
+    "nama": "Ubah Transaksi Simpanan",
+    "modul": "transaksi_simpanan",
+    "aksi": "ubah",
+    "dibuat_pada": "2025-06-01T08:00:00.000Z"
+  },
+  {
+    "id_hak_akses": 13,
+    "kode": "transaksi_simpanan.hapus",
+    "nama": "Hapus Transaksi Simpanan",
+    "modul": "transaksi_simpanan",
+    "aksi": "hapus",
+    "dibuat_pada": "2025-06-01T08:00:00.000Z"
+  },
+  {
+    "id_hak_akses": 14,
+    "kode": "pinjaman.lihat",
+    "nama": "Lihat Pengajuan Pinjaman",
+    "modul": "pinjaman",
+    "aksi": "lihat",
+    "dibuat_pada": "2025-06-01T08:00:00.000Z"
+  },
+  {
+    "id_hak_akses": 15,
+    "kode": "pinjaman.tambah",
+    "nama": "Tambah Pengajuan Pinjaman",
+    "modul": "pinjaman",
+    "aksi": "tambah",
+    "dibuat_pada": "2025-06-01T08:00:00.000Z"
+  },
+  {
+    "id_hak_akses": 16,
+    "kode": "pinjaman.ubah",
+    "nama": "Ubah Pengajuan Pinjaman",
+    "modul": "pinjaman",
+    "aksi": "ubah",
+    "dibuat_pada": "2025-06-01T08:00:00.000Z"
+  },
+  {
+    "id_hak_akses": 17,
+    "kode": "pinjaman.hapus",
+    "nama": "Hapus Pengajuan Pinjaman",
+    "modul": "pinjaman",
+    "aksi": "hapus",
+    "dibuat_pada": "2025-06-01T08:00:00.000Z"
+  },
+  {
+    "id_hak_akses": 18,
+    "kode": "persetujuan.lihat",
+    "nama": "Lihat Persetujuan Pinjaman",
+    "modul": "persetujuan",
+    "aksi": "lihat",
+    "dibuat_pada": "2025-06-01T08:00:00.000Z"
+  },
+  {
+    "id_hak_akses": 19,
+    "kode": "persetujuan.setujui",
+    "nama": "Setujui Persetujuan Pinjaman",
+    "modul": "persetujuan",
+    "aksi": "setujui",
+    "dibuat_pada": "2025-06-01T08:00:00.000Z"
+  },
+  {
+    "id_hak_akses": 20,
+    "kode": "pencairan.lihat",
+    "nama": "Lihat Pencairan Pinjaman",
+    "modul": "pencairan",
+    "aksi": "lihat",
+    "dibuat_pada": "2025-06-01T08:00:00.000Z"
+  },
+  {
+    "id_hak_akses": 21,
+    "kode": "pencairan.proses",
+    "nama": "Proses Pencairan Pinjaman",
+    "modul": "pencairan",
+    "aksi": "proses",
+    "dibuat_pada": "2025-06-01T08:00:00.000Z"
+  },
+  {
+    "id_hak_akses": 22,
+    "kode": "periode_pinjaman.lihat",
+    "nama": "Lihat Periode Pinjaman",
+    "modul": "periode_pinjaman",
+    "aksi": "lihat",
+    "dibuat_pada": "2025-06-01T08:00:00.000Z"
+  },
+  {
+    "id_hak_akses": 23,
+    "kode": "periode_pinjaman.tambah",
+    "nama": "Tambah Periode Pinjaman",
+    "modul": "periode_pinjaman",
+    "aksi": "tambah",
+    "dibuat_pada": "2025-06-01T08:00:00.000Z"
+  },
+  {
+    "id_hak_akses": 24,
+    "kode": "periode_pinjaman.ubah",
+    "nama": "Ubah Periode Pinjaman",
+    "modul": "periode_pinjaman",
+    "aksi": "ubah",
+    "dibuat_pada": "2025-06-01T08:00:00.000Z"
+  },
+  {
+    "id_hak_akses": 25,
+    "kode": "periode_pinjaman.hapus",
+    "nama": "Hapus Periode Pinjaman",
+    "modul": "periode_pinjaman",
+    "aksi": "hapus",
+    "dibuat_pada": "2025-06-01T08:00:00.000Z"
+  },
+  {
+    "id_hak_akses": 26,
+    "kode": "angsuran.lihat",
+    "nama": "Lihat Angsuran Pinjaman",
+    "modul": "angsuran",
+    "aksi": "lihat",
+    "dibuat_pada": "2025-06-01T08:00:00.000Z"
+  },
+  {
+    "id_hak_akses": 27,
+    "kode": "angsuran.tambah",
+    "nama": "Tambah Angsuran Pinjaman",
+    "modul": "angsuran",
+    "aksi": "tambah",
+    "dibuat_pada": "2025-06-01T08:00:00.000Z"
+  },
+  {
+    "id_hak_akses": 28,
+    "kode": "angsuran.ubah",
+    "nama": "Ubah Angsuran Pinjaman",
+    "modul": "angsuran",
+    "aksi": "ubah",
+    "dibuat_pada": "2025-06-01T08:00:00.000Z"
+  },
+  {
+    "id_hak_akses": 29,
+    "kode": "angsuran.hapus",
+    "nama": "Hapus Angsuran Pinjaman",
+    "modul": "angsuran",
+    "aksi": "hapus",
+    "dibuat_pada": "2025-06-01T08:00:00.000Z"
+  },
+  {
+    "id_hak_akses": 30,
+    "kode": "pembayaran.lihat",
+    "nama": "Lihat Pembayaran Pinjaman",
+    "modul": "pembayaran",
+    "aksi": "lihat",
+    "dibuat_pada": "2025-06-01T08:00:00.000Z"
+  },
+  {
+    "id_hak_akses": 31,
+    "kode": "pembayaran.tambah",
+    "nama": "Tambah Pembayaran Pinjaman",
+    "modul": "pembayaran",
+    "aksi": "tambah",
+    "dibuat_pada": "2025-06-01T08:00:00.000Z"
+  },
+  {
+    "id_hak_akses": 32,
+    "kode": "pembayaran.ubah",
+    "nama": "Ubah Pembayaran Pinjaman",
+    "modul": "pembayaran",
+    "aksi": "ubah",
+    "dibuat_pada": "2025-06-01T08:00:00.000Z"
+  },
+  {
+    "id_hak_akses": 33,
+    "kode": "pembayaran.hapus",
+    "nama": "Hapus Pembayaran Pinjaman",
+    "modul": "pembayaran",
+    "aksi": "hapus",
+    "dibuat_pada": "2025-06-01T08:00:00.000Z"
+  },
+  {
+    "id_hak_akses": 34,
+    "kode": "keuangan.lihat",
+    "nama": "Lihat Transaksi Keuangan",
+    "modul": "keuangan",
+    "aksi": "lihat",
+    "dibuat_pada": "2025-06-01T08:00:00.000Z"
+  },
+  {
+    "id_hak_akses": 35,
+    "kode": "keuangan.tambah",
+    "nama": "Tambah Transaksi Keuangan",
+    "modul": "keuangan",
+    "aksi": "tambah",
+    "dibuat_pada": "2025-06-01T08:00:00.000Z"
+  },
+  {
+    "id_hak_akses": 36,
+    "kode": "keuangan.ubah",
+    "nama": "Ubah Transaksi Keuangan",
+    "modul": "keuangan",
+    "aksi": "ubah",
+    "dibuat_pada": "2025-06-01T08:00:00.000Z"
+  },
+  {
+    "id_hak_akses": 37,
+    "kode": "keuangan.hapus",
+    "nama": "Hapus Transaksi Keuangan",
+    "modul": "keuangan",
+    "aksi": "hapus",
+    "dibuat_pada": "2025-06-01T08:00:00.000Z"
+  },
+  {
+    "id_hak_akses": 38,
+    "kode": "kas.lihat",
+    "nama": "Lihat Transaksi Kas",
+    "modul": "kas",
+    "aksi": "lihat",
+    "dibuat_pada": "2025-06-01T08:00:00.000Z"
+  },
+  {
+    "id_hak_akses": 39,
+    "kode": "kas.tambah",
+    "nama": "Tambah Transaksi Kas",
+    "modul": "kas",
+    "aksi": "tambah",
+    "dibuat_pada": "2025-06-01T08:00:00.000Z"
+  },
+  {
+    "id_hak_akses": 40,
+    "kode": "kas.ubah",
+    "nama": "Ubah Transaksi Kas",
+    "modul": "kas",
+    "aksi": "ubah",
+    "dibuat_pada": "2025-06-01T08:00:00.000Z"
+  },
+  {
+    "id_hak_akses": 41,
+    "kode": "kas.hapus",
+    "nama": "Hapus Transaksi Kas",
+    "modul": "kas",
+    "aksi": "hapus",
+    "dibuat_pada": "2025-06-01T08:00:00.000Z"
+  },
+  {
+    "id_hak_akses": 42,
+    "kode": "jenis_transaksi.lihat",
+    "nama": "Lihat Jenis Transaksi",
+    "modul": "jenis_transaksi",
+    "aksi": "lihat",
+    "dibuat_pada": "2025-06-01T08:00:00.000Z"
+  },
+  {
+    "id_hak_akses": 43,
+    "kode": "jenis_transaksi.tambah",
+    "nama": "Tambah Jenis Transaksi",
+    "modul": "jenis_transaksi",
+    "aksi": "tambah",
+    "dibuat_pada": "2025-06-01T08:00:00.000Z"
+  },
+  {
+    "id_hak_akses": 44,
+    "kode": "jenis_transaksi.ubah",
+    "nama": "Ubah Jenis Transaksi",
+    "modul": "jenis_transaksi",
+    "aksi": "ubah",
+    "dibuat_pada": "2025-06-01T08:00:00.000Z"
+  },
+  {
+    "id_hak_akses": 45,
+    "kode": "jenis_transaksi.hapus",
+    "nama": "Hapus Jenis Transaksi",
+    "modul": "jenis_transaksi",
+    "aksi": "hapus",
+    "dibuat_pada": "2025-06-01T08:00:00.000Z"
+  },
+  {
+    "id_hak_akses": 46,
+    "kode": "pengguna.lihat",
+    "nama": "Lihat Pengguna",
+    "modul": "pengguna",
+    "aksi": "lihat",
+    "dibuat_pada": "2025-06-01T08:00:00.000Z"
+  },
+  {
+    "id_hak_akses": 47,
+    "kode": "pengguna.tambah",
+    "nama": "Tambah Pengguna",
+    "modul": "pengguna",
+    "aksi": "tambah",
+    "dibuat_pada": "2025-06-01T08:00:00.000Z"
+  },
+  {
+    "id_hak_akses": 48,
+    "kode": "pengguna.ubah",
+    "nama": "Ubah Pengguna",
+    "modul": "pengguna",
+    "aksi": "ubah",
+    "dibuat_pada": "2025-06-01T08:00:00.000Z"
+  },
+  {
+    "id_hak_akses": 49,
+    "kode": "pengguna.hapus",
+    "nama": "Hapus Pengguna",
+    "modul": "pengguna",
+    "aksi": "hapus",
+    "dibuat_pada": "2025-06-01T08:00:00.000Z"
+  },
+  {
+    "id_hak_akses": 50,
+    "kode": "peran.lihat",
+    "nama": "Lihat Peran",
+    "modul": "peran",
+    "aksi": "lihat",
+    "dibuat_pada": "2025-06-01T08:00:00.000Z"
+  },
+  {
+    "id_hak_akses": 51,
+    "kode": "peran.tambah",
+    "nama": "Tambah Peran",
+    "modul": "peran",
+    "aksi": "tambah",
+    "dibuat_pada": "2025-06-01T08:00:00.000Z"
+  },
+  {
+    "id_hak_akses": 52,
+    "kode": "peran.ubah",
+    "nama": "Ubah Peran",
+    "modul": "peran",
+    "aksi": "ubah",
+    "dibuat_pada": "2025-06-01T08:00:00.000Z"
+  },
+  {
+    "id_hak_akses": 53,
+    "kode": "peran.hapus",
+    "nama": "Hapus Peran",
+    "modul": "peran",
+    "aksi": "hapus",
+    "dibuat_pada": "2025-06-01T08:00:00.000Z"
+  },
+  {
+    "id_hak_akses": 54,
+    "kode": "hak_akses.lihat",
+    "nama": "Lihat Hak Akses",
+    "modul": "hak_akses",
+    "aksi": "lihat",
+    "dibuat_pada": "2025-06-01T08:00:00.000Z"
+  },
+  {
+    "id_hak_akses": 55,
+    "kode": "hak_akses.tambah",
+    "nama": "Tambah Hak Akses",
+    "modul": "hak_akses",
+    "aksi": "tambah",
+    "dibuat_pada": "2025-06-01T08:00:00.000Z"
+  },
+  {
+    "id_hak_akses": 56,
+    "kode": "hak_akses.ubah",
+    "nama": "Ubah Hak Akses",
+    "modul": "hak_akses",
+    "aksi": "ubah",
+    "dibuat_pada": "2025-06-01T08:00:00.000Z"
+  },
+  {
+    "id_hak_akses": 57,
+    "kode": "hak_akses.hapus",
+    "nama": "Hapus Hak Akses",
+    "modul": "hak_akses",
+    "aksi": "hapus",
+    "dibuat_pada": "2025-06-01T08:00:00.000Z"
+  },
+  {
+    "id_hak_akses": 58,
+    "kode": "audit.lihat",
+    "nama": "Lihat Log Audit",
+    "modul": "audit",
+    "aksi": "lihat",
+    "dibuat_pada": "2025-06-01T08:00:00.000Z"
+  },
+  {
+    "id_hak_akses": 59,
+    "kode": "pengaturan.lihat",
+    "nama": "Lihat Pengaturan Sistem",
+    "modul": "pengaturan",
+    "aksi": "lihat",
+    "dibuat_pada": "2025-06-01T08:00:00.000Z"
+  },
+  {
+    "id_hak_akses": 60,
+    "kode": "pengaturan.ubah",
+    "nama": "Ubah Pengaturan Sistem",
+    "modul": "pengaturan",
+    "aksi": "ubah",
+    "dibuat_pada": "2025-06-01T08:00:00.000Z"
+  }
+]

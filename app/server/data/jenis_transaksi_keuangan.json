@@ -1,0 +1,34 @@
+[
+  {
+    "id_jenis_transaksi": 1,
+    "kode": "SMP-SETOR",
+    "nama": "Setoran Simpanan",
+    "arah_transaksi": "Masuk",
+    "mempengaruhi_kas": true,
+    "deskripsi": "Setoran simpanan anggota"
+  },
+  {
+    "id_jenis_transaksi": 2,
+    "kode": "PJM-CLR",
+    "nama": "Pencairan Pinjaman",
+    "arah_transaksi": "Keluar",
+    "mempengaruhi_kas": true,
+    "deskripsi": "Pencairan pinjaman anggota"
+  },
+  {
+    "id_jenis_transaksi": 3,
+    "kode": "PJM-ANG",
+    "nama": "Pembayaran Angsuran",
+    "arah_transaksi": "Masuk",
+    "mempengaruhi_kas": true,
+    "deskripsi": "Pembayaran angsuran pinjaman"
+  },
+  {
+    "id_jenis_transaksi": 4,
+    "kode": "OPS-UMUM",
+    "nama": "Biaya Operasional",
+    "arah_transaksi": "Keluar",
+    "mempengaruhi_kas": true,
+    "deskripsi": "Biaya operasional koperasi"
+  }
+]

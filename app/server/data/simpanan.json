@@ -1,0 +1,38 @@
+[
+  {
+    "id_simpanan": 1,
+    "id_anggota": 1,
+    "jenis": "Pokok",
+    "nominal": 500000,
+    "status": "Aktif",
+    "dibuat_pada": "2025-06-01T08:00:00.000Z",
+    "diperbarui_pada": "2025-06-01T08:00:00.000Z"
+  },
+  {
+    "id_simpanan": 2,
+    "id_anggota": 1,
+    "jenis": "Wajib",
+    "nominal": 2500000,
+    "status": "Aktif",
+    "dibuat_pada": "2025-06-01T08:00:00.000Z",
+    "diperbarui_pada": "2025-06-01T08:00:00.000Z"
+  },
+  {
+    "id_simpanan": 3,
+    "id_anggota": 2,
+    "jenis": "Sukarela",
+    "nominal": 12450000,
+    "status": "Aktif",
+    "dibuat_pada": "2025-06-01T08:00:00.000Z",
+    "diperbarui_pada": "2025-06-01T08:00:00.000Z"
+  },
+  {
+    "id_simpanan": 4,
+    "id_anggota": 3,
+    "jenis": "Pokok",
+    "nominal": 500000,
+    "status": "Aktif",
+    "dibuat_pada": "2025-06-01T08:00:00.000Z",
+    "diperbarui_pada": "2025-06-01T08:00:00.000Z"
+  }
+]

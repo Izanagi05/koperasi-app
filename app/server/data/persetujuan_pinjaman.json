@@ -1,0 +1,20 @@
+[
+  {
+    "id_persetujuan": 1,
+    "id_pinjaman": 3,
+    "tahap": 1,
+    "id_penyetuju": 1,
+    "keputusan": "Disetujui",
+    "catatan": "Riwayat baik",
+    "disetujui_pada": "2025-06-01T08:00:00.000Z"
+  },
+  {
+    "id_persetujuan": 2,
+    "id_pinjaman": 4,
+    "tahap": 1,
+    "id_penyetuju": 1,
+    "keputusan": "Disetujui",
+    "catatan": "Layak",
+    "disetujui_pada": "2025-06-01T08:00:00.000Z"
+  }
+]

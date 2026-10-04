@@ -1,0 +1,16 @@
+[
+  {
+    "id_pembayaran_pinjaman": 1,
+    "id_angsuran": 1,
+    "id_pinjaman": 3,
+    "nominal": 1575000,
+    "tanggal_pembayaran": "@-6d",
+    "metode_pembayaran": "Tunai",
+    "nomor_kwitansi": "KWT-2025-001",
+    "status": "Selesai",
+    "dicatat_oleh": 3,
+    "catatan": null,
+    "dibuat_pada": "2025-06-01T08:00:00.000Z",
+    "diperbarui_pada": "2025-06-01T08:00:00.000Z"
+  }
+]

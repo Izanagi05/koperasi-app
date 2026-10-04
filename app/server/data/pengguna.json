@@ -1,0 +1,35 @@
+[
+  {
+    "id_pengguna": 1,
+    "nama_pengguna": "rina.wijaya",
+    "email": "rina@koperasi.id",
+    "kata_sandi": "admin123",
+    "id_peran": 1,
+    "status_aktif": true,
+    "terakhir_login_pada": "2025-06-01T08:00:00.000Z",
+    "dibuat_pada": "2025-06-01T08:00:00.000Z",
+    "diperbarui_pada": "2025-06-01T08:00:00.000Z"
+  },
+  {
+    "id_pengguna": 2,
+    "nama_pengguna": "agus.setiawan",
+    "email": "agus@koperasi.id",
+    "kata_sandi": "admin123",
+    "id_peran": 3,
+    "status_aktif": true,
+    "terakhir_login_pada": "2025-06-01T08:00:00.000Z",
+    "dibuat_pada": "2025-06-01T08:00:00.000Z",
+    "diperbarui_pada": "2025-06-01T08:00:00.000Z"
+  },
+  {
+    "id_pengguna": 3,
+    "nama_pengguna": "dian.nuraini",
+    "email": "dian@koperasi.id",
+    "kata_sandi": "admin123",
+    "id_peran": 4,
+    "status_aktif": true,
+    "terakhir_login_pada": null,
+    "dibuat_pada": "2025-06-01T08:00:00.000Z",
+    "diperbarui_pada": "2025-06-01T08:00:00.000Z"
+  }
+]

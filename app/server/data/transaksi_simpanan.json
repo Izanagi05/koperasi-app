@@ -1,0 +1,30 @@
+[
+  {
+    "id_transaksi_simpanan": 1,
+    "id_simpanan": 3,
+    "id_anggota": 2,
+    "nominal": 500000,
+    "tanggal_pembayaran": "@-1d",
+    "metode_pembayaran": "Transfer Bank",
+    "status": "Selesai",
+    "periode": "Juni 2025",
+    "dicatat_oleh": 2,
+    "catatan": null,
+    "dibuat_pada": "2025-06-01T08:00:00.000Z",
+    "diperbarui_pada": "2025-06-01T08:00:00.000Z"
+  },
+  {
+    "id_transaksi_simpanan": 2,
+    "id_simpanan": 2,
+    "id_anggota": 1,
+    "nominal": 250000,
+    "tanggal_pembayaran": "@-2d",
+    "metode_pembayaran": "Tunai",
+    "status": "Selesai",
+    "periode": "Juni 2025",
+    "dicatat_oleh": 3,
+    "catatan": null,
+    "dibuat_pada": "2025-06-01T08:00:00.000Z",
+    "diperbarui_pada": "2025-06-01T08:00:00.000Z"
+  }
+]

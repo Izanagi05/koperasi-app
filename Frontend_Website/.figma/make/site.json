@@ -1,0 +1,10 @@
+{
+  "description": "This web application enables users to create custom web designs inspired by provided references while seamlessly integrating Markdown content for enhanced functionality.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}

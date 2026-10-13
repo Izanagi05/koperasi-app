@@ -80,7 +80,7 @@ export default function AdminSidebar({
     <>
       {open && (
         <div
-          className="fixed inset-0 z-40 bg-stone-950/60 backdrop-blur-xs transition-opacity duration-300 lg:hidden"
+          className="fixed inset-0 z-40  bg-stone-950/60 backdrop-blur-xs transition-opacity duration-300 lg:hidden"
           onClick={onClose}
         />
       )}

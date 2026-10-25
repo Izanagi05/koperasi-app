@@ -1,5 +1,5 @@
-import PlaceholderPage from "@/components/common/PlaceholderPage";
+import UsersView from "@/components/users/UsersView";
 
 export default function AdminPenggunaIndexPage() {
-  return <PlaceholderPage title="Admin / Pengguna" />;
+  return <UsersView />;
 }

@@ -1,5 +1,6 @@
-import PlaceholderPage from "@/components/common/PlaceholderPage";
+import { ROUTES } from "@/config/routes";
+import SalesView from "@/components/stock/SalesView";
 
 export default function AdminPersediaanPenjualanBaruPage() {
-  return <PlaceholderPage title="Admin / Persediaan / Penjualan / Baru" />;
+  return <SalesView autoOpenCreate returnTo={ROUTES.admin.persediaan.penjualan.root} />;
 }

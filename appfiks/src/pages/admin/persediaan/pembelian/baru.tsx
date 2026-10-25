@@ -1,5 +1,6 @@
-import PlaceholderPage from "@/components/common/PlaceholderPage";
+import { ROUTES } from "@/config/routes";
+import PurchasesView from "@/components/stock/PurchasesView";
 
 export default function AdminPersediaanPembelianBaruPage() {
-  return <PlaceholderPage title="Admin / Persediaan / Pembelian / Baru" />;
+  return <PurchasesView autoOpenCreate returnTo={ROUTES.admin.persediaan.pembelian.root} />;
 }

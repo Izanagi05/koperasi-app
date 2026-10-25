@@ -284,3 +284,15 @@ body {
 .animate-delay-1000 { animation-delay: 1000ms; }
 .animate-delay-1200 { animation-delay: 1200ms; }
 .animate-delay-1400 { animation-delay: 1400ms; }
+
+/* Cetak laporan (PHU, neraca, arus kas, dll): sembunyikan sidebar/header, tampilkan isi saja. */
+@media print {
+  aside,
+  header,
+  nav {
+    display: none !important;
+  }
+  body {
+    background: #fff !important;
+  }
+}

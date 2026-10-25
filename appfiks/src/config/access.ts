@@ -3,7 +3,7 @@ import { ROUTES } from "./routes";
 
 /**
  * Aturan akses per prefix URL (prefix terpanjang menang).
- * Saat ini hanya dipakai untuk menyaring menu sidebar.
+ * Dipakai untuk menyaring menu sidebar DAN menjaga rute (router/guards.tsx).
  * Nilainya contoh awal, sesuaikan dengan kewenangan koperasi.
  * Pembatasan sebenarnya tetap harus ada di backend.
  */
@@ -17,6 +17,12 @@ export const ACCESS_RULES: AccessRule[] = [
   { prefix: "/admin/persediaan", roles: ["ketua", "bendahara", "pengawas"] },
   { prefix: "/admin/akuntansi", roles: ["ketua", "bendahara", "pengawas"] },
   { prefix: "/admin/shu", roles: ["ketua", "bendahara", "pengawas"] },
+  { prefix: "/admin/inventaris-kantor", roles: ["ketua", "bendahara", "pengawas"] },
+  { prefix: "/admin/laporan", roles: ["ketua", "bendahara", "pengawas"] },
+  { prefix: "/admin/dashboard/ketua", roles: ["ketua"] },
+  { prefix: "/admin/dashboard/sekretaris", roles: ["ketua", "sekretaris"] },
+  { prefix: "/admin/dashboard/bendahara", roles: ["ketua", "bendahara"] },
+  { prefix: "/admin/dashboard/pengawas", roles: ["ketua", "pengawas"] },
   { prefix: "/admin/konten", roles: ["ketua", "sekretaris"] },
   { prefix: "/admin/pengguna", roles: ["ketua", "sekretaris"] },
   { prefix: "/admin/peran", roles: ["ketua"] },

@@ -1,5 +1,8 @@
-import PlaceholderPage from "@/components/common/PlaceholderPage";
+import { useParams } from "react-router-dom";
+import { ROUTES } from "@/config/routes";
+import UsersView from "@/components/users/UsersView";
 
 export default function AdminPenggunaDetailPage() {
-  return <PlaceholderPage title="Admin / Pengguna / Detail" />;
+  const { id } = useParams();
+  return <UsersView openDetailId={id} returnTo={ROUTES.admin.pengguna.root} />;
 }

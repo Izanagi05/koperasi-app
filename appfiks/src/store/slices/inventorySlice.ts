@@ -1,6 +1,7 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit'
 import type { AssetDepreciation, FixedAsset } from '../../types/cooperative-modules'
 import type { InventoryItem } from '../../types/cooperative-reports'
+import { SEED_ASSETS, SEED_DEPRECIATIONS } from '../../data/seedLedger'
 
 export interface InventoryState {
   assets: FixedAsset[]
@@ -11,8 +12,8 @@ export interface InventoryState {
 }
 
 const initialState: InventoryState = {
-  assets: [],
-  depreciations: [],
+  assets: SEED_ASSETS,
+  depreciations: SEED_DEPRECIATIONS,
   registerRows: [],
   loading: false,
   error: null,

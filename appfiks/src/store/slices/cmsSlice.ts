@@ -1,5 +1,6 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit'
 import type { CmsContentBlock, CmsMedia, CmsPage, SystemSetting } from '../../types/cooperative-modules'
+import { SEED_CMS_BLOCKS, SEED_CMS_MEDIA, SEED_CMS_PAGES, SEED_SETTINGS } from '../../data/seedMaster'
 
 export interface CmsState {
   pages: CmsPage[]
@@ -11,7 +12,10 @@ export interface CmsState {
   error: string | null
 }
 
-const initialState: CmsState = { pages: [], activePage: null, blocks: [], media: [], settings: [], loading: false, error: null }
+const initialState: CmsState = {
+  pages: SEED_CMS_PAGES, activePage: null, blocks: SEED_CMS_BLOCKS, media: SEED_CMS_MEDIA, settings: SEED_SETTINGS,
+  loading: false, error: null,
+}
 
 const cmsSlice = createSlice({
   name: 'cms',
@@ -34,6 +38,8 @@ const cmsSlice = createSlice({
       if (index < 0) state.blocks.push(action.payload)
       else state.blocks[index] = action.payload
     },
+    blockRemoved(state, action: PayloadAction<string>) { state.blocks = state.blocks.filter((b) => b.id !== action.payload) },
+    mediaRemoved(state, action: PayloadAction<string>) { state.media = state.media.filter((m) => m.id !== action.payload) },
     mediaLoaded(state, action: PayloadAction<CmsMedia[]>) { state.media = action.payload; state.error = null },
     mediaSaved(state, action: PayloadAction<CmsMedia>) { state.media.unshift(action.payload) },
     settingsLoaded(state, action: PayloadAction<SystemSetting[]>) { state.settings = action.payload; state.error = null },

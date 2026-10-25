@@ -1,5 +1,5 @@
-import PlaceholderPage from "@/components/common/PlaceholderPage";
+import TransactionsView from "@/components/finance/TransactionsView";
 
 export default function AdminKeuanganTransaksiIndexPage() {
-  return <PlaceholderPage title="Admin / Keuangan / Transaksi" />;
+  return <TransactionsView />;
 }

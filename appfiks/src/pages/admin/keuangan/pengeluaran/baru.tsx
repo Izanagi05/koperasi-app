@@ -1,5 +1,6 @@
-import PlaceholderPage from "@/components/common/PlaceholderPage";
+import { ROUTES } from "@/config/routes";
+import ExpensesView from "@/components/finance/ExpensesView";
 
 export default function AdminKeuanganPengeluaranBaruPage() {
-  return <PlaceholderPage title="Admin / Keuangan / Pengeluaran / Baru" />;
+  return <ExpensesView autoOpenCreate returnTo={ROUTES.admin.keuangan.pengeluaran.root} />;
 }

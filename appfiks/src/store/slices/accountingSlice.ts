@@ -1,6 +1,7 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit'
 import type { AccountingAccount, AccountingPeriod, GeneralJournal, TrialBalanceRow } from '../../types/cooperative-modules'
 import type { BalanceSheet, ProfitAndLossStatement } from '../../types/cooperative-reports'
+import { SEED_ACCOUNTS, SEED_JOURNALS, SEED_PERIODS } from '../../data/seedLedger'
 
 export interface AccountingState {
   periods: AccountingPeriod[]
@@ -15,7 +16,7 @@ export interface AccountingState {
 }
 
 const initialState: AccountingState = {
-  periods: [], accounts: [], journals: [], selectedJournal: null, trialBalance: null,
+  periods: SEED_PERIODS, accounts: SEED_ACCOUNTS, journals: SEED_JOURNALS, selectedJournal: null, trialBalance: null,
   profitAndLoss: null, balanceSheet: null, loading: false, error: null,
 }
 

@@ -1,5 +1,5 @@
-import PlaceholderPage from "@/components/common/PlaceholderPage";
+import SavingsTransactionsView from "@/components/savings/SavingsTransactionsView";
 
 export default function AdminSimpananTransaksiIndexPage() {
-  return <PlaceholderPage title="Admin / Simpanan / Transaksi" />;
+  return <SavingsTransactionsView />;
 }

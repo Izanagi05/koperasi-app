@@ -1,8 +1,9 @@
 import type { SessionUser } from "@/types/auth";
 
-// User dummy selama belum ada backend. Ubah role untuk melihat sidebar berubah.
+// Tidak lagi dipakai sebagai sesi default (sesi kini berasal dari login).
+// Dipertahankan hanya sebagai contoh bentuk SessionUser.
 export const DEV_USER: SessionUser = {
   id: "dev-1",
-  nama: "User Dev",
+  name: "User Dev",
   role: "ketua",
 };

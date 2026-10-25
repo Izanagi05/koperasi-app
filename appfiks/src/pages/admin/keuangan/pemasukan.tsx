@@ -1,5 +1,5 @@
-import PlaceholderPage from "@/components/common/PlaceholderPage";
+import TransactionsView from "@/components/finance/TransactionsView";
 
 export default function AdminKeuanganPemasukanPage() {
-  return <PlaceholderPage title="Admin / Keuangan / Pemasukan" />;
+  return <TransactionsView direction="INCOME" title="Pemasukan" description="Seluruh penerimaan kas/bank: simpanan, pengembalian pokok, jasa pinjaman, penjualan, bunga bank." />;
 }

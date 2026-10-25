@@ -47,6 +47,8 @@ export interface OperatingExpense {
   financeTransactionId?: string
   recordedBy: string
   notes?: string
+  /** Akun beban yang didebit saat dibayar (opsional; bila kosong memakai akun pada kategori). */
+  accountingAccountId?: string
 }
 
 export interface MerchandiseCategory {

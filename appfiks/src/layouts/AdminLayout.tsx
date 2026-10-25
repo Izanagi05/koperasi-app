@@ -1,6 +1,7 @@
 
 import { useState } from "react";
-import { Outlet, useLocation } from "react-router-dom";
+import SectionNav from "@/components/navigation/SectionNav";
+import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { ADMIN_MENU } from "@/config/navigation";
 import { useAuth } from "@/context/AuthContext";
 import { ROUTES } from "@/config/routes";
@@ -8,7 +9,8 @@ import { IconAudit } from "@/components/ui/Icons";
 import AdminSidebar from "@/components/navigation/AdminSidebar";
 
 export default function AdminLayout() {
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
   const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
@@ -100,6 +102,17 @@ export default function AdminLayout() {
               <div className="flex h-8 w-8 items-center justify-center rounded-full border border-stone-300 bg-emerald-800 text-xs font-bold text-white">
                 {user?.name?.charAt(0) ?? "P"}
               </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  logout();
+                  navigate(ROUTES.auth.login, { replace: true });
+                }}
+                className="cursor-pointer rounded-xl border border-stone-200 px-2.5 py-1.5 text-xs font-semibold text-stone-600 transition-colors hover:bg-rose-50 hover:text-rose-700"
+              >
+                Keluar
+              </button>
             </div>
           </div>
         </header>
@@ -128,7 +141,8 @@ export default function AdminLayout() {
             </div>
           )}
 
-          <Outlet />
+          <SectionNav />
+            <Outlet />
         </main>
 
         <footer className="mt-auto border-t border-stone-200/80 bg-white py-6 text-center text-xs text-stone-500">

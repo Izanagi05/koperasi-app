@@ -1,5 +1,5 @@
-import PlaceholderPage from "@/components/common/PlaceholderPage";
+import ExpensesView from "@/components/finance/ExpensesView";
 
 export default function AdminKeuanganPengeluaranIndexPage() {
-  return <PlaceholderPage title="Admin / Keuangan / Pengeluaran" />;
+  return <ExpensesView />;
 }

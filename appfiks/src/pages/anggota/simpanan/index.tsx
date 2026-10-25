@@ -1,18 +1,18 @@
 import { useState } from "react";
-import { useApp } from "@/context/AppContext";
-import { StatCard } from "@/components/ui/StatCard";
-import { Badge } from "@/components/ui/Badge";
-import { Button } from "@/components/ui/Button";
-import { Modal } from "@/components/ui/Modal";
-import { EmptyState } from "@/components/ui/EmptyState";
+import { useApp } from "src3/context/AppContext";
+import { StatCard } from "src3/components/ui/StatCard";
+import { Badge } from "src3/components/ui/Badge";
+import { Button } from "src3/components/ui/Button";
+import { Modal } from "src3/components/ui/Modal";
+import { EmptyState } from "src3/components/ui/EmptyState";
 import {
   IconSavings,
   IconShield,
   IconTrendingUp,
   IconPlus,
   IconSearch,
-} from "@/components/ui/Icons";
-import { COOPERATIVE_RULES } from "@/config/constants/rules";
+} from "src3/components/ui/Icons";
+import { COOPERATIVE_RULES } from "src3/config/constants/rules";
 
 export default function AnggotaSimpananIndexPage() {
   const {

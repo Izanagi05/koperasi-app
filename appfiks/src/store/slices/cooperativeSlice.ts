@@ -37,6 +37,12 @@ const cooperativeSlice = createSlice({
       state.auditLogs.unshift(action.payload.audit)
     },
 
+    memberUpdated(state, action: PayloadAction<{ member: Member } & AuditPayload>) {
+      const index = state.members.findIndex((item) => item.id === action.payload.member.id)
+      if (index >= 0) state.members[index] = action.payload.member
+      state.auditLogs.unshift(action.payload.audit)
+    },
+
     memberVerificationCompleted(
       state,
       action: PayloadAction<{ memberId: string; verifiedAt: string; verifiedBy: string } & AuditPayload>,

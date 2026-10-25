@@ -1,5 +1,5 @@
-import PlaceholderPage from "@/components/common/PlaceholderPage";
+import PurchasesView from "@/components/stock/PurchasesView";
 
 export default function AdminPersediaanPembelianIndexPage() {
-  return <PlaceholderPage title="Admin / Persediaan / Pembelian" />;
+  return <PurchasesView />;
 }

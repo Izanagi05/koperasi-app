@@ -68,6 +68,8 @@ export interface ProfitAndLossStatement {
   partisipasiNetoAnggota: number
   bebanUsaha: FinancialAmount[]
   jumlahBebanUsaha: number
+  /** Pendapatan bunga bank & pendapatan lain (opsional, menambah pendapatan tambahan) */
+  pendapatanLain?: number
   shuSebelumPajak: number
   pajakPenghasilan: number
   shuSetelahPajak: number
@@ -82,4 +84,18 @@ export interface BalanceSheet {
   totalLiabilities: number
   totalEquity: number
   totalLiabilitiesAndEquity: number
+}
+
+export interface CashFlowStatement {
+  startDate: string
+  endDate: string
+  openingCash: number
+  operating: FinancialAmount[]
+  investing: FinancialAmount[]
+  financing: FinancialAmount[]
+  netOperating: number
+  netInvesting: number
+  netFinancing: number
+  netChange: number
+  closingCash: number
 }

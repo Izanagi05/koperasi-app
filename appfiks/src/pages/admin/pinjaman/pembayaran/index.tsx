@@ -1,5 +1,5 @@
-import PlaceholderPage from "@/components/common/PlaceholderPage";
+import PaymentsView from "@/components/loans/PaymentsView";
 
 export default function AdminPinjamanPembayaranIndexPage() {
-  return <PlaceholderPage title="Admin / Pinjaman / Pembayaran" />;
+  return <PaymentsView />;
 }

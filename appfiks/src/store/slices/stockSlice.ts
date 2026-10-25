@@ -6,6 +6,7 @@ import type {
   MerchandiseSale,
   StockMovement,
 } from '../../types/cooperative-modules'
+import { SEED_MERCH_CATEGORIES, SEED_MERCH_ITEMS, SEED_MOVEMENTS, SEED_PURCHASES, SEED_SALES } from '../../data/seedLedger'
 
 export interface StockRecapRow {
   itemId: string
@@ -34,7 +35,8 @@ export interface StockState {
 }
 
 const initialState: StockState = {
-  categories: [], items: [], purchases: [], sales: [], movements: [], monthlyRecap: [], loading: false, error: null,
+  categories: SEED_MERCH_CATEGORIES, items: SEED_MERCH_ITEMS, purchases: SEED_PURCHASES, sales: SEED_SALES,
+  movements: SEED_MOVEMENTS, monthlyRecap: [], loading: false, error: null,
 }
 
 const stockSlice = createSlice({
@@ -42,6 +44,12 @@ const stockSlice = createSlice({
   initialState,
   reducers: {
     categoriesLoaded(state, action: PayloadAction<MerchandiseCategory[]>) { state.categories = action.payload; state.error = null },
+    categorySaved(state, action: PayloadAction<MerchandiseCategory>) {
+      const index = state.categories.findIndex((item) => item.id === action.payload.id)
+      if (index < 0) state.categories.unshift(action.payload)
+      else state.categories[index] = action.payload
+    },
+    movementsAdded(state, action: PayloadAction<StockMovement[]>) { state.movements.unshift(...action.payload) },
     itemsLoaded(state, action: PayloadAction<MerchandiseItem[]>) { state.items = action.payload; state.error = null },
     itemSaved(state, action: PayloadAction<MerchandiseItem>) {
       const index = state.items.findIndex((item) => item.id === action.payload.id)

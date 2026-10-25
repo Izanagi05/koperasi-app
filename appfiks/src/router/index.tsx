@@ -1,4 +1,4 @@
-import { createBrowserRouter, Navigate } from "react-router-dom";
+import { createBrowserRouter } from "react-router-dom";
 import { ROUTES } from "@/config/routes";
 import AuthLayout from "@/layouts/AuthLayout";
 import MemberLayout from "@/layouts/MemberLayout";
@@ -8,16 +8,25 @@ import { authRoutes } from "./modules/auth.routes";
 import { calonAnggotaRoutes } from "./modules/calonAnggota.routes";
 import { anggotaRoutes } from "./modules/anggota.routes";
 import { adminRoutes } from "./modules/admin.routes";
+import { GuestOnly, RequireAdmin, RequireAnggota, RequireCalon } from "./guards";
 
 export const router = createBrowserRouter([
-  // TODO: ganti dengan landing page yang sudah kamu buat.
-  // { path: ROUTES.home, element: <Navigate to={ROUTES.auth.login} replace /> },
   { path: ROUTES.home, ...page(() => import("@/pages/landing-page")) },
-  // Tiap grup memakai layout sendiri (layout route tanpa path).
-  { element: <AuthLayout />, children: authRoutes },
-  { element: <MemberLayout status="calon" />, children: calonAnggotaRoutes },
-  { element: <MemberLayout status="anggota" />, children: anggotaRoutes },
-  { element: <AdminLayout />, children: adminRoutes },
+  // Halaman tamu: pengguna yang sudah login dialihkan sesuai perannya.
+  { element: <GuestOnly />, children: [{ element: <AuthLayout />, children: authRoutes }] },
+  // Tiap grup: penjaga peran -> layout -> halaman.
+  {
+    element: <RequireCalon />,
+    children: [{ element: <MemberLayout status="calon" />, children: calonAnggotaRoutes }],
+  },
+  {
+    element: <RequireAnggota />,
+    children: [{ element: <MemberLayout status="anggota" />, children: anggotaRoutes }],
+  },
+  {
+    element: <RequireAdmin />,
+    children: [{ element: <AdminLayout />, children: adminRoutes }],
+  },
 
   { path: "*", ...page(() => import("@/pages/NotFoundPage")) },
 ]);

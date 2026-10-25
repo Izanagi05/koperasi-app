@@ -1,6 +1,6 @@
 
 import { useState, type FormEvent } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import {
   Eye,
   EyeOff,
@@ -10,6 +10,9 @@ import {
 } from "lucide-react";
 
 import { ROUTES } from "@/config/routes";
+import { HOME_BY_ROLE, canAccess } from "@/config/access";
+import { useAuth } from "@/context/AuthContext";
+import { demoUser } from "@/services/authService";
 import type { Role } from "@/types/auth";
 import {
   TestimonialCard,
@@ -80,56 +83,18 @@ const LOGIN_TESTIMONIALS: Testimonial[] = [
   },
 ];
 
-function getDashboardRoute(role: Role): string {
-  switch (role) {
-    case "calon_anggota":
-      return ROUTES.calonAnggota.dashboard;
-
-    case "anggota":
-      return ROUTES.anggota.dashboard;
-
-    case "sekretaris":
-      return ROUTES.admin.dashboard.sekretaris;
-
-    case "bendahara":
-      return ROUTES.admin.dashboard.bendahara;
-
-    case "ketua":
-      return ROUTES.admin.dashboard.ketua;
-
-    case "pengawas":
-      return ROUTES.admin.dashboard.pengawas;
-  }
-}
-
-function detectRole(identifier: string): Role {
-  const id = identifier.toLowerCase();
-
-  if (id.includes("calon") || id.includes("hendra")) {
-    return "calon_anggota";
-  }
-
-  if (id.includes("benda") || id.includes("nurul")) {
-    return "bendahara";
-  }
-
-  if (id.includes("sekre") || id.includes("fauzi")) {
-    return "sekretaris";
-  }
-
-  if (id.includes("ketua") || id.includes("bambang")) {
-    return "ketua";
-  }
-
-  if (id.includes("awas") || id.includes("suyanto")) {
-    return "pengawas";
-  }
-
-  return "anggota";
-}
-
 export default function LoginPage() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const { login, loginAs } = useAuth();
+
+  // Tujuan setelah login: halaman yang tadi diminta (jika perannya berhak), selain itu beranda sesuai peran.
+  const goAfterLogin = (role: Role) => {
+    const from = (location.state as { from?: string } | null)?.from;
+    navigate(from && canAccess(from, role) && !from.startsWith("/login") ? from : HOME_BY_ROLE[role], {
+      replace: true,
+    });
+  };
 
   const [showPassword, setShowPassword] = useState(false);
   const [form, setForm] = useState({
@@ -147,7 +112,8 @@ export default function LoginPage() {
     setLoading(true);
 
     window.setTimeout(() => {
-      navigate(getDashboardRoute(role));
+      const session = loginAs(demoUser(role));
+      goAfterLogin(session.role);
     }, 300);
   };
 
@@ -164,10 +130,14 @@ export default function LoginPage() {
 
     setLoading(true);
 
-    const targetRole = detectRole(form.identifier);
-
     window.setTimeout(() => {
-      navigate(getDashboardRoute(targetRole));
+      const result = login(form.identifier, form.password);
+      if (!result.ok) {
+        setError(result.message);
+        setLoading(false);
+        return;
+      }
+      goAfterLogin(result.user.role);
     }, 350);
   };
 
@@ -276,7 +246,7 @@ export default function LoginPage() {
                     onChange={(e) =>
                       setForm({ ...form, identifier: e.target.value })
                     }
-                    placeholder="contoh: budi_santoso"
+                    placeholder="contoh: budi_santoso atau ketua"
                     className="w-full bg-white text-xs sm:text-sm p-3.5 rounded-2xl focus:outline-none text-[#17211C] placeholder:text-[#7A857F]"
                   />
                 </GlassInputWrapper>

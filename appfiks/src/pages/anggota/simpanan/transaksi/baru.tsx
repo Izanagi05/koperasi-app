@@ -1,5 +1,6 @@
-import PlaceholderPage from "@/components/common/PlaceholderPage";
+import { AnggotaSimpananTransaksiView } from "./index";
 
+// Setoran dicatat lewat modal di atas riwayat transaksi.
 export default function AnggotaSimpananTransaksiBaruPage() {
-  return <PlaceholderPage title="Anggota / Simpanan / Transaksi / Baru" />;
+  return <AnggotaSimpananTransaksiView autoOpenCreate />;
 }

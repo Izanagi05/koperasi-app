@@ -10,6 +10,10 @@ export type MemberStatus = "calon" | "anggota";
 
 export type SessionUser = {
   id: string;
-  nama: string;
+  name: string;
   role: Role;
+  email?: string;
+  memberId?: string;
+  avatarUrl?: string;
+  memberNumber?: string;
 };

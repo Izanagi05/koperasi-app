@@ -8,6 +8,7 @@ import shuReducer from './slices/shuSlice'
 import financeReducer from './slices/financeSlice'
 import cmsReducer from './slices/cmsSlice'
 import auditReducer from './slices/auditSlice'
+import masterReducer from './slices/masterSlice'
 
 export const store = configureStore({
   reducer: {
@@ -20,6 +21,7 @@ export const store = configureStore({
     finance: financeReducer,
     cms: cmsReducer,
     auditTrail: auditReducer,
+    master: masterReducer,
   },
   devTools: import.meta.env.DEV,
 })

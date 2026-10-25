@@ -28,6 +28,12 @@ export type Permission =
   | 'reports.view'
   | 'audit.view'
   | 'users.manage'
+  | 'accounting.manage'
+  | 'stock.manage'
+  | 'shu.manage'
+  | 'shu.approve'
+  | 'content.manage'
+  | 'settings.manage'
 
 export interface User {
   id: string
@@ -175,8 +181,8 @@ export interface AuditLog {
   timestamp: string
   userName: string
   userRole: UserRole
-  action: 'CREATE' | 'UPDATE' | 'DELETE' | 'VERIFY' | 'APPROVE' | 'DISBURSE' | 'EXTEND'
-  module: 'ANGGOTA' | 'SIMPANAN' | 'PINJAMAN' | 'KAS' | 'PENGATURAN'
+  action: 'CREATE' | 'UPDATE' | 'DELETE' | 'VERIFY' | 'APPROVE' | 'DISBURSE' | 'EXTEND' | 'POST' | 'CANCEL' | 'PAY' | 'CLOSE' | 'CALCULATE'
+  module: 'ANGGOTA' | 'SIMPANAN' | 'PINJAMAN' | 'KAS' | 'PENGATURAN' | 'AKUNTANSI' | 'PERSEDIAAN' | 'INVENTARIS' | 'SHU' | 'KONTEN' | 'PENGGUNA'
   entityId: string
   description: string
 }

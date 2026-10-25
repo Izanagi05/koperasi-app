@@ -1,0 +1,66 @@
+import { useMemo } from 'react'
+import { FileText, Printer } from 'lucide-react'
+import { useAppSelector } from '@/store/hooks'
+import { calculateBalanceSheet, calculateProfitAndLoss, formatRupiah } from '@/services/accountingCalculations'
+import { COOPERATIVE_INFO } from '@/config/constants/rules'
+import { EmptyTableRow, MetricCard, SectionCard, StatusPill, WorkspaceHeader, tableCellClass, tableHeadClass } from './WorkspaceUI'
+
+export default function ReportsWorkspace({ report }: { report: 'phu' | 'neraca' | 'arus-kas' }) {
+  const { accounts, journals } = useAppSelector((state) => state.accounting)
+  const { transactions, categories } = useAppSelector((state) => state.finance)
+  const year = 2026
+  const endDate = `${year}-12-31`
+  const phu = useMemo(() => calculateProfitAndLoss(COOPERATIVE_INFO.NAME, accounts, journals, year), [accounts, journals])
+  const balance = useMemo(() => calculateBalanceSheet(COOPERATIVE_INFO.NAME, accounts, journals, endDate, phu.shuSetelahPajak), [accounts, journals, endDate, phu.shuSetelahPajak])
+  const postedTransactions = transactions.filter((transaction) => transaction.status === 'POSTED' && transaction.date >= `${year}-01-01` && transaction.date <= endDate)
+  const inflow = postedTransactions.filter((transaction) => transaction.direction === 'INCOME').reduce((sum, transaction) => sum + transaction.amount, 0)
+  const outflow = postedTransactions.filter((transaction) => transaction.direction === 'EXPENSE').reduce((sum, transaction) => sum + transaction.amount, 0)
+  const openingCash = 10_000_000
+  const closingCash = openingCash + inflow - outflow
+
+  const title = report === 'phu' ? 'Perhitungan Hasil Usaha (PHU)' : report === 'neraca' ? 'Neraca Koperasi' : 'Laporan Arus Kas'
+  const description = report === 'phu'
+    ? 'Pendapatan dan beban tahun buku 2026 yang dihasilkan dari jurnal posted. HPP ditampilkan terpisah dari beban operasional.'
+    : report === 'neraca'
+      ? 'Posisi aset, kewajiban, dan ekuitas sampai akhir tahun buku 2026, termasuk SHU tahun berjalan setelah pajak.'
+      : 'Penerimaan dan pengeluaran kas yang terposting selama 2026 ditambah saldo awal kas/bank.'
+
+  const print = () => window.print()
+  const tableRows = report === 'neraca'
+    ? balance.currentYear
+    : []
+
+  return <div className="space-y-5">
+    <WorkspaceHeader title={title} description={description} actions={<button className="inline-flex items-center gap-2 rounded-xl border border-[#DCE3DE] bg-white px-3.5 py-2.5 text-xs font-bold text-[#37453C] hover:bg-[#F8FAF7]" onClick={print}><Printer size={14} /> Cetak laporan</button>} />
+    <div className="flex flex-col gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] leading-5 text-amber-950 sm:flex-row sm:items-center sm:justify-between"><span><strong>Mode demonstrasi.</strong> Angka merekonstruksi skenario tahun buku 2026 yang dijelaskan sebagai contoh, bukan laporan aktual koperasi.</span><span className="shrink-0 font-semibold">1 Jan – 31 Des 2026</span></div>
+
+    {report === 'phu' && <>
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"><MetricCard label="Penjualan" value={formatRupiah(phu.penjualan)} note="Pendapatan penjualan bruto" /><MetricCard label="Harga pokok penjualan" value={formatRupiah(phu.hargaPokokPembelian)} note="Berasal dari persediaan dan HPP" tone="blue" /><MetricCard label="SHU sebelum pajak" value={formatRupiah(phu.shuSebelumPajak)} note="Setelah HPP dan beban usaha" tone="amber" /><MetricCard label="SHU setelah pajak" value={formatRupiah(phu.shuSetelahPajak)} note="Pajak Rp200.000 dalam simulasi" /></div>
+      <SectionCard title="A. Perhitungan hasil perdagangan" description="HPP dihitung dari persediaan awal + pembelian − persediaan akhir."><div className="overflow-x-auto"><table className="w-full"><thead className="bg-[#F8FAF7]"><tr><th className={tableHeadClass}>Uraian</th><th className={`${tableHeadClass} text-right`}>Nominal</th></tr></thead><tbody className="divide-y divide-[#E8EDE8]">{[
+        ['Penjualan barang', phu.penjualan], ['Persediaan awal', phu.persediaanAwal], ['Pembelian barang dagangan', phu.pembelian], ['Barang tersedia untuk dijual', phu.barangSiapDijual], ['Persediaan akhir', -phu.persediaanAkhir], ['Harga pokok penjualan (HPP)', phu.hargaPokokPembelian], ['Hasil penjualan setelah HPP', phu.pendapatanPenjualanBruto],
+      ].map(([label, amount], index) => <tr key={String(label)} className={index === 6 ? 'bg-emerald-50/60 font-bold' : ''}><td className={tableCellClass}>{label}</td><td className={`${tableCellClass} text-right tabular-nums`}>{formatRupiah(Number(amount))}</td></tr>)}</tbody></table></div></SectionCard>
+      <SectionCard title="B. Pendapatan dan beban usaha" description="Simpanan anggota dan pengembalian pokok pinjaman tidak diperlakukan sebagai pendapatan usaha."><div className="overflow-x-auto"><table className="w-full"><thead className="bg-[#F8FAF7]"><tr><th className={tableHeadClass}>Uraian</th><th className={`${tableHeadClass} text-right`}>Nominal</th></tr></thead><tbody className="divide-y divide-[#E8EDE8]">{[
+        ['Hasil penjualan setelah HPP', phu.pendapatanPenjualanBruto], ['Pendapatan jasa/administrasi pinjaman', phu.pendapatanJasaSimpanPinjam], ['Pendapatan bunga bank', phu.pendapatanBungaBank], ...phu.bebanUsaha.map((expense) => [expense.akun, -expense.currentYear] as [string, number]), ['SHU sebelum pajak', phu.shuSebelumPajak], ['Pajak penghasilan (simulasi)', -phu.pajakPenghasilan], ['SHU setelah pajak', phu.shuSetelahPajak],
+      ].map(([label, amount], index) => <tr key={`${String(label)}-${index}`} className={String(label).startsWith('SHU ') ? 'bg-emerald-50/60 font-bold' : ''}><td className={tableCellClass}>{label}</td><td className={`${tableCellClass} text-right tabular-nums`}>{formatRupiah(Number(amount))}</td></tr>)}</tbody></table></div></SectionCard>
+      <div className="rounded-xl border border-[#DCE3DE] bg-white px-4 py-3 text-[11px] leading-5 text-[#526158]">PHU dihitung dari akun pendapatan dan beban pada jurnal berstatus <strong>POSTED</strong>. Jurnal draft/batal tidak ikut laporan. Pada mode demo, nilai pajak Rp200.000 adalah input simulasi yang perlu diganti dengan hasil pajak aktual.</div>
+    </>}
+
+    {report === 'neraca' && <>
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"><MetricCard label="Total aset" value={formatRupiah(balance.totalAssets)} note="Kas, piutang, persediaan, dan aset tetap" /><MetricCard label="Total liabilitas" value={formatRupiah(balance.totalLiabilities)} note="Saldo kewajiban pada jurnal" tone="blue" /><MetricCard label="Total ekuitas" value={formatRupiah(balance.totalEquity)} note="Modal, simpanan, dan SHU tahun berjalan" tone="amber" /><MetricCard label="Selisih neraca" value={formatRupiah(Math.abs(balance.totalAssets - balance.totalLiabilitiesAndEquity))} note={Math.abs(balance.totalAssets - balance.totalLiabilitiesAndEquity) < 1 ? 'Neraca seimbang' : 'Perlu rekonsiliasi saldo'} tone={Math.abs(balance.totalAssets - balance.totalLiabilitiesAndEquity) < 1 ? 'green' : 'amber'} /></div>
+      <SectionCard title="Posisi keuangan" description={`Per ${endDate}`}><div className="overflow-x-auto"><table className="w-full"><thead className="bg-[#F8FAF7]"><tr><th className={tableHeadClass}>Kelompok</th><th className={tableHeadClass}>Akun</th><th className={`${tableHeadClass} text-right`}>Saldo</th></tr></thead><tbody className="divide-y divide-[#E8EDE8]">{tableRows.map((row, index) => {
+        const account = accounts.find((item) => item.name === row.akun)
+        const group = row.akun.startsWith('SHU Tahun') ? 'Ekuitas' : account?.type === 'ASSET' ? 'Aset' : account?.type === 'LIABILITY' ? 'Liabilitas' : 'Ekuitas'
+        return <tr key={`${row.akun}-${index}`}><td className={tableCellClass}>{group}</td><td className={tableCellClass}>{row.akun}</td><td className={`${tableCellClass} text-right tabular-nums ${row.currentYear < 0 ? 'text-red-700' : ''}`}>{formatRupiah(row.currentYear)}</td></tr>
+      })}<tr className="bg-emerald-50/60 font-bold"><td className={tableCellClass} colSpan={2}>TOTAL ASET</td><td className={`${tableCellClass} text-right`}>{formatRupiah(balance.totalAssets)}</td></tr><tr className="bg-[#F8FAF7] font-bold"><td className={tableCellClass} colSpan={2}>TOTAL LIABILITAS + EKUITAS</td><td className={`${tableCellClass} text-right`}>{formatRupiah(balance.totalLiabilitiesAndEquity)}</td></tr>{tableRows.length === 0 && <EmptyTableRow columns={3} />}</tbody></table></div></SectionCard>
+      <p className="text-[11px] leading-5 text-[#7A857F]">Saldo SHU tahun berjalan belum dipindahkan ke dana cadangan atau utang SHU dalam jurnal penutupan. Setelah pembagian disetujui, jurnal alokasi perlu diposting sesuai bagan akun koperasi agar posisi neraca mencerminkan alokasi akhir.</p>
+    </>}
+
+    {report === 'arus-kas' && <>
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"><MetricCard label="Saldo awal" value={formatRupiah(openingCash)} note="Saldo awal pada jurnal demonstrasi" /><MetricCard label="Total penerimaan" value={formatRupiah(inflow)} note="Transaksi kas posted selama 2026" tone="blue" /><MetricCard label="Total pengeluaran" value={formatRupiah(outflow)} note="Termasuk pembelian dan pencairan pinjaman" tone="amber" /><MetricCard label="Saldo akhir" value={formatRupiah(closingCash)} note="Saldo awal + penerimaan − pengeluaran" /></div>
+      <SectionCard title="Ringkasan arus kas" description="Pokok pinjaman dicatat sebagai arus kas, bukan sebagai pendapatan; pencairan pinjaman juga bukan beban PHU."><div className="overflow-x-auto"><table className="w-full"><thead className="bg-[#F8FAF7]"><tr><th className={tableHeadClass}>Uraian</th><th className={`${tableHeadClass} text-right`}>Nominal</th></tr></thead><tbody className="divide-y divide-[#E8EDE8]">{[
+        ['Saldo kas/bank awal', openingCash], ['Penerimaan simpanan anggota', postedTransactions.filter((transaction) => transaction.categoryId === 'CAT-SAVINGS').reduce((sum, transaction) => sum + transaction.amount, 0)], ['Penerimaan penjualan barang', postedTransactions.filter((transaction) => transaction.categoryId === 'CAT-SALES').reduce((sum, transaction) => sum + transaction.amount, 0)], ['Penerimaan pengembalian pokok pinjaman', postedTransactions.filter((transaction) => transaction.categoryId === 'CAT-LOAN-REPAYMENT').reduce((sum, transaction) => sum + transaction.amount, 0)], ['Penerimaan jasa pinjaman dan bunga bank', postedTransactions.filter((transaction) => ['CAT-LOAN-FEE', 'CAT-BANK-INTEREST'].includes(transaction.categoryId)).reduce((sum, transaction) => sum + transaction.amount, 0)], ['Pembayaran pembelian barang', -postedTransactions.filter((transaction) => transaction.categoryId === 'CAT-PURCHASE').reduce((sum, transaction) => sum + transaction.amount, 0)], ['Pencairan pinjaman', -postedTransactions.filter((transaction) => transaction.categoryId === 'CAT-LOAN-DISBURSEMENT').reduce((sum, transaction) => sum + transaction.amount, 0)], ['Biaya operasional tunai', -postedTransactions.filter((transaction) => transaction.categoryId === 'CAT-OPERATIONS').reduce((sum, transaction) => sum + transaction.amount, 0)], ['Pajak penghasilan (simulasi)', -postedTransactions.filter((transaction) => transaction.categoryId === 'CAT-TAX').reduce((sum, transaction) => sum + transaction.amount, 0)], ['Saldo kas/bank akhir', closingCash],
+      ].map(([label, amount], index) => <tr key={`${String(label)}-${index}`} className={index === 0 || index === 9 ? 'bg-emerald-50/60 font-bold' : ''}><td className={tableCellClass}>{label}</td><td className={`${tableCellClass} text-right tabular-nums`}>{formatRupiah(Number(amount))}</td></tr>)}</tbody></table></div></SectionCard>
+      <SectionCard title="Rincian penerimaan dan pengeluaran" description="Rincian ini disaring dari ledger transaksi keuangan dengan status posted."><div className="overflow-x-auto"><table className="w-full"><thead className="bg-[#F8FAF7]"><tr><th className={tableHeadClass}>Referensi</th><th className={tableHeadClass}>Tanggal</th><th className={tableHeadClass}>Kategori</th><th className={tableHeadClass}>Deskripsi</th><th className={tableHeadClass}>Arah</th><th className={`${tableHeadClass} text-right`}>Nominal</th><th className={tableHeadClass}>Status</th></tr></thead><tbody className="divide-y divide-[#E8EDE8]">{postedTransactions.map((transaction) => <tr key={transaction.id}><td className={`${tableCellClass} whitespace-nowrap font-mono`}>{transaction.referenceNumber}</td><td className={`${tableCellClass} whitespace-nowrap`}>{transaction.date}</td><td className={tableCellClass}>{categories.find((category) => category.id === transaction.categoryId)?.name ?? transaction.categoryId}</td><td className={`${tableCellClass} min-w-48`}>{transaction.description}</td><td className={tableCellClass}>{transaction.direction === 'INCOME' ? 'Masuk' : transaction.direction === 'EXPENSE' ? 'Keluar' : 'Transfer'}</td><td className={`${tableCellClass} text-right tabular-nums`}>{formatRupiah(transaction.amount)}</td><td className={tableCellClass}><StatusPill status={transaction.status} /></td></tr>)}{postedTransactions.length === 0 && <EmptyTableRow columns={7} />}</tbody></table></div></SectionCard>
+    </>}
+  </div>
+}

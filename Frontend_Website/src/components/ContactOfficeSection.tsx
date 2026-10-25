@@ -1,8 +1,17 @@
 import React from 'react'
 import { ScrollReveal } from './ScrollReveal'
 import { COOPERATIVE_INFO } from '../constants/rules'
+import { useApp } from '../context/AppContext'
 
 export default function ContactOfficeSection() {
+  const { cmsContent } = useApp()
+  const contactData = cmsContent?.contact || {
+    address: COOPERATIVE_INFO.ADDRESS,
+    phone: COOPERATIVE_INFO.PHONE,
+    email: COOPERATIVE_INFO.EMAIL,
+    operatingHours: COOPERATIVE_INFO.OFFICE_HOURS,
+  }
+
   return (
     <section id="kontak" className="py-24 px-6 bg-white text-stone-900 border-b border-stone-200">
       <div className="max-w-[1280px] mx-auto">
@@ -44,11 +53,11 @@ export default function ContactOfficeSection() {
                 </div>
                 <h3 className="font-extrabold text-stone-900 text-base mb-1">Kantor Pusat</h3>
                 <p className="text-stone-600 text-xs sm:text-sm leading-relaxed mb-3">
-                  {COOPERATIVE_INFO.ADDRESS}
+                  {contactData.address}
                 </p>
               </div>
               <div className="pt-3 border-t border-stone-200 text-xs text-emerald-800 font-bold">
-                Gedung Koperasi Berkah Bersama
+                Kantor Koperasi Peduli Buruh Migran Indramayu
               </div>
             </div>
 
@@ -62,7 +71,7 @@ export default function ContactOfficeSection() {
                 </div>
                 <h3 className="font-extrabold text-stone-900 text-base mb-1">Jam Operasional</h3>
                 <p className="text-stone-600 text-xs sm:text-sm leading-relaxed mb-3">
-                  {COOPERATIVE_INFO.OFFICE_HOURS}
+                  {contactData.operatingHours}
                 </p>
               </div>
               <div className="pt-3 border-t border-stone-200 text-xs text-amber-700 font-bold">
@@ -80,10 +89,10 @@ export default function ContactOfficeSection() {
                 </div>
                 <h3 className="font-extrabold text-stone-900 text-base mb-1">Kontak Resmi</h3>
                 <p className="text-stone-600 text-xs sm:text-sm leading-relaxed mb-1">
-                  Telp: <span className="font-bold text-stone-900">{COOPERATIVE_INFO.PHONE}</span>
+                  Telp: <span className="font-bold text-stone-900">{contactData.phone}</span>
                 </p>
                 <p className="text-stone-600 text-xs sm:text-sm leading-relaxed">
-                  Email: <span className="font-bold text-stone-900">{COOPERATIVE_INFO.EMAIL}</span>
+                  Email: <span className="font-bold text-stone-900">{contactData.email}</span>
                 </p>
               </div>
               <div className="pt-3 border-t border-stone-200 text-xs text-emerald-800 font-bold">
@@ -155,8 +164,8 @@ export default function ContactOfficeSection() {
 
             <div className="pt-4 border-t border-stone-800">
               <a
-                href={`https://wa.me/6281234567890?text=${encodeURIComponent(
-                  'Halo Sekretariat KSP Berkah Bersama, saya ingin bertanya mengenai proses verifikasi pendaftaran keanggotaan.'
+                href={`https://wa.me/6281323850043?text=${encodeURIComponent(
+                  'Halo Sekretariat Koperasi Peduli Buruh Migran Indramayu, saya ingin bertanya mengenai layanan dan pendaftaran keanggotaan.'
                 )}`}
                 target="_blank"
                 rel="noopener noreferrer"

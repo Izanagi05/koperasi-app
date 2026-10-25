@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { Eye, EyeOff, ShieldCheck, ArrowRight, ArrowLeft, Check } from 'lucide-react'
+import { Eye, EyeOff, ShieldCheck, ArrowRight, ArrowLeft, Check, Camera, UploadCloud, Trash2 } from 'lucide-react'
 import { useApp } from '../context/AppContext'
 import { COOPERATIVE_INFO } from '../constants/rules'
 import { Testimonial, TestimonialCard, GlassInputWrapper } from '../components/ui/sign-in'
@@ -45,11 +45,12 @@ interface BiodataForm {
   namaLengkap: string
   tempatLahir: string
   tanggalLahir: string
-  jenisKelamin: string
+  jenisKelamin: 'Laki-laki' | 'Perempuan' | 'Lainnya'
   nik: string
   alamat: string
   noTelepon: string
   pekerjaan: string
+  ktpImage?: string
 }
 
 export default function RegisterPage({ onNavigate }: RegisterPageProps) {
@@ -65,11 +66,12 @@ export default function RegisterPage({ onNavigate }: RegisterPageProps) {
     namaLengkap: '',
     tempatLahir: '',
     tanggalLahir: '',
-    jenisKelamin: 'L',
+    jenisKelamin: 'Laki-laki',
     nik: '',
     alamat: '',
     noTelepon: '',
     pekerjaan: '',
+    ktpImage: '',
   })
   const [agreed, setAgreed] = useState(true)
   const [errors, setErrors] = useState<Record<string, string>>({})
@@ -130,32 +132,41 @@ export default function RegisterPage({ onNavigate }: RegisterPageProps) {
     setStep((s) => Math.max(s - 1, 1) as Step)
   }
 
-  const handleSubmitRegistration = () => {
+  const handleSubmitRegistration = async () => {
     if (!agreed) {
       setErrors({ agreement: 'Anda harus menyetujui ketentuan AD/ART koperasi untuk mendaftar.' })
       return
     }
 
     setIsSubmitting(true)
-    const generatedNum = `CALON-2026-${String(members.length + 1).padStart(3, '0')}`
+    setErrors({})
 
-    registerNewMember({
-      userId: account.username.toLowerCase(),
-      fullName: biodata.namaLengkap.trim(),
-      nik: biodata.nik.replace(/\D/g, ''),
-      email: account.email.trim(),
-      phone: biodata.noTelepon.trim(),
-      address: biodata.alamat.trim(),
-      occupation: biodata.pekerjaan.trim() || 'Wiraswasta',
-      birthDate: biodata.tanggalLahir,
-      birthPlace: biodata.tempatLahir.trim(),
-    })
+    try {
+      const res = await registerNewMember({
+        userId: account.username.toLowerCase(),
+        username: account.username.toLowerCase(),
+        password: account.password,
+        fullName: biodata.namaLengkap.trim(),
+        nik: biodata.nik.replace(/\D/g, ''),
+        email: account.email.trim(),
+        phone: biodata.noTelepon.trim(),
+        address: biodata.alamat.trim(),
+        occupation: biodata.pekerjaan.trim() || 'Wiraswasta',
+        birthDate: biodata.tanggalLahir,
+        birthPlace: biodata.tempatLahir.trim(),
+        gender: biodata.jenisKelamin,
+        ktpImage: biodata.ktpImage || undefined,
+      })
 
-    setTimeout(() => {
+      const generatedNum = res?.memberNumber || `CALON-2026-${String(members.length + 1).padStart(3, '0')}`
       setRegisteredMemberNumber(generatedNum)
       setIsSubmitting(false)
       setStep(4)
-    }, 600)
+    } catch (err: any) {
+      setIsSubmitting(false)
+      const msg = err.message || 'Terjadi kesalahan saat pendaftaran. Pastikan NIK, Email, dan No. Telepon belum pernah terdaftar.'
+      setErrors({ submit: msg })
+    }
   }
 
   return (
@@ -168,17 +179,17 @@ export default function RegisterPage({ onNavigate }: RegisterPageProps) {
           <div className="animate-element animate-delay-100 flex items-center justify-between mb-6">
             <button
               onClick={() => onNavigate('home')}
-              className="inline-flex items-center gap-2 text-xs font-semibold text-[#526158] hover:text-[#0B6B4F] transition-colors cursor-pointer group"
+              className="inline-flex items-center gap-2 text-xs font-semibold text-[#526158] hover:text-[#075D20] transition-colors cursor-pointer group"
             >
-              <div className="w-7 h-7 rounded-xl border border-[#DCE3DE] bg-white flex items-center justify-center group-hover:border-[#0B6B4F] group-hover:bg-emerald-50/50 transition-colors shadow-2xs">
-                <ArrowLeft className="w-3.5 h-3.5 transition-transform group-hover:-translate-x-0.5 text-[#526158] group-hover:text-[#0B6B4F]" />
+              <div className="w-7 h-7 rounded-xl border border-[#DCE3DE] bg-white flex items-center justify-center group-hover:border-[#075D20] group-hover:bg-emerald-50/50 transition-colors shadow-2xs">
+                <ArrowLeft className="w-3.5 h-3.5 transition-transform group-hover:-translate-x-0.5 text-[#526158] group-hover:text-[#075D20]" />
               </div>
               <span>Kembali ke Beranda</span>
             </button>
 
             <button
               onClick={() => onNavigate('login')}
-              className="text-xs font-bold text-[#0B6B4F] hover:underline cursor-pointer"
+              className="text-xs font-bold text-[#075D20] hover:underline cursor-pointer"
             >
               Sudah punya akun? Masuk
             </button>
@@ -187,9 +198,16 @@ export default function RegisterPage({ onNavigate }: RegisterPageProps) {
           <div className="flex flex-col gap-6">
             {/* Title & Badge */}
             <div>
-              <div className="animate-element animate-delay-100 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-semibold mb-2.5">
-                <ShieldCheck className="w-3.5 h-3.5 text-emerald-700" />
-                <span>Registrasi Calon Anggota Baru</span>
+              <div className="animate-element animate-delay-100 flex items-center gap-2 mb-2.5">
+                <img
+                  src="/assets/logo.png"
+                  alt="Logo Koperasi"
+                  className="w-7 h-7 object-contain rounded-full bg-white p-0.5 border border-stone-200 shadow-2xs"
+                />
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-semibold">
+                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-700" />
+                  <span>Koperasi Peduli Buruh Migran Indramayu</span>
+                </div>
               </div>
               <h1 className="animate-element animate-delay-200 text-3xl sm:text-4xl font-extrabold leading-tight text-[#17211C] tracking-tight">
                 {STEPS[step - 1].label}
@@ -205,7 +223,7 @@ export default function RegisterPage({ onNavigate }: RegisterPageProps) {
                 <div
                   key={s.num}
                   className={`h-1.5 rounded-full transition-all duration-300 ${
-                    step >= s.num ? 'bg-[#0B6B4F]' : 'bg-[#DCE3DE]'
+                    step >= s.num ? 'bg-[#075D20]' : 'bg-[#DCE3DE]'
                   }`}
                 />
               ))}
@@ -301,7 +319,7 @@ export default function RegisterPage({ onNavigate }: RegisterPageProps) {
                 <button
                   type="button"
                   onClick={handleNext}
-                  className="animate-element animate-delay-600 w-full rounded-2xl bg-[#0B6B4F] hover:bg-[#064E3B] py-3.5 font-bold text-xs sm:text-sm text-white transition-all cursor-pointer shadow-md shadow-[#0B6B4F]/20 active:scale-[0.99] flex items-center justify-center gap-2 mt-2"
+                  className="animate-element animate-delay-600 w-full min-h-[44px] rounded-xl bg-[#075D20] hover:bg-[#054919] font-bold text-xs sm:text-sm text-white transition-all cursor-pointer shadow-xs hover:shadow-md active:scale-[0.98] flex items-center justify-center gap-2 mt-2"
                 >
                   <span>Lanjut ke Data KTP</span>
                   <ArrowRight className="w-4 h-4" />
@@ -384,29 +402,21 @@ export default function RegisterPage({ onNavigate }: RegisterPageProps) {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="animate-element animate-delay-500">
                     <label className="text-xs font-bold text-[#17211C] block mb-1.5">Jenis Kelamin</label>
-                    <div className="grid grid-cols-2 gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setBiodata({ ...biodata, jenisKelamin: 'L' })}
-                        className={`py-3 px-3 rounded-2xl text-xs font-bold border text-center transition-all cursor-pointer ${
-                          biodata.jenisKelamin === 'L'
-                            ? 'bg-emerald-50 border-[#0B6B4F] text-[#0B6B4F]'
-                            : 'bg-white border-[#DCE3DE] text-[#526158]'
-                        }`}
-                      >
-                        Laki-laki
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setBiodata({ ...biodata, jenisKelamin: 'P' })}
-                        className={`py-3 px-3 rounded-2xl text-xs font-bold border text-center transition-all cursor-pointer ${
-                          biodata.jenisKelamin === 'P'
-                            ? 'bg-emerald-50 border-[#0B6B4F] text-[#0B6B4F]'
-                            : 'bg-white border-[#DCE3DE] text-[#526158]'
-                        }`}
-                      >
-                        Perempuan
-                      </button>
+                    <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
+                      {(['Laki-laki', 'Perempuan', 'Lainnya'] as const).map((genderOption) => (
+                        <button
+                          key={genderOption}
+                          type="button"
+                          onClick={() => setBiodata({ ...biodata, jenisKelamin: genderOption })}
+                          className={`min-h-[38px] py-2 px-1.5 rounded-xl text-xs font-bold border text-center transition-all cursor-pointer active:scale-[0.98] ${
+                            biodata.jenisKelamin === genderOption
+                              ? 'bg-emerald-50 border-[#075D20] text-[#075D20] shadow-2xs ring-1 ring-[#075D20]/20'
+                              : 'bg-white border-[#DCE3DE] text-[#526158] hover:bg-stone-50'
+                          }`}
+                        >
+                          {genderOption}
+                        </button>
+                      ))}
                     </div>
                   </div>
 
@@ -443,18 +453,77 @@ export default function RegisterPage({ onNavigate }: RegisterPageProps) {
                   {errors.alamat && <p className="text-[11px] text-red-600 mt-1 font-medium">{errors.alamat}</p>}
                 </div>
 
+                {/* Upload Foto KTP */}
+                <div className="animate-element animate-delay-500">
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label className="text-xs font-bold text-[#17211C] flex items-center gap-1.5">
+                      <Camera className="w-3.5 h-3.5 text-[#075D20]" />
+                      <span>Upload Foto e-KTP</span>
+                      <span className="text-[10px] font-normal text-[#526158]">(Opsional / Mempercepat Verifikasi)</span>
+                    </label>
+                    {biodata.ktpImage && (
+                      <span className="text-[10px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                        ✓ Terunggah
+                      </span>
+                    )}
+                  </div>
+
+                  {!biodata.ktpImage ? (
+                    <label className="flex flex-col items-center justify-center p-4 border-2 border-dashed border-[#DCE3DE] hover:border-[#075D20] rounded-2xl cursor-pointer bg-white/70 hover:bg-emerald-50/20 transition-all text-center group">
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0]
+                          if (file) {
+                            const reader = new FileReader()
+                            reader.onload = (ev) => {
+                              setBiodata((prev) => ({ ...prev, ktpImage: ev.target?.result as string }))
+                            }
+                            reader.readAsDataURL(file)
+                          }
+                        }}
+                      />
+                      <UploadCloud className="w-6 h-6 text-[#7A857F] group-hover:text-[#075D20] mb-1.5 transition-colors" />
+                      <span className="text-xs font-semibold text-[#17211C]">Klik untuk unggah foto e-KTP</span>
+                      <span className="text-[10px] text-[#7A857F] mt-0.5">Format JPG, PNG (Maks 5MB)</span>
+                    </label>
+                  ) : (
+                    <div className="rounded-2xl border border-emerald-200 bg-white p-2.5 flex items-center gap-3 shadow-xs">
+                      <img
+                        src={biodata.ktpImage}
+                        alt="Preview KTP"
+                        className="w-16 h-12 object-cover rounded-xl border border-stone-200"
+                      />
+                      <div className="flex-1 min-w-0">
+                        <div className="text-xs font-bold text-[#17211C] truncate">Foto e-KTP Terlampir</div>
+                        <div className="text-[10px] text-emerald-700">Dapat dilihat oleh Sekretaris & Ketua</div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setBiodata((prev) => ({ ...prev, ktpImage: '' }))}
+                        className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                        title="Hapus foto"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  )}
+                </div>
+
                 <div className="flex gap-3 pt-2">
                   <button
                     type="button"
                     onClick={handlePrev}
-                    className="flex-1 py-3.5 rounded-2xl font-bold text-xs sm:text-sm text-[#526158] border border-[#DCE3DE] bg-white hover:bg-[#F7F8F5] cursor-pointer"
+                    className="flex-1 min-h-[44px] rounded-xl font-bold text-xs sm:text-sm text-[#526158] border border-[#DCE3DE] bg-white hover:bg-[#F7F8F5] active:scale-[0.98] cursor-pointer transition-all"
                   >
                     Kembali
                   </button>
                   <button
                     type="button"
                     onClick={handleNext}
-                    className="flex-[2] py-3.5 rounded-2xl font-bold text-xs sm:text-sm text-white bg-[#0B6B4F] hover:bg-[#064E3B] cursor-pointer shadow-md shadow-[#0B6B4F]/20 flex items-center justify-center gap-2"
+                    className="flex-[2] min-h-[44px] rounded-xl font-bold text-xs sm:text-sm text-white bg-[#075D20] hover:bg-[#054919] cursor-pointer shadow-xs hover:shadow-md active:scale-[0.98] flex items-center justify-center gap-2 transition-all"
                   >
                     <span>Lanjut ke Konfirmasi</span>
                     <ArrowRight className="w-4 h-4" />
@@ -469,7 +538,7 @@ export default function RegisterPage({ onNavigate }: RegisterPageProps) {
                 <div className="animate-element animate-delay-300 p-4 rounded-2xl bg-white border border-[#DCE3DE] shadow-xs divide-y divide-[#F0F3EF] text-xs">
                   <div className="pb-2.5 font-bold text-[#17211C] flex items-center justify-between">
                     <span>Ringkasan Data Calon Anggota</span>
-                    <span className="text-[10px] font-mono text-[#0B6B4F] bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                    <span className="text-[10px] font-mono text-[#075D20] bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
                       e-KTP Valid
                     </span>
                   </div>
@@ -482,6 +551,10 @@ export default function RegisterPage({ onNavigate }: RegisterPageProps) {
                     <span className="font-mono font-bold text-[#17211C]">{biodata.nik}</span>
                   </div>
                   <div className="py-2 flex justify-between">
+                    <span className="text-[#7A857F]">Jenis Kelamin</span>
+                    <span className="font-bold text-[#17211C]">{biodata.jenisKelamin}</span>
+                  </div>
+                  <div className="py-2 flex justify-between">
                     <span className="text-[#7A857F]">Username / Email</span>
                     <span className="text-[#17211C]">{account.username} ({account.email})</span>
                   </div>
@@ -489,6 +562,16 @@ export default function RegisterPage({ onNavigate }: RegisterPageProps) {
                     <span className="text-[#7A857F]">No. WhatsApp</span>
                     <span className="font-mono text-[#17211C]">{biodata.noTelepon}</span>
                   </div>
+                  {biodata.ktpImage && (
+                    <div className="py-2 flex items-center justify-between">
+                      <span className="text-[#7A857F]">Lampiran Foto KTP</span>
+                      <img
+                        src={biodata.ktpImage}
+                        alt="KTP Preview"
+                        className="w-14 h-9 object-cover rounded border border-stone-200 shadow-2xs"
+                      />
+                    </div>
+                  )}
                 </div>
 
                 <div className="animate-element animate-delay-400 p-4 rounded-2xl bg-amber-50/80 border border-amber-200 text-amber-950 text-xs space-y-1">
@@ -497,7 +580,7 @@ export default function RegisterPage({ onNavigate }: RegisterPageProps) {
                     <span>Ketentuan Setoran Simpanan Pokok</span>
                   </div>
                   <p className="leading-relaxed text-amber-900/90 text-[11px]">
-                    Setelah pendaftaran online dikirim, calon anggota menyetorkan <strong>Simpanan Pokok Rp 1.000.000</strong> (disetor 1 kali) secara langsung di kasir kantor saat verifikasi e-KTP fisik.
+                    Setelah pendaftaran online dikirim, calon anggota dapat menyetorkan <strong>Simpanan Pokok Rp 1.000.000</strong> (atau minimal Rp 500.000 untuk langsung membuka fasilitas pinjaman) di kasir bendahara kantor koperasi saat verifikasi berkas.
                   </p>
                 </div>
 
@@ -506,20 +589,26 @@ export default function RegisterPage({ onNavigate }: RegisterPageProps) {
                     type="checkbox"
                     checked={agreed}
                     onChange={(e) => setAgreed(e.target.checked)}
-                    className="mt-0.5 rounded text-[#0B6B4F] focus:ring-[#0B6B4F] cursor-pointer"
+                    className="mt-0.5 rounded text-[#075D20] focus:ring-[#075D20] cursor-pointer"
                   />
                   <span className="text-xs text-[#17211C] leading-relaxed">
-                    Saya menyatakan data yang diisi benar sesuai e-KTP dan bersedia mematuhi AD/ART KSP Berkah Bersama.
+                    Saya menyatakan data yang diisi benar sesuai e-KTP dan bersedia mematuhi AD/ART Koperasi Konsumen Desa Peduli Buruh Migran Indramayu.
                   </span>
                 </label>
                 {errors.agreement && <p className="text-xs text-red-600 font-medium">{errors.agreement}</p>}
+                {errors.submit && (
+                  <div className="p-3.5 rounded-2xl bg-red-50 border border-red-200 text-red-700 text-xs flex items-start gap-2 animate-in fade-in">
+                    <span className="font-bold text-red-800">Gagal:</span>
+                    <span className="leading-relaxed">{errors.submit}</span>
+                  </div>
+                )}
 
                 <div className="flex gap-3 pt-2">
                   <button
                     type="button"
                     disabled={isSubmitting}
                     onClick={handlePrev}
-                    className="flex-1 py-3.5 rounded-2xl font-bold text-xs sm:text-sm text-[#526158] border border-[#DCE3DE] bg-white hover:bg-[#F7F8F5] cursor-pointer"
+                    className="flex-1 min-h-[44px] rounded-xl font-bold text-xs sm:text-sm text-[#526158] border border-[#DCE3DE] bg-white hover:bg-[#F7F8F5] active:scale-[0.98] cursor-pointer transition-all disabled:opacity-50"
                   >
                     Ubah
                   </button>
@@ -527,7 +616,7 @@ export default function RegisterPage({ onNavigate }: RegisterPageProps) {
                     type="button"
                     disabled={isSubmitting || !agreed}
                     onClick={handleSubmitRegistration}
-                    className="flex-[2] py-3.5 rounded-2xl font-bold text-xs sm:text-sm text-white bg-[#0B6B4F] hover:bg-[#064E3B] cursor-pointer shadow-md shadow-[#0B6B4F]/20 flex items-center justify-center gap-2 disabled:opacity-50"
+                    className="flex-[2] min-h-[44px] rounded-xl font-bold text-xs sm:text-sm text-white bg-[#075D20] hover:bg-[#054919] cursor-pointer shadow-xs hover:shadow-md active:scale-[0.98] flex items-center justify-center gap-2 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {isSubmitting ? (
                       <span>Mendaftarkan Data...</span>
@@ -545,7 +634,7 @@ export default function RegisterPage({ onNavigate }: RegisterPageProps) {
             {/* ─── STEP 4: Sukses ─── */}
             {step === 4 && (
               <div className="animate-element animate-delay-100 text-center py-4 space-y-5">
-                <div className="w-16 h-16 rounded-full bg-emerald-100 text-[#0B6B4F] flex items-center justify-center mx-auto shadow-md shadow-emerald-700/10">
+                <div className="w-16 h-16 rounded-full bg-emerald-100 text-[#075D20] flex items-center justify-center mx-auto shadow-md shadow-emerald-700/10">
                   <Check className="w-8 h-8 stroke-[2.5]" />
                 </div>
 
@@ -570,9 +659,9 @@ export default function RegisterPage({ onNavigate }: RegisterPageProps) {
                 <div className="p-4 rounded-2xl bg-white border border-[#DCE3DE] text-left text-xs space-y-2 max-w-sm mx-auto">
                   <div className="font-bold text-[#17211C]">Petunjuk Selanjutnya:</div>
                   <p className="text-[#526158] leading-relaxed">
-                    1. Kunjungi kantor koperasi di <strong>{COOPERATIVE_INFO.ADDRESS}</strong>.<br />
-                    2. Bawa e-KTP fisik asli untuk verifikasi.<br />
-                    3. Setor Simpanan Pokok Rp 1.000.000 untuk menerima Buku Anggota resmi.
+                    1. Kunjungi kantor koperasi di <strong>{COOPERATIVE_INFO.ADDRESS}</strong> ({COOPERATIVE_INFO.VILLAGE_LOCATION}).<br />
+                    2. Bawa e-KTP fisik asli untuk verifikasi berkas oleh Sekretaris & Ketua.<br />
+                    3. Setor Simpanan Pokok (Rp 1.000.000 atau minimal Rp 500.000) untuk aktivasi hak pinjaman & Buku Anggota resmi.
                   </p>
                 </div>
 
@@ -580,7 +669,7 @@ export default function RegisterPage({ onNavigate }: RegisterPageProps) {
                   <button
                     type="button"
                     onClick={() => onNavigate('login')}
-                    className="py-3 px-6 rounded-2xl font-bold text-xs sm:text-sm text-white bg-[#0B6B4F] hover:bg-[#064E3B] cursor-pointer shadow-md shadow-[#0B6B4F]/20 flex items-center gap-2"
+                    className="min-h-[44px] px-6 rounded-xl font-bold text-xs sm:text-sm text-white bg-[#075D20] hover:bg-[#054919] cursor-pointer shadow-xs hover:shadow-md active:scale-[0.98] flex items-center gap-2 transition-all"
                   >
                     <span>Masuk ke Akun Portal</span>
                     <ArrowRight className="w-4 h-4" />
@@ -588,7 +677,7 @@ export default function RegisterPage({ onNavigate }: RegisterPageProps) {
                   <button
                     type="button"
                     onClick={() => onNavigate('home')}
-                    className="py-3 px-5 rounded-2xl font-semibold text-xs sm:text-sm text-[#526158] border border-[#DCE3DE] bg-white hover:bg-[#F7F8F5] cursor-pointer"
+                    className="min-h-[44px] px-5 rounded-xl font-semibold text-xs sm:text-sm text-[#526158] border border-[#DCE3DE] bg-white hover:bg-[#F7F8F5] active:scale-[0.98] cursor-pointer transition-all"
                   >
                     Ke Beranda
                   </button>

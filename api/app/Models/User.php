@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -19,8 +18,15 @@ class User extends Authenticatable
      */
     protected $fillable = [
         'name',
+        'username',
         'email',
+        'phone',
         'password',
+        'role',
+        'avatar_url',
+        'is_active',
+        'must_change_password',
+        'initial_password_hint',
     ];
 
     /**
@@ -39,7 +45,28 @@ class User extends Authenticatable
      * @var array<string, string>
      */
     protected $casts = [
-        'email_verified_at' => 'datetime',
         'password' => 'hashed',
+        'is_active' => 'boolean',
+        'must_change_password' => 'boolean',
     ];
+
+    public function officer()
+    {
+        return $this->hasOne(Officer::class);
+    }
+
+    public function member()
+    {
+        return $this->hasOne(Member::class);
+    }
+
+    public function isOfficer(): bool
+    {
+        return in_array($this->role, ['ketua', 'sekretaris', 'bendahara', 'pengawas']);
+    }
+
+    public function isKetua(): bool
+    {
+        return $this->role === 'ketua';
+    }
 }

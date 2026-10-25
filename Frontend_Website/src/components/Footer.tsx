@@ -1,4 +1,5 @@
 import React from 'react'
+import { useApp } from '../context/AppContext'
 import { COOPERATIVE_INFO } from '../constants/rules'
 
 type Page = 'home' | 'login' | 'register'
@@ -8,6 +9,8 @@ interface FooterProps {
 }
 
 export default function Footer({ onNavigate }: FooterProps) {
+  const { cmsContent } = useApp()
+
   return (
     <footer className="bg-white text-stone-900 border-t border-stone-200 py-16 px-6">
       <div className="max-w-[1280px] mx-auto">
@@ -15,22 +18,25 @@ export default function Footer({ onNavigate }: FooterProps) {
           
           {/* Brand Col (2 cols on lg) */}
           <div className="lg:col-span-2">
-            <div className="flex items-center gap-2.5 mb-4">
-              <div className="w-8 h-8 rounded-full bg-emerald-800 flex items-center justify-center text-white font-bold text-sm shadow-xs">
-                K
-              </div>
-              <span className="font-black text-lg tracking-tight text-stone-950 font-sans">
-                berkahbersama<span className="text-emerald-700">.</span>
-              </span>
+            <div className="mb-4">
+              <img
+                src={cmsContent?.logoUrl || '/assets/logo.png'}
+                alt="Logo Koperasi Peduli Buruh Migran Indramayu"
+                className="h-11 sm:h-12 w-auto max-w-[240px] object-contain"
+              />
             </div>
             
-            <p className="text-xs sm:text-sm text-stone-500 leading-relaxed max-w-sm mb-6">
-              {COOPERATIVE_INFO.TAGLINE}. Berbadan hukum resmi SK Kemenkumham RI {COOPERATIVE_INFO.LEGAL_NUMBER}.
+            <p className="text-xs sm:text-sm text-stone-500 leading-relaxed max-w-sm mb-4">
+              {COOPERATIVE_INFO.NAME}. Berdiri berdasarkan {COOPERATIVE_INFO.LEGAL_NUMBER} di {COOPERATIVE_INFO.VILLAGE_LOCATION}.
+            </p>
+
+            <p className="text-xs text-stone-500 leading-relaxed mb-6">
+              <strong>Alamat:</strong> {COOPERATIVE_INFO.ADDRESS}
             </p>
 
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" />
-              <span>Badan Hukum Koperasi Terverifikasi</span>
+              <span>Akta Pendirian No. 29/2023 Terverifikasi</span>
             </div>
           </div>
 

@@ -33,6 +33,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigateModule
     members,
     loans,
     savings,
+    cashTransactions,
     auditLogs,
     getCooperativeFinancialOverview,
   } = useApp()
@@ -40,6 +41,31 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigateModule
   const overview = getCooperativeFinancialOverview()
   const totalSimpananPokok = savings.filter(s => s.type === 'POKOK').reduce((a, b) => a + b.amount, 0)
   const totalSimpananWajib = savings.filter(s => s.type === 'WAJIB').reduce((a, b) => a + b.amount, 0)
+
+  const dynamicCashFlow = React.useMemo(() => {
+    if (!cashTransactions || cashTransactions.length === 0) return undefined
+    const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
+    const map: Record<string, { month: string; inflow: number; outflow: number; net: number }> = {}
+
+    cashTransactions.forEach((tx) => {
+      if (!tx.date) return
+      const d = new Date(tx.date)
+      if (isNaN(d.getTime())) return
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+      if (!map[key]) {
+        map[key] = { month: monthNames[d.getMonth()], inflow: 0, outflow: 0, net: 0 }
+      }
+      if (tx.type === 'INCOME') {
+        map[key].inflow += tx.amount
+      } else {
+        map[key].outflow += tx.amount
+      }
+      map[key].net = map[key].inflow - map[key].outflow
+    })
+
+    const sorted = Object.keys(map).sort().map((k) => map[k])
+    return sorted.length >= 2 ? sorted.slice(-6) : undefined
+  }, [cashTransactions])
 
   const pendingMembers = members.filter(
     (m) => m.status === 'PENDING_VERIFICATION' || m.status === 'PAYMENT_PENDING'
@@ -54,10 +80,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigateModule
   return (
     <div className="space-y-8 animate-in fade-in duration-300">
       {/* ─── 1. Welcome & Executive Status Header ─── */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-stone-900 via-[#0B2E24] to-[#06241B] text-white p-6 sm:p-8 shadow-xl border border-emerald-950/40">
-        {/* Subtle decorative glow */}
-        <div className="absolute top-0 right-0 -mr-20 -mt-20 w-80 h-80 rounded-full bg-emerald-500/15 blur-3xl pointer-events-none" />
-        <div className="absolute bottom-0 left-1/3 -mb-16 w-60 h-60 rounded-full bg-teal-500/10 blur-2xl pointer-events-none" />
+      <div className="relative overflow-hidden rounded-3xl bg-[#075D20] text-white p-6 sm:p-8 shadow-md border border-[#054919]">
 
         <div className="relative z-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
           <div className="space-y-2 max-w-2xl">
@@ -155,7 +178,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigateModule
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Left Column: Cash Flow Trend Bar Chart (2 Spans) */}
         <div className="lg:col-span-2 bg-white rounded-3xl p-6 sm:p-7 border border-stone-200/90 shadow-sm space-y-4">
-          <CashFlowChart />
+          <CashFlowChart data={dynamicCashFlow} />
           
           <div className="pt-4 border-t border-stone-100 flex flex-wrap items-center justify-between gap-3 text-xs text-stone-500">
             <div className="flex items-center gap-2">
@@ -173,7 +196,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigateModule
         </div>
 
         {/* Right Column: Asset Composition Interactive Donut */}
-        <div className="bg-white rounded-3xl p-6 sm:p-7 border border-stone-200/90 shadow-sm flex flex-col justify-between">
+        <div className="bg-white rounded-3xl p-6 sm:p-7 border border-stone-200/90 shadow-sm flex flex-col justify-between overflow-hidden min-w-0">
           <AssetDonutChart
             cash={overview.saldoKas}
             loans={overview.totalPiutang}

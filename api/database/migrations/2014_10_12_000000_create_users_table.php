@@ -14,9 +14,15 @@ return new class extends Migration
         Schema::create('users', function (Blueprint $table) {
             $table->id();
             $table->string('name');
+            $table->string('username', 100)->unique();
             $table->string('email')->unique();
-            $table->timestamp('email_verified_at')->nullable();
+            $table->string('phone', 30)->unique();
             $table->string('password');
+            $table->string('role', 30)->default('calon_anggota'); // ketua, bendahara, sekretaris, pengawas, anggota, calon_anggota
+            $table->string('avatar_url', 500)->nullable();
+            $table->boolean('is_active')->default(true);
+            $table->boolean('must_change_password')->default(false);
+            $table->string('initial_password_hint')->nullable();
             $table->rememberToken();
             $table->timestamps();
         });

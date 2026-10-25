@@ -153,6 +153,54 @@ body {
 /* ============================
    Animation Keyframes
    ============================ */
+@keyframes skeleton-shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.animate-shimmer {
+  background: linear-gradient(
+    90deg,
+    #e6ebe8 0%,
+    #f5f8f6 35%,
+    #ffffff 50%,
+    #f5f8f6 65%,
+    #e6ebe8 100%
+  );
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.75s ease-in-out infinite;
+}
+
+.animate-shimmer-emerald {
+  background: linear-gradient(
+    90deg,
+    #d1fae5 0%,
+    #ecfdf5 45%,
+    #ffffff 55%,
+    #ecfdf5 65%,
+    #d1fae5 100%
+  );
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.75s ease-in-out infinite;
+}
+
+.animate-shimmer-dark {
+  background: linear-gradient(
+    90deg,
+    #0d2017 0%,
+    #173829 45%,
+    #234f3c 55%,
+    #173829 65%,
+    #0d2017 100%
+  );
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.75s ease-in-out infinite;
+}
+
 @keyframes skeleton-pulse {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.5; }
@@ -284,3 +332,111 @@ body {
 .animate-delay-1000 { animation-delay: 1000ms; }
 .animate-delay-1200 { animation-delay: 1200ms; }
 .animate-delay-1400 { animation-delay: 1400ms; }
+
+/* Indeterminate progress bar for Global Action Loading Screen */
+@keyframes progressIndeterminate {
+  0% {
+    transform: translateX(-100%);
+  }
+  50% {
+    transform: translateX(35%);
+  }
+  100% {
+    transform: translateX(110%);
+  }
+}
+
+.animate-progress-indeterminate {
+  animation: progressIndeterminate 1.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+/* ===================================================
+   Official Financial Reports & Document Print Styles
+   =================================================== */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 10mm 12mm 14mm 12mm;
+  }
+
+  html, body {
+    background: #ffffff !important;
+    background-color: #ffffff !important;
+    color: #0f172a !important;
+    font-size: 10.5pt;
+    line-height: 1.35;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  /* Force hide all web UI headers, sidebars, buttons, tooltips */
+  .no-print,
+  .print\:hidden,
+  nav,
+  aside,
+  header,
+  footer,
+  #role-switcher-container,
+  button:not(.print-keep),
+  [role="tooltip"] {
+    display: none !important;
+    visibility: hidden !important;
+    height: 0 !important;
+    width: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    opacity: 0 !important;
+  }
+
+  /* Full container expansion for print paper */
+  main {
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: 100% !important;
+    width: 100% !important;
+  }
+
+  /* Document layout cards */
+  .print-document-sheet {
+    background: #ffffff !important;
+    border: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    width: 100% !important;
+  }
+
+  /* Clean tabular printing */
+  table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+  }
+
+  thead {
+    display: table-header-group;
+  }
+
+  tr {
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  th, td {
+    border-color: #94a3b8 !important;
+  }
+
+  /* Lembar Pengesahan Signature block */
+  .print-signature-section,
+  .break-inside-avoid {
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  /* Shadows reset for crisp paper output */
+  * {
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+}
+

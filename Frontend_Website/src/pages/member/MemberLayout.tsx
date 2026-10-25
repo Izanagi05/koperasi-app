@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import { useApp } from '../../context/AppContext'
 import { COOPERATIVE_INFO } from '../../constants/rules'
 import {
@@ -7,6 +7,13 @@ import {
   IconLoans,
   IconTransactions,
 } from '../../components/ui/Icons'
+import { LogOut, Settings } from 'lucide-react'
+import { ProfileSettingsModal } from '../../components/profile/ProfileSettingsModal'
+import {
+  MemberDashboardSkeleton,
+  MemberSavingsSkeleton,
+  MemberLoanSkeleton,
+} from '../../components/ui/Skeleton'
 
 export type MemberTab = 'dashboard' | 'savings' | 'loans' | 'transactions'
 
@@ -14,7 +21,6 @@ interface MemberLayoutProps {
   currentTab: MemberTab
   onSelectTab: (tab: MemberTab) => void
   onExitToPublic: () => void
-  onSwitchToAdmin?: () => void
   children: React.ReactNode
 }
 
@@ -22,18 +28,31 @@ export const MemberLayout: React.FC<MemberLayoutProps> = ({
   currentTab,
   onSelectTab,
   onExitToPublic,
-  onSwitchToAdmin,
   children,
 }) => {
-  const { currentUser, members } = useApp()
+  const { currentUser, members, logoutUser } = useApp()
   const memberProfile = members.find(
-    (m) => m.userId === currentUser.id || m.id === currentUser.memberId
+    (m) =>
+      (m.userId && currentUser.id && String(m.userId) === String(currentUser.id)) ||
+      (currentUser.memberId && String(m.id) === String(currentUser.memberId)) ||
+      (currentUser.email && m.email && m.email.toLowerCase() === currentUser.email.toLowerCase())
   )
   const isCalon =
     currentUser.role === 'calon_anggota' ||
     memberProfile?.status === 'PENDING_VERIFICATION' ||
     memberProfile?.status === 'PAYMENT_PENDING'
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [isProfileModalOpen, setIsProfileModalOpen] = useState(false)
+  const [isTabTransitioning, setIsTabTransitioning] = useState(false)
+
+  // Trigger smooth skeleton load on tab change
+  useEffect(() => {
+    setIsTabTransitioning(true)
+    const timer = setTimeout(() => {
+      setIsTabTransitioning(false)
+    }, 280)
+    return () => clearTimeout(timer)
+  }, [currentTab])
 
   const navItems: {
     id: MemberTab
@@ -64,16 +83,19 @@ export const MemberLayout: React.FC<MemberLayoutProps> = ({
                 className="flex items-center gap-2.5 focus:outline-none cursor-pointer group text-left shrink-0"
                 aria-label="Kembali ke Beranda Anggota"
               >
-                <div className="w-8 h-8 rounded-full bg-emerald-800 flex items-center justify-center text-white shadow-xs group-hover:scale-105 transition-transform">
-                  <svg viewBox="0 0 24 24" className="w-4 h-4 fill-white" fill="white">
-                    <path d="M17 8C8 10 5.9 16.17 3.82 19.28C6.17 20.41 8.89 21 12 21C17.5 21 22 17.5 22 12C22 8.5 20 5.5 17 4C17.5 5.5 17.5 7 17 8Z" />
-                    <path d="M7 4C7 9 9 12 11.5 14.5C14 17 16 18 17 18C14 19 11 19 8 17C5.5 15 4 12 4 9C4 6.5 5 4.5 7 4Z" fillOpacity="0.6" />
-                  </svg>
+                <img
+                  src="/assets/logo.png"
+                  alt="Logo Koperasi"
+                  className="w-8 h-8 object-contain rounded-full bg-white p-0.5 border border-stone-200 shadow-2xs group-hover:scale-105 transition-transform shrink-0"
+                />
+                <div className="flex flex-col">
+                  <span className="font-extrabold text-xs sm:text-sm tracking-tight text-stone-950 group-hover:text-emerald-800 transition-colors font-sans leading-tight">
+                    Koperasi Buruh Migran
+                  </span>
+                  <span className="text-[9px] text-emerald-800 font-bold uppercase tracking-wider">
+                    Indramayu
+                  </span>
                 </div>
-
-                <span className="font-black text-base sm:text-lg tracking-tight text-stone-950 group-hover:text-emerald-800 transition-colors font-sans">
-                  berkahbersama<span className="text-emerald-700">.</span>
-                </span>
               </button>
 
               {/* Portal Badge */}
@@ -126,21 +148,26 @@ export const MemberLayout: React.FC<MemberLayoutProps> = ({
 
             {/* Right: User Profile Chip & Action Buttons */}
             <div className="flex items-center gap-2 sm:gap-3">
-              {/* Member Profile Cardlet */}
-              <div className="flex items-center gap-2.5 py-1 px-2 sm:px-2.5 rounded-full bg-stone-100/90 border border-stone-200/80">
+              {/* Member Profile Button (Opens Profile & Password Settings) */}
+              <button
+                type="button"
+                onClick={() => setIsProfileModalOpen(true)}
+                className="flex items-center gap-2 sm:gap-2.5 py-1 px-2 sm:px-3 rounded-full bg-stone-100/90 hover:bg-emerald-50/80 border border-stone-200/80 hover:border-emerald-300 transition-all cursor-pointer group shadow-2xs text-left"
+                title="Buka Pengaturan Profil & Kata Sandi"
+              >
                 {currentUser.avatarUrl ? (
                   <img
                     src={currentUser.avatarUrl}
                     alt={currentUser.name}
-                    className="w-7 h-7 rounded-full object-cover border border-white shadow-xs"
+                    className="w-7 h-7 rounded-full object-cover border border-white shadow-xs group-hover:scale-105 transition-transform"
                   />
                 ) : (
-                  <div className="w-7 h-7 rounded-full bg-emerald-800 text-white font-bold text-xs flex items-center justify-center">
+                  <div className="w-7 h-7 rounded-full bg-emerald-800 group-hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center transition-colors">
                     {currentUser.name.charAt(0)}
                   </div>
                 )}
                 <div className="text-left leading-tight pr-1 hidden sm:block">
-                  <span className="text-xs font-bold text-stone-900 block truncate max-w-[120px]">
+                  <span className="text-xs font-bold text-stone-900 group-hover:text-emerald-900 block truncate max-w-[120px]">
                     {currentUser.name.split(' ')[0]}
                   </span>
                   <span className="text-[10px] font-mono text-emerald-800 font-medium block">
@@ -149,29 +176,21 @@ export const MemberLayout: React.FC<MemberLayoutProps> = ({
                       : memberProfile?.memberNumber || 'Anggota'}
                   </span>
                 </div>
-              </div>
+                <Settings size={13} className="text-stone-400 group-hover:text-emerald-700 group-hover:rotate-45 transition-all hidden md:block" />
+              </button>
 
-              {/* Officer Portal Switcher (visible if user is officer) */}
-              {onSwitchToAdmin && ['ketua', 'bendahara', 'sekretaris', 'pengawas'].includes(currentUser.role) && (
-                <button
-                  onClick={onSwitchToAdmin}
-                  className="hidden sm:inline-flex group text-xs font-bold px-3.5 py-2 rounded-full text-emerald-900 bg-emerald-100/80 hover:bg-emerald-200 border border-emerald-300 transition-all active:scale-95 cursor-pointer items-center gap-1.5"
-                  title="Masuk ke Panel Pengurus Koperasi"
-                >
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse" />
-                  <span>Portal Pengurus</span>
-                  <span className="text-emerald-700">↗</span>
-                </button>
-              )}
-
-              {/* Exit to Public Link */}
+              {/* Logout Button */}
               <button
-                onClick={onExitToPublic}
-                className="hidden sm:inline-flex group text-xs font-bold px-3.5 py-2 rounded-full text-stone-700 hover:text-stone-950 bg-stone-100 hover:bg-stone-200 border border-stone-200/80 transition-all active:scale-95 cursor-pointer items-center gap-1.5"
-                title="Kembali ke Halaman Publik Beranda"
+                id="member-btn-logout"
+                onClick={async () => {
+                  await logoutUser()
+                  onExitToPublic()
+                }}
+                className="hidden sm:inline-flex group text-xs font-bold px-3.5 py-2 rounded-full text-red-700 hover:text-white bg-red-50 hover:bg-red-700 border border-red-200 hover:border-red-700 transition-all active:scale-95 cursor-pointer items-center gap-1.5"
+                title="Keluar dari Portal Anggota"
               >
-                <span>Ke Web Utama</span>
-                <span className="text-stone-400 group-hover:text-stone-800 transition-colors">↗</span>
+                <LogOut size={13} className="text-red-500 group-hover:text-white transition-colors" />
+                <span>Keluar (Logout)</span>
               </button>
 
               {/* Mobile Menu Toggle Button */}
@@ -254,29 +273,31 @@ export const MemberLayout: React.FC<MemberLayoutProps> = ({
                 })}
               </div>
 
-              {/* Mobile Exit & Admin Links */}
+              {/* Mobile Profile & Logout Links */}
               <div className="pt-2 border-t border-stone-200 space-y-2">
-                {onSwitchToAdmin && ['ketua', 'bendahara', 'sekretaris', 'pengawas'].includes(currentUser.role) && (
-                  <button
-                    onClick={() => {
-                      setMobileMenuOpen(false)
-                      onSwitchToAdmin()
-                    }}
-                    className="w-full py-2.5 px-3 rounded-xl text-xs font-bold text-emerald-900 bg-emerald-100 hover:bg-emerald-200 transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
-                  >
-                    <span>Buka Portal Pengurus Koperasi</span>
-                    <span>↗</span>
-                  </button>
-                )}
                 <button
+                  type="button"
                   onClick={() => {
                     setMobileMenuOpen(false)
+                    setIsProfileModalOpen(true)
+                  }}
+                  className="w-full py-2.5 px-3 rounded-xl text-xs font-bold text-emerald-900 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <Settings size={14} className="text-emerald-700" />
+                  <span>Pengaturan Profil & Sandi</span>
+                </button>
+
+                <button
+                  id="member-mobile-btn-logout"
+                  onClick={async () => {
+                    setMobileMenuOpen(false)
+                    await logoutUser()
                     onExitToPublic()
                   }}
-                  className="w-full py-2.5 px-3 rounded-xl text-xs font-bold text-stone-700 hover:text-stone-950 bg-stone-100 hover:bg-stone-200 transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="w-full py-2.5 px-3 rounded-xl text-xs font-bold text-red-700 hover:text-white bg-red-50 hover:bg-red-700 border border-red-200 transition-colors flex items-center justify-center gap-2 cursor-pointer"
                 >
-                  <span>Ke Halaman Web Utama</span>
-                  <span>↗</span>
+                  <LogOut size={14} />
+                  <span>Keluar (Logout)</span>
                 </button>
               </div>
             </div>
@@ -286,7 +307,18 @@ export const MemberLayout: React.FC<MemberLayoutProps> = ({
 
       {/* ─── Main Content (Offset below floating dock) ─── */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-24 sm:pt-28 pb-12 flex-1 w-full">
-        {children}
+        {isTabTransitioning ? (
+          <div className="animate-in fade-in duration-150">
+            {currentTab === 'dashboard' && <MemberDashboardSkeleton />}
+            {currentTab === 'savings' && <MemberSavingsSkeleton />}
+            {currentTab === 'loans' && <MemberLoanSkeleton />}
+            {currentTab === 'transactions' && <MemberDashboardSkeleton />}
+          </div>
+        ) : (
+          <div className="animate-in fade-in duration-200">
+            {children}
+          </div>
+        )}
       </main>
 
       {/* ─── Footer ─── */}
@@ -298,6 +330,12 @@ export const MemberLayout: React.FC<MemberLayoutProps> = ({
           </p>
         </div>
       </footer>
+
+      {/* Modal Pengaturan Akun & Profil Anggota */}
+      <ProfileSettingsModal
+        isOpen={isProfileModalOpen}
+        onClose={() => setIsProfileModalOpen(false)}
+      />
     </div>
   )
 }

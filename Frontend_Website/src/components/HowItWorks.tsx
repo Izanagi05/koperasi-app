@@ -26,14 +26,14 @@ export default function HowItWorks({ onNavigate }: HowItWorksProps) {
     {
       num: '03',
       title: 'Verifikasi Fisik',
-      desc: 'Kunjungi kantor operasional KSP Berkah Bersama membawa e-KTP fisik untuk validasi dokumen dan pencatatan buku induk.',
+      desc: 'Kunjungi kantor operasional Koperasi Peduli Buruh Migran Indramayu membawa e-KTP fisik untuk validasi berkas oleh Sekretaris & Ketua.',
       side: 'right',
       rotation: 'rotate-[3deg]',
     },
     {
       num: '04',
       title: 'Simpanan Pokok',
-      desc: 'Setorkan Simpanan Pokok Rp1.000.000 di kasir bendahara kantor, terima kwitansi sah bermaterai, dan akun Anda resmi aktif penuh.',
+      desc: 'Setorkan Simpanan Pokok (Rp1.000.000 atau minimal Rp500.000) di kasir bendahara kantor, terima kwitansi sah, dan hak fasilitas pinjaman Anda langsung aktif.',
       side: 'left',
       rotation: '-rotate-[3deg]',
     },
@@ -85,7 +85,7 @@ export default function HowItWorks({ onNavigate }: HowItWorksProps) {
 
           <ScrollReveal animation="fade-up" delay={200}>
             <p className="text-stone-600 text-base sm:text-lg leading-relaxed">
-              Ikuti 4 tahapan transparan berikut untuk bergabung dalam ekosistem gotong royong KSP Berkah Bersama, mulai dari pendaftaran online hingga aktivasi keanggotaan sah.
+              Ikuti 4 tahapan transparan berikut untuk bergabung dalam ekosistem gotong royong Koperasi Peduli Buruh Migran Indramayu, mulai dari pendaftaran online hingga aktivasi keanggotaan sah.
             </p>
           </ScrollReveal>
         </div>
@@ -215,16 +215,40 @@ export default function HowItWorks({ onNavigate }: HowItWorksProps) {
 
         </div>
 
-        {/* Notice Card for Offline Simpanan Pokok Payment */}
-        <div className="mt-14 bg-white rounded-3xl p-6 sm:p-7 border border-stone-200/90 text-stone-900 flex flex-col sm:flex-row sm:items-center justify-between gap-5 max-w-3xl mx-auto shadow-sm">
+        {/* Siapa yang Bisa Bergabung Card (Revisi Mitra) */}
+        <div className="mt-12 bg-[#091510] rounded-3xl p-6 sm:p-8 border border-[#173024] text-white max-w-3xl mx-auto shadow-xl">
+          <div className="inline-block px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 text-xs font-bold font-mono uppercase mb-3 border border-emerald-500/30">
+            Kriteria Keanggotaan
+          </div>
+          <h3 className="text-xl sm:text-2xl font-black tracking-tight mb-4">
+            Siapa yang Bisa Bergabung?
+          </h3>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="p-4 rounded-2xl bg-white/5 border border-white/10 flex items-start gap-3">
+              <span className="w-5 h-5 rounded-full bg-emerald-400 text-stone-950 flex items-center justify-center font-bold text-xs shrink-0 mt-0.5">✓</span>
+              <span className="text-xs sm:text-sm font-semibold text-stone-200">Pekerja migran (PMI) dan keluarganya</span>
+            </div>
+            <div className="p-4 rounded-2xl bg-white/5 border border-white/10 flex items-start gap-3">
+              <span className="w-5 h-5 rounded-full bg-emerald-400 text-stone-950 flex items-center justify-center font-bold text-xs shrink-0 mt-0.5">✓</span>
+              <span className="text-xs sm:text-sm font-semibold text-stone-200">Purna pekerja migran (Purna PMI)</span>
+            </div>
+            <div className="p-4 rounded-2xl bg-white/5 border border-white/10 flex items-start gap-3">
+              <span className="w-5 h-5 rounded-full bg-emerald-400 text-stone-950 flex items-center justify-center font-bold text-xs shrink-0 mt-0.5">✓</span>
+              <span className="text-xs sm:text-sm font-semibold text-stone-200">Masyarakat desa yang peduli perlindungan migran</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Notice Card for Simpanan Pokok Payment */}
+        <div className="mt-6 bg-white rounded-3xl p-6 sm:p-7 border border-stone-200/90 text-stone-900 flex flex-col sm:flex-row sm:items-center justify-between gap-5 max-w-3xl mx-auto shadow-sm">
           <div className="flex items-start gap-4">
             <div className="w-9 h-9 rounded-2xl bg-emerald-100 text-emerald-800 flex items-center justify-center font-bold text-sm shrink-0 mt-0.5">
               ✓
             </div>
             <div>
-              <span className="font-black text-stone-950 text-sm block mb-1">Penting Mengenai Pembayaran Simpanan Pokok:</span>
+              <span className="font-black text-stone-950 text-sm block mb-1">Kemudahan Setoran Simpanan Pokok:</span>
               <p className="text-stone-600 text-xs sm:text-sm leading-relaxed">
-                Pembayaran Simpanan Pokok sebesar <strong className="text-stone-950 font-bold">Rp1.000.000</strong> dilakukan secara langsung di kantor koperasi pada saat verifikasi dokumen fisik untuk penerbitan buku keanggotaan dan kwitansi resmi bendahara.
+                Simpanan Pokok sebesar <strong className="text-stone-950 font-bold">Rp1.000.000</strong> (disetor 1 kali). Anggota dapat menyetor <strong className="text-emerald-800 font-bold">minimal Rp500.000</strong> terlebih dahulu untuk langsung membuka akses pinjaman dan fasilitas koperasi.
               </p>
             </div>
           </div>

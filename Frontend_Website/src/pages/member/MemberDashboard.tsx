@@ -36,7 +36,10 @@ export const MemberDashboard: React.FC<MemberDashboardProps> = ({ onNavigateTab 
   const [depositMonths, setDepositMonths] = useState(1)
 
   const memberProfile = members.find(
-    (m) => m.userId === currentUser.id || m.id === currentUser.memberId
+    (m) =>
+      (m.userId && currentUser.id && String(m.userId) === String(currentUser.id)) ||
+      (currentUser.memberId && String(m.id) === String(currentUser.memberId)) ||
+      (currentUser.email && m.email && m.email.toLowerCase() === currentUser.email.toLowerCase())
   )
 
   const isCalon =
@@ -74,7 +77,7 @@ export const MemberDashboard: React.FC<MemberDashboardProps> = ({ onNavigateTab 
         {/* 4-Step Verification Timeline */}
         <div className="bg-white rounded-2xl p-6 border border-[#DCE3DE] shadow-xs">
           <h2 className="text-base font-bold text-[#17211C] mb-6 flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#0B6B4F]" />
+            <span className="w-2.5 h-2.5 rounded-full bg-[#075D20]" />
             Alur Aktivasi Keanggotaan Koperasi
           </h2>
 
@@ -82,7 +85,7 @@ export const MemberDashboard: React.FC<MemberDashboardProps> = ({ onNavigateTab 
             {/* Step 1 */}
             <div className="p-4 rounded-xl border border-emerald-200 bg-emerald-50/60 shadow-2xs">
               <div className="flex items-center gap-2 mb-2 text-emerald-800 font-bold text-xs uppercase tracking-wider">
-                <span className="w-5 h-5 rounded-full bg-[#0B6B4F] text-white flex items-center justify-center text-[10px]">
+                <span className="w-5 h-5 rounded-full bg-[#075D20] text-white flex items-center justify-center text-[10px]">
                   <IconCheck size={12} />
                 </span>
                 Tahap 01
@@ -108,7 +111,7 @@ export const MemberDashboard: React.FC<MemberDashboardProps> = ({ onNavigateTab 
               >
                 <span
                   className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] text-white ${
-                    isStep2 ? 'bg-amber-600' : 'bg-[#0B6B4F]'
+                    isStep2 ? 'bg-amber-600' : 'bg-[#075D20]'
                   }`}
                 >
                   {isStep2 ? <IconClock size={12} /> : <IconCheck size={12} />}
@@ -145,7 +148,7 @@ export const MemberDashboard: React.FC<MemberDashboardProps> = ({ onNavigateTab 
                 <span
                   className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] ${
                     memberProfile?.simpananPokokPaid
-                      ? 'bg-[#0B6B4F] text-white'
+                      ? 'bg-[#075D20] text-white'
                       : isStep3
                       ? 'bg-amber-600 text-white'
                       : 'bg-[#DCE3DE] text-[#7A857F]'
@@ -157,7 +160,7 @@ export const MemberDashboard: React.FC<MemberDashboardProps> = ({ onNavigateTab 
               </div>
               <div className="font-bold text-sm text-[#17211C]">Simpanan Pokok</div>
               <div className="text-xs text-[#526158] mt-1 leading-relaxed">
-                Setoran Rp1.000.000 (satu kali) dicatat oleh Bendahara.
+                Setoran Rp1.000.000 (atau minimal Rp500.000 untuk langsung buka pinjaman) dicatat oleh Bendahara.
               </div>
             </div>
 
@@ -180,7 +183,7 @@ export const MemberDashboard: React.FC<MemberDashboardProps> = ({ onNavigateTab 
         {/* Petunjuk Kantor Sekretariat */}
         <div className="bg-white rounded-2xl p-6 border border-[#DCE3DE] shadow-xs space-y-3">
           <h3 className="font-bold text-sm text-[#17211C] flex items-center gap-2">
-            <IconAlertCircle className="text-[#0B6B4F]" size={18} />
+            <IconAlertCircle className="text-[#075D20]" size={18} />
             Persyaratan yang Wajib Dibawa ke Kantor Koperasi
           </h3>
           <p className="text-xs text-[#526158]">
@@ -196,11 +199,11 @@ export const MemberDashboard: React.FC<MemberDashboardProps> = ({ onNavigateTab 
                 <span className="text-emerald-700 font-bold"><IconCheck size={14} /></span> Kartu Keluarga (KK) fotokopi
               </li>
               <li className="flex items-center gap-2">
-                <span className="text-emerald-700 font-bold"><IconCheck size={14} /></span> Dana Simpanan Pokok: <strong className="text-[#17211C]">Rp1.000.000</strong> (tunai/transfer kasir)
+                <span className="text-emerald-700 font-bold"><IconCheck size={14} /></span> Dana Simpanan Pokok: <strong className="text-[#17211C]">Rp1.000.000</strong> (tunai / QRIS kasir)
               </li>
               <li className="flex items-center gap-2">
                 <span className="text-emerald-700 font-bold"><IconCheck size={14} /></span> Menunjukkan nomor registrasi pendaftaran:{' '}
-                <strong className="text-[#0B6B4F] font-mono">{memberProfile?.memberNumber || 'CALON-NEW'}</strong>
+                <strong className="text-[#075D20] font-mono">{memberProfile?.memberNumber || 'CALON-NEW'}</strong>
               </li>
             </ul>
           </div>
@@ -210,18 +213,27 @@ export const MemberDashboard: React.FC<MemberDashboardProps> = ({ onNavigateTab 
   }
 
   // --- ANGGOTA AKTIF VIEW ---
-  const memberId = memberProfile?.id || 'MEM-001'
+  const memberId = memberProfile?.id || currentUser.memberId || 'MEM-001'
   const savingsSummary = getMemberSavingsSummary(memberId)
 
   const memberActiveLoan = loans.find(
-    (l) => l.memberId === memberId && (l.status === 'ACTIVE' || l.status === 'EXTENDED')
+    (l) =>
+      ((memberId && String(l.memberId) === String(memberId)) ||
+        (memberProfile && l.memberNumber === memberProfile.memberNumber)) &&
+      (l.status === 'ACTIVE' || l.status === 'EXTENDED')
   )
 
   const nextInstallment = memberActiveLoan?.installments.find(
     (ins) => ins.status === 'UPCOMING' || ins.status === 'DUE'
   )
 
-  const memberSavingsHistory = savings.filter((s) => s.memberId === memberId).slice(0, 5)
+  const memberSavingsHistory = savings
+    .filter(
+      (s) =>
+        (memberId && String(s.memberId) === String(memberId)) ||
+        (memberProfile && s.memberName === memberProfile.fullName)
+    )
+    .slice(0, 5)
 
   return (
     <div className="space-y-6 sm:space-y-8">
@@ -247,11 +259,11 @@ export const MemberDashboard: React.FC<MemberDashboardProps> = ({ onNavigateTab 
           <Button
             variant="secondary"
             size="sm"
-            onClick={() => setIsDepositModalOpen(true)}
+            onClick={() => onNavigateTab('savings')}
             className="flex items-center justify-center gap-1.5 w-full sm:w-auto"
           >
             <IconPlus size={16} />
-            Setor Simpanan Wajib
+            Setor Simpanan & Upload Bukti
           </Button>
           <Button
             variant="primary"
@@ -313,7 +325,7 @@ export const MemberDashboard: React.FC<MemberDashboardProps> = ({ onNavigateTab 
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b border-[#F0F3EF] pb-4">
             <div>
               <div className="flex items-center gap-2 mb-1">
-                <span className="text-xs font-semibold text-[#0B6B4F] font-mono">
+                <span className="text-xs font-semibold text-[#075D20] font-mono">
                   {memberActiveLoan.loanNumber}
                 </span>
                 <Badge variant={memberActiveLoan.status === 'EXTENDED' ? 'warning' : 'success'}>
@@ -347,7 +359,7 @@ export const MemberDashboard: React.FC<MemberDashboardProps> = ({ onNavigateTab 
                   key={p.id}
                   className={`p-4 rounded-xl border text-xs transition-all ${
                     p.status === 'ACTIVE'
-                      ? 'border-[#0B6B4F] bg-emerald-50/50 ring-1 ring-[#0B6B4F]/20'
+                      ? 'border-[#075D20] bg-emerald-50/50 ring-1 ring-[#075D20]/20'
                       : p.status === 'EXTENDED'
                       ? 'border-amber-300 bg-amber-50/50'
                       : 'border-stone-200 bg-[#F8FAF7]'
@@ -362,7 +374,7 @@ export const MemberDashboard: React.FC<MemberDashboardProps> = ({ onNavigateTab 
                   <div className="text-[#526158]">
                     {p.startDate} s/d {p.endDate}
                   </div>
-                  <div className="mt-2 text-[11px] text-[#0B6B4F] font-semibold font-mono tabular-nums">
+                  <div className="mt-2 text-[11px] text-[#075D20] font-semibold font-mono tabular-nums">
                     Biaya Admin: Rp{p.adminFee.toLocaleString('id-ID')}
                   </div>
                   <div className="text-[10px] text-[#7A857F] mt-1">{p.notes}</div>
@@ -384,7 +396,7 @@ export const MemberDashboard: React.FC<MemberDashboardProps> = ({ onNavigateTab 
           </div>
           <button
             onClick={() => onNavigateTab('savings')}
-            className="text-xs text-[#0B6B4F] font-bold hover:underline cursor-pointer flex items-center gap-1"
+            className="text-xs text-[#075D20] font-bold hover:underline cursor-pointer flex items-center gap-1"
           >
             Lihat Semua
             <IconArrowRight size={12} />
@@ -413,7 +425,7 @@ export const MemberDashboard: React.FC<MemberDashboardProps> = ({ onNavigateTab 
                 <tbody className="divide-y divide-[#F0F3EF]">
                   {memberSavingsHistory.map((s) => (
                     <tr key={s.id} className="hover:bg-[#F8FAF7] transition-colors">
-                      <td className="py-3 font-mono text-xs text-[#0B6B4F] font-semibold">
+                      <td className="py-3 font-mono text-xs text-[#075D20] font-semibold">
                         {s.referenceNumber}
                       </td>
                       <td className="py-3">
@@ -441,7 +453,7 @@ export const MemberDashboard: React.FC<MemberDashboardProps> = ({ onNavigateTab 
                 >
                   <div className="space-y-1">
                     <div className="flex items-center gap-2">
-                      <span className="font-mono text-xs font-bold text-[#0B6B4F]">
+                      <span className="font-mono text-xs font-bold text-[#075D20]">
                         {s.referenceNumber}
                       </span>
                       <Badge variant={s.type === 'POKOK' ? 'emerald' : 'info'} size="sm">
@@ -452,7 +464,7 @@ export const MemberDashboard: React.FC<MemberDashboardProps> = ({ onNavigateTab 
                       {s.transactionDate} • {s.recordedBy}
                     </div>
                   </div>
-                  <div className="text-right font-mono font-bold text-sm text-[#0B6B4F]">
+                  <div className="text-right font-mono font-bold text-sm text-[#075D20]">
                     +Rp{s.amount.toLocaleString('id-ID')}
                   </div>
                 </div>
@@ -482,7 +494,7 @@ export const MemberDashboard: React.FC<MemberDashboardProps> = ({ onNavigateTab 
                   onClick={() => setDepositMonths(m)}
                   className={`py-2 px-3 rounded-xl text-xs font-medium border cursor-pointer transition-all ${
                     depositMonths === m
-                      ? 'border-[#0B6B4F] bg-emerald-50 text-[#0B6B4F] font-bold shadow-xs'
+                      ? 'border-[#075D20] bg-emerald-50 text-[#075D20] font-bold shadow-xs'
                       : 'border-[#DCE3DE] text-[#526158] hover:bg-stone-50'
                   }`}
                 >
@@ -503,7 +515,7 @@ export const MemberDashboard: React.FC<MemberDashboardProps> = ({ onNavigateTab 
             </div>
             <div className="border-t border-[#DCE3DE] pt-2 flex justify-between font-bold text-sm text-[#17211C]">
               <span>Total Setoran:</span>
-              <span className="text-[#0B6B4F] font-mono tabular-nums">
+              <span className="text-[#075D20] font-mono tabular-nums">
                 Rp{(depositMonths * COOPERATIVE_RULES.MONTHLY_SAVINGS).toLocaleString('id-ID')}
               </span>
             </div>

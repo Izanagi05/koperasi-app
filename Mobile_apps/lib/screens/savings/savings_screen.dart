@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../models/member_model.dart';
 import '../../models/savings_model.dart';
+import '../../providers/app_state.dart';
 import '../../theme/app_theme.dart';
 
 class SavingsScreen extends StatefulWidget {
@@ -9,6 +10,7 @@ class SavingsScreen extends StatefulWidget {
   final List<SavingsTransaction> savingsHistory;
   final VoidCallback onOpenDeposit;
   final Future<void> Function()? onRefresh;
+  final AppState? appState;
 
   const SavingsScreen({
     super.key,
@@ -16,6 +18,7 @@ class SavingsScreen extends StatefulWidget {
     required this.savingsHistory,
     required this.onOpenDeposit,
     this.onRefresh,
+    this.appState,
   });
 
   @override
@@ -113,7 +116,7 @@ class _SavingsScreenState extends State<SavingsScreen> {
                     Text(
                       'Berdasarkan akumulasi saldo simpanan Anda (${_formatRupiah(totalSimpanan)}), deviden SHU akhir tahun Anda diproyeksikan mencapai ${_formatRupiah(estimatedShu)}. Semakin aktif menabung sukarela dan bertransaksi, semakin besar porsi SHU yang Anda peroleh!',
                       style: const TextStyle(
-                          fontSize: 11, color: Color(0xFF075D20), height: 1.4),
+                          fontSize: 11, color: AppColors.primary, height: 1.4),
                     ),
                   ],
                 ),
@@ -124,12 +127,12 @@ class _SavingsScreenState extends State<SavingsScreen> {
             // 1. Total Simpanan Card
             Container(
               decoration: BoxDecoration(
-                color: const Color(0xFF075D20),
+                gradient: AppColors.heroGradient,
                 borderRadius: BorderRadius.circular(24),
                 boxShadow: [
                   BoxShadow(
-                    color: AppColors.primary.withValues(alpha: 0.2),
-                    blurRadius: 14,
+                    color: AppColors.primaryDark.withValues(alpha: 0.20),
+                    blurRadius: 18,
                     offset: const Offset(0, 6),
                   ),
                 ],
@@ -140,15 +143,34 @@ class _SavingsScreenState extends State<SavingsScreen> {
                 children: [
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: const [
-                      Text(
-                        'Total Saldo Simpanan',
-                        style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.white70),
+                    children: [
+                      Row(
+                        children: [
+                          const Text(
+                            'Total Saldo Simpanan',
+                            style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.white70),
+                          ),
+                          const SizedBox(width: 8),
+                          InkWell(
+                            onTap: () => widget.appState?.toggleBalanceSensor(),
+                            borderRadius: BorderRadius.circular(12),
+                            child: Padding(
+                              padding: const EdgeInsets.all(2),
+                              child: Icon(
+                                (widget.appState?.isBalanceSensorActive ?? false)
+                                    ? Icons.visibility_off_outlined
+                                    : Icons.visibility_outlined,
+                                size: 16,
+                                color: Colors.white70,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                      Text(
+                      const Text(
                         'DIJAMIN KOPERASI',
                         style: TextStyle(
                           fontSize: 9,
@@ -161,7 +183,9 @@ class _SavingsScreenState extends State<SavingsScreen> {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    _formatRupiah(totalSimpanan),
+                    (widget.appState?.isBalanceSensorActive ?? false)
+                        ? 'Rp ••••••••••'
+                        : _formatRupiah(totalSimpanan),
                     style: const TextStyle(
                       fontSize: 28,
                       fontWeight: FontWeight.w900,
@@ -177,15 +201,21 @@ class _SavingsScreenState extends State<SavingsScreen> {
                       Expanded(
                         child: _buildMiniSavingsBox(
                           title: 'POKOK',
-                          amount: _formatRupiah(member.simpananPokok),
-                          sub: '✓ Lunas 100%',
+                          amount: (widget.appState?.isBalanceSensorActive ?? false)
+                              ? 'Rp ••••••'
+                              : _formatRupiah(member.simpananPokok),
+                          sub: member.simpananPokok >= 1000000
+                              ? '✓ Lunas 100%'
+                              : (member.simpananPokok > 0 ? 'Tahap 1' : 'Belum Setor'),
                         ),
                       ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: _buildMiniSavingsBox(
                           title: 'WAJIB',
-                          amount: _formatRupiah(member.simpananWajib),
+                          amount: (widget.appState?.isBalanceSensorActive ?? false)
+                              ? 'Rp ••••••'
+                              : _formatRupiah(member.simpananWajib),
                           sub: 'Rp 50rb/bln',
                         ),
                       ),
@@ -193,7 +223,9 @@ class _SavingsScreenState extends State<SavingsScreen> {
                       Expanded(
                         child: _buildMiniSavingsBox(
                           title: 'SUKARELA',
-                          amount: _formatRupiah(member.simpananSukarela),
+                          amount: (widget.appState?.isBalanceSensorActive ?? false)
+                              ? 'Rp ••••••'
+                              : _formatRupiah(member.simpananSukarela),
                           sub: 'Bisa ditarik',
                           isHighlight: true,
                         ),
@@ -209,7 +241,7 @@ class _SavingsScreenState extends State<SavingsScreen> {
                     label: const Text('+ Setor Simpanan Sukarela Sekarang'),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Colors.white,
-                      foregroundColor: AppColors.primary,
+                      foregroundColor: AppColors.primaryDark,
                       minimumSize: const Size.fromHeight(46),
                     ),
                   ),
@@ -232,7 +264,7 @@ class _SavingsScreenState extends State<SavingsScreen> {
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: AppColors.primary,
+                      gradient: AppColors.primaryGradient,
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: const Icon(Icons.auto_awesome_rounded,
@@ -242,20 +274,20 @@ class _SavingsScreenState extends State<SavingsScreen> {
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
-                      children: const [
-                        Text(
+                      children: [
+                        const Text(
                           'Sahabat AI Savings Coach',
                           style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w800,
                               color: AppColors.dark),
                         ),
-                        SizedBox(height: 4),
+                        const SizedBox(height: 4),
                         Text(
-                          '"Hasil analisis kas warung Bu Siti menunjukkan surplus harian rata-rata Rp 45.000. Jika disisihkan Rp 25.000/hari ke Simpanan Sukarela, dalam sebulan terkumpul Rp 750.000 yang dapat melunasi separuh angsuran pinjaman!"',
-                          style: TextStyle(
+                          '"Halo ${member.fullName}, konsistensi menabung di Simpanan Sukarela akan meningkatkan porsi pembagian SHU tahunan Anda sekaligus memperkuat skor kelayakan pinjaman usaha ${member.activeBusinessName}."',
+                          style: const TextStyle(
                             fontSize: 11,
-                            color: Color(0xFF075D20),
+                            color: AppColors.primaryDark,
                             height: 1.4,
                           ),
                         ),
@@ -386,7 +418,7 @@ class _SavingsScreenState extends State<SavingsScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
-          color: isSelected ? AppColors.primary : const Color(0xFFF4F7F5),
+          color: isSelected ? AppColors.primaryDark : const Color(0xFFF4F7F5),
           borderRadius: BorderRadius.circular(20),
         ),
         child: Text(

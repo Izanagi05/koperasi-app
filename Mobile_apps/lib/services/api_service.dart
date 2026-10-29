@@ -13,13 +13,12 @@ class ApiService {
   String? _token;
 
   String get baseUrl {
-    if (kIsWeb) {
-      return 'http://127.0.0.1:8000/api';
+    const customUrl = String.fromEnvironment('API_URL');
+    if (customUrl.isNotEmpty) {
+      return customUrl;
     }
-    if (defaultTargetPlatform == TargetPlatform.android) {
-      return 'http://10.0.2.2:8000/api';
-    }
-    return 'http://127.0.0.1:8000/api';
+    // Domain Ngrok Statis Permanen
+    return 'https://polymorphistic-ferdinand-nitty.ngrok-free.dev/api';
   }
 
   void setToken(String token) {
@@ -37,6 +36,7 @@ class ApiService {
     final headers = <String, String>{
       'Content-Type': 'application/json',
       'Accept': 'application/json',
+      'ngrok-skip-browser-warning': 'true',
     };
     if (withAuth && _token != null) {
       headers['Authorization'] = 'Bearer $_token';
@@ -69,8 +69,82 @@ class ApiService {
   }
 
   // ==========================================
-  // 2. AUTHENTICATION
+  // 2. AUTHENTICATION & REGISTRATION
   // ==========================================
+  Future<Map<String, dynamic>> register({
+    required String fullName,
+    required String nik,
+    required String email,
+    required String phone,
+    required String address,
+    required String occupation,
+    required String birthDate,
+    required String birthPlace,
+    required String gender,
+    required String password,
+    String? username,
+    String? ktpImage,
+  }) async {
+    try {
+      final body = <String, dynamic>{
+        'fullName': fullName,
+        'nik': nik,
+        'email': email,
+        'phone': phone,
+        'address': address,
+        'occupation': occupation,
+        'birthDate': birthDate,
+        'birthPlace': birthPlace,
+        'gender': gender,
+        'password': password,
+      };
+
+      if (username != null && username.trim().isNotEmpty) {
+        body['username'] = username.trim();
+      }
+      if (ktpImage != null && ktpImage.trim().isNotEmpty) {
+        body['ktpImage'] = ktpImage.trim();
+      }
+
+      final response = await http
+          .post(
+            Uri.parse('$baseUrl/auth/register'),
+            headers: _buildHeaders(withAuth: false),
+            body: jsonEncode(body),
+          )
+          .timeout(const Duration(seconds: 12));
+
+      final data = jsonDecode(response.body);
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        return {
+          'success': true,
+          'message': data['message'] ?? 'Pendaftaran berhasil dikirim.',
+          'data': data['data'],
+        };
+      } else {
+        String errorMsg = data['message'] ?? 'Pendaftaran gagal. Periksa kembali kelengkapan data.';
+        if (data['errors'] != null && data['errors'] is Map) {
+          final errMap = data['errors'] as Map<String, dynamic>;
+          final errLines = errMap.values.map((v) => v is List ? v.join(', ') : v.toString()).toList();
+          if (errLines.isNotEmpty) {
+            errorMsg = '$errorMsg\n• ${errLines.join('\n• ')}';
+          }
+        }
+        return {
+          'success': false,
+          'message': errorMsg,
+          'errors': data['errors'],
+        };
+      }
+    } catch (e) {
+      debugPrint('ApiService.register error: $e');
+      return {
+        'success': false,
+        'message': 'Gagal menghubungi server API: $e',
+      };
+    }
+  }
+
   Future<Map<String, dynamic>> login(String login, String password) async {
     try {
       final response = await http
@@ -133,6 +207,75 @@ class ApiService {
       );
     } catch (_) {}
     clearToken();
+  }
+
+  Future<Map<String, dynamic>> updateProfile({
+    required String name,
+    String? phone,
+    String? email,
+    String? address,
+    String? avatarUrl,
+  }) async {
+    if (!hasToken) {
+      return {'success': false, 'message': 'Sesi Anda belum login.'};
+    }
+    try {
+      final body = <String, dynamic>{
+        'name': name,
+      };
+      if (phone != null) body['phone'] = phone;
+      if (email != null) body['email'] = email;
+      if (address != null) body['address'] = address;
+      if (avatarUrl != null && avatarUrl.isNotEmpty) body['avatar_url'] = avatarUrl;
+
+      final response = await http
+          .put(
+            Uri.parse('$baseUrl/auth/profile'),
+            headers: _buildHeaders(),
+            body: jsonEncode(body),
+          )
+          .timeout(const Duration(seconds: 12));
+
+      final data = jsonDecode(response.body);
+      return {
+        'success': response.statusCode == 200 && data['success'] == true,
+        'message': data['message'] ?? 'Profil berhasil diperbarui.',
+        'user': data['user'],
+      };
+    } catch (e) {
+      debugPrint('ApiService.updateProfile error: $e');
+      return {'success': false, 'message': 'Gagal memperbarui profil: $e'};
+    }
+  }
+
+  Future<Map<String, dynamic>> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    if (!hasToken) {
+      return {'success': false, 'message': 'Sesi Anda belum login.'};
+    }
+    try {
+      final response = await http
+          .post(
+            Uri.parse('$baseUrl/auth/change-password'),
+            headers: _buildHeaders(),
+            body: jsonEncode({
+              'current_password': currentPassword,
+              'new_password': newPassword,
+            }),
+          )
+          .timeout(const Duration(seconds: 10));
+
+      final data = jsonDecode(response.body);
+      return {
+        'success': response.statusCode == 200 && data['success'] == true,
+        'message': data['message'] ?? 'Kata sandi berhasil diperbarui.',
+      };
+    } catch (e) {
+      debugPrint('ApiService.changePassword error: $e');
+      return {'success': false, 'message': 'Gagal mengubah kata sandi: $e'};
+    }
   }
 
   // ==========================================
@@ -325,5 +468,70 @@ class ApiService {
       debugPrint('ApiService.submitPayment error: $e');
       return {'success': false, 'message': 'Koneksi gagal: $e'};
     }
+  }
+
+  // ==========================================
+  // 5. SAHABAT AI (GOOGLE GEMINI LLM)
+  // ==========================================
+  Future<Map<String, dynamic>> sendAiChat(String message, {String? style}) async {
+    try {
+      final bodyMap = <String, dynamic>{'message': message};
+      if (style != null && style.isNotEmpty) {
+        bodyMap['style'] = style;
+      }
+
+      final response = await http
+          .post(
+            Uri.parse('$baseUrl/ai/chat'),
+            headers: _buildHeaders(),
+            body: jsonEncode(bodyMap),
+          )
+          .timeout(const Duration(seconds: 15));
+
+      final data = jsonDecode(response.body);
+      if (response.statusCode == 200 && data['success'] == true) {
+        return {
+          'success': true,
+          'message': data['message'] ?? 'Respon AI berhasil diterima.',
+          'source': data['source'] ?? 'gemini',
+        };
+      }
+    } catch (e) {
+      debugPrint('ApiService.sendAiChat error: $e');
+    }
+    return {
+      'success': false,
+      'message': 'Gagal menghubungi asisten AI.',
+    };
+  }
+
+  Future<Map<String, dynamic>?> analyzeBusinessAi({
+    required String businessName,
+    required String sector,
+    required int capitalAmount,
+    int tenorMonths = 3,
+  }) async {
+    try {
+      final response = await http
+          .post(
+            Uri.parse('$baseUrl/ai/analyze-business'),
+            headers: _buildHeaders(),
+            body: jsonEncode({
+              'businessName': businessName,
+              'sector': sector,
+              'capitalAmount': capitalAmount,
+              'tenorMonths': tenorMonths,
+            }),
+          )
+          .timeout(const Duration(seconds: 15));
+
+      final data = jsonDecode(response.body);
+      if (response.statusCode == 200 && data['success'] == true && data['data'] != null) {
+        return data['data'] as Map<String, dynamic>;
+      }
+    } catch (e) {
+      debugPrint('ApiService.analyzeBusinessAi error: $e');
+    }
+    return null;
   }
 }

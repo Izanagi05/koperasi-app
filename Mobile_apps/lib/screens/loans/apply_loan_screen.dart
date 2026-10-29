@@ -50,6 +50,7 @@ class _ApplyLoanScreenState extends State<ApplyLoanScreen> {
         _descController.text,
         _capitalAmount,
         _selectedSector,
+        tenureMonths: _tenureMonths,
       );
       setState(() => _aiAnalysis = res);
       if (mounted) {
@@ -124,7 +125,7 @@ class _ApplyLoanScreenState extends State<ApplyLoanScreen> {
                       'Pinjaman produktif bergulir bunga ringan bagi anggota Purna & Keluarga PMI Indramayu.',
                       style: TextStyle(
                           fontSize: 11,
-                          color: Color(0xFF075D20),
+                          color: AppColors.primary,
                           fontWeight: FontWeight.w600),
                     ),
                   ),
@@ -318,7 +319,7 @@ class _ApplyLoanScreenState extends State<ApplyLoanScreen> {
                   const SizedBox(height: 6),
                   const Text(
                     'AI akan mensimulasikan arus kas pedesaan di Indramayu untuk mempercepat persetujuan pinjaman.',
-                    style: TextStyle(fontSize: 11, color: Color(0xFF075D20)),
+                    style: TextStyle(fontSize: 11, color: AppColors.primary),
                   ),
                   const SizedBox(height: 12),
                   ElevatedButton.icon(
@@ -403,7 +404,7 @@ class _ApplyLoanScreenState extends State<ApplyLoanScreen> {
                             style: const TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w800,
-                                color: Color(0xFF075D20)),
+                                color: AppColors.primary),
                           ),
                           const SizedBox(height: 8),
                           Text(

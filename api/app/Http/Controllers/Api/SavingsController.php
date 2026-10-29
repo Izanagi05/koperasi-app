@@ -154,13 +154,37 @@ class SavingsController extends Controller
 
         $member = Member::findOrFail($memberId);
 
-        $pokok = SavingsTransaction::where('member_id', $memberId)
+        $pokokTx = (float) SavingsTransaction::where('member_id', $memberId)
             ->where('type', 'POKOK')
+            ->where(function ($q) {
+                $q->whereNull('status')->orWhere('status', 'CONFIRMED');
+            })
             ->sum('amount');
 
-        $wajib = SavingsTransaction::where('member_id', $memberId)
+        $pokok = max($pokokTx, (float) $member->simpanan_pokok_paid_amount);
+
+        $wajib = (float) SavingsTransaction::where('member_id', $memberId)
             ->where('type', 'WAJIB')
+            ->where(function ($q) {
+                $q->whereNull('status')->orWhere('status', 'CONFIRMED');
+            })
             ->sum('amount');
+
+        $sukarelaIn = (float) SavingsTransaction::where('member_id', $memberId)
+            ->where('type', 'SUKARELA')
+            ->where(function ($q) {
+                $q->whereNull('status')->orWhere('status', 'CONFIRMED');
+            })
+            ->sum('amount');
+
+        $sukarelaOut = (float) SavingsTransaction::where('member_id', $memberId)
+            ->where('type', 'PENARIKAN')
+            ->where(function ($q) {
+                $q->whereNull('status')->orWhere('status', 'CONFIRMED');
+            })
+            ->sum('amount');
+
+        $sukarela = max(0.0, $sukarelaIn - $sukarelaOut);
 
         return response()->json([
             'success' => true,
@@ -169,7 +193,8 @@ class SavingsController extends Controller
                 'memberName' => $member->full_name,
                 'pokok' => (float) $pokok,
                 'wajib' => (float) $wajib,
-                'total' => (float) ($pokok + $wajib),
+                'sukarela' => (float) $sukarela,
+                'total' => (float) ($pokok + $wajib + $sukarela),
             ],
         ]);
     }

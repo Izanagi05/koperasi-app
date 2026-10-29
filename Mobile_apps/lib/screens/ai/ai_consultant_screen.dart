@@ -74,6 +74,88 @@ class _AiConsultantScreenState extends State<AiConsultantScreen> {
     });
   }
 
+  void _showStylePickerSheet() {
+    final styles = [
+      'Ramah Khas Indramayu (Sampurasun)',
+      'Bahasa Indonesia Formal & Ringkas',
+      'Mentor Bisnis UMKM & Keuangan',
+    ];
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFE5E7EB),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                const Text(
+                  'Gaya Bahasa Konsultan Sahabat AI',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: AppColors.dark),
+                ),
+                const SizedBox(height: 4),
+                const Text(
+                  'Ubah karakter respon AI saat berdiskusi seputar pinjaman modal dan pembukuan usaha.',
+                  style: TextStyle(fontSize: 12, color: AppColors.mutedText),
+                ),
+                const SizedBox(height: 14),
+                ...styles.map((style) {
+                  final selected = widget.appState.aiLanguageStyle == style;
+                  return ListTile(
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    leading: Icon(
+                      selected ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
+                      color: selected ? AppColors.primary : AppColors.mutedText,
+                    ),
+                    title: Text(
+                      style,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                        color: AppColors.dark,
+                      ),
+                    ),
+                    onTap: () async {
+                      await widget.appState.setAiLanguageStyle(style);
+                      if (!ctx.mounted) return;
+                      Navigator.pop(ctx);
+                      setState(() {});
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text('Karakter Sahabat AI diubah ke "$style"'),
+                          backgroundColor: AppColors.primary,
+                          duration: const Duration(seconds: 2),
+                        ),
+                      );
+                    },
+                  );
+                }),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final messages = widget.appState.chatMessages;
@@ -135,7 +217,7 @@ class _AiConsultantScreenState extends State<AiConsultantScreen> {
           // Banner Info
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            color: const Color(0xFFE8F5ED),
+            color: AppColors.primaryLight,
             child: Row(
               children: const [
                 Icon(Icons.shield_outlined,
@@ -144,7 +226,57 @@ class _AiConsultantScreenState extends State<AiConsultantScreen> {
                 Expanded(
                   child: Text(
                     'AI dilatih khusus peraturan Koperasi Desa Peduli Buruh Migran Indramayu.',
-                    style: TextStyle(fontSize: 10, color: Color(0xFF075D20)),
+                    style: TextStyle(fontSize: 10, color: AppColors.primaryDark),
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          // Gaya Bahasa / Persona AI Switcher Bar
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              border: Border(bottom: BorderSide(color: Color(0xFFE5E7EB), width: 1)),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.psychology_outlined, size: 16, color: AppColors.primary),
+                    const SizedBox(width: 6),
+                    const Text(
+                      'Gaya Respon:',
+                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.mutedText),
+                    ),
+                    const SizedBox(width: 5),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: AppColors.primaryLight,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        widget.appState.aiLanguageStyle.split('(').first.trim(),
+                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.primary),
+                      ),
+                    ),
+                  ],
+                ),
+                InkWell(
+                  onTap: _showStylePickerSheet,
+                  borderRadius: BorderRadius.circular(10),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                    child: Row(
+                      children: const [
+                        Text('Ganti', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.primary)),
+                        SizedBox(width: 2),
+                        Icon(Icons.tune_rounded, size: 13, color: AppColors.primary),
+                      ],
+                    ),
                   ),
                 ),
               ],

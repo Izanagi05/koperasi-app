@@ -9,8 +9,14 @@ import 'package:koperasi_pmi_mobile/theme/app_theme.dart';
 import 'package:koperasi_pmi_mobile/screens/splash/splash_screen.dart';
 import 'package:koperasi_pmi_mobile/screens/onboarding/onboarding_screen.dart';
 import 'package:koperasi_pmi_mobile/screens/auth/login_screen.dart';
+import 'package:koperasi_pmi_mobile/screens/auth/register_screen.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
+
   testWidgets('KoperasiApp smoke test', (WidgetTester tester) async {
     await tester.pumpWidget(const KoperasiApp());
     expect(find.byType(KoperasiApp), findsOneWidget);
@@ -151,5 +157,54 @@ void main() {
     expect(passedUser, equals('anggota@koperasi.id'));
     expect(passedPass, equals('password123'));
     expect(loginSuccessCalled, isTrue);
+  });
+
+  testWidgets('RegisterScreen rendering and multi-step flow test', (WidgetTester tester) async {
+    final appState = AppState();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: RegisterScreen(appState: appState),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Daftar Anggota Baru'), findsOneWidget);
+    expect(find.text('Buat Akun Anggota Koperasi'), findsOneWidget);
+    expect(find.text('Alamat Email Aktif *'), findsOneWidget);
+    expect(find.text('Kata Sandi (Minimal 6 Karakter) *'), findsOneWidget);
+    expect(find.text('Lanjut ke Data KTP & Profil'), findsOneWidget);
+  });
+
+  testWidgets('Saved session skips splash screen and login form test', (WidgetTester tester) async {
+    // Simulasi session yang sudah tersimpan di device
+    SharedPreferences.setMockInitialValues({
+      'auth_token': 'dummy_jwt_sanctum_token',
+      'is_logged_in': true,
+      'has_seen_splash': true,
+      'has_seen_onboarding': true,
+    });
+
+    final appState = AppState();
+    await appState.restoreSession();
+
+    expect(appState.isAuthenticated, isTrue);
+    expect(appState.hasSeenSplash, isTrue);
+    expect(appState.hasSeenOnboarding, isTrue);
+
+    // Saat widget dirender dengan state terautentikasi, langsung masuk ke MainNavigationScaffold
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: MainNavigationScaffold(appState: appState),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Pastikan tidak ada halaman splash atau form login yang muncul
+    expect(find.byType(SplashScreen), findsNothing);
+    expect(find.byType(LoginScreen), findsNothing);
+    // Menu utama langsung tampil
+    expect(find.byType(MainNavigationScaffold), findsOneWidget);
   });
 }

@@ -32,7 +32,10 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  bool _isBalanceVisible = true;
+  bool _localBalanceVisible = true;
+  bool get _isBalanceVisible => widget.appState != null
+      ? !widget.appState!.isBalanceSensorActive
+      : _localBalanceVisible;
   int _selectedFilterIndex = 0;
 
   final List<String> _filters = [
@@ -44,8 +47,11 @@ class _HomeScreenState extends State<HomeScreen> {
   ];
 
   String _formatRupiah(int amount) {
-    final formatter =
-        NumberFormat.currency(locale: 'id_ID', symbol: 'Rp ', decimalDigits: 0);
+    final formatter = NumberFormat.currency(
+      locale: 'id_ID',
+      symbol: 'Rp ',
+      decimalDigits: 0,
+    );
     return formatter.format(amount);
   }
 
@@ -61,7 +67,9 @@ class _HomeScreenState extends State<HomeScreen> {
         color: AppColors.primary,
         onRefresh: widget.onRefresh ?? () async {},
         child: SingleChildScrollView(
-          physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
+          physics: const AlwaysScrollableScrollPhysics(
+            parent: BouncingScrollPhysics(),
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -118,274 +126,273 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   // =========================================================
-  // WIDGET: HERO EMERALD HEADER WITH BALANCE & QUICK ACTIONS
+  // WIDGET: HERO CLEAN HEADER WITH OBSIDIAN/SAGE GRADIENT CARD
   // =========================================================
   Widget _buildHeroHeader(MemberProfile member) {
-    return Container(
-      decoration: const BoxDecoration(
-        color: Color(0xFF075D20),
-        borderRadius: BorderRadius.only(
-          bottomLeft: Radius.circular(32),
-          bottomRight: Radius.circular(32),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Color(0x24000000),
-            blurRadius: 16,
-            offset: Offset(0, 8),
-          ),
-        ],
-      ),
-      child: SafeArea(
-        bottom: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Top Bar: Avatar + Name + Notification & QR Buttons
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Expanded(
-                    child: Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(2),
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: const Color(0xFF34D399),
-                              width: 2,
-                            ),
-                          ),
-                          child: CircleAvatar(
-                            radius: 20,
-                            backgroundColor: Colors.white24,
-                            child: ClipOval(
-                              child: Image.network(
-                                member.avatarUrl,
-                                width: 40,
-                                height: 40,
-                                fit: BoxFit.cover,
-                                errorBuilder: (_, __, ___) => const Icon(
-                                  Icons.person_rounded,
-                                  color: Colors.white,
-                                  size: 22,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 7,
-                                      vertical: 2,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: AppColors.accentLight,
-                                      borderRadius: BorderRadius.circular(6),
-                                    ),
-                                    child: Text(
-                                      member.categoryLabel.toUpperCase(),
-                                      style: const TextStyle(
-                                        fontSize: 9,
-                                        fontWeight: FontWeight.w900,
-                                        color: AppColors.accentDark,
-                                        letterSpacing: 0.5,
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Expanded(
-                                    child: Text(
-                                      member.memberNumber,
-                                      style: const TextStyle(
-                                        fontSize: 10,
-                                        color: Colors.white60,
-                                        fontWeight: FontWeight.w500,
-                                      ),
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                'Sampurasun, ${member.fullName.split(' ')[0]} ${member.fullName.split(' ')[1]}',
-                                style: const TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w900,
-                                  color: Colors.white,
-                                  letterSpacing: -0.3,
-                                ),
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Row(
+    return SafeArea(
+      bottom: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Top Bar: Clean Whitespace Header
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Row(
                     children: [
-                      _buildHeaderIconButton(
-                        icon: Icons.qr_code_2_rounded,
-                        tooltip: 'QR KTA Anggota',
-                        onTap: () => widget.onNavigateTab(4),
+                      Container(
+                        padding: const EdgeInsets.all(2),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: AppColors.primary,
+                            width: 2,
+                          ),
+                        ),
+                        child: CircleAvatar(
+                          radius: 20,
+                          backgroundColor: AppColors.primaryLight,
+                          child: ClipOval(
+                            child: Image.network(
+                              member.avatarUrl,
+                              width: 40,
+                              height: 40,
+                              fit: BoxFit.cover,
+                              errorBuilder:
+                                  (_, __, ___) => const Icon(
+                                    Icons.person_rounded,
+                                    color: AppColors.primaryDark,
+                                    size: 22,
+                                  ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 2.5,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.primaryLight,
+                                    borderRadius: BorderRadius.circular(6),
+                                    border: Border.all(
+                                      color: AppColors.primaryBorder,
+                                      width: 0.8,
+                                    ),
+                                  ),
+                                  child: Text(
+                                    member.categoryLabel.toUpperCase(),
+                                    style: iOSTypography.caption2(
+                                      color: AppColors.primaryMedium,
+                                      weight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(
+                                    member.memberNumber,
+                                    style: iOSTypography.caption2(
+                                      color: AppColors.mutedText,
+                                      weight: FontWeight.w500,
+                                    ),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              'Sampurasun, ${member.fullName.split(' ')[0]} ${member.fullName.split(' ').length > 1 ? member.fullName.split(' ')[1] : ''}',
+                              style: iOSTypography.headline(
+                                color: AppColors.dark,
+                                weight: FontWeight.w700,
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                _buildHeaderIconButton(
+                  icon: Icons.notifications_none_rounded,
+                  tooltip: 'Notifikasi',
+                  hasBadge: true,
+                  onTap: () {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text(
+                          'Tidak ada notifikasi baru hari ini.',
+                        ),
+                        duration: Duration(seconds: 2),
+                      ),
+                    );
+                  },
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+
+            // Floating Gradient Balance & Quick Actions Hero Card
+            Container(
+              decoration: BoxDecoration(
+                gradient: AppColors.heroGradient,
+                borderRadius: BorderRadius.circular(26),
+                boxShadow: [
+                  BoxShadow(
+                    color: AppColors.primaryDark.withValues(alpha: 0.22),
+                    blurRadius: 22,
+                    offset: const Offset(0, 8),
+                  ),
+                ],
+              ),
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Total Balance Card Area
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    'Total Simpanan & Aset',
+                                    style: iOSTypography.footnote(
+                                      color: Colors.white70,
+                                      weight: FontWeight.w500,
+                                    ),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                InkWell(
+                                  onTap: () {
+                                    if (widget.appState != null) {
+                                      widget.appState!.toggleBalanceSensor();
+                                    } else {
+                                      setState(() => _localBalanceVisible = !_localBalanceVisible);
+                                    }
+                                  },
+                                  borderRadius: BorderRadius.circular(12),
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(2),
+                                    child: Icon(
+                                      _isBalanceVisible
+                                          ? Icons.visibility_outlined
+                                          : Icons.visibility_off_outlined,
+                                      size: 16,
+                                      color: Colors.white70,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              _isBalanceVisible
+                                  ? _formatRupiah(member.totalSimpanan)
+                                  : 'Rp ••••••••••',
+                              style: iOSTypography.heroBalance(color: Colors.white),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                        ),
                       ),
                       const SizedBox(width: 8),
-                      _buildHeaderIconButton(
-                        icon: Icons.notifications_none_rounded,
-                        tooltip: 'Notifikasi',
-                        hasBadge: true,
-                        onTap: () {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Tidak ada notifikasi baru hari ini.'),
-                              duration: Duration(seconds: 2),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.16),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.25),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.trending_up_rounded,
+                              size: 14,
+                              color: Color(0xFFD4E8DC),
                             ),
-                          );
-                        },
+                            const SizedBox(width: 4),
+                            Text(
+                              '+8.5% SHU',
+                              style: iOSTypography.pill(
+                                color: Colors.white,
+                                fontSize: 11,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 18),
+
+                  // Divider inside card
+                  Container(
+                    height: 1,
+                    color: Colors.white.withValues(alpha: 0.12),
+                  ),
+                  const SizedBox(height: 16),
+
+                  // Quick Actions Bar: 4 Translucent Squircles
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      _buildSquircleAction(
+                        icon: Icons.add_business_rounded,
+                        label: 'Ajukan Modal',
+                        onTap: widget.onOpenApplyLoan,
+                      ),
+                      _buildSquircleAction(
+                        icon: Icons.savings_rounded,
+                        label: 'Setor Simpanan',
+                        onTap: widget.onOpenDeposit,
+                      ),
+                      _buildSquircleAction(
+                        icon: Icons.receipt_long_rounded,
+                        label: 'Bayar Cicilan',
+                        onTap: widget.onOpenPayInstallment,
+                      ),
+                      _buildSquircleAction(
+                        icon: Icons.auto_awesome_rounded,
+                        label: 'Sahabat AI',
+                        isHighlight: true,
+                        onTap: () => widget.onNavigateTab(3),
                       ),
                     ],
                   ),
                 ],
               ),
-              const SizedBox(height: 22),
-
-              // Total Balance Card Area (Ref: Image 2 large balance & growth pill)
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            const Flexible(
-                              child: Text(
-                                'Total Simpanan & Aset',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: Colors.white70,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            InkWell(
-                              onTap: () {
-                                setState(() {
-                                  _isBalanceVisible = !_isBalanceVisible;
-                                });
-                              },
-                              borderRadius: BorderRadius.circular(12),
-                              child: Padding(
-                                padding: const EdgeInsets.all(2),
-                                child: Icon(
-                                  _isBalanceVisible
-                                      ? Icons.visibility_outlined
-                                      : Icons.visibility_off_outlined,
-                                  size: 16,
-                                  color: Colors.white70,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          _isBalanceVisible
-                              ? _formatRupiah(member.totalSimpanan)
-                              : 'Rp ••••••••••',
-                          style: const TextStyle(
-                            fontSize: 26,
-                            fontWeight: FontWeight.w900,
-                            color: Colors.white,
-                            letterSpacing: -0.8,
-                          ),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.accentLight,
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(
-                        color: AppColors.accentBorder,
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: const [
-                        Icon(
-                          Icons.trending_up_rounded,
-                          size: 14,
-                          color: AppColors.accentDark,
-                        ),
-                        SizedBox(width: 4),
-                        Text(
-                          '+8.5% SHU',
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.accentDark,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 22),
-
-              // Quick Actions Bar: 4 Translucent Squircles (Ref: Image 2)
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  _buildSquircleAction(
-                    icon: Icons.add_business_rounded,
-                    label: 'Ajukan Modal',
-                    onTap: widget.onOpenApplyLoan,
-                  ),
-                  _buildSquircleAction(
-                    icon: Icons.savings_rounded,
-                    label: 'Setor Simpanan',
-                    onTap: widget.onOpenDeposit,
-                  ),
-                  _buildSquircleAction(
-                    icon: Icons.receipt_long_rounded,
-                    label: 'Bayar Cicilan',
-                    onTap: widget.onOpenPayInstallment,
-                  ),
-                  _buildSquircleAction(
-                    icon: Icons.auto_awesome_rounded,
-                    label: 'Sahabat AI',
-                    isHighlight: true,
-                    onTap: () => widget.onNavigateTab(3),
-                  ),
-                ],
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -404,17 +411,24 @@ class _HomeScreenState extends State<HomeScreen> {
         width: 38,
         height: 38,
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.12),
+          color: Colors.white,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
-            color: Colors.white.withValues(alpha: 0.18),
+            color: AppColors.cardBorder,
             width: 1,
           ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.04),
+              blurRadius: 6,
+              offset: const Offset(0, 2),
+            ),
+          ],
         ),
         child: Stack(
           alignment: Alignment.center,
           children: [
-            Icon(icon, color: Colors.white, size: 20),
+            Icon(icon, color: AppColors.primaryDark, size: 20),
             if (hasBadge)
               Positioned(
                 top: 8,
@@ -453,21 +467,23 @@ class _HomeScreenState extends State<HomeScreen> {
                 width: 50,
                 height: 50,
                 decoration: BoxDecoration(
-                  color: isHighlight
-                      ? const Color(0xFF34D399).withValues(alpha: 0.22)
-                      : Colors.white.withValues(alpha: 0.12),
+                  color:
+                      isHighlight
+                          ? AppColors.primary.withValues(alpha: 0.28)
+                          : Colors.white.withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(
-                    color: isHighlight
-                        ? const Color(0xFF6EE7B7).withValues(alpha: 0.6)
-                        : Colors.white.withValues(alpha: 0.2),
+                    color:
+                        isHighlight
+                            ? AppColors.primary.withValues(alpha: 0.7)
+                            : Colors.white.withValues(alpha: 0.22),
                     width: 1.2,
                   ),
                 ),
                 child: Icon(
                   icon,
                   size: 22,
-                  color: isHighlight ? const Color(0xFF6EE7B7) : Colors.white,
+                  color: isHighlight ? const Color(0xFFD4E8DC) : Colors.white,
                 ),
               ),
               const SizedBox(height: 6),
@@ -476,11 +492,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 textAlign: TextAlign.center,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w700,
+                style: iOSTypography.caption2(
                   color: Colors.white,
-                  letterSpacing: -0.2,
+                  weight: FontWeight.w600,
                 ),
               ),
             ],
@@ -493,7 +507,10 @@ class _HomeScreenState extends State<HomeScreen> {
   // =========================================================
   // WIDGET: JATUH TEMPO ANGSURAN ALERT
   // =========================================================
-  Widget _buildDueLoanAlert(LoanRecord activeLoan, LoanInstallment dueInstallment) {
+  Widget _buildDueLoanAlert(
+    LoanRecord activeLoan,
+    LoanInstallment dueInstallment,
+  ) {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -516,16 +533,19 @@ class _HomeScreenState extends State<HomeScreen> {
             children: [
               Expanded(
                 child: Row(
-                  children: const [
-                    Icon(Icons.warning_amber_rounded, size: 18, color: Color(0xFFE11D48)),
-                    SizedBox(width: 8),
+                  children: [
+                    const Icon(
+                      Icons.warning_amber_rounded,
+                      size: 18,
+                      color: Color(0xFFE11D48),
+                    ),
+                    const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         'Jatuh Tempo Angsuran',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w800,
-                          color: Color(0xFF9F1239),
+                        style: iOSTypography.subhead(
+                          color: const Color(0xFF9F1239),
+                          weight: FontWeight.w600,
                         ),
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -542,10 +562,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 child: Text(
                   dueInstallment.dueDate,
-                  style: const TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFFBE123C),
+                  style: iOSTypography.caption2(
+                    color: const Color(0xFFBE123C),
+                    weight: FontWeight.w600,
                   ),
                 ),
               ),
@@ -554,16 +573,15 @@ class _HomeScreenState extends State<HomeScreen> {
           const SizedBox(height: 10),
           Text(
             'Tagihan Bulan ke-${dueInstallment.monthIndex}: ${_formatRupiah(dueInstallment.nominal)}',
-            style: const TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w900,
-              color: Color(0xFF881337),
+            style: iOSTypography.headline(
+              color: const Color(0xFF881337),
+              weight: FontWeight.w600,
             ),
           ),
           const SizedBox(height: 3),
           Text(
             'Unit Usaha: ${activeLoan.businessName}',
-            style: const TextStyle(fontSize: 11, color: Color(0xFF9F1239)),
+            style: iOSTypography.footnote(color: const Color(0xFF9F1239)),
           ),
           const SizedBox(height: 12),
           ElevatedButton(
@@ -577,10 +595,10 @@ class _HomeScreenState extends State<HomeScreen> {
                 borderRadius: BorderRadius.circular(14),
               ),
             ),
-            child: const Center(
+            child: Center(
               child: Text(
                 'Bayar Angsuran Sekarang (Verifikasi AI)',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+                style: iOSTypography.button(fontSize: 13),
               ),
             ),
           ),
@@ -594,25 +612,29 @@ class _HomeScreenState extends State<HomeScreen> {
   // =========================================================
   Widget _buildFeatureShowcaseCard() {
     final cmsHero = widget.appState?.cmsData?.hero;
-    final badgeText = (cmsHero != null && cmsHero.badge.isNotEmpty)
-        ? cmsHero.badge
-        : 'PROGRAM KHUSUS PMI INDRAMAYU';
-    final titleText = (cmsHero != null && cmsHero.titleHighlight.isNotEmpty)
-        ? '${cmsHero.titleLine1.isNotEmpty ? "${cmsHero.titleLine1} " : ""}${cmsHero.titleHighlight}'
-        : 'Modal Usaha Produktif PMI Purna';
-    final descText = (cmsHero != null && cmsHero.description.isNotEmpty)
-        ? cmsHero.description
-        : 'Plafon s/d Rp 25 Juta dengan Bunga Rendah 0.8% flat. Verifikasi scoring kelayakan otomatis dengan Sahabat AI.';
+    final badgeText =
+        (cmsHero != null && cmsHero.badge.isNotEmpty)
+            ? cmsHero.badge
+            : 'PROGRAM KHUSUS PMI INDRAMAYU';
+    final titleText =
+        (cmsHero != null && cmsHero.titleHighlight.isNotEmpty)
+            ? '${cmsHero.titleLine1.isNotEmpty ? "${cmsHero.titleLine1} " : ""}${cmsHero.titleHighlight}'
+            : 'Modal Usaha Produktif PMI Purna';
+    final descText =
+        (cmsHero != null && cmsHero.description.isNotEmpty)
+            ? cmsHero.description
+            : 'Plafon s/d Rp 25 Juta dengan Bunga Rendah 0.8% flat. Verifikasi scoring kelayakan otomatis dengan Sahabat AI.';
 
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.accentDark,
+        color: Colors.white,
         borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: AppColors.cardBorder),
         boxShadow: [
           BoxShadow(
-            color: AppColors.accentDark.withValues(alpha: 0.22),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
+            color: Colors.black.withValues(alpha: 0.03),
+            blurRadius: 14,
+            offset: const Offset(0, 4),
           ),
         ],
       ),
@@ -625,26 +647,32 @@ class _HomeScreenState extends State<HomeScreen> {
             children: [
               Flexible(
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.2),
+                    color: AppColors.primaryLight,
                     borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: AppColors.primaryBorder),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(Icons.auto_awesome_rounded, size: 12, color: Colors.white),
+                      const Icon(
+                        Icons.auto_awesome_rounded,
+                        size: 12,
+                        color: AppColors.primaryMedium,
+                      ),
                       const SizedBox(width: 4),
                       Flexible(
                         child: Text(
                           badgeText,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 9,
-                            fontWeight: FontWeight.w900,
-                            color: Colors.white,
-                            letterSpacing: 0.5,
+                          style: iOSTypography.caption2(
+                            color: AppColors.primaryMedium,
+                            weight: FontWeight.w600,
                           ),
                         ),
                       ),
@@ -654,53 +682,53 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               const Icon(
                 Icons.arrow_forward_ios_rounded,
-                size: 14,
-                color: Colors.white70,
+                size: 13,
+                color: AppColors.lightText,
               ),
             ],
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           Text(
             titleText,
-            style: const TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w900,
-              color: Colors.white,
-              letterSpacing: -0.3,
+            style: iOSTypography.title3(
+              color: AppColors.dark,
+              weight: FontWeight.w600,
             ),
           ),
           const SizedBox(height: 4),
           Text(
             descText,
-            style: const TextStyle(
-              fontSize: 11,
-              color: Colors.white70,
-              height: 1.4,
+            style: iOSTypography.footnote(
+              color: AppColors.mutedText,
             ),
           ),
           const SizedBox(height: 16),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              ElevatedButton(
-                onPressed: widget.onOpenApplyLoan,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.white,
-                  foregroundColor: AppColors.accentDark,
-                  elevation: 0,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 10,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
+              Container(
+                decoration: BoxDecoration(
+                  gradient: AppColors.primaryGradient,
+                  borderRadius: BorderRadius.circular(12),
                 ),
-                child: const Text(
-                  'Ajukan Sekarang →',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w900,
+                child: Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    onTap: widget.onOpenApplyLoan,
+                    borderRadius: BorderRadius.circular(12),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 10,
+                      ),
+                      child: Text(
+                        'Ajukan Sekarang →',
+                        style: iOSTypography.pill(
+                          color: Colors.white,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -710,7 +738,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     width: 16,
                     height: 5,
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: AppColors.primaryDark,
                       borderRadius: BorderRadius.circular(4),
                     ),
                   ),
@@ -719,7 +747,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     width: 5,
                     height: 5,
                     decoration: BoxDecoration(
-                      color: Colors.white54,
+                      color: AppColors.cardBorder,
                       borderRadius: BorderRadius.circular(4),
                     ),
                   ),
@@ -728,7 +756,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     width: 5,
                     height: 5,
                     decoration: BoxDecoration(
-                      color: Colors.white54,
+                      color: AppColors.cardBorder,
                       borderRadius: BorderRadius.circular(4),
                     ),
                   ),
@@ -765,29 +793,32 @@ class _HomeScreenState extends State<HomeScreen> {
               duration: const Duration(milliseconds: 200),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               decoration: BoxDecoration(
-                color: isSelected ? const Color(0xFF054919) : Colors.white,
+                color: isSelected ? AppColors.primaryDark : Colors.white,
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(
-                  color: isSelected
-                      ? const Color(0xFF054919)
-                      : const Color(0xFFE5E7EB),
+                  color:
+                      isSelected
+                          ? AppColors.primaryDark
+                          : const Color(0xFFE5E7EB),
                 ),
-                boxShadow: isSelected
-                    ? [
-                        BoxShadow(
-                          color: const Color(0xFF054919).withValues(alpha: 0.2),
-                          blurRadius: 8,
-                          offset: const Offset(0, 3),
-                        ),
-                      ]
-                    : [],
+                boxShadow:
+                    isSelected
+                        ? [
+                          BoxShadow(
+                            color: const Color(
+                              0xFF054919,
+                            ).withValues(alpha: 0.2),
+                            blurRadius: 8,
+                            offset: const Offset(0, 3),
+                          ),
+                        ]
+                        : [],
               ),
               child: Center(
                 child: Text(
                   _filters[index],
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                  style: iOSTypography.footnote(
+                    weight: isSelected ? FontWeight.w600 : FontWeight.w500,
                     color: isSelected ? Colors.white : const Color(0xFF4B5563),
                   ),
                 ),
@@ -808,26 +839,23 @@ class _HomeScreenState extends State<HomeScreen> {
       children: [
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: const [
+          children: [
             Expanded(
               child: Text(
                 'Layanan Unggulan Digital',
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w900,
-                  color: Color(0xFF1F2937),
-                  letterSpacing: -0.3,
+                style: iOSTypography.headline(
+                  color: const Color(0xFF1F2937),
+                  weight: FontWeight.w600,
                 ),
                 overflow: TextOverflow.ellipsis,
               ),
             ),
-            SizedBox(width: 8),
+            const SizedBox(width: 8),
             Text(
               'Terverifikasi AI',
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
+              style: iOSTypography.caption1(
                 color: AppColors.primary,
+                weight: FontWeight.w600,
               ),
             ),
           ],
@@ -875,24 +903,29 @@ class _HomeScreenState extends State<HomeScreen> {
                             child: const Icon(
                               Icons.insights_rounded,
                               size: 18,
-                              color: Color(0xFF075D20),
+                              color: AppColors.primary,
                             ),
                           ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF10B981).withValues(alpha: 0.15),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: const Text(
-                              '94% LAYAK',
-                              style: TextStyle(
-                                fontSize: 9,
-                                fontWeight: FontWeight.w900,
-                                color: Color(0xFF075D20),
+                          Flexible(
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(
+                                  0xFF10B981,
+                                ).withValues(alpha: 0.15),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(
+                                '94% LAYAK',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: iOSTypography.caption2(
+                                  color: AppColors.primary,
+                                  weight: FontWeight.w600,
+                                ),
                               ),
                             ),
                           ),
@@ -900,43 +933,43 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
-                        children: const [
+                        children: [
                           Text(
-                            'Skor Kelayakan AI',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w800,
-                              color: Color(0xFF111827),
+                            widget.activeLoan != null
+                                ? 'Pinjaman Usaha Aktif'
+                                : 'Skor Kelayakan AI',
+                            style: iOSTypography.subhead(
+                              color: const Color(0xFF111827),
+                              weight: FontWeight.w600,
                             ),
                           ),
-                          SizedBox(height: 2),
+                          const SizedBox(height: 2),
                           Text(
-                            'Usaha Sembako & Olahan Mangga siap ekspansi modal.',
+                            widget.activeLoan != null
+                                ? widget.activeLoan!.businessName
+                                : 'Usaha ${member.activeBusinessName} siap ekspansi modal.',
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 9,
-                              color: Color(0xFF6B7280),
-                              height: 1.25,
+                            style: iOSTypography.caption1(
+                              color: const Color(0xFF6B7280),
                             ),
                           ),
                         ],
                       ),
                       Row(
-                        children: const [
+                        children: [
                           Flexible(
                             child: Text(
                               'Cek Detail Analisis',
-                              style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w800,
+                              style: iOSTypography.caption1(
                                 color: AppColors.primary,
+                                weight: FontWeight.w600,
                               ),
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
-                          SizedBox(width: 4),
-                          Icon(
+                          const SizedBox(width: 4),
+                          const Icon(
                             Icons.arrow_forward_rounded,
                             size: 12,
                             color: AppColors.primary,
@@ -961,7 +994,10 @@ class _HomeScreenState extends State<HomeScreen> {
                     borderRadius: BorderRadius.circular(18),
                     child: Container(
                       height: 84,
-                      padding: const EdgeInsets.all(12),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 8,
+                      ),
                       decoration: BoxDecoration(
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(18),
@@ -988,27 +1024,28 @@ class _HomeScreenState extends State<HomeScreen> {
                               color: AppColors.accentDark,
                             ),
                           ),
-                          const SizedBox(width: 10),
+                          const SizedBox(width: 8),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               mainAxisAlignment: MainAxisAlignment.center,
-                              children: const [
+                              children: [
                                 Text(
                                   'Scan Struk AI',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w800,
-                                    color: Color(0xFF111827),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: iOSTypography.subhead(
+                                    color: const Color(0xFF111827),
+                                    weight: FontWeight.w600,
                                   ),
                                 ),
-                                SizedBox(height: 2),
+                                const SizedBox(height: 2),
                                 Text(
                                   'Verifikasi bayar instan',
-                                  style: TextStyle(
-                                    fontSize: 9,
-                                    color: Color(0xFF6B7280),
+                                  style: iOSTypography.caption1(
+                                    color: const Color(0xFF6B7280),
                                   ),
+                                  maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                 ),
                               ],
@@ -1026,7 +1063,10 @@ class _HomeScreenState extends State<HomeScreen> {
                     borderRadius: BorderRadius.circular(18),
                     child: Container(
                       height: 84,
-                      padding: const EdgeInsets.all(12),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 8,
+                      ),
                       decoration: BoxDecoration(
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(18),
@@ -1053,27 +1093,28 @@ class _HomeScreenState extends State<HomeScreen> {
                               color: Color(0xFF9333EA),
                             ),
                           ),
-                          const SizedBox(width: 10),
+                          const SizedBox(width: 8),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               mainAxisAlignment: MainAxisAlignment.center,
-                              children: const [
+                              children: [
                                 Text(
                                   'Sahabat AI',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w800,
-                                    color: Color(0xFF111827),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: iOSTypography.subhead(
+                                    color: const Color(0xFF111827),
+                                    weight: FontWeight.w600,
                                   ),
                                 ),
-                                SizedBox(height: 2),
+                                const SizedBox(height: 2),
                                 Text(
                                   'Konsultan UMKM 24 Jam',
-                                  style: TextStyle(
-                                    fontSize: 9,
-                                    color: Color(0xFF6B7280),
+                                  style: iOSTypography.caption1(
+                                    color: const Color(0xFF6B7280),
                                   ),
+                                  maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                 ),
                               ],
@@ -1105,14 +1146,12 @@ class _HomeScreenState extends State<HomeScreen> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            const Expanded(
+            Expanded(
               child: Text(
                 'Layanan Terintegrasi Website',
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w900,
-                  color: Color(0xFF1F2937),
-                  letterSpacing: -0.3,
+                style: iOSTypography.headline(
+                  color: const Color(0xFF1F2937),
+                  weight: FontWeight.w600,
                 ),
                 overflow: TextOverflow.ellipsis,
               ),
@@ -1123,13 +1162,11 @@ class _HomeScreenState extends State<HomeScreen> {
                 color: AppColors.primaryLight,
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: const Text(
+              child: Text(
                 'LIVE CMS SYNC',
-                style: TextStyle(
-                  fontSize: 8.5,
-                  fontWeight: FontWeight.w800,
+                style: iOSTypography.caption2(
                   color: AppColors.primary,
-                  letterSpacing: 0.5,
+                  weight: FontWeight.w600,
                 ),
               ),
             ),
@@ -1137,7 +1174,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         const SizedBox(height: 10),
         SizedBox(
-          height: 108,
+          height: 116,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             physics: const BouncingScrollPhysics(),
@@ -1147,7 +1184,8 @@ class _HomeScreenState extends State<HomeScreen> {
               final s = services[index];
               return InkWell(
                 onTap: () {
-                  if (s.title.toLowerCase().contains('pinjam') || s.title.toLowerCase().contains('modal')) {
+                  if (s.title.toLowerCase().contains('pinjam') ||
+                      s.title.toLowerCase().contains('modal')) {
                     widget.onOpenApplyLoan();
                   } else if (s.title.toLowerCase().contains('simpan')) {
                     widget.onOpenDeposit();
@@ -1157,7 +1195,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 },
                 borderRadius: BorderRadius.circular(18),
                 child: Container(
-                  width: 190,
+                  width: 195,
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
                     color: Colors.white,
@@ -1192,17 +1230,19 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                           if (s.badge.isNotEmpty)
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
                               decoration: BoxDecoration(
                                 color: AppColors.accentLight,
                                 borderRadius: BorderRadius.circular(6),
                               ),
                               child: Text(
                                 s.badge.toUpperCase(),
-                                style: const TextStyle(
-                                  fontSize: 8,
-                                  fontWeight: FontWeight.w800,
+                                style: iOSTypography.caption2(
                                   color: AppColors.accentDark,
+                                  weight: FontWeight.w600,
                                 ),
                               ),
                             ),
@@ -1212,20 +1252,19 @@ class _HomeScreenState extends State<HomeScreen> {
                         s.title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w800,
-                          color: Color(0xFF1F2937),
+                        style: iOSTypography.subhead(
+                          color: const Color(0xFF1F2937),
+                          weight: FontWeight.w600,
                         ),
                       ),
                       Text(
-                        s.description.isNotEmpty ? s.description : 'Layanan resmi koperasi desa',
+                        s.description.isNotEmpty
+                            ? s.description
+                            : 'Layanan resmi koperasi desa',
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 9,
-                          color: Color(0xFF6B7280),
-                          height: 1.25,
+                        style: iOSTypography.caption1(
+                          color: const Color(0xFF6B7280),
                         ),
                       ),
                     ],
@@ -1246,9 +1285,9 @@ class _HomeScreenState extends State<HomeScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xFFF0FDF4),
+        color: AppColors.primaryLight,
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: const Color(0xFFBBF7D0)),
+        border: Border.all(color: AppColors.primaryBorder),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1256,7 +1295,7 @@ class _HomeScreenState extends State<HomeScreen> {
           Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: const Color(0xFF075D20),
+              gradient: AppColors.primaryGradient,
               borderRadius: BorderRadius.circular(12),
             ),
             child: const Icon(
@@ -1272,60 +1311,56 @@ class _HomeScreenState extends State<HomeScreen> {
               children: [
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: const [
+                  children: [
                     Expanded(
                       child: Text(
                         'Sahabat AI Usaha Koperasi',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w800,
-                          color: Color(0xFF054919),
+                        style: iOSTypography.subhead(
+                          color: AppColors.primaryDark,
+                          weight: FontWeight.w600,
                         ),
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                    SizedBox(width: 8),
+                    const SizedBox(width: 8),
                     Text(
                       'INSIGHT HARI INI',
-                      style: TextStyle(
-                        fontSize: 8,
-                        fontWeight: FontWeight.w900,
-                        color: Color(0xFF075D20),
-                        letterSpacing: 0.5,
+                      style: iOSTypography.caption2(
+                        color: AppColors.primary,
+                        weight: FontWeight.w600,
                       ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 6),
-                const Text(
-                  '"Bu Siti, omset warung sembako Anda stabil di rata-rata Rp 350.000/hari. Kami sarankan menyisihkan Rp 25.000 ke Simpanan Sukarela hari ini untuk cadangan pelunasan angsuran bulan depan."',
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: Color(0xFF054919),
-                    height: 1.45,
+                Text(
+                  widget.activeLoan != null
+                      ? '"Halo ${widget.member.fullName}, pinjaman usaha ${widget.activeLoan!.businessName} Anda berjalan lancar dengan sisa pokok ${_formatRupiah(widget.activeLoan!.remainingBalance)}. Sisihkan sebagian laba harian ke Simpanan Sukarela untuk pelunasan tepat waktu."'
+                      : '"Halo ${widget.member.fullName}, total simpanan Anda saat ini ${_formatRupiah(widget.member.totalSimpanan)}. Anda dapat mengajukan fasilitas Pinjaman Modal Usaha Produktif dengan analisis kelayakan AI instan."',
+                  style: iOSTypography.footnote(
+                    color: AppColors.primaryDark,
                   ),
                 ),
                 const SizedBox(height: 10),
                 InkWell(
                   onTap: () => widget.onNavigateTab(3),
                   child: Row(
-                    children: const [
+                    children: [
                       Flexible(
                         child: Text(
                           'Tanya Lebih Lanjut ke Sahabat AI',
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w800,
-                            color: Color(0xFF075D20),
+                          style: iOSTypography.caption1(
+                            color: AppColors.primary,
+                            weight: FontWeight.w600,
                           ),
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
-                      SizedBox(width: 4),
-                      Icon(
+                      const SizedBox(width: 4),
+                      const Icon(
                         Icons.arrow_forward_rounded,
                         size: 12,
-                        color: Color(0xFF075D20),
+                        color: AppColors.primary,
                       ),
                     ],
                   ),
@@ -1362,13 +1397,12 @@ class _HomeScreenState extends State<HomeScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Struktur Simpanan Koperasi',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w800,
-                    color: Color(0xFF111827),
+                  style: iOSTypography.headline(
+                    color: const Color(0xFF111827),
+                    weight: FontWeight.w600,
                   ),
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -1376,12 +1410,11 @@ class _HomeScreenState extends State<HomeScreen> {
               const SizedBox(width: 8),
               InkWell(
                 onTap: widget.onOpenDeposit,
-                child: const Text(
+                child: Text(
                   '+ Setor Simpanan',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
+                  style: iOSTypography.footnote(
                     color: AppColors.primary,
+                    weight: FontWeight.w600,
                   ),
                 ),
               ),
@@ -1393,16 +1426,18 @@ class _HomeScreenState extends State<HomeScreen> {
               Expanded(
                 child: _buildSavingsPillarItem(
                   title: 'Pokok',
-                  status: 'Lunas',
+                  status: member.simpananPokok >= 1000000
+                      ? 'Lunas 100%'
+                      : (member.simpananPokok > 0 ? 'Tahap 1' : 'Belum Setor'),
                   amount: _formatRupiah(member.simpananPokok),
-                  color: const Color(0xFF075D20),
+                  color: AppColors.primary,
                 ),
               ),
               Container(width: 1, height: 36, color: const Color(0xFFF3F4F6)),
               Expanded(
                 child: _buildSavingsPillarItem(
                   title: 'Wajib',
-                  status: 'Rutin',
+                  status: member.simpananWajib > 0 ? 'Aktif Rutin' : 'Belum Setor',
                   amount: _formatRupiah(member.simpananWajib),
                   color: const Color(0xFF0284C7),
                 ),
@@ -1447,10 +1482,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFF4B5563),
+                  style: iOSTypography.caption1(
+                    color: const Color(0xFF4B5563),
+                    weight: FontWeight.w500,
                   ),
                 ),
               ),
@@ -1461,20 +1495,18 @@ class _HomeScreenState extends State<HomeScreen> {
             amount,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w900,
-              color: Color(0xFF111827),
+            style: iOSTypography.callout(
+              color: const Color(0xFF111827),
+              weight: FontWeight.w600,
             ),
           ),
           Text(
             status,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 9,
-              fontWeight: FontWeight.w600,
+            style: iOSTypography.caption2(
               color: color,
+              weight: FontWeight.w600,
             ),
           ),
         ],

@@ -26,6 +26,23 @@ class FinancialAndMemberSeeder extends Seeder
         // 1. Tambahan Users Anggota
         $membersData = [
             [
+                'username' => 'siti_masitoh',
+                'name' => 'Hj. Siti Masitoh',
+                'email' => 'siti.masitoh@koperasi.id',
+                'phone' => '085698765432',
+                'nik' => '3212015509880002',
+                'member_number' => 'AGT-2023-001',
+                'address' => 'Desa Karanganyar Blok C No. 04, Kec. Pasekan, Indramayu',
+                'occupation' => 'Purna PMI Taiwan & Pengusaha Olahan Mangga',
+                'birth_date' => '1988-09-15',
+                'birth_place' => 'Indramayu',
+                'gender' => 'Perempuan',
+                'status' => 'ACTIVE',
+                'simpanan_pokok_status' => 'PAID_FULL',
+                'simpanan_pokok_paid_amount' => 1000000.00,
+                'is_loan_unlocked' => true,
+            ],
+            [
                 'username' => 'budi_santoso',
                 'name' => 'Budi Santoso',
                 'email' => 'budi.santoso@email.com',
@@ -33,7 +50,7 @@ class FinancialAndMemberSeeder extends Seeder
                 'nik' => '3212011203850002',
                 'member_number' => 'AGT-2024-002',
                 'address' => 'Jl. Karangampel Barat No. 12, Indramayu',
-                'occupation' => 'Purna PMI & Petani Mangga',
+                'occupation' => 'Purna PMI & Peternak Bebek Petelur',
                 'birth_date' => '1985-03-12',
                 'birth_place' => 'Indramayu',
                 'gender' => 'Laki-laki',
@@ -168,19 +185,35 @@ class FinancialAndMemberSeeder extends Seeder
 
         // 2. Transaksi Simpanan (Savings Transactions)
         $savingsSeed = [
-            // Siti Aminah
-            ['member' => $createdMembers['siti'] ?? null, 'ref' => 'SAV-2024-001', 'type' => 'POKOK', 'amount' => 1000000.00, 'date' => '2024-01-10', 'notes' => 'Simpanan Pokok Anggota Baru (Lunas)'],
-            ['member' => $createdMembers['siti'] ?? null, 'ref' => 'SAV-2024-002', 'type' => 'WAJIB', 'amount' => 50000.00, 'date' => '2024-02-05', 'notes' => 'Simpanan Wajib Bulan Februari 2024'],
-            ['member' => $createdMembers['siti'] ?? null, 'ref' => 'SAV-2024-003', 'type' => 'WAJIB', 'amount' => 50000.00, 'date' => '2024-03-05', 'notes' => 'Simpanan Wajib Bulan Maret 2024'],
-            // Budi Santoso
-            ['member' => $createdMembers['budi_santoso'] ?? null, 'ref' => 'SAV-2024-004', 'type' => 'POKOK', 'amount' => 1000000.00, 'date' => '2024-02-01', 'notes' => 'Simpanan Pokok Anggota Baru (Lunas)'],
-            ['member' => $createdMembers['budi_santoso'] ?? null, 'ref' => 'SAV-2024-005', 'type' => 'WAJIB', 'amount' => 50000.00, 'date' => '2024-03-01', 'notes' => 'Simpanan Wajib Bulan Maret 2024'],
-            // Hendra Kusuma
-            ['member' => $createdMembers['hendra_kusuma'] ?? null, 'ref' => 'SAV-2024-006', 'type' => 'POKOK', 'amount' => 1000000.00, 'date' => '2024-02-15', 'notes' => 'Simpanan Pokok Anggota Baru (Lunas)'],
-            ['member' => $createdMembers['hendra_kusuma'] ?? null, 'ref' => 'SAV-2024-007', 'type' => 'WAJIB', 'amount' => 50000.00, 'date' => '2024-03-15', 'notes' => 'Simpanan Wajib Bulan Maret 2024'],
+            // Siti Aminah (username: anggota) - Anggota Aktif Senior
+            ['member' => $createdMembers['siti'] ?? null, 'ref' => 'SAV-2024-001', 'type' => 'POKOK', 'amount' => 1000000.00, 'date' => '2024-01-10', 'method' => 'TRANSFER_BANK', 'notes' => 'Simpanan Pokok Anggota Baru (Lunas 100%)'],
+            ['member' => $createdMembers['siti'] ?? null, 'ref' => 'SAV-2024-002', 'type' => 'WAJIB', 'amount' => 300000.00, 'date' => '2024-07-05', 'method' => 'TRANSFER_BANK', 'notes' => 'Akumulasi Simpanan Wajib Semester I 2024 (6 Bulan)'],
+            ['member' => $createdMembers['siti'] ?? null, 'ref' => 'SAV-2024-003', 'type' => 'WAJIB', 'amount' => 300000.00, 'date' => '2025-01-05', 'method' => 'TRANSFER_BANK', 'notes' => 'Akumulasi Simpanan Wajib Semester II 2024 (6 Bulan)'],
+            ['member' => $createdMembers['siti'] ?? null, 'ref' => 'SAV-2026-011', 'type' => 'WAJIB', 'amount' => 150000.00, 'date' => '2026-09-05', 'method' => 'TRANSFER_BANK', 'notes' => 'Simpanan Wajib Rutin Triwulan III 2026'],
+            ['member' => $createdMembers['siti'] ?? null, 'ref' => 'SAV-2026-012', 'type' => 'SUKARELA', 'amount' => 600000.00, 'date' => '2026-09-20', 'method' => 'QRIS', 'notes' => 'Tabungan Sukarela dari hasil panen usaha kue & katering'],
+            ['member' => $createdMembers['siti'] ?? null, 'ref' => 'SAV-2026-013', 'type' => 'SUKARELA', 'amount' => 450000.00, 'date' => '2026-10-12', 'method' => 'QRIS', 'notes' => 'Setoran Simpanan Sukarela via Agen BRILink Desa Juntinyuat'],
+
+            // Hj. Siti Masitoh (username: siti_masitoh) - Anggota Senior sejak 2023
+            ['member' => $createdMembers['siti_masitoh'] ?? null, 'ref' => 'SAV-2023-101', 'type' => 'POKOK', 'amount' => 1000000.00, 'date' => '2023-06-15', 'method' => 'TRANSFER_BANK', 'notes' => 'Simpanan Pokok Anggota Pendiri Purna PMI (Lunas 100%)'],
+            ['member' => $createdMembers['siti_masitoh'] ?? null, 'ref' => 'SAV-2024-102', 'type' => 'WAJIB', 'amount' => 600000.00, 'date' => '2024-12-10', 'method' => 'TRANSFER_BANK', 'notes' => 'Simpanan Wajib Tahunan 2024 (12 Bulan Lunas)'],
+            ['member' => $createdMembers['siti_masitoh'] ?? null, 'ref' => 'SAV-2026-103', 'type' => 'WAJIB', 'amount' => 250000.00, 'date' => '2026-10-01', 'method' => 'TRANSFER_BANK', 'notes' => 'Simpanan Wajib Rutin s/d Oktober 2026'],
+            ['member' => $createdMembers['siti_masitoh'] ?? null, 'ref' => 'SAV-2026-104', 'type' => 'SUKARELA', 'amount' => 1200000.00, 'date' => '2026-09-18', 'method' => 'TRANSFER_BANK', 'notes' => 'Tabungan Sukarela keuntungan produksi Keripik & Dodol Mangga'],
+            ['member' => $createdMembers['siti_masitoh'] ?? null, 'ref' => 'SAV-2026-105', 'type' => 'SUKARELA', 'amount' => 550000.00, 'date' => '2026-10-15', 'method' => 'QRIS', 'notes' => 'Setoran Sukarela mingguan Warung Sembako Berkah Purna'],
+
+            // Budi Santoso (username: budi_santoso) - Anggota Aktif Peternak Bebek
+            ['member' => $createdMembers['budi_santoso'] ?? null, 'ref' => 'SAV-2024-004', 'type' => 'POKOK', 'amount' => 1000000.00, 'date' => '2024-02-01', 'method' => 'TRANSFER_BANK', 'notes' => 'Simpanan Pokok Anggota Baru (Lunas)'],
+            ['member' => $createdMembers['budi_santoso'] ?? null, 'ref' => 'SAV-2024-005', 'type' => 'WAJIB', 'amount' => 450000.00, 'date' => '2026-09-01', 'method' => 'TRANSFER_BANK', 'notes' => 'Akumulasi Simpanan Wajib Rutin 9 Bulan'],
+            ['member' => $createdMembers['budi_santoso'] ?? null, 'ref' => 'SAV-2026-021', 'type' => 'SUKARELA', 'amount' => 850000.00, 'date' => '2026-10-08', 'method' => 'QRIS', 'notes' => 'Simpanan Sukarela hasil penjualan telur bebek Karangampel'],
+
+            // Hendra Kusuma (username: hendra_kusuma)
+            ['member' => $createdMembers['hendra_kusuma'] ?? null, 'ref' => 'SAV-2024-006', 'type' => 'POKOK', 'amount' => 1000000.00, 'date' => '2024-02-15', 'method' => 'TRANSFER_BANK', 'notes' => 'Simpanan Pokok Anggota Baru (Lunas)'],
+            ['member' => $createdMembers['hendra_kusuma'] ?? null, 'ref' => 'SAV-2024-007', 'type' => 'WAJIB', 'amount' => 300000.00, 'date' => '2026-08-15', 'method' => 'TRANSFER_BANK', 'notes' => 'Simpanan Wajib 6 Bulan'],
+            ['member' => $createdMembers['hendra_kusuma'] ?? null, 'ref' => 'SAV-2026-031', 'type' => 'SUKARELA', 'amount' => 500000.00, 'date' => '2026-10-05', 'method' => 'TUNAI', 'notes' => 'Tabungan Sukarela hasil olahan ikan asin Dadap'],
+
             // Dewi Anggraini (Partial 500K)
-            ['member' => $createdMembers['dewi_anggraini'] ?? null, 'ref' => 'SAV-2024-008', 'type' => 'POKOK', 'amount' => 500000.00, 'date' => '2024-04-12', 'notes' => 'Simpanan Pokok Bertahap (Tahap 1 Rp500.000)'],
-            ['member' => $createdMembers['dewi_anggraini'] ?? null, 'ref' => 'SAV-2024-009', 'type' => 'WAJIB', 'amount' => 50000.00, 'date' => '2024-05-02', 'notes' => 'Simpanan Wajib Bulan Mei 2024'],
+            ['member' => $createdMembers['dewi_anggraini'] ?? null, 'ref' => 'SAV-2024-008', 'type' => 'POKOK', 'amount' => 500000.00, 'date' => '2024-04-12', 'method' => 'TRANSFER_BANK', 'notes' => 'Simpanan Pokok Bertahap (Tahap 1 Rp500.000)'],
+            ['member' => $createdMembers['dewi_anggraini'] ?? null, 'ref' => 'SAV-2024-009', 'type' => 'WAJIB', 'amount' => 100000.00, 'date' => '2026-09-02', 'method' => 'TRANSFER_BANK', 'notes' => 'Simpanan Wajib 2 Bulan'],
+            ['member' => $createdMembers['dewi_anggraini'] ?? null, 'ref' => 'SAV-2026-041', 'type' => 'SUKARELA', 'amount' => 200000.00, 'date' => '2026-10-01', 'method' => 'QRIS', 'notes' => 'Simpanan Sukarela Toko Busana Muslim'],
         ];
 
         foreach ($savingsSeed as $s) {
@@ -191,8 +224,11 @@ class FinancialAndMemberSeeder extends Seeder
                     'member_id' => $s['member']->id,
                     'type' => $s['type'],
                     'amount' => $s['amount'],
+                    'status' => 'CONFIRMED',
                     'source' => 'BANK',
+                    'payment_method' => $s['method'] ?? 'TRANSFER_BANK',
                     'transaction_date' => $s['date'],
+                    'verified_at' => now(),
                     'notes' => $s['notes'],
                     'recorded_by_user_id' => $bendahara->id,
                 ]
@@ -200,51 +236,192 @@ class FinancialAndMemberSeeder extends Seeder
         }
 
         // 3. Transaksi Pinjaman (Loans)
+        // A. Siti Aminah (username: anggota) -> 1 Pinjaman Lunas 2024 + 1 Pinjaman Aktif 2026 (Jalan Angsuran ke-4 dari 6)
         if (isset($createdMembers['siti'])) {
-            $loan1 = Loan::updateOrCreate(
+            // Pinjaman Lunas Tahun 2024 (Riwayat Lunas)
+            $loanHistSiti = Loan::updateOrCreate(
                 ['loan_number' => 'LOAN-2024-001'],
                 [
                     'member_id' => $createdMembers['siti']->id,
-                    'principal_amount' => 5000000.00,
-                    'tenor_months' => 6,
-                    'status' => 'ACTIVE',
-                    'monthly_installment' => 833333.33,
-                    'remaining_balance' => 3333333.34,
-                    'paid_balance' => 1666666.66,
+                    'principal_amount' => 3000000.00,
+                    'tenor_months' => 3,
+                    'status' => 'PAID',
+                    'monthly_installment' => 1000000.00,
+                    'remaining_balance' => 0.00,
+                    'paid_balance' => 3000000.00,
                     'fund_source' => 'BANK',
-                    'purpose' => 'Modal kerja pengembangan usaha kue & katering purna migran',
+                    'purpose' => 'Modal Awal Etalase Kue Basah & Katering Desa Juntinyuat',
                     'bendahara_verified_by' => $bendahara->id,
                     'ketua_approved_by' => $ketua->id,
                     'disbursed_by' => $bendahara->id,
                 ]
             );
 
-            // Loan Period 1
-            $period1 = LoanPeriod::updateOrCreate(
-                ['loan_id' => $loan1->id, 'period_number' => 1],
+            // Pinjaman Aktif Berjalan 2026 (Sudah bayar 3x angsuran, sekarang masuk Angsuran ke-4 dari 6 bulan)
+            $loanActiveSiti = Loan::updateOrCreate(
+                ['loan_number' => 'LOAN-2026-088'],
                 [
-                    'start_date' => '2024-03-01',
-                    'end_date' => '2024-08-31',
-                    'admin_fee_amount' => 30000.00,
-                    'admin_fee_paid' => true,
-                    'admin_fee_paid_at' => '2024-03-01 10:00:00',
+                    'member_id' => $createdMembers['siti']->id,
+                    'principal_amount' => 6000000.00,
+                    'tenor_months' => 6,
                     'status' => 'ACTIVE',
-                    'notes' => 'Periode pinjaman reguler 6 bulan',
+                    'monthly_installment' => 1000000.00,
+                    'remaining_balance' => 3000000.00,
+                    'paid_balance' => 3000000.00,
+                    'fund_source' => 'BANK',
+                    'purpose' => 'Ekspansi Usaha Kue Tradisional, Katering & Olahan Mangga Purna PMI',
+                    'bendahara_verified_by' => $bendahara->id,
+                    'ketua_approved_by' => $ketua->id,
+                    'disbursed_by' => $bendahara->id,
                 ]
             );
 
-            // Generate 6 Installments
+            $periodSiti = LoanPeriod::updateOrCreate(
+                ['loan_id' => $loanActiveSiti->id, 'period_number' => 1],
+                [
+                    'start_date' => '2026-07-10',
+                    'end_date' => '2026-12-10',
+                    'admin_fee_amount' => 30000.00,
+                    'admin_fee_paid' => true,
+                    'admin_fee_paid_at' => '2026-07-10 10:00:00',
+                    'status' => 'ACTIVE',
+                    'notes' => 'Periode pinjaman modal usaha produktif 6 bulan',
+                ]
+            );
+
+            for ($m = 1; $m <= 6; $m++) {
+                // Bulan 1, 2, 3 sudah PAID; Bulan 4 DUE (jatuh tempo sekarang); Bulan 5 & 6 UPCOMING
+                $status = ($m <= 3) ? 'PAID' : (($m === 4) ? 'DUE' : 'UPCOMING');
+                $paidAmt = ($m <= 3) ? 1000000.00 : 0.00;
+                $dueDate = date('Y-m-d', strtotime("2026-07-10 +{$m} month"));
+                LoanInstallment::updateOrCreate(
+                    ['loan_id' => $loanActiveSiti->id, 'month_number' => $m],
+                    [
+                        'period_id' => $periodSiti->id,
+                        'due_date' => $dueDate,
+                        'amount' => 1000000.00,
+                        'paid_amount' => $paidAmt,
+                        'paid_at' => ($m <= 3) ? $dueDate . ' 14:20:00' : null,
+                        'status' => $status,
+                    ]
+                );
+            }
+        }
+
+        // B. Hj. Siti Masitoh (username: siti_masitoh) -> 1 Pinjaman Lunas 2024 + 1 Pinjaman Aktif 2026 (Jalan Angsuran ke-4 dari 6)
+        if (isset($createdMembers['siti_masitoh'])) {
+            Loan::updateOrCreate(
+                ['loan_number' => 'LOAN-2024-019'],
+                [
+                    'member_id' => $createdMembers['siti_masitoh']->id,
+                    'principal_amount' => 4500000.00,
+                    'tenor_months' => 3,
+                    'status' => 'PAID',
+                    'monthly_installment' => 1500000.00,
+                    'remaining_balance' => 0.00,
+                    'paid_balance' => 4500000.00,
+                    'fund_source' => 'BANK',
+                    'purpose' => 'Modal Awal Warung Sembako Berkah Purna Desa Karanganyar',
+                    'bendahara_verified_by' => $bendahara->id,
+                    'ketua_approved_by' => $ketua->id,
+                    'disbursed_by' => $bendahara->id,
+                ]
+            );
+
+            $loanMasitoh = Loan::updateOrCreate(
+                ['loan_number' => 'LOAN-2026-102'],
+                [
+                    'member_id' => $createdMembers['siti_masitoh']->id,
+                    'principal_amount' => 9000000.00,
+                    'tenor_months' => 6,
+                    'status' => 'ACTIVE',
+                    'monthly_installment' => 1500000.00,
+                    'remaining_balance' => 4500000.00,
+                    'paid_balance' => 4500000.00,
+                    'fund_source' => 'BANK',
+                    'purpose' => 'Rumah Produksi Keripik & Dodol Mangga Gedong Gincu "Berkah Purna"',
+                    'bendahara_verified_by' => $bendahara->id,
+                    'ketua_approved_by' => $ketua->id,
+                    'disbursed_by' => $bendahara->id,
+                ]
+            );
+
+            $periodMasitoh = LoanPeriod::updateOrCreate(
+                ['loan_id' => $loanMasitoh->id, 'period_number' => 1],
+                [
+                    'start_date' => '2026-07-15',
+                    'end_date' => '2027-01-15',
+                    'admin_fee_amount' => 30000.00,
+                    'admin_fee_paid' => true,
+                    'admin_fee_paid_at' => '2026-07-15 09:30:00',
+                    'status' => 'ACTIVE',
+                    'notes' => 'Periode pinjaman ekspansi produksi olahan mangga',
+                ]
+            );
+
+            for ($m = 1; $m <= 6; $m++) {
+                $status = ($m <= 3) ? 'PAID' : (($m === 4) ? 'DUE' : 'UPCOMING');
+                $paidAmt = ($m <= 3) ? 1500000.00 : 0.00;
+                $dueDate = date('Y-m-d', strtotime("2026-07-15 +{$m} month"));
+                LoanInstallment::updateOrCreate(
+                    ['loan_id' => $loanMasitoh->id, 'month_number' => $m],
+                    [
+                        'period_id' => $periodMasitoh->id,
+                        'due_date' => $dueDate,
+                        'amount' => 1500000.00,
+                        'paid_amount' => $paidAmt,
+                        'paid_at' => ($m <= 3) ? $dueDate . ' 11:15:00' : null,
+                        'status' => $status,
+                    ]
+                );
+            }
+        }
+
+        // C. Budi Santoso (username: budi_santoso) -> Pinjaman Aktif Ternak Bebek Petelur (Jalan Angsuran ke-3 dari 6)
+        if (isset($createdMembers['budi_santoso'])) {
+            $loanBudi = Loan::updateOrCreate(
+                ['loan_number' => 'LOAN-2026-042'],
+                [
+                    'member_id' => $createdMembers['budi_santoso']->id,
+                    'principal_amount' => 4500000.00,
+                    'tenor_months' => 6,
+                    'status' => 'ACTIVE',
+                    'monthly_installment' => 750000.00,
+                    'remaining_balance' => 3000000.00,
+                    'paid_balance' => 1500000.00,
+                    'fund_source' => 'BANK',
+                    'purpose' => 'Perluasan Kandang & Bibit Ternak Bebek Petelur Karangampel',
+                    'bendahara_verified_by' => $bendahara->id,
+                    'ketua_approved_by' => $ketua->id,
+                    'disbursed_by' => $bendahara->id,
+                ]
+            );
+
+            $periodBudi = LoanPeriod::updateOrCreate(
+                ['loan_id' => $loanBudi->id, 'period_number' => 1],
+                [
+                    'start_date' => '2026-08-05',
+                    'end_date' => '2027-02-05',
+                    'admin_fee_amount' => 30000.00,
+                    'admin_fee_paid' => true,
+                    'admin_fee_paid_at' => '2026-08-05 10:00:00',
+                    'status' => 'ACTIVE',
+                    'notes' => 'Periode pinjaman ternak bebek petelur 6 bulan',
+                ]
+            );
+
             for ($m = 1; $m <= 6; $m++) {
                 $status = ($m <= 2) ? 'PAID' : (($m === 3) ? 'DUE' : 'UPCOMING');
-                $paidAmt = ($m <= 2) ? 833333.33 : 0.00;
+                $paidAmt = ($m <= 2) ? 750000.00 : 0.00;
+                $dueDate = date('Y-m-d', strtotime("2026-08-05 +{$m} month"));
                 LoanInstallment::updateOrCreate(
-                    ['loan_id' => $loan1->id, 'month_number' => $m],
+                    ['loan_id' => $loanBudi->id, 'month_number' => $m],
                     [
-                        'period_id' => $period1->id,
-                        'due_date' => date('Y-m-d', strtotime("2024-03-01 +{$m} month")),
-                        'amount' => 833333.33,
+                        'period_id' => $periodBudi->id,
+                        'due_date' => $dueDate,
+                        'amount' => 750000.00,
                         'paid_amount' => $paidAmt,
-                        'paid_at' => ($m <= 2) ? date('Y-m-d H:i:s', strtotime("2024-03-01 +{$m} month")) : null,
+                        'paid_at' => ($m <= 2) ? $dueDate . ' 13:45:00' : null,
                         'status' => $status,
                     ]
                 );

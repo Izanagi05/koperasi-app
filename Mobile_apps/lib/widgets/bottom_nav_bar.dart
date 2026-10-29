@@ -16,58 +16,63 @@ class CustomBottomNavBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      margin: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+      margin: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+      height: 62,
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.96),
-        borderRadius: BorderRadius.circular(32),
-        border: Border.all(color: Colors.black.withValues(alpha: 0.06), width: 1),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(36),
+        border: Border.all(
+          color: Colors.black.withValues(alpha: 0.05),
+          width: 1,
+        ),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF075D20).withValues(alpha: 0.12),
-            blurRadius: 24,
-            offset: const Offset(0, 8),
+            color: Colors.black.withValues(alpha: 0.06),
+            blurRadius: 18,
+            offset: const Offset(0, 6),
           ),
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
+            color: AppColors.primary.withValues(alpha: 0.05),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
         ],
       ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            _buildNavItem(
-              index: 0,
-              icon: Icons.home_rounded,
-              label: 'Beranda',
-            ),
-            _buildNavItem(
-              index: 1,
-              icon: Icons.business_center_rounded,
-              label: 'Pinjaman',
-              badgeText: hasDueInstallment ? 'Tagihan' : null,
-            ),
-            _buildNavItem(
-              index: 2,
-              icon: Icons.account_balance_wallet_rounded,
-              label: 'Simpanan',
-            ),
-            _buildNavItem(
-              index: 3,
-              icon: Icons.auto_awesome_rounded,
-              label: 'Sahabat AI',
-              isAi: true,
-            ),
-            _buildNavItem(
-              index: 4,
-              icon: Icons.person_rounded,
-              label: 'Akun',
-            ),
-          ],
-        ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+        children: [
+          _buildNavItem(
+            index: 0,
+            icon: Icons.home_outlined,
+            activeIcon: Icons.home_outlined,
+            tooltip: 'Beranda',
+          ),
+          _buildNavItem(
+            index: 1,
+            icon: Icons.account_balance_wallet_outlined,
+            activeIcon: Icons.account_balance_wallet_outlined,
+            tooltip: 'Pinjaman',
+            hasBadge: hasDueInstallment,
+          ),
+          _buildNavItem(
+            index: 2,
+            icon: Icons.layers_outlined,
+            activeIcon: Icons.layers_outlined,
+            tooltip: 'Simpanan',
+          ),
+          _buildNavItem(
+            index: 3,
+            icon: Icons.auto_awesome_outlined,
+            activeIcon: Icons.auto_awesome_outlined,
+            tooltip: 'Sahabat AI',
+          ),
+          _buildNavItem(
+            index: 4,
+            icon: Icons.person_outline_rounded,
+            activeIcon: Icons.person_outline_rounded,
+            tooltip: 'Akun',
+          ),
+        ],
       ),
     );
   }
@@ -75,68 +80,62 @@ class CustomBottomNavBar extends StatelessWidget {
   Widget _buildNavItem({
     required int index,
     required IconData icon,
-    required String label,
-    String? badgeText,
-    bool isAi = false,
+    required IconData activeIcon,
+    required String tooltip,
+    bool hasBadge = false,
   }) {
     final isSelected = currentIndex == index;
+    const activeColor = AppColors.primaryDark;
+    const inactiveColor = Color(0xFF9CA3AF);
 
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 220),
-      curve: Curves.easeOutCubic,
-      padding: EdgeInsets.symmetric(
-        horizontal: isSelected ? 12 : 8,
-        vertical: 8,
-      ),
-      decoration: BoxDecoration(
-        color: isSelected
-            ? (isAi ? const Color(0xFFE8F5E9) : AppColors.primaryLight)
-            : Colors.transparent,
-        borderRadius: BorderRadius.circular(24),
-      ),
+    return Expanded(
       child: InkWell(
         onTap: () => onTap(index),
-        borderRadius: BorderRadius.circular(24),
-        child: Stack(
-          clipBehavior: Clip.none,
-          alignment: Alignment.center,
-          children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  icon,
-                  size: isSelected ? 20 : 21,
-                  color: isSelected ? AppColors.primary : const Color(0xFF6B7280),
-                ),
-                if (isSelected) ...[
-                  const SizedBox(width: 6),
-                  Text(
-                    label,
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.primary,
-                      letterSpacing: -0.2,
+        borderRadius: BorderRadius.circular(30),
+        splashColor: Colors.transparent,
+        highlightColor: Colors.transparent,
+        child: Tooltip(
+          message: tooltip,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Stack(
+                clipBehavior: Clip.none,
+                alignment: Alignment.center,
+                children: [
+                  Icon(
+                    isSelected ? activeIcon : icon,
+                    size: 24,
+                    color: isSelected ? activeColor : inactiveColor,
+                  ),
+                  if (hasBadge && !isSelected)
+                    Positioned(
+                      top: -1,
+                      right: -3,
+                      child: Container(
+                        width: 6,
+                        height: 6,
+                        decoration: const BoxDecoration(
+                          color: AppColors.alertRed,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
                     ),
-                  ),
                 ],
-              ],
-            ),
-            if (badgeText != null && !isSelected)
-              Positioned(
-                top: -3,
-                right: -3,
-                child: Container(
-                  width: 7,
-                  height: 7,
-                  decoration: const BoxDecoration(
-                    color: AppColors.alertRed,
-                    shape: BoxShape.circle,
-                  ),
+              ),
+              const SizedBox(height: 4),
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                curve: Curves.easeOutCubic,
+                width: isSelected ? 5 : 0,
+                height: 5,
+                decoration: BoxDecoration(
+                  color: isSelected ? AppColors.primary : Colors.transparent,
+                  shape: BoxShape.circle,
                 ),
               ),
-          ],
+            ],
+          ),
         ),
       ),
     );

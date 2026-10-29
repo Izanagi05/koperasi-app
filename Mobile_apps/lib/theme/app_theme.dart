@@ -1,35 +1,50 @@
 import 'package:flutter/material.dart';
 
 class AppColors {
-  // Primary Forest Green (from Reference Image)
-  static const Color primary = Color(0xFF075D20);
-  static const Color primaryDark = Color(0xFF054919);
-  static const Color primaryLight = Color(0xFFE8F5ED);
-  static const Color primaryBorder = Color(0xFFBDE3C8);
+  // Clean Fintech Sage & Deep Pine Midnight Palette (#5bbf7a and #0B2E24)
+  static const Color primary = Color(0xFF5BBF7A);       // Soft Sage Green (Gentle on Eyes)
+  static const Color primaryDark = Color(0xFF0B2E24);   // Deep Pine Midnight
+  static const Color primaryMedium = Color(0xFF1F5C43); // Rich Forest Mid-tone
+  static const Color primaryLight = Color(0xFFF0F7F4);  // Faint Mint Tint (Soothing)
+  static const Color primaryBorder = Color(0xFFD4E8DC); // Subtle Soft Border
 
-  // Warm Amber / Apricot Orange Accent (from Reference Image)
-  static const Color accent = Color(0xFFF5871F);
-  static const Color accentDark = Color(0xFFEA580C);
-  static const Color accentLight = Color(0xFFFFF3E6);
-  static const Color accentBorder = Color(0xFFFED7AA);
+  // Soft Warm Apricot Accent (Gentle, Not Blinding)
+  static const Color accent = Color(0xFFF59E0B);
+  static const Color accentDark = Color(0xFFD97706);
+  static const Color accentLight = Color(0xFFFFFBEB);
+  static const Color accentBorder = Color(0xFFFDE68A);
 
-  // Warm Alabaster / Porcelain Canvas (from Reference Image)
-  static const Color background = Color(0xFFF9F8F5);
+  // Modern Clean Canvas & Whitespace Surfaces (Airy, Zero Eye Strain)
+  static const Color background = Color(0xFFFAFBFC);
   static const Color surface = Color(0xFFFFFFFF);
-  static const Color surfaceMuted = Color(0xFFF4F2EC);
-  static const Color cardBorder = Color(0xFFE5E1D8);
+  static const Color surfaceMuted = Color(0xFFF3F6F5);
+  static const Color cardBorder = Color(0xFFE7ECE9);
 
-  // Typography
-  static const Color dark = Color(0xFF17211C);
-  static const Color mutedText = Color(0xFF5A655E);
-  static const Color lightText = Color(0xFF8A948E);
+  // Readable Pine & Slate Typography
+  static const Color dark = Color(0xFF0B2E24);
+  static const Color textMain = Color(0xFF1A2E26);
+  static const Color mutedText = Color(0xFF52685E);
+  static const Color lightText = Color(0xFF8FA39A);
+
+  // Premium Gradients
+  static const LinearGradient primaryGradient = LinearGradient(
+    colors: [primaryDark, primary],
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+  );
+
+  static const LinearGradient heroGradient = LinearGradient(
+    colors: [primaryDark, primaryMedium, primary],
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+  );
 
   // Status
   static const Color alertRed = Color(0xFFE11D48);
   static const Color accentGold = Color(0xFFD97706);
 }
 
-class AppTheme {
+class iOSTypography {
   static const String fontFamily = 'SF Pro';
   static const List<String> fontFallback = [
     '.SF Pro Display',
@@ -41,23 +56,107 @@ class AppTheme {
     'Roboto',
   ];
 
-  static TextStyle _sfStyle({
-    double? fontSize,
-    FontWeight? fontWeight,
+  static TextStyle _base({
+    required double fontSize,
+    required FontWeight fontWeight,
+    required double height,
+    required double letterSpacing,
     Color? color,
-    double? height,
-    double? letterSpacing,
   }) {
     return TextStyle(
       fontFamily: fontFamily,
       fontFamilyFallback: fontFallback,
       fontSize: fontSize,
       fontWeight: fontWeight,
-      color: color,
       height: height,
       letterSpacing: letterSpacing,
+      color: color ?? AppColors.dark,
     );
   }
+
+  // 1. Large Title (26pt, w600, Line Height: 32pt [height: 32/26], Letter Spacing: -0.5)
+  // Penggunaan: Saldo utama / hero balance
+  static TextStyle largeTitle({Color? color, FontWeight weight = FontWeight.w600}) =>
+      _base(fontSize: 26, fontWeight: weight, height: 32 / 26, letterSpacing: -0.5, color: color);
+
+  // 2. Title 1 (24pt, w600, Line Height: 30pt [height: 30/24], Letter Spacing: -0.4)
+  // Penggunaan: Judul modal / headline utama
+  static TextStyle title1({Color? color, FontWeight weight = FontWeight.w600}) =>
+      _base(fontSize: 24, fontWeight: weight, height: 30 / 24, letterSpacing: -0.4, color: color);
+
+  // 3. Title 2 (20pt, w600, Line Height: 26pt [height: 26/20], Letter Spacing: -0.3)
+  // Penggunaan: Nominal kartu metrik
+  static TextStyle title2({Color? color, FontWeight weight = FontWeight.w600}) =>
+      _base(fontSize: 20, fontWeight: weight, height: 26 / 20, letterSpacing: -0.3, color: color);
+
+  // 4. Title 3 (18pt, w600, Line Height: 24pt [height: 24/18], Letter Spacing: -0.2)
+  // Penggunaan: Judul seksi kartu
+  static TextStyle title3({Color? color, FontWeight weight = FontWeight.w600}) =>
+      _base(fontSize: 18, fontWeight: weight, height: 24 / 18, letterSpacing: -0.2, color: color);
+
+  // 5. Headline (16pt, w600, Line Height: 22pt [height: 22/16], Letter Spacing: -0.2)
+  // Penggunaan: Salam pengguna, judul grup
+  static TextStyle headline({Color? color, FontWeight weight = FontWeight.w600}) =>
+      _base(fontSize: 16, fontWeight: weight, height: 22 / 16, letterSpacing: -0.2, color: color);
+
+  // 6. Body (15pt, w400, Line Height: 21pt [height: 21/15], Letter Spacing: -0.2)
+  // Penggunaan: Teks paragraf utama
+  static TextStyle body({Color? color, FontWeight weight = FontWeight.w400}) =>
+      _base(fontSize: 15, fontWeight: weight, height: 21 / 15, letterSpacing: -0.2, color: color);
+
+  // 7. Callout (14pt, w500, Line Height: 20pt [height: 20/14], Letter Spacing: -0.1)
+  // Penggunaan: Angka transaksi, item utama
+  static TextStyle callout({Color? color, FontWeight weight = FontWeight.w500}) =>
+      _base(fontSize: 14, fontWeight: weight, height: 20 / 14, letterSpacing: -0.1, color: color);
+
+  // 8. Subhead (14pt, w400/w500, Line Height: 19pt [height: 19/14], Letter Spacing: 0.0)
+  // Penggunaan: Subjudul kartu, item menu
+  static TextStyle subhead({Color? color, FontWeight weight = FontWeight.w400}) =>
+      _base(fontSize: 14, fontWeight: weight, height: 19 / 14, letterSpacing: 0.0, color: color);
+
+  // 9. Footnote (12pt, w400/w500, Line Height: 16pt [height: 16/12], Letter Spacing: 0.0)
+  // Penggunaan: Deskripsi, tanggal, label seksi
+  static TextStyle footnote({Color? color, FontWeight weight = FontWeight.w400}) =>
+      _base(fontSize: 12, fontWeight: weight, height: 16 / 12, letterSpacing: 0.0, color: color);
+
+  // 10. Caption 1 (12pt, w400/w500, Line Height: 16pt [height: 16/12], Letter Spacing: 0.0)
+  // Penggunaan: Keterangan bantu, tautan kecil
+  static TextStyle caption1({Color? color, FontWeight weight = FontWeight.w400}) =>
+      _base(fontSize: 12, fontWeight: weight, height: 16 / 12, letterSpacing: 0.0, color: color);
+
+  // 11. Caption 2 (11pt, w600, Line Height: 14pt [height: 14/11], Letter Spacing: 0.1)
+  // Penggunaan: Metadata ringkas, label kecil
+  static TextStyle caption2({Color? color, FontWeight weight = FontWeight.w600}) =>
+      _base(fontSize: 11, fontWeight: weight, height: 14 / 11, letterSpacing: 0.1, color: color);
+
+  // ==========================================
+  // Special FinTech / Neobank Utility Styles
+  // ==========================================
+
+  // Hero Display Balance (26pt, w600, Line Height: 32pt, Letter Spacing: -0.5)
+  static TextStyle heroBalance({Color? color, FontWeight weight = FontWeight.w600}) =>
+      largeTitle(color: color, weight: weight);
+
+  // Card Metric (20pt, w600, Line Height: 26pt, Letter Spacing: -0.3)
+  static TextStyle cardMetric({Color? color, FontWeight weight = FontWeight.w600}) =>
+      title2(color: color, weight: weight);
+
+  // Section Header (12pt, w500, Line Height: 16pt, Letter Spacing: 0.0)
+  static TextStyle sectionHeader({Color? color, FontWeight weight = FontWeight.w500}) =>
+      footnote(color: color ?? AppColors.mutedText, weight: weight);
+
+  // Button Label (15pt, w600, Line Height: 21pt, Letter Spacing: -0.2)
+  static TextStyle button({Color? color, double fontSize = 15, FontWeight weight = FontWeight.w600}) =>
+      _base(fontSize: fontSize, fontWeight: weight, height: 21 / fontSize, letterSpacing: -0.2, color: color ?? Colors.white);
+
+  // Status / Pill Label (11pt, w600, Line Height: 14pt, Letter Spacing: 0.1)
+  static TextStyle pill({Color? color, double fontSize = 11, FontWeight weight = FontWeight.w600}) =>
+      _base(fontSize: fontSize, fontWeight: weight, height: 14 / fontSize, letterSpacing: 0.1, color: color);
+}
+
+class AppTheme {
+  static const String fontFamily = iOSTypography.fontFamily;
+  static const List<String> fontFallback = iOSTypography.fontFallback;
 
   static ThemeData get lightTheme {
     return ThemeData(
@@ -74,79 +173,27 @@ class AppTheme {
         onSurface: AppColors.dark,
       ),
       textTheme: TextTheme(
-        displayLarge: _sfStyle(
-          fontSize: 34,
-          fontWeight: FontWeight.w800,
-          color: AppColors.dark,
-          letterSpacing: -0.8,
-        ),
-        displayMedium: _sfStyle(
-          fontSize: 28,
-          fontWeight: FontWeight.w800,
-          color: AppColors.dark,
-          letterSpacing: -0.6,
-        ),
-        titleLarge: _sfStyle(
-          fontSize: 20,
-          fontWeight: FontWeight.w700,
-          color: AppColors.dark,
-          letterSpacing: -0.4,
-        ),
-        titleMedium: _sfStyle(
-          fontSize: 16,
-          fontWeight: FontWeight.w700,
-          color: AppColors.dark,
-          letterSpacing: -0.2,
-        ),
-        titleSmall: _sfStyle(
-          fontSize: 14,
-          fontWeight: FontWeight.w600,
-          color: AppColors.dark,
-        ),
-        bodyLarge: _sfStyle(
-          fontSize: 16,
-          fontWeight: FontWeight.w400,
-          color: AppColors.dark,
-          letterSpacing: -0.2,
-        ),
-        bodyMedium: _sfStyle(
-          fontSize: 14,
-          fontWeight: FontWeight.w400,
-          color: AppColors.mutedText,
-          letterSpacing: -0.1,
-        ),
-        bodySmall: _sfStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w400,
-          color: AppColors.lightText,
-        ),
-        labelLarge: _sfStyle(
-          fontSize: 14,
-          fontWeight: FontWeight.w700,
-          color: AppColors.dark,
-        ),
-        labelMedium: _sfStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
-          color: AppColors.mutedText,
-        ),
-        labelSmall: _sfStyle(
-          fontSize: 10,
-          fontWeight: FontWeight.w600,
-          letterSpacing: 0.2,
-        ),
+        displayLarge: iOSTypography.largeTitle(),
+        displayMedium: iOSTypography.title1(),
+        displaySmall: iOSTypography.title2(),
+        headlineMedium: iOSTypography.title3(),
+        headlineSmall: iOSTypography.headline(),
+        titleLarge: iOSTypography.headline(),
+        titleMedium: iOSTypography.callout(weight: FontWeight.w600),
+        titleSmall: iOSTypography.subhead(weight: FontWeight.w600),
+        bodyLarge: iOSTypography.body(),
+        bodyMedium: iOSTypography.callout(),
+        bodySmall: iOSTypography.subhead(color: AppColors.mutedText),
+        labelLarge: iOSTypography.button(),
+        labelMedium: iOSTypography.footnote(weight: FontWeight.w600),
+        labelSmall: iOSTypography.caption2(),
       ),
       appBarTheme: AppBarTheme(
         backgroundColor: Colors.white,
         foregroundColor: AppColors.dark,
         elevation: 0,
         centerTitle: false,
-        titleTextStyle: _sfStyle(
-          fontSize: 17,
-          fontWeight: FontWeight.w700,
-          color: AppColors.dark,
-          letterSpacing: -0.4,
-        ),
+        titleTextStyle: iOSTypography.headline(color: AppColors.dark),
         iconTheme: const IconThemeData(color: AppColors.dark),
       ),
       cardTheme: CardTheme(
@@ -162,37 +209,30 @@ class AppTheme {
           backgroundColor: AppColors.primary,
           foregroundColor: Colors.white,
           elevation: 0,
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(28),
           ),
-          textStyle: _sfStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w700,
-            letterSpacing: -0.2,
-          ),
+          textStyle: iOSTypography.button(),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: AppColors.surfaceMuted,
+        fillColor: const Color(0xFFF9FAFB),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: AppColors.cardBorder),
+          borderRadius: BorderRadius.circular(24),
+          borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: AppColors.cardBorder),
+          borderRadius: BorderRadius.circular(24),
+          borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(24),
           borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
         ),
-        hintStyle: _sfStyle(
-          fontSize: 13,
-          color: AppColors.lightText,
-        ),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        hintStyle: iOSTypography.footnote(color: AppColors.lightText),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
       ),
     );
   }

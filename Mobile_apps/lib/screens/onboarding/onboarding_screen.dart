@@ -128,32 +128,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       ),
                     ],
                   ),
-
-                  // Skip Button
-                  TextButton(
-                    onPressed: widget.onFinish,
-                    style: TextButton.styleFrom(
-                      foregroundColor: AppColors.mutedText,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 6,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(20),
-                        side: const BorderSide(
-                          color: AppColors.cardBorder,
-                          width: 1,
-                        ),
-                      ),
-                    ),
-                    child: const Text(
-                      'Lewati',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
                 ],
               ),
             ),
@@ -355,76 +329,100 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               ),
             ),
 
-            // Bottom Navigation Footer
+            // Bottom Navigation Footer (Mockup Style with Centered Dots & Two Capsule Action Buttons)
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-              decoration: BoxDecoration(
-                color: AppColors.surface,
-                border: const Border(
-                  top: BorderSide(color: AppColors.cardBorder, width: 1),
-                ),
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+              decoration: const BoxDecoration(
+                color: Colors.white,
               ),
-              child: Row(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  // Page Indicators
+                  // Centered Page Indicators
                   Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
                     children: List.generate(_slides.length, (index) {
                       final isActive = index == _currentPage;
                       return AnimatedContainer(
                         duration: const Duration(milliseconds: 300),
                         curve: Curves.easeOutCubic,
-                        margin: const EdgeInsets.only(right: 6),
-                        width: isActive ? 24 : 8,
-                        height: 8,
+                        margin: const EdgeInsets.symmetric(horizontal: 4),
+                        width: isActive ? 22 : 7,
+                        height: 7,
                         decoration: BoxDecoration(
                           color: isActive
                               ? AppColors.primary
-                              : AppColors.cardBorder,
-                          borderRadius: BorderRadius.circular(8),
+                              : const Color(0xFFD1D5DB),
+                          borderRadius: BorderRadius.circular(10),
                         ),
                       );
                     }),
                   ),
+                  const SizedBox(height: 20),
 
-                  const Spacer(),
-
-                  // Next / Get Started Action Button
-                  ElevatedButton(
-                    onPressed: _handleNext,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 24,
-                        vertical: 14,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          _currentPage == _slides.length - 1
-                              ? 'Mulai Sekarang'
-                              : 'Lanjut',
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: -0.2,
+                  // Capsule Buttons: [Lewati] [Lanjut / Mulai Sekarang]
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: widget.onFinish,
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppColors.mutedText,
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            side: const BorderSide(
+                              color: Color(0xFFE5E7EB),
+                              width: 1.5,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(28),
+                            ),
+                          ),
+                          child: const Text(
+                            'Lewati',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
-                        const SizedBox(width: 6),
-                        Icon(
-                          _currentPage == _slides.length - 1
-                              ? Icons.auto_awesome_rounded
-                              : Icons.arrow_forward_rounded,
-                          size: 16,
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: ElevatedButton(
+                          onPressed: _handleNext,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.primary,
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(28),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Text(
+                                _currentPage == _slides.length - 1
+                                    ? 'Mulai Sekarang'
+                                    : 'Lanjut',
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Icon(
+                                _currentPage == _slides.length - 1
+                                    ? Icons.check_circle_rounded
+                                    : Icons.arrow_forward_rounded,
+                                size: 16,
+                              ),
+                            ],
+                          ),
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ],
               ),

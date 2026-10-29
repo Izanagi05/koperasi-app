@@ -23,7 +23,7 @@ class _SplashScreenState extends State<SplashScreen>
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1200),
+      duration: const Duration(milliseconds: 1000),
     );
 
     _fadeAnimation = CurvedAnimation(
@@ -31,10 +31,10 @@ class _SplashScreenState extends State<SplashScreen>
       curve: Curves.easeOutCubic,
     );
 
-    _scaleAnimation = Tween<double>(begin: 0.88, end: 1.0).animate(
+    _scaleAnimation = Tween<double>(begin: 0.85, end: 1.0).animate(
       CurvedAnimation(
         parent: _controller,
-        curve: Curves.easeOutCubic,
+        curve: Curves.easeOutBack,
       ),
     );
 
@@ -58,42 +58,42 @@ class _SplashScreenState extends State<SplashScreen>
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
-      onTap: widget.onFinish, // Allow user to tap and skip splash instantly
+      onTap: widget.onFinish, // Pengguna bisa tap untuk skip splash
       child: Scaffold(
-        backgroundColor: AppColors.background,
+        backgroundColor: AppColors.primary,
         body: Stack(
           children: [
-            // Ambient Top Glow
+            // Ambient Decorative Circles di Background
             Positioned(
-              top: -80,
+              top: -60,
               right: -60,
               child: Container(
-                width: 260,
-                height: 260,
+                width: 240,
+                height: 240,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: AppColors.primary.withValues(alpha: 0.08),
+                  color: Colors.white.withValues(alpha: 0.05),
                 ),
               ),
             ),
             Positioned(
-              bottom: -60,
-              left: -60,
+              bottom: -40,
+              left: -40,
               child: Container(
-                width: 220,
-                height: 220,
+                width: 200,
+                height: 200,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: AppColors.accent.withValues(alpha: 0.07),
+                  color: Colors.white.withValues(alpha: 0.04),
                 ),
               ),
             ),
 
-            // Main Content
+            // Content Tengah (Sesuai Mockup Desain Medisafe Style)
             SafeArea(
               child: Center(
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 32),
+                  padding: const EdgeInsets.symmetric(horizontal: 36),
                   child: FadeTransition(
                     opacity: _fadeAnimation,
                     child: ScaleTransition(
@@ -103,130 +103,82 @@ class _SplashScreenState extends State<SplashScreen>
                         children: [
                           const Spacer(),
 
-                          // Official Website Logo Card
+                          // Modern White Logo Card Icon
                           Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 24,
-                              vertical: 18,
-                            ),
+                            width: 100,
+                            height: 100,
+                            padding: const EdgeInsets.all(20),
                             decoration: BoxDecoration(
-                              color: AppColors.surface,
-                              borderRadius: BorderRadius.circular(28),
-                              border: Border.all(
-                                color: AppColors.cardBorder,
-                                width: 1.5,
-                              ),
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(32),
                               boxShadow: [
                                 BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.05),
-                                  blurRadius: 28,
-                                  offset: const Offset(0, 10),
+                                  color: Colors.black.withValues(alpha: 0.15),
+                                  blurRadius: 30,
+                                  offset: const Offset(0, 12),
                                 ),
                               ],
                             ),
                             child: Image.asset(
                               'assets/images/logo.png',
-                              height: 64,
                               fit: BoxFit.contain,
                               errorBuilder: (_, __, ___) => const Icon(
                                 Icons.diversity_3_rounded,
-                                size: 56,
+                                size: 52,
                                 color: AppColors.primary,
                               ),
                             ),
                           ),
+                          const SizedBox(height: 26),
 
-                          const SizedBox(height: 24),
-
-                          // App Name
+                          // Brand Name
                           const Text(
                             'Migrant Care',
+                            textAlign: TextAlign.center,
                             style: TextStyle(
                               fontSize: 28,
                               fontWeight: FontWeight.w900,
-                              color: AppColors.dark,
-                              letterSpacing: -0.6,
+                              color: Colors.white,
+                              letterSpacing: -0.5,
                             ),
                           ),
-
                           const SizedBox(height: 8),
 
-                          // Pill Tagline
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 5,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppColors.primaryLight,
-                              borderRadius: BorderRadius.circular(20),
-                              border: Border.all(
-                                color: AppColors.primaryBorder,
-                                width: 1,
-                              ),
-                            ),
-                            child: const Text(
-                              'KOPERASI PEDULI BURUH MIGRAN INDRAMAYU',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontSize: 9.5,
-                                fontWeight: FontWeight.w900,
-                                color: AppColors.primary,
-                                letterSpacing: 0.6,
-                              ),
-                            ),
-                          ),
-
-                          const SizedBox(height: 12),
-
-                          // Subtitle
-                          const Text(
-                            'Pemberdayaan Ekonomi & Permodalan Usaha\nPurna Pekerja Migran Indonesia',
+                          // Subtitle Koperasi
+                          Text(
+                            'Koperasi Konsumen Desa Peduli Buruh Migran Indramayu',
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               fontSize: 12,
-                              fontWeight: FontWeight.w500,
-                              color: AppColors.mutedText,
+                              color: Colors.white.withValues(alpha: 0.85),
                               height: 1.45,
+                              letterSpacing: 0.2,
                             ),
                           ),
 
                           const Spacer(),
 
-                          // Loading spinner
-                          const SizedBox(
+                          // Loading indicator minimalis
+                          SizedBox(
                             width: 24,
                             height: 24,
                             child: CircularProgressIndicator(
-                              strokeWidth: 2.4,
-                              color: AppColors.primary,
+                              strokeWidth: 2.5,
+                              valueColor: AlwaysStoppedAnimation<Color>(
+                                Colors.white.withValues(alpha: 0.7),
+                              ),
                             ),
                           ),
-
-                          const SizedBox(height: 20),
-
-                          // Security & Official Badge Footer
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: const [
-                              Icon(
-                                Icons.verified_user_rounded,
-                                size: 14,
-                                color: AppColors.primary,
-                              ),
-                              SizedBox(width: 6),
-                              Text(
-                                'Resmi & Berbadan Hukum • Kabupaten Indramayu',
-                                style: TextStyle(
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.mutedText,
-                                ),
-                              ),
-                            ],
-                          ),
-
                           const SizedBox(height: 16),
+                          Text(
+                            'Portal Resmi Anggota v1.0',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: Colors.white.withValues(alpha: 0.6),
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                          const SizedBox(height: 24),
                         ],
                       ),
                     ),

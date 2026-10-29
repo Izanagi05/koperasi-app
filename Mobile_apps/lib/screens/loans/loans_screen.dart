@@ -220,7 +220,7 @@ class _LoansScreenState extends State<LoansScreen> {
                                   style: const TextStyle(
                                     fontSize: 10,
                                     fontWeight: FontWeight.w700,
-                                    color: Color(0xFF075D20),
+                                    color: AppColors.primary,
                                   ),
                                 ),
                               ),
@@ -369,7 +369,7 @@ class _LoansScreenState extends State<LoansScreen> {
 
     switch (inst.status) {
       case InstallmentStatus.paid:
-        statusColor = const Color(0xFF075D20);
+        statusColor = AppColors.primary;
         statusLabel = 'Lunas';
         statusIcon = Icons.check_circle_rounded;
         break;

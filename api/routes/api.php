@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\LoanController;
 use App\Http\Controllers\Api\CashTransactionController;
 use App\Http\Controllers\Api\InventoryController;
 use App\Http\Controllers\Api\AuditLogController;
+use App\Http\Controllers\Api\AiConsultantController;
 
 /*
 |--------------------------------------------------------------------------
@@ -18,10 +19,16 @@ use App\Http\Controllers\Api\AuditLogController;
 |--------------------------------------------------------------------------
 */
 
-// --- 1. ROUTE PUBLIK ---
+// --- 1. ROUTE PUBLIK & AI KONSULTAN ---
 Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:login');
 Route::post('/auth/register', [MemberController::class, 'register'])->middleware('throttle:register');
 Route::get('/public/cms', [CmsPublicController::class, 'getContent'])->middleware('throttle:public-cms');
+
+// Sahabat AI (Konsultan Finansial & Usaha Mikro - Mendukung Auth Sanctum & Guest Demo)
+Route::prefix('ai')->group(function () {
+    Route::post('/chat', [AiConsultantController::class, 'chat']);
+    Route::post('/analyze-business', [AiConsultantController::class, 'analyzeBusiness']);
+});
 
 // --- 2. ROUTE TERAUTENTIKASI (Sanctum) ---
 Route::middleware('auth:sanctum')->group(function () {

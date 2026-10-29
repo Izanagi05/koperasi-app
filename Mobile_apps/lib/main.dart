@@ -8,6 +8,7 @@ import 'widgets/bottom_nav_bar.dart';
 import 'screens/splash/splash_screen.dart';
 import 'screens/onboarding/onboarding_screen.dart';
 import 'screens/auth/login_screen.dart';
+import 'screens/auth/pin_lock_screen.dart';
 import 'screens/home/home_screen.dart';
 import 'screens/loans/loans_screen.dart';
 import 'screens/loans/apply_loan_screen.dart';
@@ -51,25 +52,33 @@ class _KoperasiAppState extends State<KoperasiApp> {
   }
 
   Widget _buildCurrentScreen() {
+    // 1. Jika sesi login aktif di perangkat, cek apakah kunci PIN 6-Digit diaktifkan
+    if (_appState.isAuthenticated) {
+      if (_appState.isPinRequired) {
+        return PinLockScreen(appState: _appState);
+      }
+      return MainNavigationScaffold(appState: _appState);
+    }
+
+    // 2. Tampilkan Splash Screen hanya jika belum pernah dibuka atau belum login
     if (!_appState.hasSeenSplash) {
       return SplashScreen(
         onFinish: () => _appState.completeSplash(),
       );
     }
 
+    // 3. Tampilkan Onboarding hanya untuk pengguna baru
     if (!_appState.hasSeenOnboarding) {
       return OnboardingScreen(
         onFinish: () => _appState.completeOnboarding(),
       );
     }
 
-    if (_appState.isAuthenticated) {
-      return MainNavigationScaffold(appState: _appState);
-    }
-
+    // 4. Form Login jika belum memiliki sesi aktif
     return LoginScreen(
       onLoginSuccess: () {},
       onLoginWithCredentials: (u, p) => _appState.login(u, p),
+      appState: _appState,
     );
   }
 
@@ -170,6 +179,7 @@ class MainNavigationScaffold extends StatelessWidget {
                 savingsHistory: appState.savingsHistory,
                 onOpenDeposit: () => _openDeposit(context),
                 onRefresh: () => appState.refreshAllData(),
+                appState: appState,
               )
             : const SizedBox();
         break;

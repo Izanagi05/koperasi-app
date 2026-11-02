@@ -11,7 +11,22 @@ import {
   IconReports,
   IconAudit,
   IconArrowRight,
+  IconShield,
 } from '../../components/ui/Icons'
+import { Boxes, Globe, LogOut, Settings } from 'lucide-react'
+import { ProfileSettingsModal } from '../../components/profile/ProfileSettingsModal'
+import {
+  AdminDashboardSkeleton,
+  MemberManagementSkeleton,
+  SavingsManagementSkeleton,
+  LoanManagementSkeleton,
+  CashManagementSkeleton,
+  InventoryManagementSkeleton,
+  OfficerManagementSkeleton,
+  FinancialReportsSkeleton,
+  AuditTrailSkeleton,
+  CmsManagementSkeleton,
+} from '../../components/ui/Skeleton'
 
 export type AdminModule =
   | 'dashboard'
@@ -19,6 +34,9 @@ export type AdminModule =
   | 'savings'
   | 'loans'
   | 'cash'
+  | 'inventory'
+  | 'cms'
+  | 'officers'
   | 'reports'
   | 'audit'
 
@@ -26,7 +44,6 @@ interface AdminLayoutProps {
   currentModule: AdminModule
   onSelectModule: (module: AdminModule) => void
   onExitToPublic: () => void
-  onSwitchToMember?: () => void
   children: React.ReactNode
 }
 
@@ -43,12 +60,22 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
   currentModule,
   onSelectModule,
   onExitToPublic,
-  onSwitchToMember,
   children,
 }) => {
-  const { currentUser, members, loans } = useApp()
+  const { currentUser, members, loans, logoutUser } = useApp()
   const roleBadge = getRoleBadgeLabel(currentUser.role)
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  const [isProfileModalOpen, setIsProfileModalOpen] = useState(false)
+  const [isModuleTransitioning, setIsModuleTransitioning] = useState(false)
+
+  // Trigger smooth, silky skeleton load on module change
+  useEffect(() => {
+    setIsModuleTransitioning(true)
+    const timer = setTimeout(() => {
+      setIsModuleTransitioning(false)
+    }, 280)
+    return () => clearTimeout(timer)
+  }, [currentModule])
 
   // Antrean badge counts
   const pendingMembersCount = members.filter(
@@ -98,6 +125,27 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
       roles: ['ketua', 'bendahara', 'pengawas'],
     },
     {
+      id: 'inventory',
+      label: 'Inventaris Koperasi',
+      category: 'operations',
+      icon: <Boxes size={18} />,
+      roles: ['ketua', 'bendahara', 'sekretaris', 'pengawas'],
+    },
+    {
+      id: 'cms',
+      label: 'Manajemen CMS Web',
+      category: 'operations',
+      icon: <Globe size={18} />,
+      roles: ['ketua', 'sekretaris'],
+    },
+    {
+      id: 'officers',
+      label: 'Manajemen Pengurus',
+      category: 'operations',
+      icon: <IconShield size={18} />,
+      roles: ['ketua'], // Khusus Ketua / Superadmin
+    },
+    {
       id: 'reports',
       label: 'Laporan Keuangan RAT',
       category: 'reports',
@@ -133,14 +181,14 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
       {/* ─── Backdrop overlay on mobile ─── */}
       {sidebarOpen && (
         <div
-          className="fixed inset-0 z-40 bg-stone-950/60 backdrop-blur-xs lg:hidden transition-opacity duration-300"
+          className="fixed inset-0 z-40 bg-stone-950/60 backdrop-blur-xs lg:hidden transition-opacity duration-300 print:hidden"
           onClick={() => setSidebarOpen(false)}
         />
       )}
 
       {/* ─── 1. Modern Executive Sidebar (Desktop & Mobile Slide-in) ─── */}
       <aside
-        className={`fixed top-0 bottom-0 left-0 z-50 w-72 bg-[#091510] text-stone-300 flex flex-col border-r border-[#152e23] transition-transform duration-300 ease-in-out lg:translate-x-0 ${
+        className={`fixed top-0 bottom-0 left-0 z-50 w-72 bg-[#091510] text-stone-300 flex flex-col border-r border-[#152e23] transition-transform duration-300 ease-in-out lg:translate-x-0 print:hidden ${
           sidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
@@ -153,18 +201,17 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
             }}
             className="flex items-center gap-3 text-left focus:outline-none cursor-pointer group"
           >
-            <div className="w-9 h-9 rounded-xl bg-emerald-500 flex items-center justify-center text-stone-950 shadow-md group-hover:scale-105 transition-transform font-black">
-              <svg viewBox="0 0 24 24" className="w-5 h-5 fill-stone-950" fill="currentColor">
-                <path d="M17 8C8 10 5.9 16.17 3.82 19.28C6.17 20.41 8.89 21 12 21C17.5 21 22 17.5 22 12C22 8.5 20 5.5 17 4C17.5 5.5 17.5 7 17 8Z" />
-                <path d="M7 4C7 9 9 12 11.5 14.5C14 17 16 18 17 18C14 19 11 19 8 17C5.5 15 4 12 4 9C4 6.5 5 4.5 7 4Z" fillOpacity="0.6" />
-              </svg>
-            </div>
+            <img
+              src="/assets/logo.png"
+              alt="Logo Koperasi"
+              className="w-10 h-10 object-contain rounded-xl bg-white p-1 border border-emerald-900 shadow-md group-hover:scale-105 transition-transform shrink-0"
+            />
             <div>
-              <div className="font-black text-lg tracking-tight text-white group-hover:text-emerald-400 transition-colors">
-                berkahbersama<span className="text-emerald-500">.</span>
+              <div className="font-extrabold text-sm tracking-tight text-white group-hover:text-emerald-400 transition-colors leading-tight">
+                Koperasi Buruh Migran
               </div>
-              <div className="text-[10px] uppercase font-mono tracking-wider text-emerald-400 font-semibold">
-                Panel Pengurus
+              <div className="text-[10px] uppercase font-mono tracking-wider text-emerald-400 font-semibold mt-0.5">
+                Panel Pengurus Indramayu
               </div>
             </div>
           </button>
@@ -181,8 +228,8 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
           </button>
         </div>
 
-        {/* Officer Cardlet */}
-        <div className="p-4 mx-4 my-3 rounded-2xl bg-[#0f241c] border border-[#1b3d30]">
+        {/* Officer Cardlet & Profile Settings Trigger */}
+        <div className="p-3.5 mx-4 my-3 rounded-2xl bg-[#0f241c] border border-[#1b3d30]">
           <div className="flex items-center gap-3">
             {currentUser.avatarUrl ? (
               <img
@@ -195,7 +242,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
                 {currentUser.name.charAt(0)}
               </div>
             )}
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <div className="font-bold text-xs text-white truncate">
                 {currentUser.name}
               </div>
@@ -205,6 +252,18 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
               </div>
             </div>
           </div>
+
+          <button
+            type="button"
+            onClick={() => setIsProfileModalOpen(true)}
+            className="w-full mt-2.5 px-3 py-1.5 rounded-xl bg-emerald-900/30 hover:bg-emerald-800/50 border border-emerald-600/30 hover:border-emerald-500/50 text-[11px] font-semibold text-emerald-200 flex items-center justify-between transition-all group cursor-pointer"
+          >
+            <span className="flex items-center gap-1.5">
+              <Settings size={13} className="text-emerald-400 group-hover:rotate-45 transition-transform" />
+              <span>Pengaturan Profil</span>
+            </span>
+            <span className="text-[10px] text-emerald-400/80 font-mono">Ubah &rarr;</span>
+          </button>
         </div>
 
         {/* Navigation Modules List */}
@@ -222,8 +281,10 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
                   return (
                     <button
                       key={item.id}
+                      id={`sidebar-item-${item.id}`}
                       onClick={() => {
                         onSelectModule(item.id)
+                        window.location.hash = `#/admin/${item.id}`
                         setSidebarOpen(false)
                       }}
                       className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all duration-200 cursor-pointer ${
@@ -260,8 +321,10 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
                   return (
                     <button
                       key={item.id}
+                      id={`sidebar-item-${item.id}`}
                       onClick={() => {
                         onSelectModule(item.id)
+                        window.location.hash = `#/admin/${item.id}`
                         setSidebarOpen(false)
                       }}
                       className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all duration-200 cursor-pointer ${
@@ -307,8 +370,10 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
                   return (
                     <button
                       key={item.id}
+                      id={`sidebar-item-${item.id}`}
                       onClick={() => {
                         onSelectModule(item.id)
+                        window.location.hash = `#/admin/${item.id}`
                         setSidebarOpen(false)
                       }}
                       className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all duration-200 cursor-pointer ${
@@ -335,28 +400,18 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
 
         {/* Sidebar Footer Controls */}
         <div className="p-4 border-t border-[#152e23] space-y-2">
-          {onSwitchToMember && (
-            <button
-              onClick={() => {
-                setSidebarOpen(false)
-                onSwitchToMember()
-              }}
-              className="w-full py-2 px-3 rounded-xl text-xs font-semibold text-emerald-300 hover:text-white bg-[#0e271e] hover:bg-[#15382b] border border-[#1e4b39] transition-colors flex items-center justify-center gap-2 cursor-pointer"
-            >
-              <span>Buka Portal Anggota</span>
-              <IconArrowRight size={13} />
-            </button>
-          )}
-
           <button
-            onClick={() => {
+            id="admin-btn-logout"
+            onClick={async () => {
               setSidebarOpen(false)
+              await logoutUser()
               onExitToPublic()
             }}
-            className="w-full py-2 px-3 rounded-xl text-xs font-medium text-stone-400 hover:text-stone-200 hover:bg-[#12281f] transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+            className="w-full py-2.5 px-3 rounded-xl text-xs font-bold text-red-300 hover:text-white bg-red-950/40 hover:bg-red-900/60 border border-red-800/40 hover:border-red-600 transition-all flex items-center justify-center gap-2 cursor-pointer shadow-xs active:scale-[0.99]"
+            title="Keluar dari sesi pengurus"
           >
-            <span>Kembali ke Web Publik</span>
-            <span>↗</span>
+            <LogOut size={14} className="text-red-400" />
+            <span>Keluar (Logout)</span>
           </button>
 
           <div className="text-[10px] text-stone-400 text-center pt-1 font-mono">
@@ -366,9 +421,9 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
       </aside>
 
       {/* ─── 2. Main Executive View Area (Offset by sidebar width on desktop) ─── */}
-      <div className="flex-1 flex flex-col min-h-screen lg:ml-72 transition-all duration-300">
+      <div className="flex-1 flex flex-col min-h-screen lg:ml-72 transition-all duration-300 print:ml-0 print:min-h-0 print:w-full print:bg-white">
         {/* Top Header Bar */}
-        <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-stone-200/80 px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between shadow-2xs">
+        <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-stone-200/80 px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between shadow-2xs print:hidden">
           <div className="flex items-center gap-3">
             {/* Mobile Sidebar Hamburger Toggle */}
             <button
@@ -394,43 +449,41 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
             </div>
           </div>
 
-          {/* Right Header Badges & Actions */}
-          <div className="flex items-center gap-3">
-            <div className="hidden sm:flex items-center gap-2 text-xs font-mono text-stone-500 bg-stone-100 px-3 py-1.5 rounded-full border border-stone-200/80">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-              <span>{new Date().toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</span>
+          {/* Right Header: Tanggal & Aksi Pengurus */}
+          <div className="flex items-center gap-2.5">
+            <div className="hidden sm:flex items-center gap-2 text-xs font-mono text-stone-600 bg-stone-100/90 px-3.5 py-1.5 rounded-full border border-stone-200/80 shadow-2xs">
+              <span className="w-2 h-2 rounded-full bg-emerald-600 animate-pulse" />
+              <span>{new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' })}</span>
             </div>
 
-            {/* Officer Quick Badge */}
-            <div className="flex items-center gap-2 pl-3 border-l border-stone-200">
-              <div className="text-right hidden md:block">
-                <div className="text-xs font-bold text-stone-900 leading-tight">
-                  {currentUser.name.split(' ')[0]}
-                </div>
-                <div className="text-[10px] text-emerald-800 font-semibold">
-                  {roleBadge.label}
-                </div>
-              </div>
-              {currentUser.avatarUrl ? (
-                <img
-                  src={currentUser.avatarUrl}
-                  alt={currentUser.name}
-                  className="w-8 h-8 rounded-full object-cover border border-stone-300 shadow-xs"
-                />
-              ) : (
-                <div className="w-8 h-8 rounded-full bg-emerald-800 text-white font-bold text-xs flex items-center justify-center">
-                  {currentUser.name.charAt(0)}
-                </div>
-              )}
-            </div>
+            <button
+              onClick={() => setIsProfileModalOpen(true)}
+              className="px-3 py-1.5 rounded-full text-xs font-semibold text-stone-700 bg-stone-100 hover:bg-stone-200 border border-stone-300 transition-colors cursor-pointer flex items-center gap-1.5"
+              title="Pengaturan Profil & Sandi"
+            >
+              <span>{currentUser.name}</span>
+            </button>
+
+            <button
+              id="admin-top-btn-logout"
+              onClick={async () => {
+                await logoutUser()
+                onExitToPublic()
+              }}
+              className="px-3 py-1.5 rounded-full text-xs font-bold text-red-700 hover:text-white bg-red-50 hover:bg-red-700 border border-red-200 transition-all cursor-pointer flex items-center gap-1.5 shadow-2xs"
+              title="Keluar dari sesi"
+            >
+              <LogOut size={13} />
+              <span className="hidden sm:inline">Keluar</span>
+            </button>
           </div>
         </header>
 
         {/* ─── Main Content Canvas ─── */}
-        <main className="p-4 sm:p-6 lg:p-8 flex-1 w-full max-w-7xl mx-auto">
+        <main className="p-4 sm:p-6 lg:p-8 flex-1 w-full max-w-7xl mx-auto print:p-0 print:m-0 print:max-w-none print:w-full">
           {/* Banner Hak Akses Pengawas */}
-          {currentUser.role === 'pengawas' && (
-            <div className="mb-6 p-4 rounded-2xl bg-slate-900 text-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs border border-slate-700 shadow-sm">
+          {currentUser.role === 'pengawas' && !isModuleTransitioning && (
+            <div className="mb-6 p-4 rounded-2xl bg-slate-900 text-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs border border-slate-700 shadow-sm print:hidden">
               <div className="flex items-start sm:items-center gap-2.5">
                 <IconAudit size={18} className="text-emerald-400 shrink-0 mt-0.5 sm:mt-0" />
                 <span>
@@ -443,21 +496,44 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
             </div>
           )}
 
-          {children}
+          {isModuleTransitioning ? (
+            <div className="animate-in fade-in duration-150">
+              {currentModule === 'dashboard' && <AdminDashboardSkeleton />}
+              {currentModule === 'members' && <MemberManagementSkeleton />}
+              {currentModule === 'savings' && <SavingsManagementSkeleton />}
+              {currentModule === 'loans' && <LoanManagementSkeleton />}
+              {currentModule === 'cash' && <CashManagementSkeleton />}
+              {currentModule === 'inventory' && <InventoryManagementSkeleton />}
+              {currentModule === 'officers' && <OfficerManagementSkeleton />}
+              {currentModule === 'reports' && <FinancialReportsSkeleton />}
+              {currentModule === 'audit' && <AuditTrailSkeleton />}
+              {currentModule === 'cms' && <CmsManagementSkeleton />}
+            </div>
+          ) : (
+            <div className="animate-in fade-in duration-200">
+              {children}
+            </div>
+          )}
         </main>
 
         {/* Footer */}
-        <footer className="bg-white border-t border-stone-200/80 py-6 text-center text-xs text-stone-500 mt-auto">
+        <footer className="bg-white border-t border-stone-200/80 py-6 text-center text-xs text-stone-500 mt-auto print:hidden">
           <div className="max-w-7xl mx-auto px-4 space-y-1">
             <p className="font-semibold text-stone-700">
               © {new Date().getFullYear()} {COOPERATIVE_INFO.NAME} — Panel Eksekutif & Operasional Pengurus
             </p>
             <p className="text-stone-400">
-              Sistem tata kelola keuangan berpedoman pada UU Koperasi No. 25/1992 dan AD/ART Berkah Bersama.
+              Sistem tata kelola keuangan berpedoman pada UU Koperasi No. 25/1992 dan AD/ART {COOPERATIVE_INFO.SHORT_NAME}.
             </p>
           </div>
         </footer>
       </div>
+
+      {/* Modal Pengaturan Akun & Profil Pengurus */}
+      <ProfileSettingsModal
+        isOpen={isProfileModalOpen}
+        onClose={() => setIsProfileModalOpen(false)}
+      />
     </div>
   )
 }

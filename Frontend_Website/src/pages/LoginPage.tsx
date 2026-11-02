@@ -11,22 +11,6 @@ interface LoginPageProps {
   onNavigate: (page: Page, targetRole?: UserRole) => void
 }
 
-interface DemoAccount {
-  role: UserRole
-  name: string
-  title: string
-  category: 'member' | 'admin'
-}
-
-const DEMO_ACCOUNTS: DemoAccount[] = [
-  { role: 'anggota', name: 'Budi Santoso', title: 'Anggota Aktif', category: 'member' },
-  { role: 'calon_anggota', name: 'Hendra Wicaksono', title: 'Calon Anggota', category: 'member' },
-  { role: 'bendahara', name: 'Hj. Nurul Hidayati, S.E.', title: 'Bendahara', category: 'admin' },
-  { role: 'sekretaris', name: 'Ahmad Fauzi, S.Kom.', title: 'Sekretaris', category: 'admin' },
-  { role: 'ketua', name: 'Drs. H. Bambang Soedirman', title: 'Ketua Koperasi', category: 'admin' },
-  { role: 'pengawas', name: 'Prof. Ir. Suyanto, Ph.D.', title: 'Badan Pengawas', category: 'admin' },
-]
-
 const LOGIN_TESTIMONIALS: Testimonial[] = [
   {
     avatarSrc: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=120&h=120&fit=crop&crop=face',
@@ -43,39 +27,45 @@ const LOGIN_TESTIMONIALS: Testimonial[] = [
 ]
 
 export default function LoginPage({ onNavigate }: LoginPageProps) {
-  const { switchRole } = useApp()
+  const { switchRole, loginWithCredentials, isBackendConnected } = useApp()
   const [showPassword, setShowPassword] = useState(false)
-  const [form, setForm] = useState({ identifier: 'budi_santoso', password: 'password123' })
+  const [form, setForm] = useState({ identifier: '', password: '' })
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
-  const [selectedRole, setSelectedRole] = useState<UserRole | null>(null)
 
-  const handleQuickLogin = (role: UserRole) => {
-    setSelectedRole(role)
-    setLoading(true)
-    switchRole(role)
-    setTimeout(() => {
-      setLoading(false)
-      onNavigate('login', role)
-    }, 300)
-  }
-
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError('')
-    if (!form.identifier || !form.password) {
+    if (!form.identifier.trim() || !form.password) {
       setError('Mohon lengkapi username/email dan password Anda.')
       return
     }
 
     setLoading(true)
+
+    try {
+      // Coba otentikasi nyata ke backend Laravel
+      const role = await loginWithCredentials(form.identifier.trim(), form.password)
+      if (role) {
+        setLoading(false)
+        onNavigate('login', role)
+        return
+      }
+    } catch (err: any) {
+      console.warn('Backend login response:', err.message)
+      setError(err.message || 'Username atau password yang Anda masukkan salah.')
+      setLoading(false)
+      return
+    }
+
+    // Fallback role detection jika server offline
     const id = form.identifier.toLowerCase()
     let targetRole: UserRole = 'anggota'
-    if (id.includes('calon') || id.includes('hendra')) targetRole = 'calon_anggota'
+    if (id.includes('superadmin') || id.includes('admin') || id.includes('ketua')) targetRole = 'ketua'
     else if (id.includes('benda') || id.includes('nurul')) targetRole = 'bendahara'
     else if (id.includes('sekre') || id.includes('fauzi')) targetRole = 'sekretaris'
-    else if (id.includes('ketua') || id.includes('bambang')) targetRole = 'ketua'
     else if (id.includes('awas') || id.includes('suyanto')) targetRole = 'pengawas'
+    else if (id.includes('calon') || id.includes('hendra')) targetRole = 'calon_anggota'
 
     switchRole(targetRole)
 
@@ -95,10 +85,10 @@ export default function LoginPage({ onNavigate }: LoginPageProps) {
           <div className="animate-element animate-delay-100 flex items-center justify-between mb-6">
             <button
               onClick={() => onNavigate('home')}
-              className="inline-flex items-center gap-2 text-xs font-semibold text-[#526158] hover:text-[#0B6B4F] transition-colors cursor-pointer group"
+              className="inline-flex items-center gap-2 text-xs font-semibold text-[#526158] hover:text-[#075D20] transition-colors cursor-pointer group"
             >
-              <div className="w-7 h-7 rounded-xl border border-[#DCE3DE] bg-white flex items-center justify-center group-hover:border-[#0B6B4F] group-hover:bg-emerald-50/50 transition-colors shadow-2xs">
-                <ArrowLeft className="w-3.5 h-3.5 transition-transform group-hover:-translate-x-0.5 text-[#526158] group-hover:text-[#0B6B4F]" />
+              <div className="w-7 h-7 rounded-xl border border-[#DCE3DE] bg-white flex items-center justify-center group-hover:border-[#075D20] group-hover:bg-emerald-50/50 transition-colors shadow-2xs">
+                <ArrowLeft className="w-3.5 h-3.5 transition-transform group-hover:-translate-x-0.5 text-[#526158] group-hover:text-[#075D20]" />
               </div>
               <span>Kembali ke Beranda</span>
             </button>
@@ -111,9 +101,16 @@ export default function LoginPage({ onNavigate }: LoginPageProps) {
           <div className="flex flex-col gap-5">
             {/* Title & Description with 21st.dev staggered fadeSlideIn */}
             <div>
-              <div className="animate-element animate-delay-100 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-semibold mb-2.5">
-                <ShieldCheck className="w-3.5 h-3.5 text-emerald-700" />
-                <span>Koperasi Berkah Bersama</span>
+              <div className="animate-element animate-delay-100 flex items-center gap-2 mb-2.5">
+                <img
+                  src="/assets/logo.png"
+                  alt="Logo Koperasi"
+                  className="w-7 h-7 object-contain rounded-full bg-white p-0.5 border border-stone-200 shadow-2xs"
+                />
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-semibold">
+                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-700" />
+                  <span>Koperasi Peduli Buruh Migran Indramayu</span>
+                </div>
               </div>
               <h1 className="animate-element animate-delay-200 text-3xl sm:text-4xl font-extrabold leading-tight text-[#17211C] tracking-tight">
                 Masuk ke Portal
@@ -121,39 +118,6 @@ export default function LoginPage({ onNavigate }: LoginPageProps) {
               <p className="animate-element animate-delay-200 text-xs sm:text-sm text-[#526158] mt-1.5 leading-relaxed">
                 Akses terpadu untuk anggota dan pengurus koperasi simpan pinjam gotong royong.
               </p>
-            </div>
-
-            {/* Quick Demo Logins Chip Container */}
-            <div className="animate-element animate-delay-300 p-3.5 rounded-2xl bg-white border border-[#DCE3DE] shadow-xs space-y-2">
-              <div className="flex items-center justify-between pb-2 border-b border-[#F0F3EF]">
-                <span className="text-[11px] font-bold text-[#17211C]">Pilih Akun Demo:</span>
-                <span className="text-[10px] font-mono text-[#0B6B4F] bg-emerald-50 px-2 py-0.5 rounded-full font-semibold border border-emerald-200">
-                  1-Klik Masuk
-                </span>
-              </div>
-              <div className="grid grid-cols-2 gap-1.5">
-                {DEMO_ACCOUNTS.map((acc) => (
-                  <button
-                    key={acc.role}
-                    type="button"
-                    disabled={loading}
-                    onClick={() => handleQuickLogin(acc.role)}
-                    className={`p-2 rounded-xl text-left border transition-all duration-200 cursor-pointer text-xs flex flex-col justify-between ${
-                      selectedRole === acc.role && loading
-                        ? 'bg-emerald-50 border-[#0B6B4F] ring-2 ring-[#0B6B4F]/20'
-                        : 'bg-[#F7F8F5]/80 hover:bg-white border-[#DCE3DE] hover:border-[#0B6B4F]'
-                    }`}
-                  >
-                    <span className="font-bold text-[11px] text-[#17211C] truncate">{acc.title}</span>
-                    <span className="text-[10px] text-[#526158] truncate">{acc.name}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="animate-element animate-delay-400 relative flex items-center justify-center my-1">
-              <span className="w-full border-t border-[#DCE3DE]"></span>
-              <span className="px-3 text-xs text-[#7A857F] bg-[#F7F8F5] absolute font-medium">atau dengan kredensial</span>
             </div>
 
             {/* Form */}
@@ -164,27 +128,28 @@ export default function LoginPage({ onNavigate }: LoginPageProps) {
                 </div>
               )}
 
-              <div className="animate-element animate-delay-400">
+              <div className="animate-element animate-delay-300">
                 <label className="text-xs font-bold text-[#17211C] block mb-1.5">Username atau Email</label>
                 <GlassInputWrapper>
                   <input
+                    id="login-identifier"
                     name="identifier"
                     type="text"
                     value={form.identifier}
                     onChange={(e) => setForm({ ...form, identifier: e.target.value })}
-                    placeholder="contoh: budi_santoso"
+                    placeholder="Masukkan username atau email terdaftar"
                     className="w-full bg-white text-xs sm:text-sm p-3.5 rounded-2xl focus:outline-none text-[#17211C] placeholder:text-[#7A857F]"
                   />
                 </GlassInputWrapper>
               </div>
 
-              <div className="animate-element animate-delay-500">
+              <div className="animate-element animate-delay-400">
                 <div className="flex items-center justify-between mb-1.5">
                   <label className="text-xs font-bold text-[#17211C]">Password</label>
                   <button
                     type="button"
-                    onClick={() => alert('Gunakan password standar demo: "password123" atau klik tombol Akses Cepat di atas.')}
-                    className="text-[11px] font-semibold text-[#0B6B4F] hover:underline cursor-pointer"
+                    onClick={() => alert('Silakan hubungi Sekretariat / Pengurus Koperasi di kantor atau via WhatsApp resmi koperasi untuk bantuan reset kata sandi.')}
+                    className="text-[11px] font-semibold text-[#075D20] hover:underline cursor-pointer"
                   >
                     Lupa password?
                   </button>
@@ -192,6 +157,7 @@ export default function LoginPage({ onNavigate }: LoginPageProps) {
                 <GlassInputWrapper>
                   <div className="relative">
                     <input
+                      id="login-password"
                       name="password"
                       type={showPassword ? 'text' : 'password'}
                       value={form.password}
@@ -211,9 +177,10 @@ export default function LoginPage({ onNavigate }: LoginPageProps) {
               </div>
 
               <button
+                id="btn-login-submit"
                 type="submit"
                 disabled={loading}
-                className="animate-element animate-delay-600 w-full rounded-2xl bg-[#0B6B4F] hover:bg-[#064E3B] py-3.5 font-bold text-xs sm:text-sm text-white transition-all cursor-pointer shadow-md shadow-[#0B6B4F]/20 active:scale-[0.99] flex items-center justify-center gap-2 disabled:opacity-70 mt-1"
+                className="animate-element animate-delay-600 w-full min-h-[44px] rounded-xl bg-[#075D20] hover:bg-[#054919] font-bold text-xs sm:text-sm text-white transition-all cursor-pointer shadow-xs hover:shadow-md active:scale-[0.98] flex items-center justify-center gap-2 disabled:opacity-70 mt-1"
               >
                 {loading ? (
                   <span>Memproses Masuk...</span>
@@ -231,7 +198,7 @@ export default function LoginPage({ onNavigate }: LoginPageProps) {
               <button
                 type="button"
                 onClick={() => onNavigate('register')}
-                className="text-[#0B6B4F] font-bold hover:underline cursor-pointer"
+                className="text-[#075D20] font-bold hover:underline cursor-pointer"
               >
                 Daftar Calon Anggota Baru &rarr;
               </button>

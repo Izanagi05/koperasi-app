@@ -24,6 +24,14 @@ export const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
     'reports.view',
     'audit.view',
     'users.manage',
+    'inventory.view',
+    'inventory.manage',
+    'cms.manage',
+    'officers.view',
+    'officers.create',
+    'officers.edit',
+    'officers.delete',
+    'officers.reset_password',
   ],
   bendahara: [
     'members.view', // Read-only member list
@@ -38,6 +46,8 @@ export const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
     'cash.update',
     'reports.view',
     'audit.view',
+    'inventory.view',
+    'inventory.manage',
   ],
   sekretaris: [
     'members.view',
@@ -51,6 +61,9 @@ export const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
     'loans.approve', // Persetujuan administrasi pinjaman
     'reports.view',
     'audit.view',
+    'inventory.view',
+    'inventory.manage',
+    'cms.manage',
   ],
   pengawas: [
     // Read-Only Monitoring Access
@@ -60,6 +73,7 @@ export const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
     'cash.view',
     'reports.view',
     'audit.view',
+    'inventory.view',
   ],
   anggota: [
     // Own data access only (handled at service/view layer)

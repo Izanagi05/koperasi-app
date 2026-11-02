@@ -6,13 +6,20 @@ use Illuminate\Support\Facades\Route;
 |--------------------------------------------------------------------------
 | Web Routes
 |--------------------------------------------------------------------------
-|
-| Here is where you can register web routes for your application. These
-| routes are loaded by the RouteServiceProvider and all of them will
-| be assigned to the "web" middleware group. Make something great!
-|
 */
 
+// Redirect root '/' langsung ke aplikasi mobile Flutter
 Route::get('/', function () {
-    return view('welcome');
+    return redirect('/app/');
 });
+
+// Route Aplikasi Mobile Flutter Web (Production Build)
+Route::get('/app/{any?}', function () {
+    $indexPath = public_path('app/index.html');
+    if (file_exists($indexPath)) {
+        return response()->file($indexPath, [
+            'Content-Type' => 'text/html; charset=UTF-8',
+        ]);
+    }
+    return response('Aplikasi sedang dalam proses kompilasi.', 404);
+})->where('any', '.*');

@@ -13,7 +13,7 @@ interface LoanCalculatorSectionProps {
 }
 
 export default function LoanCalculatorSection({ onNavigate }: LoanCalculatorSectionProps) {
-  const [amount, setAmount] = useState<number>(5_000_000)
+  const [amount, setAmount] = useState<number>(500_000)
   const [tenor, setTenor] = useState<number>(6)
 
   const monthlyPrincipal = calculateMonthlyInstallment(amount, tenor)
@@ -21,7 +21,7 @@ export default function LoanCalculatorSection({ onNavigate }: LoanCalculatorSect
   const totalAdminFee = calculateTotalAdminFees(tenor)
   const totalRepayment = amount + totalAdminFee
 
-  const tenors = [3, 6, 12, 18, 24]
+  const tenors = [3, 6, 9, 12]
 
   return (
     <section id="simulasi" className="py-24 px-6 bg-[#FAFAF8] text-stone-900 relative overflow-hidden border-b border-stone-200">
@@ -31,20 +31,20 @@ export default function LoanCalculatorSection({ onNavigate }: LoanCalculatorSect
         <div className="max-w-2xl mb-14">
           <ScrollReveal animation="fade-up">
             <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-stone-300 bg-white text-xs font-semibold text-stone-700 tracking-wide mb-6 shadow-2xs">
-              <span>( Kalkulator Pinjaman Transparan )</span>
+              <span>( Kalkulator Pinjaman Mikro Transparan )</span>
             </div>
           </ScrollReveal>
 
           <ScrollReveal animation="fade-up" delay={100}>
             <h2 className="text-stone-950 font-black text-[clamp(2.2rem,4.4vw,3.6rem)] tracking-tight leading-[1.08] mb-4 uppercase">
-              Simulasi Pinjaman<br />
-              <span className="text-emerald-800">Tanpa Denda Keterlambatan</span>
+              Simulasi Pinjaman Mikro<br />
+              <span className="text-emerald-800">Maksimal Rp 1 Juta</span>
             </h2>
           </ScrollReveal>
 
           <ScrollReveal animation="fade-up" delay={200}>
             <p className="text-stone-600 text-base sm:text-lg leading-relaxed">
-              Kalkulasikan estimasi angsuran pokok dan biaya administrasi flat per periode 3 bulan secara akurat dan transparan.
+              Kalkulasikan estimasi angsuran mikro (Rp100.000 s/d Rp1.000.000) dengan biaya administrasi flat Rp30.000 per siklus 3 bulan tanpa denda keterlambatan.
             </p>
           </ScrollReveal>
         </div>
@@ -58,7 +58,7 @@ export default function LoanCalculatorSection({ onNavigate }: LoanCalculatorSect
             <div className="mb-8">
               <div className="flex items-center justify-between mb-3">
                 <label className="text-xs font-bold text-stone-500 uppercase tracking-wider">
-                  Jumlah Pengajuan Pinjaman
+                  Jumlah Pengajuan Pinjaman Mikro
                 </label>
                 <span className="font-mono text-2xl font-black text-stone-900">
                   {formatCurrency(amount)}
@@ -66,16 +66,16 @@ export default function LoanCalculatorSection({ onNavigate }: LoanCalculatorSect
               </div>
               <input
                 type="range"
-                min={COOPERATIVE_RULES.MIN_LOAN_AMOUNT}
-                max={COOPERATIVE_RULES.MAX_LOAN_AMOUNT}
-                step={500_000}
+                min={100_000}
+                max={COOPERATIVE_RULES.MAX_PUBLIC_SIMULATION_AMOUNT}
+                step={50_000}
                 value={amount}
                 onChange={(e) => setAmount(Number(e.target.value))}
                 className="w-full h-2.5 bg-stone-200 rounded-lg appearance-none cursor-pointer accent-emerald-600"
               />
               <div className="flex justify-between text-xs text-stone-400 mt-2 font-mono">
-                <span>Min: {formatCurrency(COOPERATIVE_RULES.MIN_LOAN_AMOUNT)}</span>
-                <span>Maks: {formatCurrency(COOPERATIVE_RULES.MAX_LOAN_AMOUNT)}</span>
+                <span>Min: {formatCurrency(100_000)}</span>
+                <span>Maks: {formatCurrency(COOPERATIVE_RULES.MAX_PUBLIC_SIMULATION_AMOUNT)}</span>
               </div>
             </div>
 
@@ -84,7 +84,7 @@ export default function LoanCalculatorSection({ onNavigate }: LoanCalculatorSect
               <label className="block text-xs font-bold text-stone-500 uppercase tracking-wider mb-3">
                 Pilih Jangka Waktu (Tenor)
               </label>
-              <div className="grid grid-cols-5 gap-2 sm:gap-3">
+              <div className="grid grid-cols-4 gap-2 sm:gap-3">
                 {tenors.map((t) => {
                   const isSelected = tenor === t
                   return (
@@ -114,12 +114,12 @@ export default function LoanCalculatorSection({ onNavigate }: LoanCalculatorSect
                 Pilihan Cepat Nominal:
               </span>
               <div className="flex flex-wrap gap-2">
-                {[1_000_000, 3_000_000, 5_000_000, 10_000_000, 20_000_000].map((v) => (
+                {[200_000, 400_000, 600_000, 800_000, 1_000_000].map((v) => (
                   <button
                     key={v}
                     type="button"
                     onClick={() => setAmount(v)}
-                    className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
+                    className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer active:scale-95 ${
                       amount === v
                         ? 'bg-emerald-800 text-white shadow-xs'
                         : 'bg-stone-100 text-stone-600 hover:bg-stone-200 border border-stone-200'

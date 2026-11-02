@@ -11,16 +11,34 @@ import {
 
 export const MemberTransactionsPage: React.FC = () => {
   const { currentUser, members, savings, loans, cashTransactions } = useApp()
-  const memberProfile = members.find((m) => m.userId === currentUser.id || m.id === currentUser.memberId)
-  const memberId = memberProfile?.id || 'MEM-001'
+  const memberProfile = members.find(
+    (m) =>
+      (m.userId && currentUser.id && String(m.userId) === String(currentUser.id)) ||
+      (currentUser.memberId && String(m.id) === String(currentUser.memberId)) ||
+      (currentUser.email && m.email && m.email.toLowerCase() === currentUser.email.toLowerCase())
+  )
+  const memberId = memberProfile?.id || currentUser.memberId || 'MEM-001'
 
   const [filterType, setFilterType] = useState<'ALL' | 'SAVINGS' | 'LOANS'>('ALL')
   const [searchQuery, setSearchQuery] = useState('')
 
-  const memberSavings = savings.filter((s) => s.memberId === memberId)
+  const memberSavings = savings.filter(
+    (s) =>
+      (memberId && String(s.memberId) === String(memberId)) ||
+      (memberProfile && s.memberName === memberProfile.fullName)
+  )
   const memberCash = cashTransactions.filter((c) => {
-    const loan = loans.find((l) => l.id === c.relatedId && l.memberId === memberId)
-    return !!loan || c.relatedId === memberId
+    const loan = loans.find(
+      (l) =>
+        l.id === c.relatedId &&
+        ((memberId && String(l.memberId) === String(memberId)) ||
+          (memberProfile && l.memberNumber === memberProfile.memberNumber))
+    )
+    return (
+      !!loan ||
+      c.relatedId === memberId ||
+      (memberProfile && c.recipientOrVendor === memberProfile.fullName)
+    )
   })
 
   interface MergedTx {
@@ -90,7 +108,7 @@ export const MemberTransactionsPage: React.FC = () => {
               placeholder="Cari transaksi / bukti..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full sm:w-56 pl-8 pr-3 py-2 text-xs bg-[#F8FAF7] border border-[#DCE3DE] rounded-xl focus:outline-none focus:border-[#0B6B4F]"
+              className="w-full sm:w-56 pl-8 pr-3 py-2 text-xs bg-[#F8FAF7] border border-[#DCE3DE] rounded-xl focus:outline-none focus:border-[#075D20]"
             />
             <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[#7A857F]">
               <IconSearch size={14} />
@@ -167,7 +185,7 @@ export const MemberTransactionsPage: React.FC = () => {
                         <td className="py-3 text-xs text-[#526158] whitespace-nowrap">
                           {tx.date}
                         </td>
-                        <td className="py-3 font-mono text-xs text-[#0B6B4F] font-semibold whitespace-nowrap">
+                        <td className="py-3 font-mono text-xs text-[#075D20] font-semibold whitespace-nowrap">
                           {tx.ref}
                         </td>
                         <td className="py-3 whitespace-nowrap">
@@ -220,7 +238,7 @@ export const MemberTransactionsPage: React.FC = () => {
                   >
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
-                        <span className="font-mono text-xs font-bold text-[#0B6B4F]">
+                        <span className="font-mono text-xs font-bold text-[#075D20]">
                           {tx.ref}
                         </span>
                         <Badge

@@ -1,14 +1,15 @@
 import React, { useState } from 'react'
 import { ScrollReveal } from './ScrollReveal'
+import { useApp } from '../context/AppContext'
 
-const faqs = [
+const DEFAULT_FAQS = [
   {
     q: 'Siapa yang dapat mendaftar menjadi anggota koperasi?',
-    a: 'Setiap Warga Negara Indonesia (WNI) yang memiliki KTP/NIK yang sah, berdomisili di wilayah jangkauan koperasi, dan menyetujui Anggaran Dasar serta Anggaran Rumah Tangga (AD/ART) KSP Berkah Bersama dapat mendaftar melalui platform ini.',
+    a: 'Setiap Warga Negara Indonesia (khususnya PMI, purna PMI, keluarga buruh migran, dan masyarakat desa Indramayu) yang memiliki KTP/NIK yang sah dan menyetujui AD/ART Koperasi Konsumen Desa Peduli Buruh Migran Indramayu dapat mendaftar.',
   },
   {
     q: 'Mengapa Simpanan Pokok (Rp1.000.000) harus dibayar langsung di kantor?',
-    a: 'Sesuai regulasi UU Perkoperasian dan SOP KSP Berkah Bersama, pembayaran Simpanan Pokok sebesar Rp1.000.000 dilakukan bersamaan dengan verifikasi identitas fisik, penandatanganan buku keanggotaan, dan penyerahan tanda terima sah oleh Bendahara/Sekretaris di kantor koperasi.',
+    a: 'Sesuai regulasi UU Perkoperasian dan SOP Koperasi Peduli Buruh Migran Indramayu, pembayaran Simpanan Pokok sebesar Rp1.000.000 dapat disetorkan langsung di kasir atau dengan minimal Rp500.000 untuk langsung membuka hak fasilitas pinjaman setelah diverifikasi oleh Bendahara.',
   },
   {
     q: 'Berapa besaran Simpanan Wajib dan bagaimana cara menyetorkannya?',
@@ -16,11 +17,11 @@ const faqs = [
   },
   {
     q: 'Apakah pinjaman di koperasi ini mengenakan denda penalti keterlambatan?',
-    a: 'Tidak. KSP Berkah Bersama TIDAK menerapkan denda bunga bergulung harian. Pinjaman dievaluasi dalam siklus periode 3 bulan. Jika pada akhir periode pinjaman belum selesai, pinjaman diperpanjang ke periode berikutnya dengan dikenakan biaya administrasi baru flat sebesar Rp30.000.',
+    a: 'Tidak. Koperasi Peduli Buruh Migran Indramayu TIDAK menerapkan denda bunga bergulung harian. Pinjaman dievaluasi dalam siklus periode 3 bulan. Jika pada akhir periode pinjaman belum selesai, pinjaman diperpanjang ke periode berikutnya dengan dikenakan biaya administrasi baru flat sebesar Rp30.000.',
   },
   {
     q: 'Berapa plafon pinjaman yang dapat diajukan anggota?',
-    a: 'Plafon pinjaman berkisar antara Rp500.000 hingga Rp50.000.000 dengan pilihan jangka waktu tenor 3, 6, 12, 18, hingga 24 bulan. Pengajuan akan diperiksa kelengkapannya oleh Sekretaris dan disetujui oleh Ketua Koperasi.',
+    a: 'Plafon pinjaman berkisar antara Rp500.000 hingga Rp50.000.000 dengan pilihan jangka waktu tenor 3, 6, 12, 18, hingga 24 bulan. Pengajuan akan diperiksa kelengkapannya oleh Sekretaris, diverifikasi likuiditasnya oleh Bendahara, dan disetujui final oleh Ketua Koperasi.',
   },
   {
     q: 'Apakah simpanan saya dapat ditarik kembali jika berhenti menjadi anggota?',
@@ -29,7 +30,13 @@ const faqs = [
 ]
 
 export default function FAQ() {
+  const { cmsContent } = useApp()
   const [open, setOpen] = useState<number | null>(0)
+
+  const activeFaqs =
+    cmsContent?.faqs && cmsContent.faqs.length > 0
+      ? cmsContent.faqs.map((f) => ({ q: f.question, a: f.answer }))
+      : DEFAULT_FAQS
 
   return (
     <section id="faq" className="bg-white py-24 px-6 border-b border-stone-200">
@@ -61,7 +68,7 @@ export default function FAQ() {
             </div>
             
             <p className="text-stone-700 text-sm sm:text-base leading-relaxed mb-8 italic">
-              "KSP Berkah Bersama benar-benar menerapkan asas keadilan. Pinjaman usaha modal warung saya tidak dibebani bunga berbunga atau denda harian yang mencekik. Semua laporan kas bisa saya pantau transparan melalui akun digital."
+              "Koperasi Peduli Buruh Migran Indramayu benar-benar menjadi ruang aman bagi kami para purna PMI. Pinjaman usaha warung dan toko tidak dibebani bunga berbunga ataupun denda harian yang mencekik. Semua pembukuan sangat transparan."
             </p>
 
             <div className="flex items-center gap-4 pt-6 border-t border-stone-200">
@@ -75,7 +82,7 @@ export default function FAQ() {
                   Siti Rahmawati
                 </div>
                 <div className="text-xs text-stone-500 font-medium">
-                  Anggota Aktif sejak 2019 · Pelaku UMKM
+                  Purna PMI & Pelaku Usaha Desa Juntinyuat
                 </div>
               </div>
             </div>
@@ -90,7 +97,7 @@ export default function FAQ() {
 
           {/* Right: Accordion FAQ (7 Cols) */}
           <div className="lg:col-span-7 space-y-3.5">
-            {faqs.map((f, i) => {
+            {activeFaqs.map((f, i) => {
               const isOpen = open === i
               return (
                 <div

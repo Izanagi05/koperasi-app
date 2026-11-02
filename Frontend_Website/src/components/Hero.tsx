@@ -1,6 +1,7 @@
 import React from 'react'
 import { ScrollReveal } from './ScrollReveal'
 import { COOPERATIVE_INFO } from '../constants/rules'
+import { useApp } from '../context/AppContext'
 
 type Page = 'home' | 'login' | 'register'
 
@@ -9,6 +10,16 @@ interface HeroProps {
 }
 
 export default function Hero({ onNavigate }: HeroProps) {
+  const { cmsContent } = useApp()
+  const heroData = cmsContent?.hero || {
+    badge: 'Koperasi Simpan Pinjam Berizin Resmi',
+    titleLine1: 'Koperasi Amanah',
+    titleHighlight: '& SEJAHTERA',
+    titleLine2: 'BERSAMA.',
+    description: `${COOPERATIVE_INFO.TAGLINE}. Mengelola simpanan pokok & wajib, serta pinjaman adil tanpa sistem bunga bergulung ataupun denda penalti harian.`,
+    ctaText: 'Daftar Calon Anggota',
+  }
+
   return (
     <section id="hero" className="relative overflow-hidden pt-32 sm:pt-36 pb-20 bg-[#FAFAF8] text-stone-900 border-b border-stone-200/80">
       {/* Subtle background curved vector lines (wireframe texture like in reference) */}
@@ -32,7 +43,7 @@ export default function Hero({ onNavigate }: HeroProps) {
             <ScrollReveal animation="fade-up" delay={50}>
               <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-stone-300 bg-white/80 backdrop-blur-xs text-xs font-semibold text-stone-700 tracking-wide mb-8 shadow-2xs">
                 <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                <span>Koperasi Simpan Pinjam Berizin Resmi</span>
+                <span>{heroData.badge}</span>
               </div>
             </ScrollReveal>
 
@@ -40,9 +51,9 @@ export default function Hero({ onNavigate }: HeroProps) {
             <ScrollReveal animation="fade-up" delay={150}>
               <div className="relative">
                 <h1 className="text-stone-950 font-black text-[clamp(2.7rem,5.6vw,4.6rem)] tracking-tight leading-[1.04] mb-6 uppercase font-sans">
-                  Koperasi Amanah<br />
+                  {heroData.titleLine1}<br />
                   <span className="flex items-center gap-3 flex-wrap">
-                    <span>& SEJAHTERA</span>
+                    <span>{heroData.titleHighlight}</span>
                     {/* Hand-drawn star doodle icon like in reference */}
                     <span className="inline-block text-emerald-700 animate-spin-slow">
                       <svg width="36" height="36" viewBox="0 0 24 24" fill="currentColor">
@@ -50,7 +61,7 @@ export default function Hero({ onNavigate }: HeroProps) {
                       </svg>
                     </span>
                   </span>
-                  <span>BERSAMA.</span>
+                  <span>{heroData.titleLine2}</span>
                 </h1>
               </div>
             </ScrollReveal>
@@ -58,7 +69,7 @@ export default function Hero({ onNavigate }: HeroProps) {
             {/* Subtext */}
             <ScrollReveal animation="fade-up" delay={250}>
               <p className="text-stone-600 text-base sm:text-lg leading-relaxed max-w-[500px] mb-9 font-normal">
-                {COOPERATIVE_INFO.TAGLINE}. Mengelola simpanan pokok & wajib, serta pinjaman adil tanpa sistem bunga bergulung ataupun denda penalti harian.
+                {heroData.description}
               </p>
             </ScrollReveal>
 
@@ -69,7 +80,7 @@ export default function Hero({ onNavigate }: HeroProps) {
                   onClick={() => onNavigate('register')}
                   className="group inline-flex items-center gap-3 px-7 py-4 rounded-full font-bold text-sm text-white bg-stone-950 hover:bg-emerald-700 transition-all duration-300 shadow-md hover:shadow-lg active:scale-[0.98] cursor-pointer"
                 >
-                  <span>Daftar Calon Anggota</span>
+                  <span>{heroData.ctaText}</span>
                   <div className="w-7 h-7 rounded-full bg-stone-800 group-hover:bg-emerald-800 flex items-center justify-center text-emerald-300 transition-colors">
                     <svg className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
                       <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 19.5l15-15m0 0H8.25m11.25 0v11.25" />
@@ -99,10 +110,10 @@ export default function Hero({ onNavigate }: HeroProps) {
             <ScrollReveal animation="fade-left" delay={200}>
               <div className="relative mx-auto max-w-[390px]">
                 
-                {/* Top-Right Widget: Satisfied Clients avatar row (like 250+ Satisfied Clients in screenshot) */}
+                {/* Top-Right Widget: Satisfied Clients avatar row */}
                 <div className="absolute -top-7 right-2 sm:-right-4 z-20 bg-white/95 backdrop-blur-md px-4 py-2.5 rounded-2xl border border-stone-200/90 shadow-lg">
                   <div className="text-[11px] font-bold text-stone-900 mb-1 flex items-center gap-1.5">
-                    <span>500+ Anggota Aktif</span>
+                    <span>{heroData.memberCountBadge || '500+ Anggota Aktif'}</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <div className="flex -space-x-2">
@@ -119,7 +130,7 @@ export default function Hero({ onNavigate }: HeroProps) {
                 {/* Main Portrait Card (rounded-3xl with shadow) */}
                 <div className="relative rounded-[32px] overflow-hidden shadow-2xl border-4 border-white bg-stone-100 aspect-[3/4]">
                   <img
-                    src="https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=800&h=1060&fit=crop&crop=top&auto=format"
+                    src={heroData.imageUrl || 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=800&h=1060&fit=crop&crop=top&auto=format'}
                     alt="Anggota Koperasi Sejahtera"
                     className="w-full h-full object-cover"
                   />
@@ -127,10 +138,10 @@ export default function Hero({ onNavigate }: HeroProps) {
                   {/* Bottom gradient fade */}
                   <div className="absolute inset-0 bg-gradient-to-t from-stone-950/80 via-transparent to-transparent" />
 
-                  {/* Floating Pill Tag at bottom of card (like in screenshot "Solutions for Brand Identity") */}
+                  {/* Floating Pill Tag at bottom of card */}
                   <div className="absolute bottom-5 left-5 right-5 text-center">
                     <div className="inline-block bg-stone-950/90 text-white backdrop-blur-md px-5 py-2.5 rounded-full text-xs font-bold border border-stone-700/80 shadow-lg">
-                      Kesejahteraan Anggota Berkelanjutan
+                      {heroData.taglineBadge || 'Pemberdayaan Purna PMI & Desa'}
                     </div>
                   </div>
                 </div>
@@ -138,7 +149,7 @@ export default function Hero({ onNavigate }: HeroProps) {
                 {/* Secondary Floating Micro Badge */}
                 <div className="absolute -left-4 bottom-24 bg-white/95 backdrop-blur-md px-3.5 py-2 rounded-xl border border-stone-200 shadow-md text-[11px] font-bold text-stone-900 flex items-center gap-2">
                   <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                  <span>Nihil Denda Harian</span>
+                  <span>Juntinyuat - Indramayu</span>
                 </div>
               </div>
             </ScrollReveal>
@@ -146,21 +157,21 @@ export default function Hero({ onNavigate }: HeroProps) {
 
         </div>
 
-        {/* Separator Strip: Logo row with Plus '+' Signs (Exactly like in reference!) */}
+        {/* Separator Strip: Logo row with Plus '+' Signs */}
         <div className="mt-20 pt-8 border-t border-stone-200">
           <div className="flex flex-wrap items-center justify-between gap-4 text-xs font-bold text-stone-500 tracking-wider uppercase">
             <span className="text-stone-300 font-light text-base">+</span>
-            <span className="hover:text-emerald-800 transition-colors">Kemenkumham RI</span>
+            <span className="hover:text-emerald-800 transition-colors">Akta Pendirian No. 29/2023</span>
             <span className="text-stone-300 font-light text-base">+</span>
-            <span className="hover:text-emerald-800 transition-colors">Kemenkop & UKM</span>
+            <span className="hover:text-emerald-800 transition-colors">Purna Pekerja Migran (PMI)</span>
             <span className="text-stone-300 font-light text-base">+</span>
-            <span className="hover:text-emerald-800 transition-colors">SK AHU 2018</span>
+            <span className="hover:text-emerald-800 transition-colors">Kabupaten Indramayu</span>
             <span className="text-stone-300 font-light text-base">+</span>
-            <span className="hover:text-emerald-800 transition-colors">Dewan Pengawas</span>
+            <span className="hover:text-emerald-800 transition-colors">Dewan Pengawas & RAT</span>
             <span className="text-stone-300 font-light text-base">+</span>
-            <span className="hover:text-emerald-800 transition-colors">Asas Gotong Royong</span>
+            <span className="hover:text-emerald-800 transition-colors">Asas Kekeluargaan</span>
             <span className="text-stone-300 font-light text-base">+</span>
-            <span className="hover:text-emerald-800 transition-colors">RAT Berkala</span>
+            <span className="hover:text-emerald-800 transition-colors">Unit Usaha Produktif</span>
             <span className="text-stone-300 font-light text-base">+</span>
           </div>
         </div>

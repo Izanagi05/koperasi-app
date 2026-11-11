@@ -116,7 +116,7 @@ class AiConsultantController extends Controller
             . "PROFIL KOPERASI & ATURAN AD/ART:\n"
             . "- Nama: Koperasi Konsumen Desa Peduli Buruh Migran Indramayu\n"
             . "- Lokasi: Desa Karanganyar, Pasekan, Indramayu\n"
-            . "- Simpanan Pokok: Rp 100.000 (satu kali selama menjadi anggota)\n"
+            . "- Simpanan Pokok: Rp 1.000.000 (disetor 1 kali, atau minimal Rp 500.000 untuk langsung membuka fasilitas pinjaman)\n"
             . "- Simpanan Wajib: Rp 50.000 / bulan\n"
             . "- Simpanan Sukarela: Bebas nominal, fleksibel bisa disetor dan ditarik kapan saja via transfer/Agen BRILink\n"
             . "- Pinjaman Usaha Produktif: Bunga ringan flat 0.8% - 1% per bulan, tenor 3 sampai 12 bulan\n"
@@ -136,19 +136,22 @@ class AiConsultantController extends Controller
             $systemPrompt .= "- Pinjaman Aktif: Saat ini tidak ada pinjaman aktif (berhak mengajukan pinjaman modal usaha produktif).\n";
         }
 
-        $systemPrompt .= "\nINSTRUKSI JAWABAN:\n"
-            . "1. Jawablah langsung relevan dengan pertanyaan anggota menggunakan data faktual di atas.\n"
-            . "2. Jika anggota bertanya seputar sisa pinjaman/tagihan/simpanan, sebutkan nominal data realtime di atas dengan format Rupiah yang rapi.\n"
-            . "3. Jika anggota bertanya ide usaha atau permodalan, berikan saran praktis pedesaan (rincian biaya, proyeksi laba, dan angsuran koperasi).\n"
-            . "4. Jaga bahasa tetap santun, ringkas, dan membesarkan hati (maksimal 3-4 paragraf agar nyaman dibaca di layar ponsel).";
+        $systemPrompt .= "\nINSTRUKSI FORMAT & TATA BAHASA (WAJIB DIPATUHI):\n"
+            . "1. BEBAS TYPO & KESALAHAN EJAAN: Gunakan Bahasa Indonesia baku yang baik, rapi, dan sesuai PUEBI. Jangan pernah menyingkat kata (misal: gunakan 'yang', bukan 'yg'; 'dengan', bukan 'dgn'; 'untuk', bukan 'utk'; 'tidak', bukan 'tdk'). Pastikan nama dan istilah koperasi dieja dengan benar.\n"
+            . "2. PENGGUNAAN FORMAT BOLD (**): Gunakan format tebal '**kata**' SECARA SELEKTIF dan TEPAT HANYA untuk: nominal Rupiah (misal: **Rp 1.000.000**), nama anggota, istilah penting koperasi (misal: **Simpanan Pokok**, **Simpanan Wajib**, **Simpanan Sukarela**, **SHU**), dan poin utama. Pastikan setiap tanda '**' selalu memiliki tanda penutup '**' yang pas (tidak boleh tertinggal atau gantung).\n"
+            . "3. DAFTAR BUTIR: Jika memberikan langkah atau daftar, gunakan tanda butir '- ' atau angka '1. ', '2. ' dengan rapi.\n"
+            . "4. FAKTA DATA: Jawablah langsung relevan dengan pertanyaan anggota menggunakan data faktual di atas. Sebutkan angka saldo atau angsuran realtime dengan format Rupiah yang tepat.\n"
+            . "5. TONE: Jaga bahasa tetap santun, solutif, ringkas, dan membesarkan hati (maksimal 2-3 paragraf agar nyaman dibaca di layar ponsel tanpa membuat lelah pembaca).";
 
         // 3. Panggil Google Gemini API (Multi-model fallback anti-503 & IPv4 fast resolve)
         $apiKey = env('GEMINI_API_KEY');
         $models = array_unique([
-            env('GEMINI_MODEL', 'gemini-3.5-flash-lite'),
+            env('GEMINI_MODEL', 'gemini-flash-lite-latest'),
+            'gemini-flash-lite-latest',
             'gemini-3.5-flash-lite',
-            'gemini-3.5-flash',
-            'gemini-3.6-flash',
+            'gemini-3.8-flash',
+            'gemini-pro-latest',
+            'gemini-flash-latest',
         ]);
 
         if (!empty($apiKey)) {
@@ -165,7 +168,9 @@ class AiConsultantController extends Controller
                             ]
                         ],
                         'generationConfig' => [
-                            'temperature' => 0.7,
+                            'temperature' => 0.25, // Suhu rendah untuk akurasi tinggi, konsistensi ejaan, dan bebas typo
+                            'topP' => 0.9,
+                            'topK' => 40,
                             'maxOutputTokens' => 1500,
                         ]
                     ]);
@@ -174,9 +179,11 @@ class AiConsultantController extends Controller
                         $json = $response->json();
                         $aiText = $json['candidates'][0]['content']['parts'][0]['text'] ?? null;
                         if (!empty($aiText)) {
+                            // Sanitasi output AI agar bebas typo dan bebas format markdown cacat
+                            $cleanedText = $this->sanitizeAiOutput($aiText);
                             return response()->json([
                                 'success' => true,
-                                'message' => $aiText,
+                                'message' => $cleanedText,
                                 'source' => $model,
                             ]);
                         }
@@ -218,10 +225,12 @@ class AiConsultantController extends Controller
 
         $apiKey = env('GEMINI_API_KEY');
         $models = array_unique([
-            env('GEMINI_MODEL', 'gemini-3.5-flash-lite'),
+            env('GEMINI_MODEL', 'gemini-flash-lite-latest'),
+            'gemini-flash-lite-latest',
             'gemini-3.5-flash-lite',
-            'gemini-3.5-flash',
-            'gemini-3.6-flash',
+            'gemini-3.8-flash',
+            'gemini-pro-latest',
+            'gemini-flash-latest',
         ]);
 
         $prompt = "Buatlah analisis kelayakan finansial singkat untuk pengajuan pinjaman modal usaha koperasi di pedesaan Indramayu.\n"
@@ -229,7 +238,8 @@ class AiConsultantController extends Controller
             . "Sektor: {$sector}\n"
             . "Modal Diajukan: Rp " . number_format($capital, 0, ',', '.') . "\n"
             . "Tenor Angsuran: {$tenor} bulan\n"
-            . "Format respon JSON murni dengan key: feasibilityScore (angka bulat 60-98), scoreLabel (string singkat misal 'Sangat Layak Dibiayai'), projectedMonthlyRevenue (angka bulat Rupiah), projectedMonthlyCost (angka bulat Rupiah), projectedNetProfit (angka bulat Rupiah), monthlyInstallment (angka bulat Rupiah), surplusMargin (angka bulat Rupiah), aiAdvice (string saran praktis dan ramah 2 kalimat untuk usaha di Indramayu).";
+            . "ATURAN TATA BAHASA: Tulis dalam Bahasa Indonesia baku tanpa typo dan tanpa singkatan tidak resmi.\n"
+            . "Format respon JSON murni dengan key: feasibilityScore (angka bulat 60-98), scoreLabel (string singkat misal 'Sangat Layak Dibiayai'), projectedMonthlyRevenue (angka bulat Rupiah), projectedMonthlyCost (angka bulat Rupiah), projectedNetProfit (angka bulat Rupiah), monthlyInstallment (angka bulat Rupiah), surplusMargin (angka bulat Rupiah), aiAdvice (string saran praktis dan ramah 2 kalimat untuk usaha di Indramayu, jika menggunakan penekanan gunakan format tebal markdown **kata penting** dengan benar).";
 
         if (!empty($apiKey)) {
             foreach ($models as $model) {
@@ -240,7 +250,7 @@ class AiConsultantController extends Controller
                             ['role' => 'user', 'parts' => [['text' => $prompt]]]
                         ],
                         'generationConfig' => [
-                            'temperature' => 0.4,
+                            'temperature' => 0.2,
                             'responseMimeType' => 'application/json',
                         ]
                     ]);
@@ -250,6 +260,9 @@ class AiConsultantController extends Controller
                         $content = $json['candidates'][0]['content']['parts'][0]['text'] ?? '';
                         $parsed = json_decode($content, true);
                         if ($parsed && isset($parsed['feasibilityScore'])) {
+                            if (isset($parsed['aiAdvice'])) {
+                                $parsed['aiAdvice'] = $this->sanitizeAiOutput($parsed['aiAdvice']);
+                            }
                             return response()->json([
                                 'success' => true,
                                 'source' => $model,
@@ -318,6 +331,52 @@ class AiConsultantController extends Controller
         }
 
         return "Sampurasun Ibu {$name}! Saya Sahabat AI Koperasi PMI Indramayu. Ada yang bisa saya bantu terkait cek sisa pinjaman, saldo simpanan, atau konsultasi rencana usaha desa Anda hari ini?";
+    }
+
+    /**
+     * Sanitasi dan koreksi otomatis output AI agar bebas typo dan bebas markdown rusak
+     */
+    private function sanitizeAiOutput(string $text): string
+    {
+        // 1. Perbaiki asteris tripel atau nyasar
+        $text = str_replace('***', '**', $text);
+
+        // 2. Koreksi kata typo umum bahasa Indonesia & koperasi pedesaan
+        $typoReplacements = [
+            '/\bkoperasii\b/ui' => 'koperasi',
+            '/\bkoperas\b/ui' => 'koperasi',
+            '/\bsimpanan poko\b/ui' => 'simpanan pokok',
+            '/\bangsurann\b/ui' => 'angsuran',
+            '/\bcicilann\b/ui' => 'cicilan',
+            '/\byg\b/ui' => 'yang',
+            '/\bdgn\b/ui' => 'dengan',
+            '/\butk\b/ui' => 'untuk',
+            '/\bsdh\b/ui' => 'sudah',
+            '/\btdk\b/ui' => 'tidak',
+            '/\bblm\b/ui' => 'belum',
+            '/\bbgt\b/ui' => 'begitu',
+            '/\bsy\b/ui' => 'saya',
+            '/\bskrg\b/ui' => 'sekarang',
+            '/\bjt\b/ui' => 'juta',
+            '/\brp\s*([0-9])/ui' => 'Rp $1',
+        ];
+        foreach ($typoReplacements as $pattern => $replacement) {
+            $text = preg_replace($pattern, $replacement, $text);
+        }
+
+        // 3. Rapikan spasi sebelum tanda baca (, . ! ? :)
+        $text = preg_replace('/\s+([,\.!\?:])/', '$1', $text);
+
+        // 4. Pastikan pasangan ** selalu genap dan rapi (tidak meninggalkan ** gantung)
+        $asteriskCount = substr_count($text, '**');
+        if ($asteriskCount % 2 !== 0) {
+            $lastPos = strrpos($text, '**');
+            if ($lastPos !== false) {
+                $text = substr_replace($text, '', $lastPos, 2);
+            }
+        }
+
+        return trim($text);
     }
 }
 

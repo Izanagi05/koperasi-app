@@ -84,10 +84,10 @@ export default function Navbar({ onNavigate }: NavbarProps) {
         
         {/* Floating Capsule Dock matching page width */}
         <nav
-          className={`rounded-full px-4 sm:px-6 py-2 sm:py-2.5 flex items-center justify-between transition-all duration-300 border ${
+          className={`rounded-full px-4 sm:px-6 py-2 sm:py-2.5 flex items-center justify-between transition-all duration-300 border bg-white ${
             scrolled
-              ? 'bg-white/95 backdrop-blur-xl border-stone-300/80 shadow-md'
-              : 'bg-white/85 backdrop-blur-lg border-stone-200/90 shadow-sm'
+              ? 'border-stone-300/80 shadow-md'
+              : 'border-stone-200/90 shadow-sm'
           }`}
         >
           {/* Left: Brand Logo Full */}

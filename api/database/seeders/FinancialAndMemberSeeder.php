@@ -428,75 +428,8 @@ class FinancialAndMemberSeeder extends Seeder
             }
         }
 
-        // 4. Kas Koperasi (Cash Transactions)
-        $cashSeed = [
-            [
-                'ref' => 'CSH-2024-001',
-                'type' => 'INCOME',
-                'category' => 'MODAL_AWAL',
-                'amount' => 50000000.00,
-                'date' => '2024-01-02',
-                'description' => 'Penyertaan Modal Awal & Kas Bank Koperasi Konsumen Indramayu',
-                'source' => 'BANK',
-                'vendor' => 'Pendiri Koperasi',
-            ],
-            [
-                'ref' => 'CSH-2024-002',
-                'type' => 'INCOME',
-                'category' => 'SIMPANAN_POKOK',
-                'amount' => 3500000.00,
-                'date' => '2024-02-15',
-                'description' => 'Penerimaan Simpanan Pokok Anggota Awal',
-                'source' => 'BANK',
-                'vendor' => 'Anggota Koperasi',
-            ],
-            [
-                'ref' => 'CSH-2024-003',
-                'type' => 'EXPENSE',
-                'category' => 'PENCAIRAN_PINJAMAN',
-                'amount' => 5000000.00,
-                'date' => '2024-03-01',
-                'description' => 'Pencairan Pinjaman Usaha Mikro Siti Aminah (LOAN-2024-001)',
-                'source' => 'BANK',
-                'vendor' => 'Siti Aminah',
-            ],
-            [
-                'ref' => 'CSH-2024-004',
-                'type' => 'INCOME',
-                'category' => 'BIAYA_ADMINISTRASI',
-                'amount' => 30000.00,
-                'date' => '2024-03-01',
-                'description' => 'Penerimaan Biaya Administrasi Akad Pinjaman LOAN-2024-001',
-                'source' => 'BANK',
-                'vendor' => 'Siti Aminah',
-            ],
-            [
-                'ref' => 'CSH-2024-005',
-                'type' => 'EXPENSE',
-                'category' => 'OPERASIONAL',
-                'amount' => 1250000.00,
-                'date' => '2024-03-10',
-                'description' => 'Pembelian Kertas, Tinta Printer & ATK Kesekretariatan',
-                'source' => 'KAS_TUNAI',
-                'vendor' => 'Toko ATK Karangampel',
-            ],
-        ];
-
-        foreach ($cashSeed as $c) {
-            CashTransaction::updateOrCreate(
-                ['reference_number' => $c['ref']],
-                [
-                    'type' => $c['type'],
-                    'category' => $c['category'],
-                    'amount' => $c['amount'],
-                    'date' => $c['date'],
-                    'description' => $c['description'],
-                    'source' => $c['source'],
-                    'recipient_or_vendor' => $c['vendor'],
-                    'recorded_by_user_id' => $bendahara->id,
-                ]
-            );
-        }
+        // 4. Kas Koperasi (Dikosongkan agar murni mengikuti pencatatan resmi Excel 24.295.000)
+        // Dikelola sepenuhnya oleh ExcelMembersFinancialSeeder
 
         // 5. Inventaris Kantor (Inventory Items)
         $inventorySeed = [

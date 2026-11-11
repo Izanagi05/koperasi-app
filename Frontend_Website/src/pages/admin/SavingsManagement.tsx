@@ -15,12 +15,21 @@ import {
   IconEye,
   IconClock,
 } from '../../components/ui/Icons'
+import {
+  ChevronLeft,
+  ChevronRight,
+  ChevronsLeft,
+  ChevronsRight,
+  X,
+  Filter,
+} from 'lucide-react'
 import { COOPERATIVE_RULES } from '../../constants/rules'
 import { hasPermission } from '../../services/rbac'
 import { SavingsTransaction } from '../../types'
 
 export const SavingsManagement: React.FC = () => {
   const { currentUser, members, savings, depositSimpananWajib, verifySavingsDeposit } = useApp()
+  const tableTopRef = React.useRef<HTMLDivElement>(null)
 
   const [activeMainTab, setActiveMainTab] = useState<'verified' | 'pending'>('verified')
   const [isDepositModalOpen, setIsDepositModalOpen] = useState(false)
@@ -30,9 +39,69 @@ export const SavingsManagement: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('')
   const [previewProofModal, setPreviewProofModal] = useState<string | null>(null)
 
+  // Pagination states
+  const [currentPage, setCurrentPage] = useState<number>(1)
+  const [pageSize, setPageSize] = useState<number>(10)
+  const [pendingPage, setPendingPage] = useState<number>(1)
+  const [jumpPageInput, setJumpPageInput] = useState<string>('')
+
   // Modal Penolakan Setoran
   const [rejectModalItem, setRejectModalItem] = useState<SavingsTransaction | null>(null)
   const [rejectionReason, setRejectionReason] = useState('Bukti transfer tidak valid atau dana belum masuk rekening.')
+
+  // Sinkronisasi dengan Sidebar Kiri (Sub-Fitur AdminLayout)
+  React.useEffect(() => {
+    const handleSubFeature = (e: Event) => {
+      const custom = e as CustomEvent<{ module: string; subId: string }>
+      if (custom.detail?.module !== 'savings') return
+      const { subId } = custom.detail
+      if (subId === 'verified') {
+        setActiveMainTab('verified')
+        setFilterType('ALL')
+        window.scrollTo({ top: 0, behavior: 'smooth' })
+      } else if (subId === 'pending') {
+        setActiveMainTab('pending')
+        window.scrollTo({ top: 0, behavior: 'smooth' })
+      } else if (subId === 'POKOK') {
+        setActiveMainTab('verified')
+        setFilterType('POKOK')
+        window.scrollTo({ top: 0, behavior: 'smooth' })
+      } else if (subId === 'WAJIB') {
+        setActiveMainTab('verified')
+        setFilterType('WAJIB')
+        window.scrollTo({ top: 0, behavior: 'smooth' })
+      } else if (subId === 'SUKARELA') {
+        setActiveMainTab('verified')
+        setFilterType('SUKARELA')
+        window.scrollTo({ top: 0, behavior: 'smooth' })
+      } else if (subId === 'add_deposit') {
+        setIsDepositModalOpen(true)
+      }
+    }
+    window.addEventListener('admin-subfeature', handleSubFeature)
+    return () => window.removeEventListener('admin-subfeature', handleSubFeature)
+  }, [])
+
+  // Two-way sync: Update status active sub-feature di sidebar saat tab/filter berubah
+  React.useEffect(() => {
+    let subId = activeMainTab === 'pending' ? 'pending' : 'verified'
+    if (activeMainTab === 'verified') {
+      if (filterType === 'POKOK') subId = 'POKOK'
+      else if (filterType === 'WAJIB') subId = 'WAJIB'
+      else if (filterType === 'SUKARELA') subId = 'SUKARELA'
+    }
+    window.dispatchEvent(
+      new CustomEvent('admin-subfeature-sync', {
+        detail: { module: 'savings', subId },
+      })
+    )
+  }, [activeMainTab, filterType])
+
+  // Reset pagination on filter or tab change
+  React.useEffect(() => {
+    setCurrentPage(1)
+    setPendingPage(1)
+  }, [searchQuery, filterType, activeMainTab])
 
   const canMutate = hasPermission(currentUser.role, 'savings.create') || currentUser.role === 'ketua'
   const activeMembers = members.filter((m) => m.status === 'ACTIVE')
@@ -66,6 +135,76 @@ export const SavingsManagement: React.FC = () => {
     return true
   })
 
+  // Pagination calculations for Verified Savings
+  const totalVerified = filteredConfirmedSavings.length
+  const totalVerifiedPages = Math.max(1, Math.ceil(totalVerified / pageSize))
+  const paginatedConfirmedSavings = filteredConfirmedSavings.slice(
+    (currentPage - 1) * pageSize,
+    currentPage * pageSize
+  )
+
+  const verifiedPageNumbers = React.useMemo(() => {
+    if (totalVerifiedPages <= 7) {
+      return Array.from({ length: totalVerifiedPages }, (_, i) => i + 1)
+    }
+    if (currentPage <= 4) {
+      return [1, 2, 3, 4, 5, '...', totalVerifiedPages]
+    }
+    if (currentPage >= totalVerifiedPages - 3) {
+      return [1, '...', totalVerifiedPages - 4, totalVerifiedPages - 3, totalVerifiedPages - 2, totalVerifiedPages - 1, totalVerifiedPages]
+    }
+    return [1, '...', currentPage - 1, currentPage, currentPage + 1, '...', totalVerifiedPages]
+  }, [currentPage, totalVerifiedPages])
+
+  const handlePageChange = (page: number) => {
+    const valid = Math.max(1, Math.min(page, totalVerifiedPages))
+    setCurrentPage(valid)
+    if (tableTopRef.current) {
+      tableTopRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+  }
+
+  const handleJumpSubmit = (e: React.FormEvent) => {
+    e.preventDefault()
+    const target = parseInt(jumpPageInput, 10)
+    if (!isNaN(target) && target >= 1 && target <= totalVerifiedPages) {
+      setCurrentPage(target)
+      setJumpPageInput('')
+      if (tableTopRef.current) {
+        tableTopRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      }
+    }
+  }
+
+  // Pagination calculations for Pending Deposits
+  const totalPending = pendingDeposits.length
+  const totalPendingPages = Math.max(1, Math.ceil(totalPending / pageSize))
+  const paginatedPendingDeposits = pendingDeposits.slice(
+    (pendingPage - 1) * pageSize,
+    pendingPage * pageSize
+  )
+
+  const pendingPageNumbers = React.useMemo(() => {
+    if (totalPendingPages <= 7) {
+      return Array.from({ length: totalPendingPages }, (_, i) => i + 1)
+    }
+    if (pendingPage <= 4) {
+      return [1, 2, 3, 4, 5, '...', totalPendingPages]
+    }
+    if (pendingPage >= totalPendingPages - 3) {
+      return [1, '...', totalPendingPages - 4, totalPendingPages - 3, totalPendingPages - 2, totalPendingPages - 1, totalPendingPages]
+    }
+    return [1, '...', pendingPage - 1, pendingPage, pendingPage + 1, '...', totalPendingPages]
+  }, [pendingPage, totalPendingPages])
+
+  const handlePendingPageChange = (page: number) => {
+    const valid = Math.max(1, Math.min(page, totalPendingPages))
+    setPendingPage(valid)
+    if (tableTopRef.current) {
+      tableTopRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+  }
+
   const handleDeposit = () => {
     if (!selectedMemberId) return
     depositSimpananWajib(selectedMemberId, depositMonths * COOPERATIVE_RULES.MONTHLY_SAVINGS)
@@ -86,31 +225,24 @@ export const SavingsManagement: React.FC = () => {
   }
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-[#DCE3DE] shadow-xs">
+    <div className="space-y-5 w-full">
+      {/* Header Bento: Clean & Focused (Aksi diarahkan via Sidebar Kiri) */}
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-white p-5 sm:p-6 rounded-2xl border border-[#DCE3DE] shadow-xs">
         <div>
-          <h1 className="text-2xl font-bold text-[#17211C] tracking-tight">Pengelolaan Simpanan Koperasi</h1>
-          <p className="text-xs sm:text-sm text-[#526158] mt-0.5">
-            Buku besar Simpanan Pokok (Rp1.000.000), Simpanan Wajib rutin (Rp50.000/bulan), dan verifikasi bukti transfer setoran anggota.
+          <div className="flex items-center gap-2">
+            <h1 className="text-xl sm:text-2xl font-bold text-[#17211C] tracking-tight">Pengelolaan Simpanan Koperasi</h1>
+            <span className="text-xs text-stone-400 font-medium">
+              ({activeMainTab === 'verified' ? 'Buku Simpanan Sah' : `${pendingDeposits.length} Antrean`})
+            </span>
+          </div>
+          <p className="text-xs sm:text-sm text-[#526158] mt-1">
+            Buku besar Simpanan Pokok (Rp1.000.000), Simpanan Wajib rutin (Rp50.000/bulan), dan verifikasi transfer anggota secara realtime.
           </p>
         </div>
-
-        {canMutate && (
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={() => setIsDepositModalOpen(true)}
-            className="flex items-center gap-1.5"
-          >
-            <IconPlus size={16} />
-            Catat Setoran Manual Bendahara
-          </Button>
-        )}
       </div>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5 items-stretch">
         <StatCard
           label="Total Simpanan Terkumpul"
           value={`Rp${(totalPokok + totalWajib + totalSukarela).toLocaleString('id-ID')}`}
@@ -134,248 +266,444 @@ export const SavingsManagement: React.FC = () => {
         />
       </div>
 
-      {/* Main Navigation Tabs: Mutasi Sah vs Antrean Verifikasi Bukti Transfer */}
-      <div className="flex border-b border-[#DCE3DE] gap-4 text-sm font-semibold">
-        <button
-          onClick={() => setActiveMainTab('verified')}
-          className={`pb-3 px-1 border-b-2 cursor-pointer transition-all flex items-center gap-2 ${
-            activeMainTab === 'verified'
-              ? 'border-[#075D20] text-[#075D20]'
-              : 'border-transparent text-[#7A857F] hover:text-[#17211C]'
-          }`}
-        >
-          <span>Mutasi Simpanan Sah</span>
-          <span className="text-xs py-0.5 px-2 rounded-full bg-stone-100 text-[#526158]">
-            {confirmedSavings.length}
-          </span>
-        </button>
-
-        <button
-          onClick={() => setActiveMainTab('pending')}
-          className={`pb-3 px-1 border-b-2 cursor-pointer transition-all flex items-center gap-2 ${
-            activeMainTab === 'pending'
-              ? 'border-[#075D20] text-[#075D20]'
-              : 'border-transparent text-[#7A857F] hover:text-[#17211C]'
-          }`}
-        >
-          <span>Verifikasi Bukti Transfer Setoran</span>
-          {pendingDeposits.length > 0 ? (
-            <span className="text-xs py-0.5 px-2 rounded-full bg-amber-500 text-white font-bold animate-pulse">
-              {pendingDeposits.length} Menunggu
-            </span>
-          ) : (
-            <span className="text-xs py-0.5 px-2 rounded-full bg-stone-100 text-[#526158]">0</span>
-          )}
-        </button>
-      </div>
-
       {/* TAB 1: MUTASI SIMPANAN RESMI TERVERIFIKASI */}
       {activeMainTab === 'verified' && (
-        <div className="bg-white rounded-2xl p-6 border border-[#DCE3DE] shadow-xs space-y-4">
+        <div ref={tableTopRef} className="bg-white rounded-2xl p-6 border border-[#DCE3DE] shadow-xs space-y-4">
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-            <h2 className="text-base font-bold text-[#17211C]">
-              Catatan Mutasi Simpanan Sah ({filteredConfirmedSavings.length})
-            </h2>
+            <div className="flex items-center gap-3">
+              <h2 className="text-base font-bold text-[#17211C]">
+                Catatan Mutasi Simpanan Sah ({totalVerified})
+              </h2>
+              {filterType !== 'ALL' && (
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-semibold bg-emerald-50 text-[#075D20] border border-emerald-200">
+                  <Filter size={12} />
+                  <span>Simpanan {filterType}</span>
+                  <button
+                    onClick={() => setFilterType('ALL')}
+                    className="p-0.5 hover:bg-emerald-200/60 rounded-full cursor-pointer text-emerald-900"
+                    title="Hapus filter jenis simpanan"
+                  >
+                    <X size={12} />
+                  </button>
+                </div>
+              )}
+            </div>
 
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+              {/* Search */}
               <div className="relative">
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Cari anggota / bukti..."
-                  className="w-full sm:w-52 pl-8 pr-3 py-1.5 text-xs rounded-xl border border-[#DCE3DE] focus:border-[#075D20] focus:outline-none bg-[#F8FAF7]"
+                  className="w-full sm:w-56 pl-8 pr-3 py-1.5 text-xs rounded-xl border border-[#DCE3DE] focus:border-[#075D20] focus:outline-none bg-[#F8FAF7]"
                 />
                 <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[#7A857F]">
                   <IconSearch size={14} />
                 </span>
+                {searchQuery && (
+                  <button
+                    onClick={() => setSearchQuery('')}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-600"
+                  >
+                    <X size={12} />
+                  </button>
+                )}
               </div>
 
-              <div className="flex items-center gap-1 bg-[#F8FAF7] p-1 rounded-xl border border-[#DCE3DE] text-xs">
-                {(['ALL', 'POKOK', 'WAJIB', 'SUKARELA'] as const).map((t) => (
-                  <button
-                    key={t}
-                    onClick={() => setFilterType(t)}
-                    className={`px-3 py-1.5 rounded-lg font-medium cursor-pointer transition-colors ${
-                      filterType === t
-                        ? 'bg-white text-[#17211C] font-semibold shadow-xs'
-                        : 'text-[#526158] hover:text-[#17211C]'
-                    }`}
-                  >
-                    {t === 'ALL' ? 'Semua' : t === 'POKOK' ? 'Pokok' : t === 'WAJIB' ? 'Wajib' : 'Sukarela'}
-                  </button>
-                ))}
+              {/* Page size limit */}
+              <div className="flex items-center gap-1.5 text-xs text-[#526158]">
+                <span>Baris:</span>
+                <div className="inline-flex bg-[#F0F3EF] p-0.5 rounded-lg border border-[#DCE3DE]">
+                  {[10, 20, 50].map((limit) => (
+                    <button
+                      key={limit}
+                      type="button"
+                      onClick={() => {
+                        setPageSize(limit)
+                        setCurrentPage(1)
+                      }}
+                      className={`px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer transition-colors ${
+                        pageSize === limit
+                          ? 'bg-white text-[#075D20] shadow-2xs font-bold'
+                          : 'text-[#7A857F] hover:text-[#17211C]'
+                      }`}
+                    >
+                      {limit}
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
           </div>
 
-          {filteredConfirmedSavings.length === 0 ? (
+          {totalVerified === 0 ? (
             <EmptyState
               icon={<IconSavings size={28} />}
               title="Tidak Ada Mutasi Simpanan"
               description={
-                searchQuery
-                  ? 'Tidak ditemukan catatan mutasi simpanan yang cocok dengan pencarian.'
+                searchQuery || filterType !== 'ALL'
+                  ? 'Tidak ditemukan catatan mutasi simpanan yang cocok dengan kriteria filter Anda.'
                   : 'Belum ada data simpanan yang tercatat.'
               }
             />
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead>
-                  <tr className="border-b border-[#DCE3DE] text-xs text-[#7A857F] uppercase tracking-wider">
-                    <th className="py-2.5 font-medium">No. Bukti Kuitansi</th>
-                    <th className="py-2.5 font-medium">Nama Anggota</th>
-                    <th className="py-2.5 font-medium">Jenis</th>
-                    <th className="py-2.5 font-medium">Metode</th>
-                    <th className="py-2.5 font-medium">Tanggal</th>
-                    <th className="py-2.5 font-medium">Petugas</th>
-                    <th className="py-2.5 font-medium">Bukti Transfer</th>
-                    <th className="py-2.5 font-medium text-right">Nominal Masuk</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#F0F3EF]">
-                  {filteredConfirmedSavings.map((s) => (
-                    <tr key={s.id} className="hover:bg-[#F8FAF7] transition-colors">
-                      <td className="py-3 font-mono text-xs text-[#075D20] font-semibold">
-                        {s.referenceNumber}
-                      </td>
-                      <td className="py-3 font-semibold text-[#17211C]">{s.memberName}</td>
-                      <td className="py-3">
-                        <Badge variant={s.type === 'POKOK' ? 'info' : s.type === 'WAJIB' ? 'success' : 'neutral'} size="sm">
-                          {s.type === 'POKOK' ? 'Pokok' : s.type === 'WAJIB' ? 'Wajib' : 'Sukarela'}
-                        </Badge>
-                      </td>
-                      <td className="py-3 text-xs text-[#526158]">
-                        {s.paymentMethod ? s.paymentMethod.replace('_', ' ') : (s.source || 'KAS TUNAI')}
-                      </td>
-                      <td className="py-3 text-xs text-[#526158]">{s.transactionDate}</td>
-                      <td className="py-3 text-xs text-[#526158]">{s.recordedBy}</td>
-                      <td className="py-3 text-xs">
-                        {s.proofImageUrl ? (
-                          <button
-                            type="button"
-                            onClick={() => setPreviewProofModal(s.proofImageUrl!)}
-                            className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-md hover:bg-emerald-100 cursor-pointer"
-                          >
-                            <IconEye size={12} />
-                            Lihat Struk
-                          </button>
-                        ) : (
-                          <span className="text-[11px] text-[#7A857F]">-</span>
-                        )}
-                      </td>
-                      <td className="py-3 text-right font-mono font-bold text-[#075D20] tabular-nums">
-                        +Rp{s.amount.toLocaleString('id-ID')}
-                      </td>
+            <>
+              <div className="overflow-x-auto rounded-xl border border-[#DCE3DE]">
+                <table className="w-full text-left text-sm border-collapse">
+                  <thead>
+                    <tr className="bg-[#F8FAF7] border-b border-[#DCE3DE] text-xs text-[#7A857F] uppercase tracking-wider font-semibold">
+                      <th className="py-2.5 px-3">No. Bukti</th>
+                      <th className="py-2.5 px-3">Nama Anggota</th>
+                      <th className="py-2.5 px-3">Jenis</th>
+                      <th className="py-2.5 px-3">Metode</th>
+                      <th className="py-2.5 px-3">Tanggal</th>
+                      <th className="py-2.5 px-3">Petugas</th>
+                      <th className="py-2.5 px-3">Bukti Transfer</th>
+                      <th className="py-2.5 px-3 text-right">Nominal Masuk</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-y divide-[#F0F3EF]">
+                    {paginatedConfirmedSavings.map((s) => (
+                      <tr key={s.id} className="hover:bg-[#F8FAF7] transition-colors">
+                        <td className="py-3 px-3 font-mono text-xs text-[#075D20] font-semibold whitespace-nowrap">
+                          {s.referenceNumber}
+                        </td>
+                        <td className="py-3 px-3 font-semibold text-[#17211C] whitespace-nowrap">{s.memberName}</td>
+                        <td className="py-3 px-3 whitespace-nowrap">
+                          <Badge variant={s.type === 'POKOK' ? 'info' : s.type === 'WAJIB' ? 'success' : 'neutral'} size="sm">
+                            {s.type === 'POKOK' ? 'Pokok' : s.type === 'WAJIB' ? 'Wajib' : 'Sukarela'}
+                          </Badge>
+                        </td>
+                        <td className="py-3 px-3 text-xs text-[#526158] whitespace-nowrap">
+                          {s.paymentMethod ? s.paymentMethod.replace('_', ' ') : (s.source || 'KAS TUNAI')}
+                        </td>
+                        <td className="py-3 px-3 text-xs text-[#526158] whitespace-nowrap">{s.transactionDate}</td>
+                        <td className="py-3 px-3 text-xs text-[#526158] whitespace-nowrap">{s.recordedBy}</td>
+                        <td className="py-3 px-3 text-xs whitespace-nowrap">
+                          {s.proofImageUrl ? (
+                            <button
+                              type="button"
+                              onClick={() => setPreviewProofModal(s.proofImageUrl!)}
+                              className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-md hover:bg-emerald-100 cursor-pointer"
+                            >
+                              <IconEye size={12} />
+                              Lihat Struk
+                            </button>
+                          ) : (
+                            <span className="text-[11px] text-[#7A857F]">-</span>
+                          )}
+                        </td>
+                        <td className="py-3 px-3 text-right font-mono font-bold text-[#075D20] tabular-nums whitespace-nowrap">
+                          +Rp{s.amount.toLocaleString('id-ID')}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Pagination Controls Mutasi Simpanan Sah */}
+              <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-3 border-t border-[#DCE3DE]">
+                <div className="flex items-center gap-3 text-xs text-[#526158]">
+                  <span>
+                    Menampilkan <strong>{paginatedConfirmedSavings.length > 0 ? (currentPage - 1) * pageSize + 1 : 0}</strong> -{' '}
+                    <strong>{Math.min(currentPage * pageSize, totalVerified)}</strong> dari{' '}
+                    <strong className="text-[#17211C]">{totalVerified}</strong> mutasi
+                  </span>
+
+                  {totalVerifiedPages > 5 && (
+                    <form onSubmit={handleJumpSubmit} className="flex items-center gap-1.5 ml-2">
+                      <span className="text-stone-300">|</span>
+                      <span className="text-[11px] text-[#7A857F]">Lompat:</span>
+                      <input
+                        type="number"
+                        min={1}
+                        max={totalVerifiedPages}
+                        value={jumpPageInput}
+                        onChange={(e) => setJumpPageInput(e.target.value)}
+                        placeholder={String(currentPage)}
+                        className="w-12 px-1.5 py-0.5 text-xs text-center rounded border border-[#DCE3DE] focus:border-[#075D20] focus:outline-none bg-[#F8FAF7]"
+                      />
+                      <button
+                        type="submit"
+                        className="px-2 py-0.5 rounded bg-stone-100 hover:bg-stone-200 text-[#17211C] text-[11px] font-semibold cursor-pointer"
+                      >
+                        Go
+                      </button>
+                    </form>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-1">
+                  <button
+                    onClick={() => handlePageChange(1)}
+                    disabled={currentPage === 1}
+                    className="p-1.5 rounded-lg border border-[#DCE3DE] text-stone-600 hover:bg-stone-100 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                    title="Halaman Pertama"
+                  >
+                    <ChevronsLeft size={16} />
+                  </button>
+                  <button
+                    onClick={() => handlePageChange(currentPage - 1)}
+                    disabled={currentPage === 1}
+                    className="p-1.5 rounded-lg border border-[#DCE3DE] text-stone-600 hover:bg-stone-100 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                    title="Halaman Sebelumnya"
+                  >
+                    <ChevronLeft size={16} />
+                  </button>
+
+                  <div className="flex items-center gap-1 px-1">
+                    {verifiedPageNumbers.map((p, idx) => {
+                      if (p === '...') {
+                        return (
+                          <span key={`ellipsis-${idx}`} className="px-2 text-stone-400 text-xs">
+                            ...
+                          </span>
+                        )
+                      }
+                      const pageNum = Number(p)
+                      const isCurrent = pageNum === currentPage
+                      return (
+                        <button
+                          key={pageNum}
+                          onClick={() => handlePageChange(pageNum)}
+                          className={`min-w-8 h-8 px-2 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+                            isCurrent
+                              ? 'bg-[#075D20] text-white shadow-xs font-bold'
+                              : 'bg-white border border-[#DCE3DE] text-[#526158] hover:bg-[#F8FAF7] hover:text-[#17211C]'
+                          }`}
+                        >
+                          {pageNum}
+                        </button>
+                      )
+                    })}
+                  </div>
+
+                  <button
+                    onClick={() => handlePageChange(currentPage + 1)}
+                    disabled={currentPage === totalVerifiedPages}
+                    className="p-1.5 rounded-lg border border-[#DCE3DE] text-stone-600 hover:bg-stone-100 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                    title="Halaman Berikutnya"
+                  >
+                    <ChevronRight size={16} />
+                  </button>
+                  <button
+                    onClick={() => handlePageChange(totalVerifiedPages)}
+                    disabled={currentPage === totalVerifiedPages}
+                    className="p-1.5 rounded-lg border border-[#DCE3DE] text-stone-600 hover:bg-stone-100 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                    title="Halaman Terakhir"
+                  >
+                    <ChevronsRight size={16} />
+                  </button>
+                </div>
+              </div>
+            </>
           )}
         </div>
       )}
 
       {/* TAB 2: ANTREAN VERIFIKASI BUKTI TRANSFER ANGGOTA */}
       {activeMainTab === 'pending' && (
-        <div className="bg-white rounded-2xl p-6 border border-[#DCE3DE] shadow-xs space-y-4">
+        <div ref={tableTopRef} className="bg-white rounded-2xl p-6 border border-[#DCE3DE] shadow-xs space-y-4">
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
             <div>
               <h2 className="text-base font-bold text-[#17211C]">
-                Antrean Bukti Transfer Setoran Anggota ({pendingDeposits.length})
+                Antrean Bukti Transfer Setoran Anggota ({totalPending})
               </h2>
               <p className="text-xs text-[#526158]">
                 Periksa kesesuaian struk transfer yang dikirim anggota sebelum menyetujui mutasi kas masuk.
               </p>
             </div>
+
+            {totalPending > 10 && (
+              <div className="flex items-center gap-1.5 text-xs text-[#526158]">
+                <span>Baris:</span>
+                <div className="inline-flex bg-[#F0F3EF] p-0.5 rounded-lg border border-[#DCE3DE]">
+                  {[10, 20, 50].map((limit) => (
+                    <button
+                      key={limit}
+                      type="button"
+                      onClick={() => {
+                        setPageSize(limit)
+                        setPendingPage(1)
+                      }}
+                      className={`px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer transition-colors ${
+                        pageSize === limit
+                          ? 'bg-white text-[#075D20] shadow-2xs font-bold'
+                          : 'text-[#7A857F] hover:text-[#17211C]'
+                      }`}
+                    >
+                      {limit}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
-          {pendingDeposits.length === 0 ? (
+          {totalPending === 0 ? (
             <EmptyState
               icon={<IconCheck size={28} className="text-emerald-700" />}
               title="Semua Setoran Telah Diverifikasi"
               description="Tidak ada antrean bukti transfer simpanan yang perlu diproses saat ini."
             />
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead>
-                  <tr className="border-b border-[#DCE3DE] text-xs text-[#7A857F] uppercase tracking-wider">
-                    <th className="py-2.5 font-medium">Tanggal</th>
-                    <th className="py-2.5 font-medium">No. Pengajuan</th>
-                    <th className="py-2.5 font-medium">Nama Anggota</th>
-                    <th className="py-2.5 font-medium">Jenis Simpanan</th>
-                    <th className="py-2.5 font-medium">Nominal</th>
-                    <th className="py-2.5 font-medium">Metode</th>
-                    <th className="py-2.5 font-medium">Bukti Struk</th>
-                    <th className="py-2.5 font-medium text-right">Tindakan Bendahara</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#F0F3EF]">
-                  {pendingDeposits.map((s) => (
-                    <tr key={s.id} className="hover:bg-[#F8FAF7] transition-colors">
-                      <td className="py-3 text-xs text-[#526158] whitespace-nowrap">
-                        {s.transactionDate}
-                      </td>
-                      <td className="py-3 font-mono text-xs text-[#17211C] font-semibold">
-                        {s.referenceNumber}
-                      </td>
-                      <td className="py-3 font-semibold text-[#17211C]">
-                        {s.memberName}
-                        {s.notes && <span className="block text-[11px] font-normal text-[#526158]">{s.notes}</span>}
-                      </td>
-                      <td className="py-3">
-                        <Badge variant={s.type === 'POKOK' ? 'info' : s.type === 'WAJIB' ? 'success' : 'neutral'} size="sm">
-                          {s.type === 'POKOK' ? 'Simpanan Pokok' : s.type === 'WAJIB' ? 'Simpanan Wajib' : 'Sukarela'}
-                        </Badge>
-                      </td>
-                      <td className="py-3 font-mono font-bold text-sm text-[#075D20] tabular-nums whitespace-nowrap">
-                        Rp{s.amount.toLocaleString('id-ID')}
-                      </td>
-                      <td className="py-3 text-xs text-[#526158]">
-                        {s.paymentMethod ? s.paymentMethod.replace('_', ' ') : 'TRANSFER BANK'}
-                      </td>
-                      <td className="py-3 text-xs">
-                        {s.proofImageUrl ? (
-                          <button
-                            type="button"
-                            onClick={() => setPreviewProofModal(s.proofImageUrl!)}
-                            className="inline-flex items-center gap-1 text-xs font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-lg hover:bg-emerald-100 cursor-pointer shadow-2xs"
-                          >
-                            <IconEye size={14} />
-                            Periksa Bukti
-                          </button>
-                        ) : (
-                          <span className="text-xs text-amber-700 font-medium">Tanpa Bukti (Tunai)</span>
-                        )}
-                      </td>
-                      <td className="py-3 text-right">
-                        <div className="inline-flex items-center gap-1.5">
-                          <Button
-                            variant="primary"
-                            size="sm"
-                            onClick={() => handleApproveDeposit(s)}
-                            className="bg-emerald-700 hover:bg-emerald-800 text-xs py-1 px-3"
-                          >
-                            <IconCheck size={14} />
-                            Terima & Bukukan
-                          </Button>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => setRejectModalItem(s)}
-                            className="border-red-300 text-red-700 hover:bg-red-50 text-xs py-1 px-2.5"
-                          >
-                            Tolak
-                          </Button>
-                        </div>
-                      </td>
+            <>
+              <div className="overflow-x-auto rounded-xl border border-[#DCE3DE]">
+                <table className="w-full text-left text-sm border-collapse">
+                  <thead>
+                    <tr className="bg-[#F8FAF7] border-b border-[#DCE3DE] text-xs text-[#7A857F] uppercase tracking-wider font-semibold">
+                      <th className="py-2.5 px-3">Tanggal</th>
+                      <th className="py-2.5 px-3">No. Pengajuan</th>
+                      <th className="py-2.5 px-3">Nama Anggota</th>
+                      <th className="py-2.5 px-3">Jenis Simpanan</th>
+                      <th className="py-2.5 px-3">Nominal</th>
+                      <th className="py-2.5 px-3">Metode</th>
+                      <th className="py-2.5 px-3">Bukti Struk</th>
+                      <th className="py-2.5 px-3 text-right">Tindakan Bendahara</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-y divide-[#F0F3EF]">
+                    {paginatedPendingDeposits.map((s) => (
+                      <tr key={s.id} className="hover:bg-[#F8FAF7] transition-colors">
+                        <td className="py-3 px-3 text-xs text-[#526158] whitespace-nowrap">
+                          {s.transactionDate}
+                        </td>
+                        <td className="py-3 px-3 font-mono text-xs text-[#17211C] font-semibold whitespace-nowrap">
+                          {s.referenceNumber}
+                        </td>
+                        <td className="py-3 px-3 font-semibold text-[#17211C]">
+                          {s.memberName}
+                          {s.notes && <span className="block text-[11px] font-normal text-[#526158]">{s.notes}</span>}
+                        </td>
+                        <td className="py-3 px-3 whitespace-nowrap">
+                          <Badge variant={s.type === 'POKOK' ? 'info' : s.type === 'WAJIB' ? 'success' : 'neutral'} size="sm">
+                            {s.type === 'POKOK' ? 'Simpanan Pokok' : s.type === 'WAJIB' ? 'Simpanan Wajib' : 'Sukarela'}
+                          </Badge>
+                        </td>
+                        <td className="py-3 px-3 font-mono font-bold text-sm text-[#075D20] tabular-nums whitespace-nowrap">
+                          Rp{s.amount.toLocaleString('id-ID')}
+                        </td>
+                        <td className="py-3 px-3 text-xs text-[#526158] whitespace-nowrap">
+                          {s.paymentMethod ? s.paymentMethod.replace('_', ' ') : 'TRANSFER BANK'}
+                        </td>
+                        <td className="py-3 px-3 text-xs whitespace-nowrap">
+                          {s.proofImageUrl ? (
+                            <button
+                              type="button"
+                              onClick={() => setPreviewProofModal(s.proofImageUrl!)}
+                              className="inline-flex items-center gap-1 text-xs font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-lg hover:bg-emerald-100 cursor-pointer shadow-2xs"
+                            >
+                              <IconEye size={14} />
+                              Periksa Bukti
+                            </button>
+                          ) : (
+                            <span className="text-xs text-amber-700 font-medium">Tanpa Bukti (Tunai)</span>
+                          )}
+                        </td>
+                        <td className="py-3 px-3 text-right whitespace-nowrap">
+                          <div className="inline-flex items-center gap-1.5">
+                            <Button
+                              variant="primary"
+                              size="sm"
+                              onClick={() => handleApproveDeposit(s)}
+                              className="bg-[#09A46E] hover:bg-[#078559] text-xs py-1 px-3 shadow-xs"
+                            >
+                              <IconCheck size={14} />
+                              Terima & Bukukan
+                            </Button>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => setRejectModalItem(s)}
+                              className="border-red-300 text-red-700 hover:bg-red-50 text-xs py-1 px-2.5"
+                            >
+                              Tolak
+                            </Button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Pagination Controls Pending */}
+              {totalPendingPages > 1 && (
+                <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-3 border-t border-[#DCE3DE]">
+                  <div className="text-xs text-[#526158]">
+                    Menampilkan <strong>{(pendingPage - 1) * pageSize + 1}</strong> -{' '}
+                    <strong>{Math.min(pendingPage * pageSize, totalPending)}</strong> dari{' '}
+                    <strong className="text-[#17211C]">{totalPending}</strong> antrean
+                  </div>
+
+                  <div className="flex items-center gap-1">
+                    <button
+                      onClick={() => handlePendingPageChange(1)}
+                      disabled={pendingPage === 1}
+                      className="p-1.5 rounded-lg border border-[#DCE3DE] text-stone-600 hover:bg-stone-100 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                      title="Halaman Pertama"
+                    >
+                      <ChevronsLeft size={16} />
+                    </button>
+                    <button
+                      onClick={() => handlePendingPageChange(pendingPage - 1)}
+                      disabled={pendingPage === 1}
+                      className="p-1.5 rounded-lg border border-[#DCE3DE] text-stone-600 hover:bg-stone-100 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                      title="Halaman Sebelumnya"
+                    >
+                      <ChevronLeft size={16} />
+                    </button>
+
+                    <div className="flex items-center gap-1 px-1">
+                      {pendingPageNumbers.map((p, idx) => {
+                        if (p === '...') {
+                          return (
+                            <span key={`pending-ellipsis-${idx}`} className="px-2 text-stone-400 text-xs">
+                              ...
+                            </span>
+                          )
+                        }
+                        const pageNum = Number(p)
+                        const isCurrent = pageNum === pendingPage
+                        return (
+                          <button
+                            key={pageNum}
+                            onClick={() => handlePendingPageChange(pageNum)}
+                            className={`min-w-8 h-8 px-2 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+                              isCurrent
+                                ? 'bg-[#075D20] text-white shadow-xs font-bold'
+                                : 'bg-white border border-[#DCE3DE] text-[#526158] hover:bg-[#F8FAF7] hover:text-[#17211C]'
+                            }`}
+                          >
+                            {pageNum}
+                          </button>
+                        )
+                      })}
+                    </div>
+
+                    <button
+                      onClick={() => handlePendingPageChange(pendingPage + 1)}
+                      disabled={pendingPage === totalPendingPages}
+                      className="p-1.5 rounded-lg border border-[#DCE3DE] text-stone-600 hover:bg-stone-100 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                      title="Halaman Berikutnya"
+                    >
+                      <ChevronRight size={16} />
+                    </button>
+                    <button
+                      onClick={() => handlePendingPageChange(totalPendingPages)}
+                      disabled={pendingPage === totalPendingPages}
+                      className="p-1.5 rounded-lg border border-[#DCE3DE] text-stone-600 hover:bg-stone-100 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                      title="Halaman Terakhir"
+                    >
+                      <ChevronsRight size={16} />
+                    </button>
+                  </div>
+                </div>
+              )}
+            </>
           )}
         </div>
       )}

@@ -1,5 +1,6 @@
 import React from 'react'
 import { ScrollReveal, ScrollRevealGroup } from './ScrollReveal'
+import { CheckCircle2 } from 'lucide-react'
 
 const pillars = [
   {
@@ -66,7 +67,7 @@ export default function TrustPillars() {
 
               <div className="pt-4 mt-6 border-t border-stone-100 flex items-center justify-between text-xs font-semibold text-emerald-800">
                 <span>Standar Mutu Koperasi</span>
-                <span>✓</span>
+                <CheckCircle2 className="w-4 h-4 text-emerald-700" />
               </div>
             </div>
           ))}

@@ -45,5 +45,7 @@
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Gunakan Face ID untuk masuk ke akun Koperasi PMI dengan cepat dan aman.</string>
 </dict>
 </plist>

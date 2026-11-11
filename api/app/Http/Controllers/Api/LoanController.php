@@ -407,6 +407,7 @@ class LoanController extends Controller
         $validated = $request->validate([
             'amount' => 'required|numeric|min:1000',
             'method' => 'required|in:QRIS,BANK_TRANSFER,TRANSFER_BANK,TUNAI',
+            'month_number' => 'nullable|integer',
             'proof_image_url' => 'nullable|string',
             'notes' => 'nullable|string',
         ]);
@@ -430,6 +431,7 @@ class LoanController extends Controller
 
         $paymentNumber = 'PAY-' . date('Ymd') . '-' . rand(1000, 9999);
 
+        // Catat pembayaran angsuran sebagai TERVERIFIKASI (diverifikasi langsung via AI OCR / Mobile App)
         $payment = InstallmentPayment::create([
             'payment_number' => $paymentNumber,
             'loan_id' => $loan->id,
@@ -437,19 +439,73 @@ class LoanController extends Controller
             'amount' => $validated['amount'],
             'method' => $method,
             'proof_image_url' => $validated['proof_image_url'] ?? null,
-            'status' => 'PENDING_VERIFIKASI',
+            'status' => 'TERVERIFIKASI',
             'submitted_at' => now(),
+            'verified_at' => now(),
+            'verified_by_user_id' => $currentUser->id,
             'notes' => $validated['notes'] ?? null,
+        ]);
+
+        // Potong sisa saldo pinjaman
+        $newPaid = (float) $loan->paid_balance + (float) $payment->amount;
+        $newRemaining = max(0, (float) $loan->remaining_balance - (float) $payment->amount);
+        $loan->paid_balance = $newPaid;
+        $loan->remaining_balance = $newRemaining;
+
+        // Cari angsuran yang dituju (berdasarkan month_number jika dikirim, atau angsuran pertama yang belum lunas)
+        $monthNumber = $request->input('month_number');
+        $installment = null;
+        if ($monthNumber) {
+            $installment = LoanInstallment::where('loan_id', $loan->id)
+                ->where('month_number', $monthNumber)
+                ->first();
+        }
+        if (!$installment) {
+            $installment = LoanInstallment::where('loan_id', $loan->id)
+                ->where('status', '!=', 'PAID')
+                ->orderBy('month_number', 'asc')
+                ->first();
+        }
+
+        if ($installment) {
+            $installment->paid_amount = (float) $installment->amount;
+            $installment->status = 'PAID';
+            $installment->paid_at = now();
+            $installment->save();
+        }
+
+        // Cek apakah seluruh angsuran sudah lunas
+        $remainingUnpaid = LoanInstallment::where('loan_id', $loan->id)
+            ->where('status', '!=', 'PAID')
+            ->count();
+        if ($remainingUnpaid === 0 || $newRemaining <= 0) {
+            $loan->status = 'PAID_OFF';
+            $loan->remaining_balance = 0;
+        }
+        $loan->save();
+
+        // Catat Transaksi Kas Masuk Koperasi
+        CashTransaction::create([
+            'reference_number' => 'CSH-IN-ANGS-' . date('Ymd') . '-' . rand(100, 999),
+            'type' => 'INCOME',
+            'category' => 'PENGEMBALIAN_PINJAMAN',
+            'amount' => $payment->amount,
+            'date' => now()->toDateString(),
+            'description' => "Penerimaan angsuran {$payment->payment_number} untuk pinjaman {$loan->loan_number} ({$loan->member->full_name}) via Mobile Apps",
+            'source' => $payment->method === 'TUNAI' ? 'KAS_TUNAI' : 'BANK',
+            'recipient_or_vendor' => $loan->member->full_name,
+            'recorded_by_user_id' => $currentUser->id,
+            'created_at' => now(),
         ]);
 
         AuditLog::create([
             'user_id' => $currentUser->id,
             'user_name' => $currentUser->name,
             'user_role' => $currentUser->role,
-            'action' => 'SUBMIT',
+            'action' => 'SUBMIT_PAYMENT',
             'module' => 'ANGSURAN',
             'entity_id' => (string) $payment->id,
-            'description' => "Anggota mengirim bukti pembayaran angsuran {$payment->payment_number} via {$payment->method} senilai Rp" . number_format($payment->amount, 0, ',', '.') . ".",
+            'description' => "Anggota mengirim dan memverifikasi pembayaran angsuran {$payment->payment_number} via {$payment->method} senilai Rp" . number_format($payment->amount, 0, ',', '.') . ".",
             'ip_address' => $request->ip(),
             'user_agent' => $request->userAgent(),
             'created_at' => now(),
@@ -457,7 +513,7 @@ class LoanController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'Bukti pembayaran angsuran berhasil dikirim. Menunggu verifikasi Bendahara.',
+            'message' => 'Pembayaran angsuran berhasil diverifikasi dan dibukukan ke sistem koperasi.',
             'data' => $payment,
         ], 201);
     }

@@ -10,10 +10,50 @@ import 'package:koperasi_pmi_mobile/screens/splash/splash_screen.dart';
 import 'package:koperasi_pmi_mobile/screens/onboarding/onboarding_screen.dart';
 import 'package:koperasi_pmi_mobile/screens/auth/login_screen.dart';
 import 'package:koperasi_pmi_mobile/screens/auth/register_screen.dart';
+import 'package:koperasi_pmi_mobile/screens/savings/savings_screen.dart';
+import 'package:koperasi_pmi_mobile/screens/savings/deposit_screen.dart';
+import 'package:koperasi_pmi_mobile/screens/ai/ai_consultant_screen.dart';
+import 'package:koperasi_pmi_mobile/models/member_model.dart';
+import 'package:koperasi_pmi_mobile/models/savings_model.dart';
+import 'dart:io';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:koperasi_pmi_mobile/services/api_service.dart';
+
+class _TestHttpOverrides extends HttpOverrides {
+  @override
+  HttpClient createHttpClient(SecurityContext? context) {
+    final client = super.createHttpClient(context);
+    client.connectionTimeout = const Duration(milliseconds: 100);
+    return client;
+  }
+}
 
 void main() {
+  setUpAll(() {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    HttpOverrides.global = _TestHttpOverrides();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+      const MethodChannel('plugins.flutter.io/local_auth'),
+      (MethodCall methodCall) async {
+        if (methodCall.method == 'canCheckBiometrics') return false;
+        if (methodCall.method == 'isDeviceSupported') return false;
+        if (methodCall.method == 'getAvailableBiometrics') return <String>[];
+        return null;
+      },
+    );
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+      const MethodChannel('plugins.flutter.io/local_auth_windows'),
+      (MethodCall methodCall) async {
+        return false;
+      },
+    );
+  });
+
   setUp(() {
+    ApiService().isOfflineMode = true;
     SharedPreferences.setMockInitialValues({});
   });
 
@@ -123,7 +163,54 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Layanan Unggulan Digital'), findsOneWidget);
+    expect(find.text('Total Simpanan & Aset'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('HomeScreen calon member verification card responsive test on narrow screen (360x780)', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
+
+    final calonMember = MemberProfile(
+      id: 'CALON-001',
+      memberNumber: 'CALON-2026-001',
+      fullName: 'Ahmad Subagja',
+      nik: '3212015509880005',
+      category: MemberCategory.pmiPurna,
+      countryOrigin: 'Eks-PMI Malaysia',
+      phone: '0812-3456-7890',
+      email: 'ahmad@example.com',
+      address: 'Desa Karanganyar Blok C No. 04',
+      subdistrict: 'Pasekan',
+      avatarUrl: '',
+      simpananPokok: 0,
+      simpananWajib: 0,
+      simpananSukarela: 0,
+      activeBusinessName: 'Warung Kopi',
+      activeBusinessSector: 'Kuliner',
+      status: 'PENDING_VERIFICATION',
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: Scaffold(
+          body: HomeScreen(
+            member: calonMember,
+            activeLoan: null,
+            onOpenApplyLoan: () {},
+            onOpenPayInstallment: () {},
+            onOpenDeposit: () {},
+            onNavigateTab: (_) {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Alur Aktivasi Keanggotaan Koperasi'), findsOneWidget);
+    expect(find.text('Tahap Sekarang'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -178,12 +265,11 @@ void main() {
 
   testWidgets('Saved session skips splash screen and login form test', (WidgetTester tester) async {
     // Simulasi session yang sudah tersimpan di device
-    SharedPreferences.setMockInitialValues({
-      'auth_token': 'dummy_jwt_sanctum_token',
-      'is_logged_in': true,
-      'has_seen_splash': true,
-      'has_seen_onboarding': true,
-    });
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('auth_token', 'dummy_jwt_sanctum_token');
+    await prefs.setBool('is_logged_in', true);
+    await prefs.setBool('has_seen_splash', true);
+    await prefs.setBool('has_seen_onboarding', true);
 
     final appState = AppState();
     await appState.restoreSession();
@@ -199,12 +285,141 @@ void main() {
         home: MainNavigationScaffold(appState: appState),
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
 
     // Pastikan tidak ada halaman splash atau form login yang muncul
     expect(find.byType(SplashScreen), findsNothing);
     expect(find.byType(LoginScreen), findsNothing);
     // Menu utama langsung tampil
     expect(find.byType(MainNavigationScaffold), findsOneWidget);
+
+    appState.dispose();
+  });
+
+  testWidgets('SavingsScreen responsive and interactive test on narrow screen (360x780)', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
+
+    final appState = AppState();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: Scaffold(
+          body: SavingsScreen(
+            member: appState.member!,
+            savingsHistory: appState.savingsHistory,
+            onOpenDeposit: () {},
+            appState: appState,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Verify Hero Card & Mini Boxes
+    expect(find.text('Total Saldo Simpanan'), findsOneWidget);
+    expect(find.text('POKOK'), findsOneWidget);
+    expect(find.text('WAJIB'), findsOneWidget);
+    expect(find.text('SUKARELA'), findsOneWidget);
+    expect(find.text('Riwayat Mutasi Simpanan'), findsOneWidget);
+
+    // Tap Mini Box WAJIB to filter
+    await tester.tap(find.text('WAJIB'));
+    await tester.pumpAndSettle();
+
+    // Scroll down to reveal transaction items
+    await tester.drag(find.byType(SingleChildScrollView).first, const Offset(0, -300));
+    await tester.pumpAndSettle();
+
+    // Tap first transaction to open detail bottom sheet
+    final firstTx = find.byIcon(Icons.arrow_downward_rounded).first;
+    await tester.tap(firstTx);
+    await tester.pumpAndSettle();
+
+    // Verify detail sheet opened
+    expect(find.text('Setoran Simpanan Berhasil'), findsOneWidget);
+    expect(find.text('Tutup Rincian'), findsOneWidget);
+
+    // Close detail sheet
+    await tester.tap(find.text('Tutup Rincian'));
+    await tester.pumpAndSettle();
+    expect(find.text('Setoran Simpanan Berhasil'), findsNothing);
+
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('DepositScreen tab switching and nominal test on narrow screen (360x780)', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
+
+    final appState = AppState();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: DepositScreen(
+          appState: appState,
+          initialType: SavingsType.sukarela,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Setor Simpanan Sukarela'), findsWidgets);
+    expect(find.text('Transfer Bank Mandiri'), findsOneWidget);
+    expect(find.text('Bukti Setor / Transfer'), findsOneWidget);
+
+    // Switch tab to Wajib
+    await tester.tap(find.text('Wajib'));
+    await tester.pumpAndSettle();
+    expect(find.text('Setor Simpanan Wajib'), findsWidgets);
+
+    // Switch tab to Pokok
+    await tester.tap(find.text('Pokok'));
+    await tester.pumpAndSettle();
+    expect(find.text('Setor Simpanan Pokok'), findsWidgets);
+
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('AiConsultantScreen verification test on narrow screen (360x780)', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
+
+    final appState = AppState();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: AiConsultantScreen(appState: appState),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Verify Title & Settings Icon
+    expect(find.text('Sahabat AI Usaha'), findsOneWidget);
+    expect(find.text('Konsultan Bisnis & Kas PMI Purna'), findsOneWidget);
+    expect(find.byIcon(Icons.tune_rounded), findsOneWidget);
+    expect(find.text('Gaya Respon:'), findsNothing);
+
+    // Verify "Online 24/7" and "AI dilatih" are NOT present
+    expect(find.text('Online 24/7'), findsNothing);
+    expect(find.textContaining('AI dilatih'), findsNothing);
+
+    // Verify Suggestions chips exist
+    expect(find.text('📊 Hitung Modal Usaha'), findsOneWidget);
+
+    // Test sending chat via suggestion chip
+    await tester.tap(find.text('📊 Hitung Modal Usaha'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+
+    // Verify user message appeared in chat
+    expect(find.textContaining('Bantu saya hitung modal usaha warung sembako'), findsOneWidget);
+
+    expect(tester.takeException(), isNull);
   });
 }

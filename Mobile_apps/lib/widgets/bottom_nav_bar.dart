@@ -16,63 +16,63 @@ class CustomBottomNavBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      margin: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-      height: 62,
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(36),
-        border: Border.all(
-          color: Colors.black.withValues(alpha: 0.05),
-          width: 1,
+        border: const Border(
+          top: BorderSide(
+            color: Color(0xFFE5E7EB),
+            width: 1,
+          ),
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.06),
-            blurRadius: 18,
-            offset: const Offset(0, 6),
-          ),
-          BoxShadow(
-            color: AppColors.primary.withValues(alpha: 0.05),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 10,
+            offset: const Offset(0, -2),
           ),
         ],
       ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-        children: [
-          _buildNavItem(
-            index: 0,
-            icon: Icons.home_outlined,
-            activeIcon: Icons.home_outlined,
-            tooltip: 'Beranda',
+      child: SafeArea(
+        top: false,
+        child: SizedBox(
+          height: 60,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [
+              _buildNavItem(
+                index: 0,
+                icon: Icons.home_rounded,
+                activeIcon: Icons.home_rounded,
+                label: 'Beranda',
+              ),
+              _buildNavItem(
+                index: 1,
+                icon: Icons.account_balance_wallet_outlined,
+                activeIcon: Icons.account_balance_wallet_rounded,
+                label: 'Pinjaman',
+                hasBadge: hasDueInstallment,
+              ),
+              _buildNavItem(
+                index: 2,
+                icon: Icons.layers_outlined,
+                activeIcon: Icons.layers_rounded,
+                label: 'Simpanan',
+              ),
+              _buildNavItem(
+                index: 3,
+                icon: Icons.auto_awesome_outlined,
+                activeIcon: Icons.auto_awesome_rounded,
+                label: 'Sahabat AI',
+              ),
+              _buildNavItem(
+                index: 4,
+                icon: Icons.person_outline_rounded,
+                activeIcon: Icons.person_rounded,
+                label: 'Akun',
+              ),
+            ],
           ),
-          _buildNavItem(
-            index: 1,
-            icon: Icons.account_balance_wallet_outlined,
-            activeIcon: Icons.account_balance_wallet_outlined,
-            tooltip: 'Pinjaman',
-            hasBadge: hasDueInstallment,
-          ),
-          _buildNavItem(
-            index: 2,
-            icon: Icons.layers_outlined,
-            activeIcon: Icons.layers_outlined,
-            tooltip: 'Simpanan',
-          ),
-          _buildNavItem(
-            index: 3,
-            icon: Icons.auto_awesome_outlined,
-            activeIcon: Icons.auto_awesome_outlined,
-            tooltip: 'Sahabat AI',
-          ),
-          _buildNavItem(
-            index: 4,
-            icon: Icons.person_outline_rounded,
-            activeIcon: Icons.person_outline_rounded,
-            tooltip: 'Akun',
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -81,64 +81,57 @@ class CustomBottomNavBar extends StatelessWidget {
     required int index,
     required IconData icon,
     required IconData activeIcon,
-    required String tooltip,
+    required String label,
     bool hasBadge = false,
   }) {
     final isSelected = currentIndex == index;
-    const activeColor = AppColors.primaryDark;
-    const inactiveColor = Color(0xFF9CA3AF);
+    const activeColor = AppColors.primary;
+    const inactiveColor = Color(0xFF94A3B8);
 
     return Expanded(
       child: InkWell(
         onTap: () => onTap(index),
-        borderRadius: BorderRadius.circular(30),
         splashColor: Colors.transparent,
         highlightColor: Colors.transparent,
-        child: Tooltip(
-          message: tooltip,
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Stack(
-                clipBehavior: Clip.none,
-                alignment: Alignment.center,
-                children: [
-                  Icon(
-                    isSelected ? activeIcon : icon,
-                    size: 24,
-                    color: isSelected ? activeColor : inactiveColor,
-                  ),
-                  if (hasBadge && !isSelected)
-                    Positioned(
-                      top: -1,
-                      right: -3,
-                      child: Container(
-                        width: 6,
-                        height: 6,
-                        decoration: const BoxDecoration(
-                          color: AppColors.alertRed,
-                          shape: BoxShape.circle,
-                        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Stack(
+              clipBehavior: Clip.none,
+              alignment: Alignment.center,
+              children: [
+                Icon(
+                  isSelected ? activeIcon : icon,
+                  size: 22,
+                  color: isSelected ? activeColor : inactiveColor,
+                ),
+                if (hasBadge && !isSelected)
+                  Positioned(
+                    top: -1,
+                    right: -3,
+                    child: Container(
+                      width: 7,
+                      height: 7,
+                      decoration: const BoxDecoration(
+                        color: AppColors.alertRed,
+                        shape: BoxShape.circle,
                       ),
                     ),
-                ],
+                  ),
+              ],
+            ),
+            const SizedBox(height: 3),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 10.5,
+                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                color: isSelected ? activeColor : inactiveColor,
               ),
-              const SizedBox(height: 4),
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                curve: Curves.easeOutCubic,
-                width: isSelected ? 5 : 0,
-                height: 5,
-                decoration: BoxDecoration(
-                  color: isSelected ? AppColors.primary : Colors.transparent,
-                  shape: BoxShape.circle,
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
   }
 }
-

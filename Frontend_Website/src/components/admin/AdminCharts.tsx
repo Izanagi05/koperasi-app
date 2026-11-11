@@ -32,7 +32,7 @@ export const CashFlowChart: React.FC<{ data?: CashFlowDataPoint[] }> = ({
         <div>
           <h4 className="font-bold text-sm text-[#17211C] flex items-center gap-2">
             <span>Tren Arus Kas Bulanan</span>
-            <span className="text-[10px] font-mono text-[#075D20] bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+            <span className="text-[10px] font-mono text-[#09A46E] bg-emerald-50 px-2 py-0.5 rounded border border-[#CCEFE1]">
               6 Bulan Terakhir
             </span>
           </h4>
@@ -44,7 +44,7 @@ export const CashFlowChart: React.FC<{ data?: CashFlowDataPoint[] }> = ({
         {/* Legend */}
         <div className="flex items-center gap-4 text-xs font-medium">
           <div className="flex items-center gap-1.5">
-            <span className="w-3 h-3 rounded-md bg-[#075D20]" />
+            <span className="w-3 h-3 rounded-md bg-[#09A46E]" />
             <span className="text-[#526158]">Pemasukan</span>
           </div>
           <div className="flex items-center gap-1.5">
@@ -92,7 +92,7 @@ export const CashFlowChart: React.FC<{ data?: CashFlowDataPoint[] }> = ({
                   <div
                     style={{ height: `${inflowH}px` }}
                     className={`w-3.5 sm:w-5 rounded-t-md transition-all duration-300 ${
-                      isHovered ? 'bg-[#0FA36B] shadow-md shadow-emerald-700/20' : 'bg-[#075D20]'
+                      isHovered ? 'bg-[#31B285] shadow-md shadow-emerald-700/20' : 'bg-[#09A46E]'
                     }`}
                   />
                   {/* Outflow bar */}
@@ -243,7 +243,7 @@ export const AssetDonutChart: React.FC<AssetDonutChartProps> = ({
                 ? `Rp${(slices[activeSlice].amount / 1_000_000).toFixed(1)}jt`
                 : `Rp${(effectiveTotal / 1_000_000).toFixed(1)}jt`}
             </span>
-            <span className="text-[10px] font-bold text-[#075D20]">
+            <span className="text-[10px] font-bold text-[#09A46E]">
               {activeSlice !== null && slices[activeSlice] ? `${slices[activeSlice].percent}%` : 'Neraca Sehat'}
             </span>
           </div>
@@ -260,7 +260,7 @@ export const AssetDonutChart: React.FC<AssetDonutChartProps> = ({
                 onMouseLeave={() => setActiveSlice(null)}
                 className={`p-2.5 rounded-xl border transition-all cursor-pointer flex items-center justify-between text-xs ${
                   isSelected
-                    ? 'border-[#075D20] bg-emerald-50/60 shadow-2xs'
+                    ? 'border-[#09A46E] bg-emerald-50/60 shadow-2xs'
                     : 'border-[#DCE3DE] bg-[#F8FAF7]/80 hover:bg-white'
                 }`}
               >
@@ -276,7 +276,7 @@ export const AssetDonutChart: React.FC<AssetDonutChartProps> = ({
                     </div>
                   </div>
                 </div>
-                <span className="font-mono font-bold text-xs text-[#075D20] px-2 py-0.5 rounded-md bg-white border border-[#DCE3DE] shrink-0 ml-2">
+                <span className="font-mono font-bold text-xs text-[#09A46E] px-2 py-0.5 rounded-md bg-white border border-[#DCE3DE] shrink-0 ml-2">
                   {slice.percent}%
                 </span>
               </div>
@@ -313,7 +313,7 @@ export const MemberGrowthChart: React.FC = () => {
           <p className="text-xs text-[#526158]">Kenaikan jumlah anggota aktif 2026</p>
         </div>
         <div className="text-right">
-          <span className="text-sm font-extrabold font-mono text-[#075D20]">
+          <span className="text-sm font-extrabold font-mono text-[#09A46E]">
             +250%
           </span>
           <span className="text-[10px] text-[#7A857F] block">Semester I</span>
@@ -326,6 +326,8 @@ export const MemberGrowthChart: React.FC = () => {
             <linearGradient id="memberGrowthGrad" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor="#075D20" stopOpacity="0.25" />
               <stop offset="100%" stopColor="#075D20" stopOpacity="0.0" />
+              <stop offset="0%" stopColor="#0B6B4F" stopOpacity="0.25" />
+              <stop offset="100%" stopColor="#0B6B4F" stopOpacity="0.0" />
             </linearGradient>
           </defs>
 
@@ -335,7 +337,7 @@ export const MemberGrowthChart: React.FC = () => {
           {/* Smooth line */}
           <polyline
             fill="none"
-            stroke="#075D20"
+            stroke="#09A46E"
             strokeWidth="2.5"
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -348,7 +350,7 @@ export const MemberGrowthChart: React.FC = () => {
             const cy = 80 - (val / max) * 70
             return (
               <g key={idx}>
-                <circle cx={cx} cy={cy} r="4" fill="#FFFFFF" stroke="#075D20" strokeWidth="2" />
+                <circle cx={cx} cy={cy} r="4" fill="#FFFFFF" stroke="#09A46E" strokeWidth="2" />
               </g>
             )
           })}

@@ -1,9 +1,12 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import '../../models/member_model.dart';
 import '../../models/savings_model.dart';
 import '../../providers/app_state.dart';
 import '../../theme/app_theme.dart';
+import 'deposit_screen.dart';
 
 class SavingsScreen extends StatefulWidget {
   final MemberProfile member;
@@ -30,9 +33,308 @@ class _SavingsScreenState extends State<SavingsScreen> {
   bool _showShuDialog = false;
 
   String _formatRupiah(int amount) {
-    final formatter =
-        NumberFormat.currency(locale: 'id_ID', symbol: 'Rp ', decimalDigits: 0);
+    final formatter = NumberFormat.currency(
+      locale: 'id_ID',
+      symbol: 'Rp ',
+      decimalDigits: 0,
+    );
     return formatter.format(amount);
+  }
+
+  void _copyToClipboard(String text, String message) {
+    Clipboard.setData(ClipboardData(text: text));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: AppColors.primary,
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
+  void _openDepositWithType(SavingsType type) {
+    if (widget.appState != null) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder:
+              (_) =>
+                  DepositScreen(appState: widget.appState!, initialType: type),
+        ),
+      );
+    } else {
+      widget.onOpenDeposit();
+    }
+  }
+
+  void _showTransactionDetailSheet(SavingsTransaction tx) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        return Container(
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+          ),
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Drag handle
+              Center(
+                child: Container(
+                  width: 44,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 16),
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade300,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+
+              // Status Icon & Title
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: AppColors.primaryLight,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.check_circle_rounded,
+                      color: AppColors.primary,
+                      size: 28,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              const Center(
+                child: Text(
+                  'Setoran Simpanan Berhasil',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.dark,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 4),
+              Center(
+                child: Text(
+                  '+${_formatRupiah(tx.amount)}',
+                  style: const TextStyle(
+                    fontSize: 26,
+                    fontWeight: FontWeight.w900,
+                    color: AppColors.primary,
+                    letterSpacing: -0.5,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              // Detail List Box
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF9FAFB),
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: AppColors.cardBorder),
+                ),
+                child: Column(
+                  children: [
+                    _buildDetailRow(
+                      label: 'Jenis Simpanan',
+                      value: 'Simpanan ${tx.typeLabel}',
+                      isBold: true,
+                    ),
+                    const Divider(height: 16, thickness: 0.8),
+                    _buildDetailRow(label: 'Tanggal & Waktu', value: tx.date),
+                    const Divider(height: 16, thickness: 0.8),
+                    _buildDetailRow(
+                      label: 'Kanal Pembayaran',
+                      value: tx.methodLabel,
+                    ),
+                    const Divider(height: 16, thickness: 0.8),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text(
+                          'No. Referensi',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: AppColors.mutedText,
+                          ),
+                        ),
+                        InkWell(
+                          onTap:
+                              () => _copyToClipboard(
+                                tx.referenceNumber,
+                                'No. referensi berhasil disalin!',
+                              ),
+                          borderRadius: BorderRadius.circular(6),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                tx.referenceNumber,
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.dark,
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              const Icon(
+                                Icons.copy_rounded,
+                                size: 14,
+                                color: AppColors.primary,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const Divider(height: 16, thickness: 0.8),
+                    _buildDetailRow(
+                      label: 'Status Mutasi',
+                      value: tx.status,
+                      valueColor: AppColors.primary,
+                      isBold: true,
+                    ),
+                    if (tx.note != null && tx.note!.isNotEmpty) ...[
+                      const Divider(height: 16, thickness: 0.8),
+                      _buildDetailRow(label: 'Catatan', value: tx.note!),
+                    ],
+                  ],
+                ),
+              ),
+
+              // Bukti Transfer Preview (jika ada)
+              if (tx.proofImageUrl != null && tx.proofImageUrl!.isNotEmpty) ...[
+                const SizedBox(height: 14),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: AppColors.primaryLight,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: AppColors.primaryBorder),
+                  ),
+                  child: Row(
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: _buildProofThumbnail(tx.proofImageUrl!),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: const [
+                            Text(
+                              'Struk Transfer Terlampir',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.primaryDark,
+                              ),
+                            ),
+                            SizedBox(height: 2),
+                            Text(
+                              'Telah diverifikasi oleh AI Vision & Koperasi',
+                              style: TextStyle(
+                                fontSize: 10,
+                                color: AppColors.primary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+
+              const SizedBox(height: 20),
+
+              // Tombol Tutup
+              ElevatedButton(
+                onPressed: () => Navigator.pop(ctx),
+                style: ElevatedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(48),
+                ),
+                child: const Text('Tutup Rincian'),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildProofThumbnail(String url) {
+    if (url.startsWith('data:image')) {
+      try {
+        final commaIdx = url.indexOf(',');
+        final base64Str = commaIdx != -1 ? url.substring(commaIdx + 1) : url;
+        final bytes = base64Decode(base64Str);
+        return Image.memory(bytes, width: 50, height: 50, fit: BoxFit.cover);
+      } catch (_) {}
+    }
+    return Image.network(
+      url,
+      width: 50,
+      height: 50,
+      fit: BoxFit.cover,
+      errorBuilder:
+          (_, __, ___) => Container(
+            width: 50,
+            height: 50,
+            color: AppColors.cardBorder,
+            child: const Icon(
+              Icons.receipt_rounded,
+              size: 24,
+              color: AppColors.primary,
+            ),
+          ),
+    );
+  }
+
+  Widget _buildDetailRow({
+    required String label,
+    required String value,
+    Color? valueColor,
+    bool isBold = false,
+  }) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(
+          label,
+          style: const TextStyle(fontSize: 11, color: AppColors.mutedText),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            value,
+            textAlign: TextAlign.end,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: isBold ? FontWeight.w800 : FontWeight.w600,
+              color: valueColor ?? AppColors.dark,
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ],
+    );
   }
 
   @override
@@ -41,10 +343,11 @@ class _SavingsScreenState extends State<SavingsScreen> {
     final totalSimpanan = member.totalSimpanan;
     final estimatedShu = (totalSimpanan * 0.085).round();
 
-    final filtered = widget.savingsHistory.where((tx) {
-      if (_filterType == null) return true;
-      return tx.type == _filterType;
-    }).toList();
+    final filtered =
+        widget.savingsHistory.where((tx) {
+          if (_filterType == null) return true;
+          return tx.type == _filterType;
+        }).toList();
 
     return Scaffold(
       backgroundColor: AppColors.surface,
@@ -60,7 +363,9 @@ class _SavingsScreenState extends State<SavingsScreen> {
                 if (context.mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
-                      content: Text('Data simpanan disinkronkan dengan website.'),
+                      content: Text(
+                        'Data simpanan disinkronkan dengan website.',
+                      ),
                       duration: Duration(seconds: 1),
                     ),
                   );
@@ -69,8 +374,10 @@ class _SavingsScreenState extends State<SavingsScreen> {
               tooltip: 'Sinkronisasi Realtime',
             ),
           IconButton(
-            icon: const Icon(Icons.info_outline_rounded,
-                color: AppColors.primary),
+            icon: const Icon(
+              Icons.info_outline_rounded,
+              color: AppColors.primary,
+            ),
             onPressed: () => setState(() => _showShuDialog = !_showShuDialog),
             tooltip: 'Estimasi SHU & Bunga',
           ),
@@ -80,332 +387,463 @@ class _SavingsScreenState extends State<SavingsScreen> {
         color: AppColors.primary,
         onRefresh: widget.onRefresh ?? () async {},
         child: SingleChildScrollView(
-          physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
+          physics: const AlwaysScrollableScrollPhysics(
+            parent: BouncingScrollPhysics(),
+          ),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // SHU Info Banner jika di-tap
-            if (_showShuDialog) ...[
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // SHU Info Banner jika di-tap
+              if (_showShuDialog) ...[
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: AppColors.primaryLight,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: AppColors.primaryBorder),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Expanded(
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: const [
+                                Icon(
+                                  Icons.trending_up_rounded,
+                                  size: 18,
+                                  color: AppColors.primary,
+                                ),
+                                SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    'Estimasi Bagi Hasil SHU Tahun 2026',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w800,
+                                      color: AppColors.primary,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          InkWell(
+                            onTap: () => setState(() => _showShuDialog = false),
+                            child: const Icon(
+                              Icons.close_rounded,
+                              size: 16,
+                              color: AppColors.primaryDark,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'Berdasarkan akumulasi saldo simpanan Anda (${_formatRupiah(totalSimpanan)}), deviden SHU akhir tahun Anda diproyeksikan mencapai ${_formatRupiah(estimatedShu)}. Semakin aktif menabung sukarela dan bertransaksi, semakin besar porsi SHU yang Anda peroleh!',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: AppColors.primaryDark,
+                          height: 1.4,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+              ],
+
+              // 1. Total Simpanan Hero Card
               Container(
-                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  gradient: AppColors.heroGradient,
+                  borderRadius: BorderRadius.circular(24),
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppColors.primaryDark.withValues(alpha: 0.20),
+                      blurRadius: 18,
+                      offset: const Offset(0, 6),
+                    ),
+                  ],
+                ),
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Expanded(
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Flexible(
+                                child: Text(
+                                  'Total Saldo Simpanan',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                    color: Colors.white70,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              InkWell(
+                                onTap:
+                                    () =>
+                                        widget.appState?.toggleBalanceSensor(),
+                                borderRadius: BorderRadius.circular(12),
+                                child: Padding(
+                                  padding: const EdgeInsets.all(2),
+                                  child: Icon(
+                                    (widget.appState?.isBalanceSensorActive ??
+                                            false)
+                                        ? Icons.visibility_off_outlined
+                                        : Icons.visibility_outlined,
+                                    size: 16,
+                                    color: Colors.white70,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        const Text(
+                          'DIJAMIN KOPERASI',
+                          style: TextStyle(
+                            fontSize: 9,
+                            fontWeight: FontWeight.w900,
+                            color: Colors.white,
+                            letterSpacing: 0.5,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      (widget.appState?.isBalanceSensorActive ?? false)
+                          ? 'Rp ••••••••••'
+                          : _formatRupiah(totalSimpanan),
+                      style: const TextStyle(
+                        fontSize: 28,
+                        fontWeight: FontWeight.w900,
+                        color: Colors.white,
+                        letterSpacing: -0.5,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+
+                    // 3 Interactive Mini Boxes (POKOK, WAJIB, SUKARELA)
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _buildMiniSavingsBox(
+                            title: 'POKOK',
+                            amount:
+                                (widget.appState?.isBalanceSensorActive ??
+                                        false)
+                                    ? 'Rp ••••••'
+                                    : _formatRupiah(member.simpananPokok),
+                            sub:
+                                member.simpananPokok >= 1000000
+                                    ? '✓ Lunas 100%'
+                                    : (member.simpananPokok > 0
+                                        ? 'Tahap 1'
+                                        : 'Belum Setor'),
+                            type: SavingsType.pokok,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: _buildMiniSavingsBox(
+                            title: 'WAJIB',
+                            amount:
+                                (widget.appState?.isBalanceSensorActive ??
+                                        false)
+                                    ? 'Rp ••••••'
+                                    : _formatRupiah(member.simpananWajib),
+                            sub: 'Rp 50rb/bln',
+                            type: SavingsType.wajib,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: _buildMiniSavingsBox(
+                            title: 'SUKARELA',
+                            amount:
+                                (widget.appState?.isBalanceSensorActive ??
+                                        false)
+                                    ? 'Rp ••••••'
+                                    : _formatRupiah(member.simpananSukarela),
+                            sub: 'Bisa ditarik',
+                            isHighlight: true,
+                            type: SavingsType.sukarela,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+
+                    // Tombol Setor Simpanan
+                    ElevatedButton.icon(
+                      onPressed: () => _openDepositWithType(
+                        _filterType ?? SavingsType.sukarela,
+                      ),
+                      icon: const Icon(Icons.add_rounded, size: 18),
+                      label: Text(
+                        _filterType == null
+                            ? 'Setor Simpanan Sekarang'
+                            : 'Setor Simpanan ${_filterType == SavingsType.sukarela ? "Sukarela" : (_filterType == SavingsType.wajib ? "Wajib" : "Pokok")}',
+                        style: const TextStyle(fontWeight: FontWeight.w800),
+                      ),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.white,
+                        foregroundColor: AppColors.primaryDark,
+                        minimumSize: const Size.fromHeight(46),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              // 2. AI Savings Coach
+              Container(
+                padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
                   color: AppColors.primaryLight,
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: BorderRadius.circular(20),
                   border: Border.all(color: AppColors.primaryBorder),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        gradient: AppColors.primaryGradient,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Icon(
+                        Icons.auto_awesome_rounded,
+                        size: 20,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Sahabat AI Savings Coach',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.dark,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            '"Halo ${member.fullName}, konsistensi menabung di Simpanan Sukarela akan meningkatkan porsi pembagian SHU tahunan Anda sekaligus memperkuat skor kelayakan pinjaman usaha ${member.activeBusinessName}."',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: AppColors.primaryDark,
+                              height: 1.4,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              // 3. Mutasi Simpanan Card
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(22),
+                  border: Border.all(color: AppColors.cardBorder),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
-                      children: const [
-                        Icon(Icons.trending_up_rounded,
-                            size: 18, color: AppColors.primary),
-                        SizedBox(width: 8),
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Expanded(
+                          child: Text(
+                            'Riwayat Mutasi Simpanan',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w900,
+                              color: AppColors.dark,
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
                         Text(
-                          'Estimasi Bagi Hasil SHU Tahun 2026',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.primary,
+                          '${filtered.length} Transaksi',
+                          style: const TextStyle(
+                            fontSize: 10,
+                            color: AppColors.lightText,
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 6),
-                    Text(
-                      'Berdasarkan akumulasi saldo simpanan Anda (${_formatRupiah(totalSimpanan)}), deviden SHU akhir tahun Anda diproyeksikan mencapai ${_formatRupiah(estimatedShu)}. Semakin aktif menabung sukarela dan bertransaksi, semakin besar porsi SHU yang Anda peroleh!',
-                      style: const TextStyle(
-                          fontSize: 11, color: AppColors.primary, height: 1.4),
+                    const SizedBox(height: 12),
+
+                    // Filter Chips
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          _buildFilterChip('Semua', null),
+                          const SizedBox(width: 6),
+                          _buildFilterChip('Sukarela', SavingsType.sukarela),
+                          const SizedBox(width: 6),
+                          _buildFilterChip('Wajib', SavingsType.wajib),
+                          const SizedBox(width: 6),
+                          _buildFilterChip('Pokok', SavingsType.pokok),
+                        ],
+                      ),
                     ),
+                    const SizedBox(height: 14),
+
+                    if (filtered.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 24),
+                        child: Center(
+                          child: Column(
+                            children: const [
+                              Icon(
+                                Icons.receipt_long_rounded,
+                                size: 36,
+                                color: AppColors.lightText,
+                              ),
+                              SizedBox(height: 10),
+                              Text(
+                                'Belum ada transaksi pada kategori ini.',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: AppColors.lightText,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      )
+                    else
+                      ...filtered.map((tx) => _buildTransactionTile(tx)),
                   ],
                 ),
               ),
-              const SizedBox(height: 14),
             ],
-
-            // 1. Total Simpanan Card
-            Container(
-              decoration: BoxDecoration(
-                gradient: AppColors.heroGradient,
-                borderRadius: BorderRadius.circular(24),
-                boxShadow: [
-                  BoxShadow(
-                    color: AppColors.primaryDark.withValues(alpha: 0.20),
-                    blurRadius: 18,
-                    offset: const Offset(0, 6),
-                  ),
-                ],
-              ),
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Row(
-                        children: [
-                          const Text(
-                            'Total Saldo Simpanan',
-                            style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                color: Colors.white70),
-                          ),
-                          const SizedBox(width: 8),
-                          InkWell(
-                            onTap: () => widget.appState?.toggleBalanceSensor(),
-                            borderRadius: BorderRadius.circular(12),
-                            child: Padding(
-                              padding: const EdgeInsets.all(2),
-                              child: Icon(
-                                (widget.appState?.isBalanceSensorActive ?? false)
-                                    ? Icons.visibility_off_outlined
-                                    : Icons.visibility_outlined,
-                                size: 16,
-                                color: Colors.white70,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const Text(
-                        'DIJAMIN KOPERASI',
-                        style: TextStyle(
-                          fontSize: 9,
-                          fontWeight: FontWeight.w900,
-                          color: Colors.white,
-                          letterSpacing: 0.5,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    (widget.appState?.isBalanceSensorActive ?? false)
-                        ? 'Rp ••••••••••'
-                        : _formatRupiah(totalSimpanan),
-                    style: const TextStyle(
-                      fontSize: 28,
-                      fontWeight: FontWeight.w900,
-                      color: Colors.white,
-                      letterSpacing: -0.5,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-
-                  // 3 Grid Kategori Simpanan
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _buildMiniSavingsBox(
-                          title: 'POKOK',
-                          amount: (widget.appState?.isBalanceSensorActive ?? false)
-                              ? 'Rp ••••••'
-                              : _formatRupiah(member.simpananPokok),
-                          sub: member.simpananPokok >= 1000000
-                              ? '✓ Lunas 100%'
-                              : (member.simpananPokok > 0 ? 'Tahap 1' : 'Belum Setor'),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: _buildMiniSavingsBox(
-                          title: 'WAJIB',
-                          amount: (widget.appState?.isBalanceSensorActive ?? false)
-                              ? 'Rp ••••••'
-                              : _formatRupiah(member.simpananWajib),
-                          sub: 'Rp 50rb/bln',
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: _buildMiniSavingsBox(
-                          title: 'SUKARELA',
-                          amount: (widget.appState?.isBalanceSensorActive ?? false)
-                              ? 'Rp ••••••'
-                              : _formatRupiah(member.simpananSukarela),
-                          sub: 'Bisa ditarik',
-                          isHighlight: true,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-
-                  // Tombol Setor Sukarela
-                  ElevatedButton.icon(
-                    onPressed: widget.onOpenDeposit,
-                    icon: const Icon(Icons.add_rounded, size: 18),
-                    label: const Text('+ Setor Simpanan Sukarela Sekarang'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.white,
-                      foregroundColor: AppColors.primaryDark,
-                      minimumSize: const Size.fromHeight(46),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-
-            // 2. AI Savings Coach
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: AppColors.primaryLight,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: AppColors.primaryBorder),
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      gradient: AppColors.primaryGradient,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: const Icon(Icons.auto_awesome_rounded,
-                        size: 20, color: Colors.white),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Sahabat AI Savings Coach',
-                          style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.dark),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          '"Halo ${member.fullName}, konsistensi menabung di Simpanan Sukarela akan meningkatkan porsi pembagian SHU tahunan Anda sekaligus memperkuat skor kelayakan pinjaman usaha ${member.activeBusinessName}."',
-                          style: const TextStyle(
-                            fontSize: 11,
-                            color: AppColors.primaryDark,
-                            height: 1.4,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-
-            // 3. Mutasi Simpanan Card
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(22),
-                border: Border.all(color: AppColors.cardBorder),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text(
-                        'Riwayat Mutasi Simpanan',
-                        style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w900,
-                            color: AppColors.dark),
-                      ),
-                      Text(
-                        '${filtered.length} Transaksi',
-                        style: const TextStyle(
-                            fontSize: 10, color: AppColors.lightText),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-
-                  // Filter Chips
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: [
-                        _buildFilterChip('Semua', null),
-                        const SizedBox(width: 6),
-                        _buildFilterChip('Sukarela', SavingsType.sukarela),
-                        const SizedBox(width: 6),
-                        _buildFilterChip('Wajib', SavingsType.wajib),
-                        const SizedBox(width: 6),
-                        _buildFilterChip('Pokok', SavingsType.pokok),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-
-                  if (filtered.isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 24),
-                      child: Center(
-                        child: Text(
-                          'Belum ada transaksi pada kategori ini.',
-                          style: TextStyle(
-                              fontSize: 11, color: AppColors.lightText),
-                        ),
-                      ),
-                    )
-                  else
-                    ...filtered.map((tx) => _buildTransactionTile(tx)),
-                ],
-              ),
-            ),
-          ],
+          ),
         ),
       ),
-    ),
-  );
-}
+    );
+  }
 
   Widget _buildMiniSavingsBox({
     required String title,
     required String amount,
     required String sub,
+    required SavingsType type,
     bool isHighlight = false,
   }) {
-    return Container(
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: isHighlight
-            ? Colors.white.withValues(alpha: 0.18)
-            : Colors.white.withValues(alpha: 0.10),
+    final isFilteringThis = _filterType == type;
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () {
+          setState(() {
+            if (_filterType == type) {
+              _filterType = null; // Toggle off to show all
+            } else {
+              _filterType = type; // Filter by this category
+            }
+          });
+        },
         borderRadius: BorderRadius.circular(14),
-        border: isHighlight
-            ? Border.all(color: Colors.white30, width: 1)
-            : null,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(title,
-              style: const TextStyle(
-                  fontSize: 8,
-                  fontWeight: FontWeight.w700,
-                  color: Colors.white70)),
-          const SizedBox(height: 4),
-          Text(amount,
-              style: const TextStyle(
-                  fontSize: 11,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+          decoration: BoxDecoration(
+            color:
+                isFilteringThis
+                    ? Colors.white.withValues(alpha: 0.28)
+                    : (isHighlight
+                        ? Colors.white.withValues(alpha: 0.18)
+                        : Colors.white.withValues(alpha: 0.10)),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color:
+                  isFilteringThis
+                      ? Colors.white
+                      : (isHighlight ? Colors.white30 : Colors.transparent),
+              width: isFilteringThis ? 1.5 : 1,
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 8,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white70,
+                    ),
+                  ),
+                  if (isFilteringThis)
+                    const Icon(
+                      Icons.check_rounded,
+                      size: 10,
+                      color: Colors.white,
+                    ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                amount,
+                style: const TextStyle(
+                  fontSize: 10.5,
                   fontWeight: FontWeight.w900,
-                  color: Colors.white)),
-          const SizedBox(height: 2),
-          Text(sub,
-              style: TextStyle(
+                  color: Colors.white,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(height: 2),
+              Text(
+                sub,
+                style: TextStyle(
                   fontSize: 8,
-                  color: isHighlight ? const Color(0xFF6EE7B7) : Colors.white60)),
-        ],
+                  color: isHighlight ? const Color(0xFF6EE7B7) : Colors.white60,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -418,7 +856,7 @@ class _SavingsScreenState extends State<SavingsScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
-          color: isSelected ? AppColors.primaryDark : const Color(0xFFF4F7F5),
+          color: isSelected ? AppColors.primary : const Color(0xFFF4F7F5),
           borderRadius: BorderRadius.circular(20),
         ),
         child: Text(
@@ -436,55 +874,90 @@ class _SavingsScreenState extends State<SavingsScreen> {
   Widget _buildTransactionTile(SavingsTransaction tx) {
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: AppColors.cardBorder),
       ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: AppColors.primaryLight,
-                  borderRadius: BorderRadius.circular(10),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          onTap: () => _showTransactionDetailSheet(tx),
+          borderRadius: BorderRadius.circular(14),
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: AppColors.primaryLight,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const Icon(
+                          Icons.arrow_downward_rounded,
+                          size: 16,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Simpanan ${tx.typeLabel}',
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.dark,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            Text(
+                              '${tx.date} • ${tx.methodLabel}',
+                              style: const TextStyle(
+                                fontSize: 9,
+                                color: AppColors.lightText,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-                child: const Icon(Icons.arrow_downward_rounded,
-                    size: 16, color: AppColors.primary),
-              ),
-              const SizedBox(width: 10),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Simpanan ${tx.typeLabel}',
-                    style: const TextStyle(
+                const SizedBox(width: 8),
+                Row(
+                  children: [
+                    Text(
+                      '+${_formatRupiah(tx.amount)}',
+                      style: const TextStyle(
                         fontSize: 11,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.dark),
-                  ),
-                  Text(
-                    '${tx.date} • ${tx.methodLabel}',
-                    style: const TextStyle(
-                        fontSize: 9, color: AppColors.lightText),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          Text(
-            '+${_formatRupiah(tx.amount)}',
-            style: const TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w900,
-              color: AppColors.primary,
+                        fontWeight: FontWeight.w900,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    const Icon(
+                      Icons.chevron_right_rounded,
+                      size: 16,
+                      color: AppColors.mutedText,
+                    ),
+                  ],
+                ),
+              ],
             ),
           ),
-        ],
+        ),
       ),
     );
   }

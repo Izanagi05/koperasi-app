@@ -44,6 +44,7 @@ import {
 import { hasPermission } from '../../services/rbac'
 import { Button } from '../../components/ui/Button'
 import { Modal } from '../../components/ui/Modal'
+import { LeafletMap } from '../../components/ui/LeafletMap'
 
 /**
  * Kompresi gambar cerdas di sisi client menggunakan Canvas HTML5.
@@ -199,10 +200,10 @@ export const CmsImageUploader: React.FC<CmsImageUploaderProps> = ({
     previewAspect === 'square'
       ? 'aspect-square w-24 h-24'
       : previewAspect === 'portrait'
-      ? 'aspect-[3/4] w-24 h-32'
-      : previewAspect === 'wide'
-      ? 'aspect-[16/9] w-36 h-20'
-      : 'aspect-video w-32 h-20'
+        ? 'aspect-[3/4] w-24 h-32'
+        : previewAspect === 'wide'
+          ? 'aspect-[16/9] w-36 h-20'
+          : 'aspect-video w-32 h-20'
 
   return (
     <div className="space-y-3">
@@ -217,11 +218,10 @@ export const CmsImageUploader: React.FC<CmsImageUploaderProps> = ({
           <button
             type="button"
             onClick={() => setMode('upload')}
-            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-bold text-[11px] transition-all cursor-pointer ${
-              mode === 'upload'
+            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-bold text-[11px] transition-all cursor-pointer ${mode === 'upload'
                 ? 'bg-white text-emerald-800 shadow-xs'
                 : 'text-stone-500 hover:text-stone-800'
-            }`}
+              }`}
           >
             <Upload className="w-3 h-3" />
             <span>Unggah Foto</span>
@@ -229,11 +229,10 @@ export const CmsImageUploader: React.FC<CmsImageUploaderProps> = ({
           <button
             type="button"
             onClick={() => setMode('url')}
-            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-bold text-[11px] transition-all cursor-pointer ${
-              mode === 'url'
+            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-bold text-[11px] transition-all cursor-pointer ${mode === 'url'
                 ? 'bg-white text-emerald-800 shadow-xs'
                 : 'text-stone-500 hover:text-stone-800'
-            }`}
+              }`}
           >
             <LinkIcon className="w-3 h-3" />
             <span>Tautan URL</span>
@@ -250,13 +249,12 @@ export const CmsImageUploader: React.FC<CmsImageUploaderProps> = ({
           onDragLeave={() => setDragOver(false)}
           onDrop={handleDrop}
           onClick={() => !isCompressing && fileInputRef.current?.click()}
-          className={`border-2 border-dashed rounded-2xl p-4 sm:p-5 text-center cursor-pointer transition-all ${
-            isCompressing
+          className={`border-2 border-dashed rounded-2xl p-4 sm:p-5 text-center cursor-pointer transition-all ${isCompressing
               ? 'border-emerald-500 bg-emerald-50/50 cursor-wait'
               : dragOver
-              ? 'border-emerald-600 bg-emerald-50/70 scale-[0.99]'
-              : 'border-stone-300 bg-stone-50/60 hover:bg-stone-50 hover:border-emerald-500'
-          }`}
+                ? 'border-emerald-600 bg-emerald-50/70 scale-[0.99]'
+                : 'border-stone-300 bg-stone-50/60 hover:bg-stone-50 hover:border-emerald-500'
+            }`}
         >
           <input
             ref={fileInputRef}
@@ -322,7 +320,7 @@ export const CmsImageUploader: React.FC<CmsImageUploaderProps> = ({
               alt="Preview"
               className="w-full h-full object-cover"
               onError={(e) => {
-                ;(e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=200&fit=crop'
+                ; (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=200&fit=crop'
               }}
             />
           </div>
@@ -378,40 +376,6 @@ export default function CmsManagement() {
     setTimeout(() => {
       setToast((curr) => (curr?.message === message ? null : curr))
     }, 3500)
-  }
-
-  // Smooth scroll controller for horizontal tabs navigation
-  const tabsScrollRef = React.useRef<HTMLDivElement>(null)
-  const [canScrollLeft, setCanScrollLeft] = useState(false)
-  const [canScrollRight, setCanScrollRight] = useState(true)
-
-  const checkScroll = React.useCallback(() => {
-    if (tabsScrollRef.current) {
-      const { scrollLeft, scrollWidth, clientWidth } = tabsScrollRef.current
-      setCanScrollLeft(scrollLeft > 8)
-      setCanScrollRight(scrollLeft < scrollWidth - clientWidth - 8)
-    }
-  }, [])
-
-  React.useEffect(() => {
-    checkScroll()
-    const el = tabsScrollRef.current
-    if (el) {
-      el.addEventListener('scroll', checkScroll)
-    }
-    window.addEventListener('resize', checkScroll)
-    return () => {
-      if (el) el.removeEventListener('scroll', checkScroll)
-      window.removeEventListener('resize', checkScroll)
-    }
-  }, [checkScroll])
-
-  const scrollTabs = (dir: 'left' | 'right') => {
-    if (tabsScrollRef.current) {
-      const delta = dir === 'left' ? -220 : 220
-      tabsScrollRef.current.scrollBy({ left: delta, behavior: 'smooth' })
-      setTimeout(checkScroll, 320)
-    }
   }
 
   // Local editable draft state initialized from context
@@ -482,7 +446,12 @@ export default function CmsManagement() {
       (draft.contact?.whatsapp || '') !== (savedSnapshot.contact?.whatsapp || '') ||
       (draft.contact?.email || '') !== (savedSnapshot.contact?.email || '') ||
       (draft.contact?.operatingHours || draft.contact?.hours || '') !== (savedSnapshot.contact?.operatingHours || savedSnapshot.contact?.hours || '') ||
-      (draft.contact?.googleMapsUrl || '') !== (savedSnapshot.contact?.googleMapsUrl || '')
+      (draft.contact?.googleMapsUrl || '') !== (savedSnapshot.contact?.googleMapsUrl || '') ||
+      (draft.contact?.latitude || 0) !== (savedSnapshot.contact?.latitude || 0) ||
+      (draft.contact?.longitude || 0) !== (savedSnapshot.contact?.longitude || 0) ||
+      (draft.contact?.zoom || 16) !== (savedSnapshot.contact?.zoom || 16) ||
+      (draft.contact?.mapTitle || '') !== (savedSnapshot.contact?.mapTitle || '') ||
+      (draft.contact?.mapAddress || '') !== (savedSnapshot.contact?.mapAddress || '')
 
     const faqsDiff = JSON.stringify(draft.faqs || []) !== JSON.stringify(savedSnapshot.faqs || [])
 
@@ -640,6 +609,30 @@ export default function CmsManagement() {
     }
   }
 
+  // Sinkronisasi dengan Sidebar Kiri (Sub-Fitur AdminLayout)
+  React.useEffect(() => {
+    const handleSubFeature = (e: Event) => {
+      const custom = e as CustomEvent<{ module: string; subId: string }>
+      if (custom.detail?.module !== 'cms') return
+      const { subId } = custom.detail
+      if (['branding', 'hero', 'about', 'officers', 'services', 'gallery', 'contact', 'faqs'].includes(subId)) {
+        setActiveTab(subId as CmsTab)
+        window.scrollTo({ top: 0, behavior: 'smooth' })
+      }
+    }
+    window.addEventListener('admin-subfeature', handleSubFeature)
+    return () => window.removeEventListener('admin-subfeature', handleSubFeature)
+  }, [])
+
+  // Two-way sync: Update status active sub-feature di sidebar saat tab berubah
+  React.useEffect(() => {
+    window.dispatchEvent(
+      new CustomEvent('admin-subfeature-sync', {
+        detail: { module: 'cms', subId: activeTab },
+      })
+    )
+  }, [activeTab])
+
   const canManage = hasPermission(currentUser.role, 'cms.manage') || currentUser.role === 'ketua'
 
   const handleSave = async (e?: React.FormEvent) => {
@@ -647,7 +640,7 @@ export default function CmsManagement() {
     if (isSaving) return
     setIsSaving(true)
 
-    const sectionsToSaveLabel = isAnyTabModified 
+    const sectionsToSaveLabel = isAnyTabModified
       ? modifiedTabNames.join(', ')
       : `Tab ${activeTab.toUpperCase()}`
 
@@ -662,7 +655,9 @@ export default function CmsManagement() {
           faqs?: any
         } = {}
 
-        if (modifiedTabs.branding || activeTab === 'branding' || !isAnyTabModified) {
+        const shouldSaveAll = !isAnyTabModified
+
+        if (modifiedTabs.branding || activeTab === 'branding' || shouldSaveAll) {
           bulkPayload.branding = {
             logo_url: draft.logoUrl || '/assets/logo.png',
             site_title: draft.siteTitle,
@@ -670,28 +665,28 @@ export default function CmsManagement() {
           }
         }
 
-        if (modifiedTabs.hero || activeTab === 'hero' || !isAnyTabModified) {
+        if (modifiedTabs.hero || activeTab === 'hero' || shouldSaveAll) {
           bulkPayload.hero = {
-            badge: draft.hero.badge,
-            title_line1: draft.hero.titleLine1,
-            title_highlight: draft.hero.titleHighlight,
-            title_line2: draft.hero.titleLine2,
-            description: draft.hero.description,
-            cta_text: draft.hero.ctaText,
+            badge: draft.hero.badge || 'Koperasi Konsumen Berizin Akta No. 29/2023',
+            title_line1: draft.hero.titleLine1 || 'Koperasi Peduli',
+            title_highlight: draft.hero.titleHighlight || 'BURUH MIGRAN',
+            title_line2: draft.hero.titleLine2 || 'INDRAMAYU.',
+            description: draft.hero.description || '',
+            cta_text: draft.hero.ctaText || 'Daftar Calon Anggota',
             image_url: draft.hero.imageUrl || '',
-            member_count_badge: draft.hero.memberCountBadge,
-            tagline_badge: draft.hero.taglineBadge,
+            member_count_badge: draft.hero.memberCountBadge || '500+ Anggota Aktif',
+            tagline_badge: draft.hero.taglineBadge || 'Pemberdayaan Purna PMI & Desa',
           }
         }
 
-        if (modifiedTabs.about || activeTab === 'about' || !isAnyTabModified) {
+        if (modifiedTabs.about || activeTab === 'about' || shouldSaveAll) {
           bulkPayload.about = {
-            badge: draft.about.badge,
-            headline: draft.about.headline || draft.about.title,
-            description: draft.about.description,
+            badge: draft.about.badge || '( Profil Koperasi & Legalitas )',
+            headline: draft.about.headline || draft.about.title || 'Wadah Gotong Royong',
+            description: draft.about.description || '',
             image_url: draft.about.imageUrl || '',
             image_caption: draft.about.imageCaption || '',
-            legal_number: draft.about.legalNumber,
+            legal_number: draft.about.legalNumber || 'Akta Pendirian Nomor 29',
             legal_date: draft.about.legalDate || '',
             jurisdiction: draft.about.jurisdiction || 'Kemenkop dan UKM Republik Indonesia',
             foundation_principle: draft.about.foundationPrinciple || 'Pancasila & UUD 1945',
@@ -699,18 +694,23 @@ export default function CmsManagement() {
           }
         }
 
-        if (modifiedTabs.contact || activeTab === 'contact' || !isAnyTabModified) {
+        if (modifiedTabs.contact || activeTab === 'contact' || shouldSaveAll) {
           bulkPayload.contact = {
-            address: draft.contact.address,
-            phone: draft.contact.phone,
-            whatsapp: draft.contact.whatsapp || draft.contact.phone,
-            email: draft.contact.email,
+            address: draft.contact.address || '',
+            phone: draft.contact.phone || '',
+            whatsapp: draft.contact.whatsapp || draft.contact.phone || '',
+            email: draft.contact.email || '',
             operating_hours: draft.contact.operatingHours || draft.contact.hours || '',
-            google_maps_url: draft.contact.googleMapsUrl,
+            google_maps_url: draft.contact.googleMapsUrl || '',
+            latitude: draft.contact.latitude,
+            longitude: draft.contact.longitude,
+            zoom: draft.contact.zoom,
+            map_title: draft.contact.mapTitle,
+            map_address: draft.contact.mapAddress,
           }
         }
 
-        if (modifiedTabs.faqs || activeTab === 'faqs' || !isAnyTabModified) {
+        if (modifiedTabs.faqs || activeTab === 'faqs' || shouldSaveAll) {
           bulkPayload.faqs = draft.faqs || []
         }
 
@@ -732,8 +732,8 @@ export default function CmsManagement() {
           await Promise.allSettled(tasks)
         }
 
-        // 3. Update context state (dengan skipLoading agar modal tidak tumpuk)
-        await updateCmsContent(draft, true)
+        // 3. Update context state (dengan skipLoading & skipApi agar tidak mengirim request duplikat)
+        await updateCmsContent(draft, true, true)
 
         // 4. Update saved snapshot ke draft terkini
         setSavedSnapshot(JSON.parse(JSON.stringify(draft)))
@@ -1284,7 +1284,7 @@ export default function CmsManagement() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 w-full">
       {/* ─── Floating Toast Notification ─── */}
       {toast && (
         <div className="fixed top-6 right-6 z-50 flex items-center gap-2.5 px-4 py-3 rounded-2xl shadow-xl border backdrop-blur-md animate-in slide-in-from-top-3 duration-200 text-xs font-bold transition-all bg-white/95 text-stone-800 border-stone-200">
@@ -1296,28 +1296,24 @@ export default function CmsManagement() {
       )}
 
       {/* ─── Header ─── */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-[#DCE3DE] shadow-xs">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 sm:p-6 rounded-2xl border border-[#DCE3DE] shadow-xs">
         <div>
-          <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold mb-2">
-            <Globe className="w-3.5 h-3.5 text-emerald-700" />
-            <span>Manajemen Konten Publik • Akses Ketua & Sekretaris</span>
-          </div>
-          <h1 className="text-2xl font-bold text-[#17211C] tracking-tight">
+          <h1 className="text-xl sm:text-2xl font-bold text-[#17211C] tracking-tight">
             CMS Landing Page Koperasi
           </h1>
-          <p className="text-xs sm:text-sm text-[#526158] mt-0.5">
+          <p className="text-xs sm:text-sm text-[#526158] mt-1">
             Kustomisasi logo navbar, hero & foto, profil legalitas & misi, struktur pengurus, layanan, galeri, dan kontak resmi.
           </p>
         </div>
 
-        {canManage && isSaved && (
-          <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 shrink-0">
+          {canManage && isSaved && (
             <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-100 text-emerald-800 text-xs font-bold animate-fadeIn">
               <CheckCircle2 className="w-4 h-4 text-emerald-700" />
               <span>Tersimpan ke Web!</span>
             </span>
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
       {/* ─── Banner Notifikasi Draft Multi-Tab (jika ada tab yang belum disimpan) ─── */}
@@ -1329,192 +1325,14 @@ export default function CmsManagement() {
             <span className="font-bold text-amber-950 underline decoration-amber-300 decoration-2">
               {modifiedTabNames.join(', ')}
             </span>
-            . Anda bebas berpindah menu lain tanpa khawatir data terhapus. Gunakan tombol <strong>Simpan Perubahan</strong> di bagian bawah halaman untuk mempublikasikannya ke website.
+            . Anda bebas berpindah menu lain melalui sidebar kiri tanpa khawatir data terhapus. Gunakan tombol <strong>Simpan Perubahan</strong> di bagian bawah halaman untuk mempublikasikannya ke website.
           </span>
         </div>
       )}
 
-      {/* ─── Tabs Navigation with Sweet Horizontal Scroll Design ─── */}
-      <div className="relative group">
-        {/* Left Arrow Button */}
-        {canScrollLeft && (
-          <button
-            type="button"
-            onClick={() => scrollTabs('left')}
-            className="absolute left-1 top-1/2 -translate-y-1/2 z-20 w-8 h-8 rounded-full bg-white text-stone-700 shadow-md border border-stone-200 flex items-center justify-center hover:bg-emerald-50 hover:text-emerald-800 hover:scale-105 transition-all cursor-pointer"
-            aria-label="Scroll ke kiri"
-          >
-            <ChevronLeft className="w-4 h-4" />
-          </button>
-        )}
-
-        {/* Left fade gradient mask */}
-        {canScrollLeft && (
-          <div className="absolute left-0 top-0 bottom-0 w-10 bg-gradient-to-r from-stone-50 via-stone-50/80 to-transparent pointer-events-none z-10 rounded-l-2xl" />
-        )}
-
-        {/* Scrollable Tabs Container */}
-        <div
-          ref={tabsScrollRef}
-          className="flex items-center gap-1.5 bg-[#F8FAF7] p-1.5 rounded-2xl border border-[#DCE3DE] text-xs font-bold overflow-x-auto shadow-2xs scroll-smooth [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
-        >
-          <button
-            onClick={(e) => {
-              setActiveTab('branding')
-              e.currentTarget.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' })
-            }}
-            className={`flex items-center gap-2 px-3.5 py-2 rounded-xl transition-all cursor-pointer whitespace-nowrap shrink-0 relative ${
-              activeTab === 'branding'
-                ? 'bg-white text-emerald-950 shadow-xs font-extrabold border border-stone-200'
-                : 'text-[#526158] hover:text-[#17211C]'
-            }`}
-          >
-            <Image className="w-3.5 h-3.5 text-emerald-700" />
-            <span>Logo & Navbar</span>
-            {modifiedTabs.branding && (
-              <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" title="Perubahan belum disimpan" />
-            )}
-          </button>
-
-          <button
-            onClick={(e) => {
-              setActiveTab('hero')
-              e.currentTarget.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' })
-            }}
-            className={`flex items-center gap-2 px-3.5 py-2 rounded-xl transition-all cursor-pointer whitespace-nowrap shrink-0 relative ${
-              activeTab === 'hero'
-                ? 'bg-white text-emerald-950 shadow-xs font-extrabold border border-stone-200'
-                : 'text-[#526158] hover:text-[#17211C]'
-            }`}
-          >
-            <Sparkles className="w-3.5 h-3.5 text-amber-600" />
-            <span>Hero & Foto Banner</span>
-            {modifiedTabs.hero && (
-              <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" title="Perubahan belum disimpan" />
-            )}
-          </button>
-
-          <button
-            onClick={(e) => {
-              setActiveTab('about')
-              e.currentTarget.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' })
-            }}
-            className={`flex items-center gap-2 px-3.5 py-2 rounded-xl transition-all cursor-pointer whitespace-nowrap shrink-0 relative ${
-              activeTab === 'about'
-                ? 'bg-white text-emerald-950 shadow-xs font-extrabold border border-stone-200'
-                : 'text-[#526158] hover:text-[#17211C]'
-            }`}
-          >
-            <Building className="w-3.5 h-3.5 text-blue-700" />
-            <span>Tentang & Visi Misi</span>
-            {modifiedTabs.about && (
-              <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" title="Perubahan belum disimpan" />
-            )}
-          </button>
-
-          <button
-            onClick={(e) => {
-              setActiveTab('officers')
-              e.currentTarget.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' })
-            }}
-            className={`flex items-center gap-2 px-3.5 py-2 rounded-xl transition-all cursor-pointer whitespace-nowrap shrink-0 ${
-              activeTab === 'officers'
-                ? 'bg-white text-emerald-950 shadow-xs font-extrabold border border-stone-200'
-                : 'text-[#526158] hover:text-[#17211C]'
-            }`}
-          >
-            <Users className="w-3.5 h-3.5 text-emerald-700" />
-            <span>Struktur Pengurus ({draft.officers?.length || 0})</span>
-          </button>
-
-          <button
-            onClick={(e) => {
-              setActiveTab('services')
-              e.currentTarget.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' })
-            }}
-            className={`flex items-center gap-2 px-3.5 py-2 rounded-xl transition-all cursor-pointer whitespace-nowrap shrink-0 ${
-              activeTab === 'services'
-                ? 'bg-white text-emerald-950 shadow-xs font-extrabold border border-stone-200'
-                : 'text-[#526158] hover:text-[#17211C]'
-            }`}
-          >
-            <Briefcase className="w-3.5 h-3.5 text-purple-700" />
-            <span>Section Layanan ({draft.services?.length || 0})</span>
-          </button>
-
-          <button
-            onClick={(e) => {
-              setActiveTab('gallery')
-              e.currentTarget.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' })
-            }}
-            className={`flex items-center gap-2 px-3.5 py-2 rounded-xl transition-all cursor-pointer whitespace-nowrap shrink-0 ${
-              activeTab === 'gallery'
-                ? 'bg-white text-emerald-950 shadow-xs font-extrabold border border-stone-200'
-                : 'text-[#526158] hover:text-[#17211C]'
-            }`}
-          >
-            <Images className="w-3.5 h-3.5 text-rose-600" />
-            <span>Galeri Aktivitas ({draft.gallery?.length || 0})</span>
-          </button>
-
-          <button
-            onClick={(e) => {
-              setActiveTab('contact')
-              e.currentTarget.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' })
-            }}
-            className={`flex items-center gap-2 px-3.5 py-2 rounded-xl transition-all cursor-pointer whitespace-nowrap shrink-0 relative ${
-              activeTab === 'contact'
-                ? 'bg-white text-emerald-950 shadow-xs font-extrabold border border-stone-200'
-                : 'text-[#526158] hover:text-[#17211C]'
-            }`}
-          >
-            <Phone className="w-3.5 h-3.5 text-emerald-700" />
-            <span>Informasi Kontak</span>
-            {modifiedTabs.contact && (
-              <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" title="Perubahan belum disimpan" />
-            )}
-          </button>
-
-          <button
-            onClick={(e) => {
-              setActiveTab('faqs')
-              e.currentTarget.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' })
-            }}
-            className={`flex items-center gap-2 px-3.5 py-2 rounded-xl transition-all cursor-pointer whitespace-nowrap shrink-0 relative ${
-              activeTab === 'faqs'
-                ? 'bg-white text-emerald-950 shadow-xs font-extrabold border border-stone-200'
-                : 'text-[#526158] hover:text-[#17211C]'
-            }`}
-          >
-            <HelpCircle className="w-3.5 h-3.5 text-stone-500" />
-            <span>FAQ ({draft.faqs?.length || 0})</span>
-            {modifiedTabs.faqs && (
-              <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" title="Perubahan belum disimpan" />
-            )}
-          </button>
-        </div>
-
-        {/* Right fade gradient mask */}
-        {canScrollRight && (
-          <div className="absolute right-0 top-0 bottom-0 w-10 bg-gradient-to-l from-stone-50 via-stone-50/80 to-transparent pointer-events-none z-10 rounded-r-2xl" />
-        )}
-
-        {/* Right Arrow Button */}
-        {canScrollRight && (
-          <button
-            type="button"
-            onClick={() => scrollTabs('right')}
-            className="absolute right-1 top-1/2 -translate-y-1/2 z-20 w-8 h-8 rounded-full bg-white text-stone-700 shadow-md border border-stone-200 flex items-center justify-center hover:bg-emerald-50 hover:text-emerald-800 hover:scale-105 transition-all cursor-pointer"
-            aria-label="Scroll ke kanan"
-          >
-            <ChevronRight className="w-4 h-4" />
-          </button>
-        )}
-      </div>
-
       {/* ─── Content Editor ─── */}
       <form onSubmit={handleSave} className="space-y-6">
-        
+
         {/* ============================================================ */}
         {/* TAB 1: LOGO PADA NAVBAR */}
         {/* ============================================================ */}
@@ -1540,7 +1358,7 @@ export default function CmsManagement() {
                     alt="Preview Logo"
                     className="w-full h-full object-contain"
                     onError={(e) => {
-                      ;(e.target as HTMLImageElement).src = '/assets/logo.png'
+                      ; (e.target as HTMLImageElement).src = '/assets/logo.png'
                     }}
                   />
                 </div>
@@ -1712,7 +1530,7 @@ export default function CmsManagement() {
                     alt="Preview Hero"
                     className="w-full h-full object-cover"
                     onError={(e) => {
-                      ;(e.target as HTMLImageElement).src =
+                      ; (e.target as HTMLImageElement).src =
                         'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=800&h=1060&fit=crop'
                     }}
                   />
@@ -1755,7 +1573,7 @@ export default function CmsManagement() {
               <h3 className="text-xs font-extrabold uppercase tracking-wider text-stone-500">
                 1. Profil & Narasi Sejarah
               </h3>
-              
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-[#17211C] mb-1">Badge Kapsul</label>
@@ -2071,60 +1889,60 @@ export default function CmsManagement() {
                   return (a.code || '').localeCompare(b.code || '', undefined, { numeric: true })
                 })
                 .map((srv) => (
-                <div
-                  key={srv.id || srv.code}
-                  className="p-4 rounded-2xl bg-stone-50 border border-stone-200 flex flex-col justify-between"
-                >
-                  <div>
-                    <div className="flex items-center justify-between mb-2">
-                      <span className="font-mono text-xs font-bold bg-white px-2 py-0.5 rounded border border-stone-300">
-                        {srv.code}
-                      </span>
-                      <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
-                        {srv.tag}
-                      </span>
+                  <div
+                    key={srv.id || srv.code}
+                    className="p-4 rounded-2xl bg-stone-50 border border-stone-200 flex flex-col justify-between"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between mb-2">
+                        <span className="font-mono text-xs font-bold bg-white px-2 py-0.5 rounded border border-stone-300">
+                          {srv.code}
+                        </span>
+                        <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+                          {srv.tag}
+                        </span>
+                      </div>
+
+                      <h4 className="font-extrabold text-sm text-stone-900 mb-1.5">
+                        {srv.title}
+                      </h4>
+                      <p className="text-stone-600 text-xs leading-relaxed mb-3 line-clamp-3">
+                        {srv.desc}
+                      </p>
+
+                      <div className="space-y-1 mb-3 pt-2 border-t border-stone-200/60">
+                        {srv.points.slice(0, 3).map((pt, pIdx) => (
+                          <div key={pIdx} className="text-[11px] text-stone-500 flex items-start gap-1.5">
+                            <span className="text-emerald-700 font-bold">✓</span>
+                            <span className="truncate">{pt}</span>
+                          </div>
+                        ))}
+                      </div>
                     </div>
 
-                    <h4 className="font-extrabold text-sm text-stone-900 mb-1.5">
-                      {srv.title}
-                    </h4>
-                    <p className="text-stone-600 text-xs leading-relaxed mb-3 line-clamp-3">
-                      {srv.desc}
-                    </p>
-
-                    <div className="space-y-1 mb-3 pt-2 border-t border-stone-200/60">
-                      {srv.points.slice(0, 3).map((pt, pIdx) => (
-                        <div key={pIdx} className="text-[11px] text-stone-500 flex items-start gap-1.5">
-                          <span className="text-emerald-700 font-bold">✓</span>
-                          <span className="truncate">{pt}</span>
-                        </div>
-                      ))}
+                    <div className="flex items-center justify-between pt-3 border-t border-stone-200">
+                      <span className="text-[10px] font-bold text-stone-400 truncate max-w-[140px]">
+                        {srv.footerNote}
+                      </span>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => handleOpenEditService(srv)}
+                          className="p-1.5 rounded-lg text-emerald-700 hover:bg-emerald-100 transition-colors cursor-pointer"
+                        >
+                          <Edit3 className="w-4 h-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteService(srv.id)}
+                          className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-100 transition-colors cursor-pointer"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
                     </div>
                   </div>
-
-                  <div className="flex items-center justify-between pt-3 border-t border-stone-200">
-                    <span className="text-[10px] font-bold text-stone-400 truncate max-w-[140px]">
-                      {srv.footerNote}
-                    </span>
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => handleOpenEditService(srv)}
-                        className="p-1.5 rounded-lg text-emerald-700 hover:bg-emerald-100 transition-colors cursor-pointer"
-                      >
-                        <Edit3 className="w-4 h-4" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteService(srv.id)}
-                        className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-100 transition-colors cursor-pointer"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              ))}
+                ))}
             </div>
           </div>
         )}
@@ -2194,11 +2012,10 @@ export default function CmsManagement() {
                     <button
                       type="button"
                       onClick={() => handleToggleGalleryFeatured(item.id)}
-                      className={`text-[11px] font-bold px-2 py-1 rounded-lg border transition-colors cursor-pointer ${
-                        item.isFeatured
+                      className={`text-[11px] font-bold px-2 py-1 rounded-lg border transition-colors cursor-pointer ${item.isFeatured
                           ? 'bg-amber-50 text-amber-800 border-amber-200'
                           : 'text-stone-500 hover:bg-stone-50 border-stone-200'
-                      }`}
+                        }`}
                     >
                       {item.isFeatured ? '★ Unggulan' : '☆ Tandai Unggulan'}
                     </button>
@@ -2229,77 +2046,223 @@ export default function CmsManagement() {
         )}
 
         {/* ============================================================ */}
-        {/* TAB 7: INFORMASI KONTAK */}
+        {/* TAB 7: INFORMASI KONTAK & PETA (DIBEDAKAN MENJADI 2 BAGIAN)  */}
         {/* ============================================================ */}
         {activeTab === 'contact' && (
-          <div className="bg-white p-6 rounded-2xl border border-[#DCE3DE] shadow-xs space-y-5">
-            <div>
-              <h2 className="text-base font-bold text-[#17211C] flex items-center gap-2">
-                <Phone className="w-5 h-5 text-emerald-700" />
-                <span>Kontak Resmi, WhatsApp, Jam Kerja & Alamat Kantor</span>
-              </h2>
-              <p className="text-xs text-[#526158]">Saluran komunikasi resmi sekretariat koperasi yang tampil di footer & kontak section.</p>
-            </div>
-
-            <div className="space-y-4">
-              <div>
-                <label className="block text-xs font-bold text-[#17211C] mb-1">Alamat Kantor Lengkap</label>
-                <textarea
-                  rows={2}
-                  value={draft.contact.address}
-                  onChange={(e) => setDraft({ ...draft, contact: { ...draft.contact, address: e.target.value } })}
-                  className="w-full p-2.5 rounded-xl border border-[#DCE3DE] bg-[#F7F8F5] text-xs font-medium text-[#17211C] focus:outline-none focus:border-[#075D20] resize-none"
-                />
+          <div className="space-y-6">
+            {/* ─── BAGIAN 1: KANTOR PUSAT & SALURAN KOMUNIKASI ─── */}
+            <div className="bg-white p-6 rounded-2xl border border-[#DCE3DE] shadow-xs space-y-5">
+              <div className="border-b border-[#F0F3EF] pb-3">
+                <h2 className="text-base font-bold text-[#17211C] flex items-center gap-2">
+                  <Building className="w-5 h-5 text-[#09A46E]" />
+                  <span>Informasi Kantor Pusat & Saluran Kontak</span>
+                </h2>
+                <p className="text-xs text-[#526158] mt-0.5">
+                  Khusus mengatur data teks yang tampil pada 4 kartu informasi kantor (Alamat Kantor Pusat, Jam Kerja, Telepon, dan Email).
+                </p>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="space-y-4">
                 <div>
-                  <label className="block text-xs font-bold text-[#17211C] mb-1">Nomor Telepon / Hotline</label>
-                  <input
-                    type="text"
-                    value={draft.contact.phone}
-                    onChange={(e) => setDraft({ ...draft, contact: { ...draft.contact, phone: e.target.value } })}
-                    className="w-full p-2.5 rounded-xl border border-[#DCE3DE] bg-[#F7F8F5] text-xs font-medium text-[#17211C] focus:outline-none focus:border-[#075D20]"
+                  <label className="block text-xs font-bold text-[#17211C] mb-1">
+                    Alamat Kantor Pusat (Tampil di Kartu "Kantor Pusat")
+                  </label>
+                  <p className="text-[11px] text-[#6B7280] mb-1.5">
+                    Alamat resmi sekretariat yang tercantum pada kartu informasi kontak di landing page.
+                  </p>
+                  <textarea
+                    rows={2}
+                    value={draft.contact.address}
+                    onChange={(e) => setDraft({ ...draft, contact: { ...draft.contact, address: e.target.value } })}
+                    placeholder="Perumahan Wijaya kusuma, Jalan Melati II Blok C1 Nomor 44, Karangampel - Indramayu"
+                    className="w-full p-2.5 rounded-xl border border-[#DCE3DE] bg-[#F7F8F5] text-xs font-medium text-[#17211C] focus:outline-none focus:border-[#09A46E] resize-none"
                   />
                 </div>
-                <div>
-                  <label className="block text-xs font-bold text-[#17211C] mb-1">Nomor WhatsApp Resmi</label>
-                  <input
-                    type="text"
-                    value={draft.contact.whatsapp || draft.contact.phone}
-                    onChange={(e) => setDraft({ ...draft, contact: { ...draft.contact, whatsapp: e.target.value } })}
-                    className="w-full p-2.5 rounded-xl border border-[#DCE3DE] bg-[#F7F8F5] text-xs font-medium text-[#17211C] focus:outline-none focus:border-[#075D20]"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-[#17211C] mb-1">Alamat Email Resmi</label>
-                  <input
-                    type="email"
-                    value={draft.contact.email}
-                    onChange={(e) => setDraft({ ...draft, contact: { ...draft.contact, email: e.target.value } })}
-                    className="w-full p-2.5 rounded-xl border border-[#DCE3DE] bg-[#F7F8F5] text-xs font-medium text-[#17211C] focus:outline-none focus:border-[#075D20]"
-                  />
-                </div>
-              </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold text-[#17211C] mb-1">Nomor Telepon / Hotline</label>
+                    <input
+                      type="text"
+                      value={draft.contact.phone}
+                      onChange={(e) => setDraft({ ...draft, contact: { ...draft.contact, phone: e.target.value } })}
+                      className="w-full p-2.5 rounded-xl border border-[#DCE3DE] bg-[#F7F8F5] text-xs font-medium text-[#17211C] focus:outline-none focus:border-[#09A46E]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-[#17211C] mb-1">Nomor WhatsApp Resmi</label>
+                    <input
+                      type="text"
+                      value={draft.contact.whatsapp || draft.contact.phone}
+                      onChange={(e) => setDraft({ ...draft, contact: { ...draft.contact, whatsapp: e.target.value } })}
+                      className="w-full p-2.5 rounded-xl border border-[#DCE3DE] bg-[#F7F8F5] text-xs font-medium text-[#17211C] focus:outline-none focus:border-[#09A46E]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-[#17211C] mb-1">Alamat Email Resmi</label>
+                    <input
+                      type="email"
+                      value={draft.contact.email}
+                      onChange={(e) => setDraft({ ...draft, contact: { ...draft.contact, email: e.target.value } })}
+                      className="w-full p-2.5 rounded-xl border border-[#DCE3DE] bg-[#F7F8F5] text-xs font-medium text-[#17211C] focus:outline-none focus:border-[#09A46E]"
+                    />
+                  </div>
+                </div>
+
                 <div>
                   <label className="block text-xs font-bold text-[#17211C] mb-1">Jam Operasional Layanan</label>
                   <input
                     type="text"
                     value={draft.contact.operatingHours}
                     onChange={(e) => setDraft({ ...draft, contact: { ...draft.contact, operatingHours: e.target.value } })}
-                    className="w-full p-2.5 rounded-xl border border-[#DCE3DE] bg-[#F7F8F5] text-xs font-medium text-[#17211C] focus:outline-none focus:border-[#075D20]"
+                    className="w-full p-2.5 rounded-xl border border-[#DCE3DE] bg-[#F7F8F5] text-xs font-medium text-[#17211C] focus:outline-none focus:border-[#09A46E]"
                   />
                 </div>
+              </div>
+            </div>
+
+            {/* ─── BAGIAN 2: PENGATURAN PETA LOKASI & NAVIGASI (DIBEDAKAN DENGAN KANTOR PUSAT) ─── */}
+            <div className="bg-white p-6 rounded-2xl border border-[#DCE3DE] shadow-xs space-y-5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#F0F3EF] pb-3">
                 <div>
-                  <label className="block text-xs font-bold text-[#17211C] mb-1">Tautan Google Maps / Koordinat</label>
-                  <input
-                    type="url"
-                    value={draft.contact.googleMapsUrl || ''}
-                    onChange={(e) => setDraft({ ...draft, contact: { ...draft.contact, googleMapsUrl: e.target.value } })}
-                    placeholder="https://maps.google.com/..."
-                    className="w-full p-2.5 rounded-xl border border-[#DCE3DE] bg-[#F7F8F5] text-xs font-medium text-[#17211C] focus:outline-none focus:border-[#075D20]"
+                  <h2 className="text-base font-bold text-[#17211C] flex items-center gap-2">
+                    <MapPin className="w-5 h-5 text-[#09A46E]" />
+                    <span>Pengaturan Peta Lokasi & Navigasi (Leaflet Maps)</span>
+                  </h2>
+                  <p className="text-xs text-[#526158] mt-0.5">
+                    Pengaturan terpisah khusus untuk peta interaktif: judul penanda, patokan rute, dan titik koordinat GPS.
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2 text-xs font-semibold text-[#09A46E] bg-[#E8F7F1] px-3 py-1 rounded-full border border-[#09A46E]/20 self-start sm:self-auto shrink-0">
+                  <span className="w-2 h-2 rounded-full bg-[#09A46E] animate-pulse" />
+                  <span>Live Map Config</span>
+                </div>
+              </div>
+
+              <div className="space-y-4">
+                {/* Baris 1: Judul Peta & Keterangan Patokan Peta */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold text-[#17211C] mb-1">
+                      Judul Penanda di Peta
+                    </label>
+                    <input
+                      type="text"
+                      value={draft.contact.mapTitle || ''}
+                      onChange={(e) =>
+                        setDraft({
+                          ...draft,
+                          contact: { ...draft.contact, mapTitle: e.target.value },   //subtitle pada leaflet cms
+                        })
+                      }
+                      placeholder="Kantor Koperasi Peduli Buruh Migran"
+                      className="w-full p-2.5 rounded-xl border border-[#DCE3DE] bg-[#F7F8F5] text-xs font-medium text-[#17211C] focus:outline-none focus:border-[#09A46E]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-[#17211C] mb-1">
+                      Patokan / Keterangan Lokasi Peta
+                    </label>
+                    <input
+                      type="text"
+                      value={draft.contact.mapAddress || ''}
+                      onChange={(e) =>
+                        setDraft({
+                          ...draft,
+                          contact: { ...draft.contact, mapAddress: e.target.value },
+                        })
+                      }
+                      placeholder="Contoh: Perumahan Wijaya Kusuma Blok C1 No. 44 (Sebelah Balai Warga)"
+                      className="w-full p-2.5 rounded-xl border border-[#DCE3DE] bg-[#F7F8F5] text-xs font-medium text-[#17211C] focus:outline-none focus:border-[#09A46E]"
+                    />
+                  </div>
+                </div>
+
+                {/* Baris 2: Link Google Maps & Koordinat */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold text-[#17211C] mb-1">
+                      Tautan Google Maps / Rute Eksternal
+                    </label>
+                    <input
+                      type="url"
+                      value={draft.contact.googleMapsUrl || ''}
+                      onChange={(e) =>
+                        setDraft({
+                          ...draft,
+                          contact: { ...draft.contact, googleMapsUrl: e.target.value },
+                        })
+                      }
+                      placeholder="https://maps.google.com/..."
+                      className="w-full p-2.5 rounded-xl border border-[#DCE3DE] bg-[#F7F8F5] text-xs font-medium text-[#17211C] focus:outline-none focus:border-[#09A46E]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-[#17211C] mb-1">Latitude (Garis Lintang)</label>
+                    <input
+                      type="number"
+                      step="any"
+                      value={draft.contact.latitude !== undefined ? draft.contact.latitude : -6.4633}
+                      onChange={(e) =>
+                        setDraft({
+                          ...draft,
+                          contact: {
+                            ...draft.contact,
+                            latitude: parseFloat(e.target.value) || 0,
+                          },
+                        })
+                      }
+                      className="w-full p-2.5 rounded-xl border border-[#DCE3DE] bg-[#F7F8F5] text-xs font-mono font-medium text-[#17211C] focus:outline-none focus:border-[#09A46E]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-[#17211C] mb-1">Longitude (Garis Bujur)</label>
+                    <input
+                      type="number"
+                      step="any"
+                      value={draft.contact.longitude !== undefined ? draft.contact.longitude : 108.4527}
+                      onChange={(e) =>
+                        setDraft({
+                          ...draft,
+                          contact: {
+                            ...draft.contact,
+                            longitude: parseFloat(e.target.value) || 0,
+                          },
+                        })
+                      }
+                      className="w-full p-2.5 rounded-xl border border-[#DCE3DE] bg-[#F7F8F5] text-xs font-mono font-medium text-[#17211C] focus:outline-none focus:border-[#09A46E]"
+                    />
+                  </div>
+                </div>
+
+                {/* Komponen Leaflet Map Picker Interaktif */}
+                <div>
+                  <label className="block text-xs font-bold text-[#17211C] mb-1.5">
+                    Preview & Titik Pin Interaktif (Bisa Cari Lokasi atau Drag Pin)
+                  </label>
+                  <LeafletMap
+                    latitude={draft.contact.latitude !== undefined ? draft.contact.latitude : -6.4633}
+                    longitude={draft.contact.longitude !== undefined ? draft.contact.longitude : 108.4527}
+                    zoom={draft.contact.zoom || 16}
+                    title={draft.contact.mapTitle || 'Kantor Koperasi Peduli Buruh Migran'}
+                    address={draft.contact.mapAddress || draft.contact.address}
+                    operatingHours={draft.contact.operatingHours}
+                    interactive={true}
+                    showSearch={true}
+                    initialSearchQuery={draft.contact.mapAddress || draft.contact.address || 'Karangampel Indramayu'}
+                    height="360px"
+                    onChange={({ latitude, longitude, zoom }) => {
+                      setDraft({
+                        ...draft,
+                        contact: {
+                          ...draft.contact,
+                          latitude,
+                          longitude,
+                          zoom: zoom || draft.contact.zoom || 16,
+                        },
+                      })
+                    }}
                   />
                 </div>
               </div>
@@ -2442,8 +2405,8 @@ export default function CmsManagement() {
                 {isSaving
                   ? 'Menyimpan ke Web...'
                   : isAnyTabModified
-                  ? `Simpan Semua Perubahan (${totalModified})`
-                  : 'Simpan Perubahan Web'}
+                    ? `Simpan Semua Perubahan (${totalModified})`
+                    : 'Simpan Perubahan Web'}
               </Button>
             </div>
           </div>
@@ -2545,8 +2508,8 @@ export default function CmsManagement() {
                   {isModalSaving
                     ? 'Menyimpan...'
                     : editingGalleryId
-                    ? 'Perbarui Foto'
-                    : 'Tambahkan ke Galeri'}
+                      ? 'Perbarui Foto'
+                      : 'Tambahkan ke Galeri'}
                 </span>
               </Button>
             </div>
@@ -2940,15 +2903,14 @@ export default function CmsManagement() {
           onClose={() => {
             if (!isDeleting) setDeleteTarget(null)
           }}
-          title={`Konfirmasi Hapus ${
-            deleteTarget.type === 'officer'
+          title={`Konfirmasi Hapus ${deleteTarget.type === 'officer'
               ? 'Pengurus'
               : deleteTarget.type === 'service'
-              ? 'Layanan'
-              : deleteTarget.type === 'gallery'
-              ? 'Dokumentasi Galeri'
-              : 'Butir Misi'
-          }`}
+                ? 'Layanan'
+                : deleteTarget.type === 'gallery'
+                  ? 'Dokumentasi Galeri'
+                  : 'Butir Misi'
+            }`}
         >
           <div className="space-y-4">
             <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 flex items-start gap-3">
@@ -2998,7 +2960,6 @@ export default function CmsManagement() {
           </div>
         </Modal>
       )}
-
     </div>
   )
 }

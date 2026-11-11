@@ -11,6 +11,15 @@ import {
   IconCheck,
   IconDollar,
 } from '../../components/ui/Icons'
+import {
+  ChevronLeft,
+  ChevronRight,
+  ChevronsLeft,
+  ChevronsRight,
+  X,
+  Eye,
+  Clock,
+} from 'lucide-react'
 import { Loan } from '../../types'
 
 export const LoanManagement: React.FC = () => {
@@ -31,6 +40,12 @@ export const LoanManagement: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'pending' | 'active' | 'completed'>('active')
   const [searchQuery, setSearchQuery] = useState('')
 
+  // Pagination states
+  const [currentPage, setCurrentPage] = useState<number>(1)
+  const [pageSize, setPageSize] = useState<number>(10)
+  const [jumpPageInput, setJumpPageInput] = useState<string>('')
+  const tableTopRef = React.useRef<HTMLDivElement>(null)
+
   // Modal Verifikasi Bendahara
   const [verifyModalLoan, setVerifyModalLoan] = useState<Loan | null>(null)
   const [bendaharaNotes, setBendaharaNotes] = useState('Likuiditas kas mencukupi dan kelayakan data anggota telah diperiksa.')
@@ -42,6 +57,36 @@ export const LoanManagement: React.FC = () => {
   // Modal Pencairan Kas/Bank Bendahara
   const [disburseModalLoan, setDisburseModalLoan] = useState<Loan | null>(null)
   const [fundSource, setFundSource] = useState<'KAS_TUNAI' | 'BANK'>('KAS_TUNAI')
+
+  // Sinkronisasi dengan Sidebar Kiri (Sub-Fitur AdminLayout)
+  React.useEffect(() => {
+    const handleSubFeature = (e: Event) => {
+      const custom = e as CustomEvent<{ module: string; subId: string }>
+      if (custom.detail?.module !== 'loans') return
+      const { subId } = custom.detail
+      if (subId === 'active') {
+        setActiveTab('active')
+        window.scrollTo({ top: 0, behavior: 'smooth' })
+      } else if (subId === 'pending') {
+        setActiveTab('pending')
+        window.scrollTo({ top: 0, behavior: 'smooth' })
+      } else if (subId === 'completed') {
+        setActiveTab('completed')
+        window.scrollTo({ top: 0, behavior: 'smooth' })
+      }
+    }
+    window.addEventListener('admin-subfeature', handleSubFeature)
+    return () => window.removeEventListener('admin-subfeature', handleSubFeature)
+  }, [])
+
+  // Two-way sync: Update status active sub-feature di sidebar saat tab berubah
+  React.useEffect(() => {
+    window.dispatchEvent(
+      new CustomEvent('admin-subfeature-sync', {
+        detail: { module: 'loans', subId: activeTab },
+      })
+    )
+  }, [activeTab])
 
   const isBendahara = currentUser.role === 'bendahara' || currentUser.role === 'ketua'
   const isKetua = currentUser.role === 'ketua'
@@ -62,8 +107,8 @@ export const LoanManagement: React.FC = () => {
     activeTab === 'pending'
       ? pendingLoans
       : activeTab === 'active'
-      ? activeLoans
-      : completedLoans
+        ? activeLoans
+        : completedLoans
 
   const currentDisplayList = baseList.filter((l) => {
     if (!searchQuery.trim()) return true
@@ -74,6 +119,51 @@ export const LoanManagement: React.FC = () => {
       l.purpose.toLowerCase().includes(q)
     )
   })
+
+  // Reset pagination on tab or search change
+  React.useEffect(() => {
+    setCurrentPage(1)
+  }, [activeTab, searchQuery])
+
+  const totalItems = currentDisplayList.length
+  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize))
+  const paginatedLoans = currentDisplayList.slice(
+    (currentPage - 1) * pageSize,
+    currentPage * pageSize
+  )
+
+  const pageNumbers = React.useMemo(() => {
+    if (totalPages <= 7) {
+      return Array.from({ length: totalPages }, (_, i) => i + 1)
+    }
+    if (currentPage <= 4) {
+      return [1, 2, 3, 4, 5, '...', totalPages]
+    }
+    if (currentPage >= totalPages - 3) {
+      return [1, '...', totalPages - 4, totalPages - 3, totalPages - 2, totalPages - 1, totalPages]
+    }
+    return [1, '...', currentPage - 1, currentPage, currentPage + 1, '...', totalPages]
+  }, [currentPage, totalPages])
+
+  const handlePageChange = (page: number) => {
+    const valid = Math.max(1, Math.min(page, totalPages))
+    setCurrentPage(valid)
+    if (tableTopRef.current) {
+      tableTopRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+  }
+
+  const handleJumpSubmit = (e: React.FormEvent) => {
+    e.preventDefault()
+    const target = parseInt(jumpPageInput, 10)
+    if (!isNaN(target) && target >= 1 && target <= totalPages) {
+      setCurrentPage(target)
+      setJumpPageInput('')
+      if (tableTopRef.current) {
+        tableTopRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      }
+    }
+  }
 
   const handleExecuteVerify = () => {
     if (!verifyModalLoan) return
@@ -94,58 +184,28 @@ export const LoanManagement: React.FC = () => {
   }
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-[#DCE3DE] shadow-xs">
+    <div className="space-y-5 w-full">
+      {/* Header Bento: Clean & Focused (Navigasi via Sidebar Kiri) */}
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-white p-5 sm:p-6 rounded-2xl border border-[#DCE3DE] shadow-xs">
         <div>
-          <h1 className="text-2xl font-bold text-[#17211C] tracking-tight">Manajemen Pinjaman Koperasi</h1>
-          <p className="text-xs sm:text-sm text-[#526158] mt-0.5">
+          <div className="flex items-center gap-2">
+            <h1 className="text-xl sm:text-2xl font-bold text-[#17211C] tracking-tight">Manajemen Pinjaman Koperasi</h1>
+            <span className="text-xs text-stone-400 font-medium">
+              ({activeTab === 'active'
+                ? `${activeLoans.length} Aktif`
+                : activeTab === 'pending'
+                  ? `${pendingLoans.length} Antrean`
+                  : `${completedLoans.length} Lunas`})
+            </span>
+          </div>
+          <p className="text-xs sm:text-sm text-[#526158] mt-1">
             Alur persetujuan ganda (Bendahara ➔ Ketua ➔ Pencairan Kas/Bank) dan monitoring angsuran tanpa bunga denda.
           </p>
-        </div>
-
-        {/* Tab Filter */}
-        <div className="flex items-center gap-1.5 bg-[#F8FAF7] p-1 rounded-xl border border-[#DCE3DE] text-xs">
-          <button
-            onClick={() => setActiveTab('active')}
-            className={`px-3 py-1.5 rounded-lg font-medium cursor-pointer transition-colors ${
-              activeTab === 'active'
-                ? 'bg-white text-[#17211C] font-semibold shadow-xs'
-                : 'text-[#526158] hover:text-[#17211C]'
-            }`}
-          >
-            Pinjaman Aktif ({activeLoans.length})
-          </button>
-          <button
-            onClick={() => setActiveTab('pending')}
-            className={`px-3 py-1.5 rounded-lg font-medium cursor-pointer transition-colors relative ${
-              activeTab === 'pending'
-                ? 'bg-white text-[#17211C] font-semibold shadow-xs'
-                : 'text-[#526158] hover:text-[#17211C]'
-            }`}
-          >
-            Antrean Pengajuan ({pendingLoans.length})
-            {pendingLoans.length > 0 && (
-              <span className="ml-1 px-1.5 py-0.2 bg-amber-500 text-white rounded-full text-[10px]">
-                {pendingLoans.length}
-              </span>
-            )}
-          </button>
-          <button
-            onClick={() => setActiveTab('completed')}
-            className={`px-3 py-1.5 rounded-lg font-medium cursor-pointer transition-colors ${
-              activeTab === 'completed'
-                ? 'bg-white text-[#17211C] font-semibold shadow-xs'
-                : 'text-[#526158] hover:text-[#17211C]'
-            }`}
-          >
-            Lunas ({completedLoans.length})
-          </button>
         </div>
       </div>
 
       {/* Box Alur Dual Approval Mitra */}
-      <div className="p-4 rounded-xl bg-[#E8F5ED] border border-[#BDE3C8] text-emerald-950 text-xs flex flex-col md:flex-row md:items-center justify-between gap-3 shadow-xs">
+      <div className="px-5 py-4 rounded-2xl bg-[#E8F5ED] border border-[#BDE3C8] text-emerald-950 text-xs flex flex-col md:flex-row md:items-center justify-between gap-3 shadow-xs">
         <div className="flex items-start gap-2.5">
           <IconShield size={20} className="text-[#075D20] shrink-0 mt-0.5" />
           <div className="space-y-0.5">
@@ -155,7 +215,7 @@ export const LoanManagement: React.FC = () => {
             </div>
           </div>
         </div>
-        <div className="shrink-0 text-right">
+        <div className="shrink-0 md:text-right">
           <span className="text-[11px] text-[#7A857F]">Saldo Kas Siap Pakai:</span>
           <div className="font-bold text-sm text-[#075D20] tabular-nums">
             Rp{financialOverview.saldoKas.toLocaleString('id-ID')}
@@ -164,27 +224,65 @@ export const LoanManagement: React.FC = () => {
       </div>
 
       {/* Main Table */}
-      <div className="bg-white rounded-2xl p-6 border border-[#DCE3DE] shadow-xs space-y-4">
+      <div ref={tableTopRef} className="bg-white rounded-2xl p-5 sm:p-6 border border-[#DCE3DE] shadow-xs space-y-4">
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
           <h2 className="text-base font-bold text-[#17211C]">
-            Daftar Pinjaman ({currentDisplayList.length})
+            {activeTab === 'active'
+              ? 'Daftar Pinjaman Aktif'
+              : activeTab === 'pending'
+                ? 'Antrean Pengajuan Pinjaman'
+                : 'Riwayat Pinjaman Lunas'}{' '}
+            ({totalItems})
           </h2>
 
-          <div className="relative">
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Cari peminjam / nomor..."
-              className="w-full sm:w-60 pl-8 pr-3 py-1.5 text-xs rounded-xl border border-[#DCE3DE] focus:border-[#075D20] focus:outline-none bg-[#F8FAF7]"
-            />
-            <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[#7A857F]">
-              <IconSearch size={14} />
-            </span>
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+            <div className="relative">
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Cari peminjam / nomor..."
+                className="w-full sm:w-60 pl-8 pr-8 py-1.5 text-xs rounded-xl border border-[#DCE3DE] focus:border-[#075D20] focus:outline-none bg-[#F8FAF7]"
+              />
+              <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[#7A857F]">
+                <IconSearch size={14} />
+              </span>
+              {searchQuery && (
+                <button
+                  onClick={() => setSearchQuery('')}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-600"
+                >
+                  <X size={12} />
+                </button>
+              )}
+            </div>
+
+            {/* Page size selector */}
+            <div className="flex items-center gap-1.5 text-xs text-[#526158]">
+              <span>Baris:</span>
+              <div className="inline-flex bg-[#F0F3EF] p-0.5 rounded-lg border border-[#DCE3DE]">
+                {[10, 20, 50].map((limit) => (
+                  <button
+                    key={limit}
+                    type="button"
+                    onClick={() => {
+                      setPageSize(limit)
+                      setCurrentPage(1)
+                    }}
+                    className={`px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer transition-colors ${pageSize === limit
+                      ? 'bg-white text-[#075D20] shadow-2xs font-bold'
+                      : 'text-[#7A857F] hover:text-[#17211C]'
+                      }`}
+                  >
+                    {limit}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
         </div>
 
-        {currentDisplayList.length === 0 ? (
+        {totalItems === 0 ? (
           <EmptyState
             icon={<IconLoans size={28} />}
             title="Tidak Ada Data Pinjaman"
@@ -195,165 +293,296 @@ export const LoanManagement: React.FC = () => {
             }
           />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead>
-                <tr className="border-b border-[#DCE3DE] text-xs text-[#7A857F] uppercase tracking-wider">
-                  <th className="py-2.5 font-medium">No. Pinjaman</th>
-                  <th className="py-2.5 font-medium">Nama Anggota</th>
-                  <th className="py-2.5 font-medium">Pokok Pinjaman</th>
-                  <th className="py-2.5 font-medium">Tenor / Angsuran</th>
-                  <th className="py-2.5 font-medium">Sisa Pokok</th>
-                  <th className="py-2.5 font-medium">Status & Persetujuan</th>
-                  <th className="py-2.5 font-medium text-right">Aksi Pengurus</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#F0F3EF]">
-                {currentDisplayList.map((loan) => (
-                  <tr key={loan.id} className="hover:bg-[#F8FAF7] transition-colors">
-                    <td className="py-3 font-mono text-xs text-[#075D20] font-semibold">
-                      {loan.loanNumber}
-                    </td>
-                    <td className="py-3">
-                      <div className="font-semibold text-[#17211C]">{loan.memberName}</div>
-                      <div className="text-xs text-[#7A857F] truncate max-w-xs">{loan.purpose}</div>
-                    </td>
-                    <td className="py-3 font-semibold text-[#17211C] tabular-nums">
-                      Rp{loan.principalAmount.toLocaleString('id-ID')}
-                    </td>
-                    <td className="py-3 text-xs text-[#526158]">
-                      <div>{loan.tenorMonths} Bulan ({loan.periods?.length || 1} Periode)</div>
-                      <div className="text-[11px] text-[#7A857F]">
-                        @Rp{(loan.monthlyInstallment || 0).toLocaleString('id-ID')}/bln
-                      </div>
-                    </td>
-                    <td className="py-3 font-bold text-[#17211C] tabular-nums">
-                      Rp{loan.remainingBalance.toLocaleString('id-ID')}
-                    </td>
-                    <td className="py-3">
-                      {loan.status === 'SUBMITTED' || loan.status === 'UNDER_REVIEW' ? (
-                        <div>
-                          <Badge variant="warning" size="sm">
-                            1. Menunggu Bendahara
-                          </Badge>
-                          <div className="text-[10px] text-amber-700 mt-0.5">Verifikasi Kas Masuk</div>
-                        </div>
-                      ) : loan.status === 'VERIFIED_BENDAHARA' ? (
-                        <div>
-                          <Badge variant="info" size="sm">
-                            2. Menunggu Ketua
-                          </Badge>
-                          <div className="text-[10px] text-blue-700 mt-0.5">Kas Lolos, Approval Ketua</div>
-                        </div>
-                      ) : loan.status === 'APPROVED_KETUA' || loan.status === 'APPROVED' ? (
-                        <div>
-                          <Badge variant="emerald" size="sm">
-                            3. Siap Dicairkan
-                          </Badge>
-                          <div className="text-[10px] text-emerald-700 mt-0.5">Ketua Setuju ➔ Cairkan</div>
-                        </div>
-                      ) : loan.status === 'ACTIVE' ? (
-                        <Badge variant="success" size="sm">
-                          Pinjaman Berjalan
-                        </Badge>
-                      ) : loan.status === 'EXTENDED' ? (
-                        <Badge variant="warning" size="sm">
-                          Periode Diperpanjang
-                        </Badge>
-                      ) : (
-                        <Badge variant="neutral" size="sm">
-                          Lunas Selesai
-                        </Badge>
-                      )}
-                    </td>
-                    <td className="py-3 text-right">
-                      <div className="flex items-center justify-end gap-1.5 flex-wrap">
-                        {/* 1. Step Bendahara: Verifikasi Kas */}
-                        {(loan.status === 'SUBMITTED' || loan.status === 'UNDER_REVIEW') && (
-                          isBendahara ? (
-                            <Button
-                              variant="subtle-amber"
-                              size="sm"
-                              onClick={() => {
-                                setVerifyModalLoan(loan)
-                                setBendaharaNotes('Likuiditas kas mencukupi dan kelayakan data anggota telah diperiksa.')
-                              }}
-                              icon={<IconCheck size={14} />}
-                            >
-                              Verifikasi Kas (Bendahara)
-                            </Button>
-                          ) : (
-                            <span className="text-[11px] text-[#7A857F]">Antrean Bendahara</span>
-                          )
-                        )}
-
-                        {/* 2. Step Ketua: Persetujuan Final */}
-                        {loan.status === 'VERIFIED_BENDAHARA' && (
-                          isKetua ? (
-                            <Button
-                              variant="primary"
-                              size="sm"
-                              onClick={() => {
-                                setApproveModalLoan(loan)
-                                setKetuaNotes('Disetujui untuk dicairkan oleh Bendahara sesuai ketentuan.')
-                              }}
-                              icon={<IconCheck size={14} />}
-                            >
-                              Setujui Final (Ketua)
-                            </Button>
-                          ) : (
-                            <span className="text-[11px] text-[#7A857F]">Menunggu Ketua</span>
-                          )
-                        )}
-
-                        {/* 3. Step Bendahara: Pencairan Kas/Bank */}
-                        {(loan.status === 'APPROVED_KETUA' || loan.status === 'APPROVED') && (
-                          isBendahara ? (
-                            <Button
-                              variant="emerald"
-                              size="sm"
-                              onClick={() => {
-                                setDisburseModalLoan(loan)
-                                setFundSource('KAS_TUNAI')
-                              }}
-                              icon={<IconDollar size={14} />}
-                            >
-                              Cairkan Dana (Bendahara)
-                            </Button>
-                          ) : (
-                            <span className="text-[11px] text-[#7A857F]">Menunggu Pencairan</span>
-                          )
-                        )}
-
-                        {/* Perpanjangan Periode (Nihil Denda) */}
-                        {(loan.status === 'ACTIVE' || loan.status === 'EXTENDED') && canExtend && (
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => extendLoan(loan.id)}
-                            title="Perpanjang 3 bulan ke depan & catat biaya admin Rp30.000 (tanpa denda)"
-                          >
-                            Perpanjang (+3 Bln)
-                          </Button>
-                        )}
-
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => {
-                            setSelectedLoan(loan)
-                            setIsDetailOpen(true)
-                          }}
-                        >
-                          Detail ↗
-                        </Button>
-                      </div>
-                    </td>
+          <>
+            <div className="overflow-x-auto rounded-xl border border-[#DCE3DE]">
+              <table className="w-full text-left text-sm border-collapse">
+                <thead>
+                  <tr className="bg-[#F8FAF7] border-b border-[#DCE3DE] text-xs text-[#7A857F] uppercase tracking-wider font-semibold">
+                    <th className="py-2.5 px-3">Peminjam</th>
+                    <th className="py-2.5 px-3">Nominal Pinjaman</th>
+                    <th className="py-2.5 px-3">Tenor</th>
+                    <th className="py-2.5 px-3">
+                      {activeTab === 'pending' ? 'Tgl. Pengajuan' : 'Sisa Pokok'}
+                    </th>
+                    <th className="py-2.5 px-3">Status</th>
+                    <th className="py-2.5 px-3 text-right">Aksi</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-[#F0F3EF]">
+                  {paginatedLoans.map((loan) => (
+                    <tr key={loan.id} className="hover:bg-[#F8FAF7]/80 transition-colors">
+                      {/* Peminjam (Avatar + Nama + No. Pinjaman) */}
+                      <td className="py-3 px-3 whitespace-nowrap">
+                        <div className="flex items-center gap-2.5">
+                          <div className="w-8 h-8 rounded-full bg-[#E8F7F1] text-[#075D20] font-bold text-xs flex items-center justify-center shrink-0">
+                            {loan.memberName.charAt(0)}
+                          </div>
+                          <div>
+                            <div className="font-bold text-xs sm:text-sm text-[#17211C] whitespace-nowrap">
+                              {loan.memberName}
+                            </div>
+                            <span className="font-mono text-[11px] text-[#075D20] font-semibold">
+                              {loan.loanNumber}
+                            </span>
+                          </div>
+                        </div>
+                      </td>
+
+                      {/* Nominal Pinjaman */}
+                      <td className="py-3 px-3 font-semibold text-xs sm:text-sm text-[#17211C] tabular-nums whitespace-nowrap">
+                        Rp{loan.principalAmount.toLocaleString('id-ID')}
+                      </td>
+
+                      {/* Tenor */}
+                      <td className="py-3 px-3 text-xs whitespace-nowrap font-medium text-[#17211C]">
+                        {loan.tenorMonths} Bulan
+                      </td>
+
+                      {/* Tgl. Pengajuan / Sisa Pokok */}
+                      <td className="py-3 px-3 whitespace-nowrap text-xs text-[#526158]">
+                        {activeTab === 'pending' ? (
+                          <span className="font-medium text-[#17211C]">
+                            {loan.applicationDate || '-'}
+                          </span>
+                        ) : (
+                          <span className="font-bold text-xs sm:text-sm text-[#17211C] tabular-nums">
+                            Rp{loan.remainingBalance.toLocaleString('id-ID')}
+                          </span>
+                        )}
+                      </td>
+
+                      {/* Status Badge Ringkas & Kalem */}
+                      <td className="py-3 px-3 whitespace-nowrap">
+                        {loan.status === 'SUBMITTED' || loan.status === 'UNDER_REVIEW' ? (
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#F8FAF7] text-[#17211C] border border-[#DCE3DE]">
+                            <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
+                            <span>Menunggu Bendahara</span>
+                          </span>
+                        ) : loan.status === 'VERIFIED_BENDAHARA' ? (
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#F8FAF7] text-[#17211C] border border-[#DCE3DE]">
+                            <span className="w-1.5 h-1.5 rounded-full bg-sky-500 shrink-0" />
+                            <span>Menunggu Ketua</span>
+                          </span>
+                        ) : loan.status === 'APPROVED_KETUA' || loan.status === 'APPROVED' ? (
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-800 border border-emerald-200">
+                            <span className="w-1.5 h-1.5 rounded-full bg-[#075D20] shrink-0" />
+                            <span>Siap Dicairkan</span>
+                          </span>
+                        ) : loan.status === 'ACTIVE' ? (
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-800 border border-emerald-200">
+                            <span className="w-1.5 h-1.5 rounded-full bg-[#075D20] shrink-0" />
+                            <span>Pinjaman Berjalan</span>
+                          </span>
+                        ) : loan.status === 'EXTENDED' ? (
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#F8FAF7] text-[#17211C] border border-[#DCE3DE]">
+                            <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
+                            <span>Diperpanjang</span>
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#F8FAF7] text-[#526158] border border-[#DCE3DE]">
+                            <span className="w-1.5 h-1.5 rounded-full bg-stone-400 shrink-0" />
+                            <span>Lunas Selesai</span>
+                          </span>
+                        )}
+                      </td>
+
+                      {/* Aksi Konsisten (Institutional Forest Green Theme) */}
+                      <td className="py-3 px-3 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center justify-end gap-1.5">
+                          {/* 1. Step Bendahara: Verifikasi Kas */}
+                          {(loan.status === 'SUBMITTED' || loan.status === 'UNDER_REVIEW') && (
+                            isBendahara ? (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setVerifyModalLoan(loan)
+                                  setBendaharaNotes('Likuiditas kas mencukupi dan kelayakan data anggota telah diperiksa.')
+                                }}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-[#09A46E] hover:bg-[#078559] active:bg-[#066e49] text-white shadow-xs transition-all cursor-pointer select-none"
+                              >
+                                <IconCheck size={13} />
+                                <span>Verifikasi Kas</span>
+                              </button>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#526158] bg-[#F0F3EF] px-2.5 py-1 rounded-md border border-[#DCE3DE]">
+                                <Clock size={11} className="text-[#7A857F]" />
+                                <span>Antrean Bendahara</span>
+                              </span>
+                            )
+                          )}
+
+                          {/* 2. Step Ketua: Persetujuan Final */}
+                          {loan.status === 'VERIFIED_BENDAHARA' && (
+                            isKetua ? (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setApproveModalLoan(loan)
+                                  setKetuaNotes('Disetujui untuk dicairkan oleh Bendahara sesuai ketentuan.')
+                                }}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-[#09A46E] hover:bg-[#078559] active:bg-[#066e49] text-white shadow-xs transition-all cursor-pointer select-none"
+                              >
+                                <IconCheck size={13} />
+                                <span>Setujui Pinjaman</span>
+                              </button>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#526158] bg-[#F0F3EF] px-2.5 py-1 rounded-md border border-[#DCE3DE]">
+                                <Clock size={11} className="text-[#7A857F]" />
+                                <span>Menunggu Ketua</span>
+                              </span>
+                            )
+                          )}
+
+                          {/* 3. Step Bendahara: Pencairan Kas/Bank */}
+                          {(loan.status === 'APPROVED_KETUA' || loan.status === 'APPROVED') && (
+                            isBendahara ? (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setDisburseModalLoan(loan)
+                                  setFundSource('KAS_TUNAI')
+                                }}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-[#09A46E] hover:bg-[#078559] active:bg-[#066e49] text-white shadow-xs transition-all cursor-pointer select-none"
+                              >
+                                <IconDollar size={13} />
+                                <span>Cairkan Dana</span>
+                              </button>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#526158] bg-[#F0F3EF] px-2.5 py-1 rounded-md border border-[#DCE3DE]">
+                                <Clock size={11} className="text-[#7A857F]" />
+                                <span>Siap Dicairkan</span>
+                              </span>
+                            )
+                          )}
+
+                          {/* Perpanjangan Periode (Nihil Denda) */}
+                          {(loan.status === 'ACTIVE' || loan.status === 'EXTENDED') && canExtend && (
+                            <button
+                              type="button"
+                              onClick={() => extendLoan(loan.id)}
+                              title="Perpanjang 3 bulan ke depan & catat biaya admin Rp30.000 (tanpa denda)"
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-[#DCE3DE] text-[#17211C] hover:bg-stone-50 transition-colors"
+                            >
+                              Perpanjang (+3 Bln)
+                            </button>
+                          )}
+
+                          {/* Tombol Detail konsisten di semua baris */}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedLoan(loan)
+                              setIsDetailOpen(true)
+                            }}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-[#DCE3DE] bg-white text-[#526158] hover:text-[#17211C] hover:bg-[#F8FAF7] hover:border-stone-400 transition-all shadow-2xs cursor-pointer select-none"
+                            title="Lihat Detail Pinjaman"
+                          >
+                            <Eye size={13} className="text-[#7A857F]" />
+                            <span>Detail</span>
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Pagination Controls */}
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-3 border-t border-[#DCE3DE]">
+              <div className="flex items-center gap-3 text-xs text-[#526158]">
+                <span>
+                  Menampilkan <strong>{paginatedLoans.length > 0 ? (currentPage - 1) * pageSize + 1 : 0}</strong> -{' '}
+                  <strong>{Math.min(currentPage * pageSize, totalItems)}</strong> dari{' '}
+                  <strong className="text-[#17211C]">{totalItems}</strong> pinjaman
+                </span>
+
+                {totalPages > 5 && (
+                  <form onSubmit={handleJumpSubmit} className="flex items-center gap-1.5 ml-2">
+                    <span className="text-stone-300">|</span>
+                    <span className="text-[11px] text-[#7A857F]">Lompat:</span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={totalPages}
+                      value={jumpPageInput}
+                      onChange={(e) => setJumpPageInput(e.target.value)}
+                      placeholder={String(currentPage)}
+                      className="w-12 px-1.5 py-0.5 text-xs text-center rounded border border-[#DCE3DE] focus:border-[#075D20] focus:outline-none bg-[#F8FAF7]"
+                    />
+                    <button
+                      type="submit"
+                      className="px-2 py-0.5 rounded bg-stone-100 hover:bg-stone-200 text-[#17211C] text-[11px] font-semibold cursor-pointer"
+                    >
+                      Go
+                    </button>
+                  </form>
+                )}
+              </div>
+
+              <div className="flex items-center gap-1">
+                <button
+                  onClick={() => handlePageChange(1)}
+                  disabled={currentPage === 1}
+                  className="p-1.5 rounded-lg border border-[#DCE3DE] text-stone-600 hover:bg-stone-100 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                  title="Halaman Pertama"
+                >
+                  <ChevronsLeft size={16} />
+                </button>
+                <button
+                  onClick={() => handlePageChange(currentPage - 1)}
+                  disabled={currentPage === 1}
+                  className="p-1.5 rounded-lg border border-[#DCE3DE] text-stone-600 hover:bg-stone-100 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                  title="Halaman Sebelumnya"
+                >
+                  <ChevronLeft size={16} />
+                </button>
+
+                <div className="flex items-center gap-1 px-1">
+                  {pageNumbers.map((p, idx) => {
+                    if (p === '...') {
+                      return (
+                        <span key={`ellipsis-${idx}`} className="px-2 text-stone-400 text-xs">
+                          ...
+                        </span>
+                      )
+                    }
+                    const pageNum = Number(p)
+                    const isCurrent = pageNum === currentPage
+                    return (
+                      <button
+                        key={pageNum}
+                        onClick={() => handlePageChange(pageNum)}
+                        className={`min-w-8 h-8 px-2 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${isCurrent
+                          ? 'bg-[#075D20] text-white shadow-xs font-bold'
+                          : 'bg-white border border-[#DCE3DE] text-[#526158] hover:bg-[#F8FAF7] hover:text-[#17211C]'
+                          }`}
+                      >
+                        {pageNum}
+                      </button>
+                    )
+                  })}
+                </div>
+
+                <button
+                  onClick={() => handlePageChange(currentPage + 1)}
+                  disabled={currentPage === totalPages}
+                  className="p-1.5 rounded-lg border border-[#DCE3DE] text-stone-600 hover:bg-stone-100 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                  title="Halaman Berikutnya"
+                >
+                  <ChevronRight size={16} />
+                </button>
+                <button
+                  onClick={() => handlePageChange(totalPages)}
+                  disabled={currentPage === totalPages}
+                  className="p-1.5 rounded-lg border border-[#DCE3DE] text-stone-600 hover:bg-stone-100 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                  title="Halaman Terakhir"
+                >
+                  <ChevronsRight size={16} />
+                </button>
+              </div>
+            </div>
+          </>
         )}
       </div>
 
@@ -494,11 +723,10 @@ export const LoanManagement: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setFundSource('KAS_TUNAI')}
-                  className={`p-3 rounded-xl border text-left cursor-pointer transition-all ${
-                    fundSource === 'KAS_TUNAI'
-                      ? 'border-[#075D20] bg-[#F0F7F4] text-[#075D20] font-semibold ring-1 ring-[#075D20]'
-                      : 'border-[#DCE3DE] bg-white text-[#526158]'
-                  }`}
+                  className={`p-3 rounded-xl border text-left cursor-pointer transition-all ${fundSource === 'KAS_TUNAI'
+                    ? 'border-[#075D20] bg-[#F0F7F4] text-[#075D20] font-semibold ring-1 ring-[#075D20]'
+                    : 'border-[#DCE3DE] bg-white text-[#526158]'
+                    }`}
                 >
                   <div>💵 Kas Tunai Kantor</div>
                   <div className="text-[10px] text-[#7A857F]">Diserahkan tunai di kantor</div>
@@ -506,11 +734,10 @@ export const LoanManagement: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setFundSource('BANK')}
-                  className={`p-3 rounded-xl border text-left cursor-pointer transition-all ${
-                    fundSource === 'BANK'
-                      ? 'border-[#075D20] bg-[#F0F7F4] text-[#075D20] font-semibold ring-1 ring-[#075D20]'
-                      : 'border-[#DCE3DE] bg-white text-[#526158]'
-                  }`}
+                  className={`p-3 rounded-xl border text-left cursor-pointer transition-all ${fundSource === 'BANK'
+                    ? 'border-[#075D20] bg-[#F0F7F4] text-[#075D20] font-semibold ring-1 ring-[#075D20]'
+                    : 'border-[#DCE3DE] bg-white text-[#526158]'
+                    }`}
                 >
                   <div>🏦 Rekening Bank Koperasi</div>
                   <div className="text-[10px] text-[#7A857F]">Transfer langsung ke bank anggota</div>
@@ -607,13 +834,12 @@ export const LoanManagement: React.FC = () => {
                 {(selectedLoan.periods || []).map((p) => (
                   <div
                     key={p.id}
-                    className={`p-3 rounded-xl border ${
-                      p.status === 'ACTIVE'
-                        ? 'border-[#075D20] bg-emerald-50/50'
-                        : p.status === 'EXTENDED'
+                    className={`p-3 rounded-xl border ${p.status === 'ACTIVE'
+                      ? 'border-[#075D20] bg-emerald-50/50'
+                      : p.status === 'EXTENDED'
                         ? 'border-amber-300 bg-amber-50/50'
                         : 'border-[#DCE3DE] bg-[#F8FAF7]'
-                    }`}
+                      }`}
                   >
                     <div className="flex items-center justify-between font-bold mb-1">
                       <span>Periode {p.periodNumber}</span>

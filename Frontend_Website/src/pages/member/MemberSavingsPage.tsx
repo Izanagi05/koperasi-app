@@ -45,6 +45,22 @@ export const MemberSavingsPage: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('')
   const [previewImageModal, setPreviewImageModal] = useState<string | null>(null)
 
+  // Sinkronisasi dengan Left Floating Dock (Sub-Fitur Simpanan Anggota)
+  React.useEffect(() => {
+    const handleSubFeature = (e: Event) => {
+      const custom = e as CustomEvent<{ tab: string; subId: string }>
+      if (custom.detail?.tab !== 'savings') return
+      const { subId } = custom.detail
+      if (subId === 'deposit') {
+        setIsDepositModalOpen(true)
+      } else if (['ALL', 'POKOK', 'WAJIB', 'SUKARELA'].includes(subId)) {
+        setFilterType(subId as 'ALL' | 'POKOK' | 'WAJIB' | 'SUKARELA')
+      }
+    }
+    window.addEventListener('member-subfeature', handleSubFeature)
+    return () => window.removeEventListener('member-subfeature', handleSubFeature)
+  }, [])
+
   const summary = getMemberSavingsSummary(memberId)
   const memberSavingsHistory = savings.filter(
     (s) =>
@@ -131,9 +147,9 @@ export const MemberSavingsPage: React.FC = () => {
   return (
     <div className="space-y-6 sm:space-y-8">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-white p-6 sm:p-7 rounded-2xl border border-[#DCE3DE] shadow-xs">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-[#17211C] tracking-tight">Simpanan Anggota</h1>
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-white p-4 sm:p-7 rounded-2xl border border-[#DCE3DE] shadow-xs">
+        <div className="min-w-0">
+          <h1 className="text-xl sm:text-3xl font-extrabold text-[#17211C] tracking-tight break-words">Simpanan Anggota</h1>
           <p className="text-xs sm:text-sm text-[#526158] mt-0.5">
             Laporan kepemilikan Simpanan Pokok, Simpanan Wajib bulanan, dan Simpanan Sukarela Anda.
           </p>
@@ -202,8 +218,8 @@ export const MemberSavingsPage: React.FC = () => {
             memberProfile?.simpananPokokStatus === 'PARTIAL_500K'
               ? 'Terbayar 50% (Rp500.000) - Hak Pinjaman Terbuka'
               : memberProfile?.simpananPokokPaid
-              ? `Lunas penuh pada ${memberProfile.simpananPokokPaidAt || '-'}`
-              : 'Belum terbayar'
+                ? `Lunas penuh pada ${memberProfile.simpananPokokPaidAt || '-'}`
+                : 'Belum terbayar'
           }
           icon={<IconShield size={22} />}
         />
@@ -237,21 +253,6 @@ export const MemberSavingsPage: React.FC = () => {
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="pl-8 pr-3 py-1.5 text-xs rounded-xl border border-[#DCE3DE] focus:border-[#075D20] focus:outline-none w-full sm:w-48"
               />
-            </div>
-
-            {/* Filter */}
-            <div className="inline-flex rounded-xl border border-[#DCE3DE] p-0.5 text-xs bg-[#F8FAF7]">
-              {(['ALL', 'POKOK', 'WAJIB', 'SUKARELA'] as const).map((t) => (
-                <button
-                  key={t}
-                  onClick={() => setFilterType(t)}
-                  className={`px-3 py-1 rounded-lg cursor-pointer transition-all ${
-                    filterType === t ? 'bg-white font-semibold text-[#17211C] shadow-2xs' : 'text-[#7A857F]'
-                  }`}
-                >
-                  {t === 'ALL' ? 'Semua' : t === 'POKOK' ? 'Pokok' : t === 'WAJIB' ? 'Wajib' : 'Sukarela'}
-                </button>
-              ))}
             </div>
           </div>
         </div>
@@ -418,33 +419,30 @@ export const MemberSavingsPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setDepositType('WAJIB')}
-                className={`py-2 px-1 sm:px-3 rounded-xl text-[11px] sm:text-xs font-medium border cursor-pointer transition-all text-center leading-tight ${
-                  depositType === 'WAJIB'
-                    ? 'border-[#075D20] bg-emerald-50 text-[#075D20] font-bold shadow-xs'
-                    : 'border-[#DCE3DE] text-[#526158] hover:bg-stone-50'
-                }`}
+                className={`py-2 px-1 sm:px-3 rounded-xl text-[11px] sm:text-xs font-medium border cursor-pointer transition-all text-center leading-tight ${depositType === 'WAJIB'
+                  ? 'border-[#075D20] bg-emerald-50 text-[#075D20] font-bold shadow-xs'
+                  : 'border-[#DCE3DE] text-[#526158] hover:bg-stone-50'
+                  }`}
               >
                 Simpanan Wajib
               </button>
               <button
                 type="button"
                 onClick={() => setDepositType('SUKARELA')}
-                className={`py-2 px-1 sm:px-3 rounded-xl text-[11px] sm:text-xs font-medium border cursor-pointer transition-all text-center leading-tight ${
-                  depositType === 'SUKARELA'
-                    ? 'border-[#075D20] bg-emerald-50 text-[#075D20] font-bold shadow-xs'
-                    : 'border-[#DCE3DE] text-[#526158] hover:bg-stone-50'
-                }`}
+                className={`py-2 px-1 sm:px-3 rounded-xl text-[11px] sm:text-xs font-medium border cursor-pointer transition-all text-center leading-tight ${depositType === 'SUKARELA'
+                  ? 'border-[#075D20] bg-emerald-50 text-[#075D20] font-bold shadow-xs'
+                  : 'border-[#DCE3DE] text-[#526158] hover:bg-stone-50'
+                  }`}
               >
                 Simpanan Sukarela
               </button>
               <button
                 type="button"
                 onClick={() => setDepositType('POKOK')}
-                className={`py-2 px-1 sm:px-3 rounded-xl text-[11px] sm:text-xs font-medium border cursor-pointer transition-all text-center leading-tight ${
-                  depositType === 'POKOK'
-                    ? 'border-[#075D20] bg-emerald-50 text-[#075D20] font-bold shadow-xs'
-                    : 'border-[#DCE3DE] text-[#526158] hover:bg-stone-50'
-                }`}
+                className={`py-2 px-1 sm:px-3 rounded-xl text-[11px] sm:text-xs font-medium border cursor-pointer transition-all text-center leading-tight ${depositType === 'POKOK'
+                  ? 'border-[#075D20] bg-emerald-50 text-[#075D20] font-bold shadow-xs'
+                  : 'border-[#DCE3DE] text-[#526158] hover:bg-stone-50'
+                  }`}
               >
                 Simpanan Pokok
               </button>
@@ -463,11 +461,10 @@ export const MemberSavingsPage: React.FC = () => {
                     key={m}
                     type="button"
                     onClick={() => setDepositMonths(m)}
-                    className={`py-2 px-2.5 rounded-xl border cursor-pointer transition-all text-center ${
-                      depositMonths === m
-                        ? 'border-[#075D20] bg-emerald-50 text-[#075D20] font-bold shadow-xs'
-                        : 'border-[#DCE3DE] text-[#526158] hover:bg-stone-50'
-                    }`}
+                    className={`py-2 px-2.5 rounded-xl border cursor-pointer transition-all text-center ${depositMonths === m
+                      ? 'border-[#075D20] bg-emerald-50 text-[#075D20] font-bold shadow-xs'
+                      : 'border-[#DCE3DE] text-[#526158] hover:bg-stone-50'
+                      }`}
                   >
                     <div className="text-xs font-bold">{m} Bulan</div>
                     <div className="text-[10px] opacity-80 mt-0.5">
@@ -517,11 +514,10 @@ export const MemberSavingsPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setPaymentMethod('QRIS')}
-                className={`p-3 rounded-xl border text-left cursor-pointer transition-all ${
-                  paymentMethod === 'QRIS'
-                    ? 'border-[#075D20] bg-emerald-50/80 text-[#075D20] font-bold shadow-xs ring-1 ring-[#075D20]'
-                    : 'border-[#DCE3DE] bg-white text-[#526158] hover:bg-stone-50'
-                }`}
+                className={`p-3 rounded-xl border text-left cursor-pointer transition-all ${paymentMethod === 'QRIS'
+                  ? 'border-[#075D20] bg-emerald-50/80 text-[#075D20] font-bold shadow-xs ring-1 ring-[#075D20]'
+                  : 'border-[#DCE3DE] bg-white text-[#526158] hover:bg-stone-50'
+                  }`}
               >
                 <div className="text-xs font-bold flex items-center gap-1.5">
                   <span className="text-base">📲</span> QRIS Dinamis
@@ -531,11 +527,10 @@ export const MemberSavingsPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setPaymentMethod('TUNAI')}
-                className={`p-3 rounded-xl border text-left cursor-pointer transition-all ${
-                  paymentMethod === 'TUNAI'
-                    ? 'border-[#075D20] bg-emerald-50/80 text-[#075D20] font-bold shadow-xs ring-1 ring-[#075D20]'
-                    : 'border-[#DCE3DE] bg-white text-[#526158] hover:bg-stone-50'
-                }`}
+                className={`p-3 rounded-xl border text-left cursor-pointer transition-all ${paymentMethod === 'TUNAI'
+                  ? 'border-[#075D20] bg-emerald-50/80 text-[#075D20] font-bold shadow-xs ring-1 ring-[#075D20]'
+                  : 'border-[#DCE3DE] bg-white text-[#526158] hover:bg-stone-50'
+                  }`}
               >
                 <div className="text-xs font-bold flex items-center gap-1.5">
                   <span className="text-base">💵</span> Setor Tunai
@@ -648,8 +643,8 @@ export const MemberSavingsPage: React.FC = () => {
               {isSubmitting
                 ? 'Mengirim Bukti...'
                 : paymentMethod === 'TUNAI'
-                ? 'Konfirmasi Setoran Tunai'
-                : 'Kirim Bukti Pembayaran QRIS'}
+                  ? 'Konfirmasi Setoran Tunai'
+                  : 'Kirim Bukti Pembayaran QRIS'}
             </Button>
           </div>
         </form>

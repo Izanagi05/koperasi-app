@@ -496,6 +496,7 @@ class DatabaseSeeder extends Seeder
 
         // 12. Panggil Data Anggota & Keuangan
         $this->call(FinancialAndMemberSeeder::class);
+        $this->call(ExcelMembersFinancialSeeder::class);
     }
 }
 

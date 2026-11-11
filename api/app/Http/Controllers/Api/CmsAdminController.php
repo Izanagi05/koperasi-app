@@ -110,7 +110,7 @@ class CmsAdminController extends Controller
             // 4. Contact
             if ($request->has('contact')) {
                 $cData = $request->input('contact');
-                if (!empty($cData['address']) || !empty($cData['phone']) || !empty($cData['email'])) {
+                if (!empty($cData['address']) || !empty($cData['phone']) || !empty($cData['email']) || !empty($cData['map_address']) || !empty($cData['map_title']) || isset($cData['latitude'])) {
                     $contact = CmsContactInfo::first() ?: new CmsContactInfo();
                     $contact->fill([
                         'address' => $cData['address'] ?? '',
@@ -119,6 +119,11 @@ class CmsAdminController extends Controller
                         'email' => $cData['email'] ?? '',
                         'operating_hours' => $cData['operating_hours'] ?? ($cData['hours'] ?? 'Senin - Jumat: 08.00 - 16.00 WIB'),
                         'google_maps_url' => $cData['google_maps_url'] ?? null,
+                        'latitude' => isset($cData['latitude']) ? (float) $cData['latitude'] : null,
+                        'longitude' => isset($cData['longitude']) ? (float) $cData['longitude'] : null,
+                        'zoom' => isset($cData['zoom']) ? (int) $cData['zoom'] : 16,
+                        'map_title' => $cData['map_title'] ?? null,
+                        'map_address' => $cData['map_address'] ?? null,
                     ]);
                     $contact->updated_by_user_id = $user->id;
                     $contact->save();
@@ -180,22 +185,29 @@ class CmsAdminController extends Controller
         }
     }
     /**
-     * Upload & Auto-Compress Gambar CMS
+     * Upload & Auto-Compress Gambar CMS (Mendukung Multipart File & Base64 String)
      */
     public function uploadImage(Request $request)
     {
-        $validated = $request->validate([
-            'image' => 'required|file|image|mimes:jpeg,png,jpg,webp,gif|max:15360',
-            'folder' => 'nullable|string|in:cms,branding,hero,about,gallery,officers',
-            'max_width' => 'nullable|integer|min:100|max:3840',
-            'quality' => 'nullable|integer|min:30|max:100',
-        ]);
+        $hasFile = $request->hasFile('image');
+        $hasBase64 = $request->filled('image_base64') || $request->filled('image');
 
-        $folder = $validated['folder'] ?? 'cms';
-        $maxWidth = (int) ($validated['max_width'] ?? 1920);
-        $quality = (int) ($validated['quality'] ?? 80);
+        if (!$hasFile && !$hasBase64) {
+            return response()->json([
+                'success' => false,
+                'message' => 'File gambar atau base64 gambar wajib dilampirkan.',
+            ], 422);
+        }
 
-        $url = ImageCompressionService::compressAndSave($request->file('image'), $folder, $maxWidth, 1080, $quality);
+        $folder = $request->input('folder', 'cms');
+        if (!in_array($folder, ['cms', 'branding', 'hero', 'about', 'gallery', 'officers'])) {
+            $folder = 'cms';
+        }
+        $maxWidth = (int) $request->input('max_width', 1920);
+        $quality = (int) $request->input('quality', 80);
+
+        $input = $hasFile ? $request->file('image') : ($request->input('image_base64') ?: $request->input('image'));
+        $url = ImageCompressionService::compressAndSave($input, $folder, $maxWidth, 1080, $quality);
 
         if (!$url) {
             return response()->json([
@@ -376,6 +388,11 @@ class CmsAdminController extends Controller
             'email' => 'required|email|max:100',
             'operating_hours' => 'required|string|max:255',
             'google_maps_url' => 'nullable|string',
+            'latitude' => 'nullable|numeric',
+            'longitude' => 'nullable|numeric',
+            'zoom' => 'nullable|integer',
+            'map_title' => 'nullable|string|max:255',
+            'map_address' => 'nullable|string',
         ]);
 
         $user = $request->user();

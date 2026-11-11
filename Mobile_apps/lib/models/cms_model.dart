@@ -144,6 +144,8 @@ class CmsGalleryItem {
   final String category;
   final String imageUrl;
   final String date;
+  final String description;
+  final String location;
 
   CmsGalleryItem({
     required this.id,
@@ -151,6 +153,8 @@ class CmsGalleryItem {
     required this.category,
     required this.imageUrl,
     required this.date,
+    this.description = '',
+    this.location = '',
   });
 
   factory CmsGalleryItem.fromJson(Map<String, dynamic> json) {
@@ -160,6 +164,8 @@ class CmsGalleryItem {
       category: json['category'] ?? 'Kegiatan Desa',
       imageUrl: json['imageUrl'] ?? '',
       date: json['date'] ?? '',
+      description: json['description'] ?? '',
+      location: json['location'] ?? '',
     );
   }
 }

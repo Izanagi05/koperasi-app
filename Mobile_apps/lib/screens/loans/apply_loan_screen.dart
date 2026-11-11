@@ -3,6 +3,8 @@ import 'package:intl/intl.dart';
 import '../../models/ai_analysis_model.dart';
 import '../../providers/app_state.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/formatted_ai_text.dart';
+import '../../widgets/top_notification.dart';
 
 class ApplyLoanScreen extends StatefulWidget {
   final AppState appState;
@@ -54,11 +56,18 @@ class _ApplyLoanScreenState extends State<ApplyLoanScreen> {
       );
       setState(() => _aiAnalysis = res);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('✨ Analisis Kelayakan Gemini AI selesai dihitung!'),
-            backgroundColor: AppColors.primary,
-          ),
+        TopNotification.success(
+          context,
+          '✨ Analisis Kelayakan Gemini AI selesai dihitung!',
+          title: 'Sahabat AI Koperasi',
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        TopNotification.error(
+          context,
+          'Gagal melakukan analisis AI. Silakan periksa koneksi dan coba lagi.',
+          title: 'Analisis AI',
         );
       }
     } finally {
@@ -67,11 +76,28 @@ class _ApplyLoanScreenState extends State<ApplyLoanScreen> {
   }
 
   void _submitApplication() async {
+    if (widget.appState.isCalon) {
+      TopNotification.warning(
+        context,
+        'Akun Anda masih berstatus Calon Anggota. Pengajuan pinjaman hanya dapat dilakukan setelah verifikasi berkas dan penyetoran Simpanan Pokok di kantor Koperasi.',
+        title: 'Akses Dibatasi',
+      );
+      return;
+    }
+
+    if (_businessNameController.text.trim().isEmpty) {
+      TopNotification.error(
+        context,
+        'Nama usaha produktif wajib diisi sebelum mengajukan pinjaman.',
+        title: 'Form Belum Lengkap',
+      );
+      return;
+    }
     setState(() => _isSubmitting = true);
     await Future.delayed(const Duration(milliseconds: 700));
 
     widget.appState.submitLoanApplication(
-      _businessNameController.text,
+      _businessNameController.text.trim(),
       _selectedSector,
       _capitalAmount,
       _tenureMonths,
@@ -81,12 +107,9 @@ class _ApplyLoanScreenState extends State<ApplyLoanScreen> {
     if (mounted) {
       setState(() => _isSubmitting = false);
       Navigator.pop(context);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-              '🎉 Pengajuan Pinjaman Modal Usaha & Proposal AI berhasil dikirim ke Pengurus!'),
-          backgroundColor: AppColors.primary,
-        ),
+      TopNotification.success(
+        context,
+        'Pengajuan Pinjaman Modal Usaha & Proposal AI berhasil dikirim ke Pengurus!',
       );
     }
   }
@@ -295,7 +318,7 @@ class _ApplyLoanScreenState extends State<ApplyLoanScreen> {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: const Color(0xFFE8F5ED),
+                color: AppColors.primaryLight,
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(color: AppColors.primaryBorder),
               ),
@@ -332,13 +355,21 @@ class _ApplyLoanScreenState extends State<ApplyLoanScreen> {
                                 strokeWidth: 2, color: Colors.white),
                           )
                         : const Icon(Icons.flash_on_rounded, size: 16),
-                    label: Text(_isGeneratingAi
-                        ? 'Sedang Menghitung Arus Kas AI...'
-                        : 'Jalankan Analisis Kelayakan Gemini AI'),
+                    label: Flexible(
+                      child: Text(
+                        _isGeneratingAi
+                            ? 'Menghitung Arus Kas AI...'
+                            : 'Analisis Kelayakan Gemini AI',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.primary,
                       foregroundColor: Colors.white,
-                      minimumSize: const Size.fromHeight(42),
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 0),
+                      minimumSize: const Size.fromHeight(48),
                     ),
                   ),
 
@@ -407,12 +438,14 @@ class _ApplyLoanScreenState extends State<ApplyLoanScreen> {
                                 color: AppColors.primary),
                           ),
                           const SizedBox(height: 8),
-                          Text(
-                            _aiAnalysis!.aiAdvice,
+                          FormattedAiText(
+                            text: _aiAnalysis!.aiAdvice,
                             style: const TextStyle(
                                 fontSize: 10,
                                 color: AppColors.mutedText,
-                                height: 1.4),
+                                height: 1.45),
+                            boldColor: AppColors.dark,
+                            boldWeight: FontWeight.w800,
                           ),
                           const Divider(height: 18),
                           const Text(

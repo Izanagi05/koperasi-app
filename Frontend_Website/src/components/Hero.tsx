@@ -1,5 +1,6 @@
 import React from 'react'
 import { ScrollReveal } from './ScrollReveal'
+import { Star } from 'lucide-react'
 import { COOPERATIVE_INFO } from '../constants/rules'
 import { useApp } from '../context/AppContext'
 
@@ -121,8 +122,9 @@ export default function Hero({ onNavigate }: HeroProps) {
                       <img className="w-6 h-6 rounded-full border-2 border-white object-cover" src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=60&h=60&fit=crop&crop=face" alt="User" />
                       <img className="w-6 h-6 rounded-full border-2 border-white object-cover" src="https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=60&h=60&fit=crop&crop=face" alt="User" />
                     </div>
-                    <span className="text-[10px] font-extrabold text-emerald-800 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">
-                      ★ 4.9 Terpercaya
+                    <span className="text-[10px] font-extrabold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 flex items-center gap-1">
+                      <Star className="w-2.5 h-2.5 fill-emerald-700 text-emerald-700" />
+                      <span>4.9 Terpercaya</span>
                     </span>
                   </div>
                 </div>
@@ -158,21 +160,46 @@ export default function Hero({ onNavigate }: HeroProps) {
         </div>
 
         {/* Separator Strip: Logo row with Plus '+' Signs */}
-        <div className="mt-20 pt-8 border-t border-stone-200">
-          <div className="flex flex-wrap items-center justify-between gap-4 text-xs font-bold text-stone-500 tracking-wider uppercase">
-            <span className="text-stone-300 font-light text-base">+</span>
-            <span className="hover:text-emerald-800 transition-colors">Akta Pendirian No. 29/2023</span>
-            <span className="text-stone-300 font-light text-base">+</span>
-            <span className="hover:text-emerald-800 transition-colors">Purna Pekerja Migran (PMI)</span>
-            <span className="text-stone-300 font-light text-base">+</span>
-            <span className="hover:text-emerald-800 transition-colors">Kabupaten Indramayu</span>
-            <span className="text-stone-300 font-light text-base">+</span>
-            <span className="hover:text-emerald-800 transition-colors">Dewan Pengawas & RAT</span>
-            <span className="text-stone-300 font-light text-base">+</span>
-            <span className="hover:text-emerald-800 transition-colors">Asas Kekeluargaan</span>
-            <span className="text-stone-300 font-light text-base">+</span>
-            <span className="hover:text-emerald-800 transition-colors">Unit Usaha Produktif</span>
-            <span className="text-stone-300 font-light text-base">+</span>
+        <div className="mt-14 sm:mt-20 pt-7 border-t border-stone-200">
+          {/* Desktop & Tablet: Clean Static Row */}
+          <div className="hidden md:flex items-center justify-between gap-6 text-xs font-semibold text-stone-500 tracking-wider uppercase">
+            <span className="text-stone-300 font-light text-base select-none">+</span>
+            <span className="hover:text-[#09A46E] transition-colors">Akta Pendirian No. 29/2023</span>
+            <span className="text-stone-300 font-light text-base select-none">+</span>
+            <span className="hover:text-[#09A46E] transition-colors">Purna Pekerja Migran (PMI)</span>
+            <span className="text-stone-300 font-light text-base select-none">+</span>
+            <span className="hover:text-[#09A46E] transition-colors">Kabupaten Indramayu</span>
+            <span className="text-stone-300 font-light text-base select-none">+</span>
+            <span className="hover:text-[#09A46E] transition-colors">Pengawasan Dewan & RAT</span>
+            <span className="text-stone-300 font-light text-base select-none">+</span>
+          </div>
+
+          {/* Mobile Devices: Smooth Infinite Marquee Ticker */}
+          <div className="md:hidden overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_24px,black_calc(100%-24px),transparent)]">
+            <div className="flex w-max items-center animate-marquee">
+              {/* Loop Part 1 */}
+              <div className="flex items-center gap-5 text-[11px] font-semibold text-stone-500 tracking-wider uppercase shrink-0 pr-5">
+                <span className="text-stone-300 font-light text-base select-none">+</span>
+                <span>Akta Pendirian No. 29/2023</span>
+                <span className="text-stone-300 font-light text-base select-none">+</span>
+                <span>Purna Pekerja Migran (PMI)</span>
+                <span className="text-stone-300 font-light text-base select-none">+</span>
+                <span>Kabupaten Indramayu</span>
+                <span className="text-stone-300 font-light text-base select-none">+</span>
+                <span>Pengawasan Dewan & RAT</span>
+              </div>
+              {/* Loop Part 2 (Duplicate for Seamless Infinite Loop) */}
+              <div className="flex items-center gap-5 text-[11px] font-semibold text-stone-500 tracking-wider uppercase shrink-0 pr-5" aria-hidden="true">
+                <span className="text-stone-300 font-light text-base select-none">+</span>
+                <span>Akta Pendirian No. 29/2023</span>
+                <span className="text-stone-300 font-light text-base select-none">+</span>
+                <span>Purna Pekerja Migran (PMI)</span>
+                <span className="text-stone-300 font-light text-base select-none">+</span>
+                <span>Kabupaten Indramayu</span>
+                <span className="text-stone-300 font-light text-base select-none">+</span>
+                <span>Pengawasan Dewan & RAT</span>
+              </div>
+            </div>
           </div>
         </div>
 

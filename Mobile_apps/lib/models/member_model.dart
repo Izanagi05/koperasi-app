@@ -65,25 +65,25 @@ class MemberProfile {
     }
 
     final paidPokok = parseIntVal(m['simpanan_pokok_paid_amount'] ?? m['simpananPokokPaidAmount'], 0);
-    final pokok = savingsSummary != null
-        ? parseIntVal(savingsSummary['pokok'], paidPokok)
-        : paidPokok;
+    final summaryPokok = savingsSummary != null ? parseIntVal(savingsSummary['pokok'], 0) : 0;
+    final pokok = summaryPokok > paidPokok ? summaryPokok : paidPokok;
 
-    final wajib = savingsSummary != null
-        ? parseIntVal(savingsSummary['wajib'], 0)
-        : parseIntVal(m['simpanan_wajib_total'], 0);
+    final paidWajib = parseIntVal(m['simpanan_wajib_total'] ?? m['simpananWajibTotal'], 0);
+    final summaryWajib = savingsSummary != null ? parseIntVal(savingsSummary['wajib'], 0) : 0;
+    final wajib = summaryWajib > paidWajib ? summaryWajib : paidWajib;
 
-    final sukarela = savingsSummary != null
-        ? parseIntVal(savingsSummary['sukarela'], 0)
-        : parseIntVal(m['simpanan_sukarela_total'], 0);
+    final paidSukarela = parseIntVal(m['simpanan_sukarela_total'] ?? m['simpananSukarelaTotal'], 0);
+    final summarySukarela = savingsSummary != null ? parseIntVal(savingsSummary['sukarela'], 0) : 0;
+    final sukarela = summarySukarela > paidSukarela ? summarySukarela : paidSukarela;
 
     final occupationStr = (m['occupation'] ?? 'Wirausaha Purna PMI').toString();
-    final statusStr = (m['status'] ?? (user['role'] == 'calon_anggota' ? 'PENDING_VERIFICATION' : 'ACTIVE')).toString();
+    final rawStatus = (m['status'] ?? (user['role'] == 'calon_anggota' ? 'PENDING_VERIFICATION' : 'ACTIVE')).toString();
+    final statusStr = (user['role'] == 'anggota' && pokok >= 500000) ? 'ACTIVE' : rawStatus;
 
     final String rawAvatar = (user['avatar_url'] ?? '').toString().trim();
     final String resolvedAvatar;
     if (rawAvatar.isEmpty) {
-      resolvedAvatar = 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=150&h=150&fit=crop&crop=face';
+      resolvedAvatar = '';
     } else if (rawAvatar.startsWith('http://') || rawAvatar.startsWith('https://')) {
       resolvedAvatar = rawAvatar;
     } else if (rawAvatar.startsWith('/')) {
@@ -118,6 +118,28 @@ class MemberProfile {
   int get totalSimpanan => simpananPokok + simpananWajib + simpananSukarela;
 
   bool get isVerified => status.toUpperCase() == 'ACTIVE';
+
+  bool get isCalon =>
+      status.toUpperCase() == 'PENDING_VERIFICATION' ||
+      status.toUpperCase() == 'PAYMENT_PENDING' ||
+      status.toUpperCase() == 'UNVERIFIED' ||
+      status.toUpperCase().contains('CALON') ||
+      !isVerified;
+
+  // Status Tahapan Verifikasi Calon Anggota
+  bool get isStep2PhysicalPending =>
+      status.toUpperCase() == 'PENDING_VERIFICATION' ||
+      status.toUpperCase() == 'UNVERIFIED';
+
+  bool get isStep2PhysicalDone =>
+      status.toUpperCase() == 'PAYMENT_PENDING' ||
+      status.toUpperCase() == 'ACTIVE';
+
+  bool get isStep3PaymentPending =>
+      status.toUpperCase() == 'PAYMENT_PENDING';
+
+  bool get isStep3PaymentDone =>
+      status.toUpperCase() == 'ACTIVE' || simpananPokok >= 500000;
 
   String get categoryLabel =>
       category == MemberCategory.pmiPurna ? 'Purna PMI' : 'Keluarga PMI';

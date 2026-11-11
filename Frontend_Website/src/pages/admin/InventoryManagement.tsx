@@ -55,14 +55,40 @@ export default function InventoryManagement() {
   const [formResponsible, setFormResponsible] = useState(currentUser.name)
   const [formNotes, setFormNotes] = useState('')
 
+  // Sinkronisasi dengan Sidebar Kiri (Sub-Fitur AdminLayout)
+  React.useEffect(() => {
+    const handleSubFeature = (e: Event) => {
+      const custom = e as CustomEvent<{ module: string; subId: string }>
+      if (custom.detail?.module !== 'inventory') return
+      const { subId } = custom.detail
+      if (['ALL', 'ELEKTRONIK', 'FURNITURE', 'KENDARAAN', 'DOKUMEN_ARSIP'].includes(subId)) {
+        setCategoryFilter(subId)
+        window.scrollTo({ top: 0, behavior: 'smooth' })
+      } else if (subId === 'add_item') {
+        setIsAddModalOpen(true)
+      }
+    }
+    window.addEventListener('admin-subfeature', handleSubFeature)
+    return () => window.removeEventListener('admin-subfeature', handleSubFeature)
+  }, [])
+
+  // Two-way sync: Update status active sub-feature di sidebar saat kategori aset berubah
+  React.useEffect(() => {
+    window.dispatchEvent(
+      new CustomEvent('admin-subfeature-sync', {
+        detail: { module: 'inventory', subId: categoryFilter },
+      })
+    )
+  }, [categoryFilter])
+
   const canManage = hasPermission(currentUser.role, 'inventory.manage') || currentUser.role === 'ketua'
   const canCreate = canManage
   const canEdit = canManage
   const canDelete = canManage
 
   // Calculated Stats
-  const totalAssetsValue = inventory.reduce((sum, item) => sum + (item.purchasePrice * item.quantity), 0)
-  const totalUnits = inventory.reduce((sum, item) => sum + item.quantity, 0)
+  const totalAssetsValue = inventory.reduce((sum, item) => sum + (Number(item.purchasePrice) || 0), 0)
+  const totalUnits = inventory.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0)
   const goodConditionCount = inventory.filter((item) => item.condition === 'BAIK').length
   const needsAttentionCount = inventory.filter((item) => item.condition === 'RUSAK_RINGAN' || item.condition === 'RUSAK_BERAT').length
 
@@ -81,6 +107,10 @@ export default function InventoryManagement() {
 
     return matchesSearch && matchesCategory && matchesCondition
   })
+
+  // Filtered Calculated Stats
+  const filteredAssetsValue = filteredInventory.reduce((sum, item) => sum + (Number(item.purchasePrice) || 0), 0)
+  const filteredUnits = filteredInventory.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0)
 
   const resetForm = () => {
     const nextNum = String(inventory.length + 1).padStart(3, '0')
@@ -189,29 +219,25 @@ export default function InventoryManagement() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 w-full">
       {/* ─── Header Section ─── */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-[#DCE3DE] shadow-xs">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 sm:p-6 rounded-2xl border border-[#DCE3DE] shadow-xs">
         <div>
-          <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold mb-2">
-            <Boxes className="w-3.5 h-3.5 text-emerald-700" />
-            <span>Manajemen Aset Operasional Mitra</span>
-          </div>
-          <h1 className="text-2xl font-bold text-[#17211C] tracking-tight">
+          <h1 className="text-xl sm:text-2xl font-bold text-[#17211C] tracking-tight">
             Sistem Inventaris Koperasi
           </h1>
-          <p className="text-xs sm:text-sm text-[#526158] mt-0.5">
+          <p className="text-xs sm:text-sm text-[#526158] mt-1">
             Pencatatan sarana kantor, perangkat teknologi, furniture, dan aset operasional fisik koperasi.
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 shrink-0">
           {canCreate && (
             <Button
               variant="primary"
-              size="md"
+              size="sm"
               onClick={handleOpenAdd}
-              icon={<Plus size={16} />}
+              icon={<Plus size={15} />}
             >
               Tambah Aset Fisik
             </Button>
@@ -220,112 +246,115 @@ export default function InventoryManagement() {
       </div>
 
       {/* ─── Metric Cards ─── */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="p-4 sm:p-5 rounded-3xl bg-white border border-[#DCE3DE] shadow-xs flex items-center justify-between">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+        <div className="p-5 rounded-2xl bg-white border border-[#DCE3DE] shadow-xs flex items-center justify-between">
           <div>
-            <span className="text-xs font-medium text-[#7A857F] block">Total Nilai Inventaris</span>
-            <span className="text-xl sm:text-2xl font-extrabold text-[#17211C] tracking-tight mt-1 block">
+            <span className="text-xs font-bold uppercase tracking-wider text-[#7A857F] block">Total Nilai Inventaris</span>
+            <span className="text-xl sm:text-2xl font-extrabold text-[#17211C] tracking-tight mt-1 block tabular-nums">
               {formatRupiah(totalAssetsValue)}
             </span>
-            <span className="text-[11px] text-[#526158] mt-0.5 block">{inventory.length} item tercatat</span>
+            <span className="text-xs text-[#526158] mt-0.5 block">{inventory.length} item tercatat</span>
           </div>
-          <div className="w-12 h-12 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-[#075D20]">
-            <Boxes className="w-6 h-6" />
+          <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200/80 flex items-center justify-center text-[#075D20] shrink-0">
+            <Boxes className="w-5 h-5" />
           </div>
         </div>
 
-        <div className="p-4 sm:p-5 rounded-3xl bg-white border border-[#DCE3DE] shadow-xs flex items-center justify-between">
+        <div className="p-5 rounded-2xl bg-white border border-[#DCE3DE] shadow-xs flex items-center justify-between">
           <div>
-            <span className="text-xs font-medium text-[#7A857F] block">Total Kuantitas Fisik</span>
-            <span className="text-xl sm:text-2xl font-extrabold text-[#17211C] tracking-tight mt-1 block">
+            <span className="text-xs font-bold uppercase tracking-wider text-[#7A857F] block">Total Kuantitas Fisik</span>
+            <span className="text-xl sm:text-2xl font-extrabold text-[#17211C] tracking-tight mt-1 block tabular-nums">
               {totalUnits} Unit
             </span>
-            <span className="text-[11px] text-[#526158] mt-0.5 block">Di seluruh divisi kantor</span>
+            <span className="text-xs text-[#526158] mt-0.5 block">Di seluruh divisi kantor</span>
           </div>
-          <div className="w-12 h-12 rounded-2xl bg-blue-50 border border-blue-200 flex items-center justify-center text-blue-700">
-            <PackageCheck className="w-6 h-6" />
+          <div className="w-10 h-10 rounded-xl bg-blue-50 border border-blue-200/80 flex items-center justify-center text-blue-700 shrink-0">
+            <PackageCheck className="w-5 h-5" />
           </div>
         </div>
 
-        <div className="p-4 sm:p-5 rounded-3xl bg-white border border-[#DCE3DE] shadow-xs flex items-center justify-between">
+        <div className="p-5 rounded-2xl bg-white border border-[#DCE3DE] shadow-xs flex items-center justify-between">
           <div>
-            <span className="text-xs font-medium text-[#7A857F] block">Kondisi Prima (Baik)</span>
-            <span className="text-xl sm:text-2xl font-extrabold text-emerald-700 tracking-tight mt-1 block">
+            <span className="text-xs font-bold uppercase tracking-wider text-[#7A857F] block">Kondisi Prima (Baik)</span>
+            <span className="text-xl sm:text-2xl font-extrabold text-emerald-700 tracking-tight mt-1 block tabular-nums">
               {goodConditionCount} Jenis
             </span>
-            <span className="text-[11px] text-emerald-800 mt-0.5 block">
+            <span className="text-xs text-emerald-800 mt-0.5 block">
               {inventory.length > 0 ? Math.round((goodConditionCount / inventory.length) * 100) : 0}% operasional normal
             </span>
           </div>
-          <div className="w-12 h-12 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-700">
-            <CheckCircle2 className="w-6 h-6" />
+          <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200/80 flex items-center justify-center text-emerald-700 shrink-0">
+            <CheckCircle2 className="w-5 h-5" />
           </div>
         </div>
 
-        <div className="p-4 sm:p-5 rounded-3xl bg-white border border-[#DCE3DE] shadow-xs flex items-center justify-between">
+        <div className="p-5 rounded-2xl bg-white border border-[#DCE3DE] shadow-xs flex items-center justify-between">
           <div>
-            <span className="text-xs font-medium text-[#7A857F] block">Perlu Perbaikan / Servis</span>
-            <span className={`text-xl sm:text-2xl font-extrabold tracking-tight mt-1 block ${needsAttentionCount > 0 ? 'text-amber-700' : 'text-[#17211C]'}`}>
+            <span className="text-xs font-bold uppercase tracking-wider text-[#7A857F] block">Perlu Perbaikan</span>
+            <span className={`text-xl sm:text-2xl font-extrabold tracking-tight mt-1 block tabular-nums ${needsAttentionCount > 0 ? 'text-amber-700' : 'text-[#17211C]'}`}>
               {needsAttentionCount} Jenis
             </span>
-            <span className="text-[11px] text-[#526158] mt-0.5 block">Perlu tindakan pengurus</span>
+            <span className="text-xs text-[#526158] mt-0.5 block">Perlu tindakan pengurus</span>
           </div>
-          <div className="w-12 h-12 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-700">
-            <AlertTriangle className="w-6 h-6" />
-          </div>
-        </div>
-      </div>
-
-      {/* ─── Search & Filters Bar ─── */}
-      <div className="p-4 rounded-3xl bg-white border border-[#DCE3DE] shadow-xs flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
-        <div className="relative flex-1">
-          <Search className="w-4 h-4 text-[#7A857F] absolute left-3.5 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Cari kode inventaris, nama barang, lokasi, atau penanggung jawab..."
-            className="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-[#F7F8F5] border border-[#DCE3DE] text-xs sm:text-sm text-[#17211C] placeholder:text-[#7A857F] focus:outline-none focus:border-[#075D20] transition-colors"
-          />
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1.5 px-3 py-2 rounded-2xl bg-[#F7F8F5] border border-[#DCE3DE] text-xs">
-            <Filter className="w-3.5 h-3.5 text-[#526158]" />
-            <select
-              value={categoryFilter}
-              onChange={(e) => setCategoryFilter(e.target.value)}
-              className="bg-transparent text-[#17211C] font-medium focus:outline-none cursor-pointer"
-            >
-              <option value="ALL">Semua Kategori</option>
-              <option value="ELEKTRONIK">Elektronik</option>
-              <option value="FURNITURE">Furniture & Mebel</option>
-              <option value="KENDARAAN">Kendaraan</option>
-              <option value="DOKUMEN_ARSIP">Dokumen & Arsip</option>
-              <option value="LAINNYA">Lainnya</option>
-            </select>
-          </div>
-
-          <div className="flex items-center gap-1.5 px-3 py-2 rounded-2xl bg-[#F7F8F5] border border-[#DCE3DE] text-xs">
-            <select
-              value={conditionFilter}
-              onChange={(e) => setConditionFilter(e.target.value)}
-              className="bg-transparent text-[#17211C] font-medium focus:outline-none cursor-pointer"
-            >
-              <option value="ALL">Semua Kondisi</option>
-              <option value="BAIK">Kondisi Baik</option>
-              <option value="RUSAK_RINGAN">Rusak Ringan</option>
-              <option value="RUSAK_BERAT">Rusak Berat</option>
-              <option value="HILANG">Hilang</option>
-            </select>
+          <div className="w-10 h-10 rounded-xl bg-amber-50 border border-amber-200/80 flex items-center justify-center text-amber-700 shrink-0">
+            <AlertTriangle className="w-5 h-5" />
           </div>
         </div>
       </div>
 
-      {/* ─── Inventory Table ─── */}
-      <div className="rounded-3xl bg-white border border-[#DCE3DE] shadow-xs overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs">
+      {/* ─── Unified Inventory Table & Filters Card ─── */}
+      <div className="rounded-2xl bg-white p-5 sm:p-6 border border-[#DCE3DE] shadow-xs space-y-4">
+        <div className="flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
+          <h2 className="text-base font-bold text-[#17211C]">
+            Daftar Barang Inventaris ({filteredInventory.length})
+          </h2>
+
+          <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2.5">
+            <div className="relative min-w-[230px]">
+              <Search className="w-3.5 h-3.5 text-[#7A857F] absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder="Cari kode, nama barang, atau PIC..."
+                className="w-full pl-8 pr-3 py-2 rounded-xl bg-[#F8FAF7] border border-[#DCE3DE] text-xs text-[#17211C] placeholder:text-[#7A857F] focus:outline-none focus:border-[#075D20] transition-colors"
+              />
+            </div>
+
+            <div className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#F8FAF7] border border-[#DCE3DE] text-xs">
+              <Filter className="w-3.5 h-3.5 text-[#526158]" />
+              <select
+                value={categoryFilter}
+                onChange={(e) => setCategoryFilter(e.target.value)}
+                className="bg-transparent text-[#17211C] font-medium focus:outline-none cursor-pointer"
+              >
+                <option value="ALL">Semua Kategori</option>
+                <option value="ELEKTRONIK">Elektronik</option>
+                <option value="FURNITURE">Furniture & Mebel</option>
+                <option value="KENDARAAN">Kendaraan</option>
+                <option value="DOKUMEN_ARSIP">Dokumen & Arsip</option>
+                <option value="LAINNYA">Lainnya</option>
+              </select>
+            </div>
+
+            <div className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#F8FAF7] border border-[#DCE3DE] text-xs">
+              <select
+                value={conditionFilter}
+                onChange={(e) => setConditionFilter(e.target.value)}
+                className="bg-transparent text-[#17211C] font-medium focus:outline-none cursor-pointer"
+              >
+                <option value="ALL">Semua Kondisi</option>
+                <option value="BAIK">Kondisi Baik</option>
+                <option value="RUSAK_RINGAN">Rusak Ringan</option>
+                <option value="RUSAK_BERAT">Rusak Berat</option>
+                <option value="HILANG">Hilang</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div className="overflow-x-auto rounded-xl border border-[#DCE3DE]">
+          <table className="w-full text-left border-collapse text-xs min-w-[820px]">
             <thead>
               <tr className="border-b border-[#E3E8E4] bg-[#F7F8F5]/80 text-[#526158]">
                 <th className="py-3.5 px-4 font-bold">Kode & Nama Barang</th>
@@ -372,7 +401,12 @@ export default function InventoryManagement() {
                     </td>
 
                     <td className="py-3 px-4">
-                      <div className="font-bold text-[#17211C]">{formatRupiah(item.purchasePrice)}</div>
+                      <div className="font-bold text-[#17211C] tabular-nums">{formatRupiah(item.purchasePrice)}</div>
+                      {item.quantity > 1 && (
+                        <div className="text-[10px] text-[#526158]">
+                          (@ {formatRupiah(Math.round(item.purchasePrice / item.quantity))})
+                        </div>
+                      )}
                       <div className="text-[10px] text-[#7A857F]">
                         {item.purchaseDate ? `Beli: ${item.purchaseDate}` : '-'}
                       </div>
@@ -419,6 +453,28 @@ export default function InventoryManagement() {
                 ))
               )}
             </tbody>
+            {filteredInventory.length > 0 && (
+              <tfoot className="border-t-2 border-[#DCE3DE] bg-[#F7F8F5]/90 font-bold text-[#17211C]">
+                <tr>
+                  <td colSpan={2} className="py-3.5 px-4 text-xs">
+                    Total Nilai Tertera ({filteredInventory.length} barang)
+                  </td>
+                  <td className="py-3.5 px-4 text-center text-xs tabular-nums">
+                    {filteredUnits} Unit
+                  </td>
+                  <td className="py-3.5 px-4 text-[#075D20] text-sm tabular-nums font-extrabold">
+                    {formatRupiah(filteredAssetsValue)}
+                  </td>
+                  <td colSpan={3} className="py-3.5 px-4 text-right text-[11px] text-[#526158] font-normal">
+                    {filteredInventory.length !== inventory.length ? (
+                      <span>Total seluruh aset: <strong className="text-[#17211C] font-bold">{formatRupiah(totalAssetsValue)}</strong></span>
+                    ) : (
+                      <span>Akumulasi total harga perolehan inventaris</span>
+                    )}
+                  </td>
+                </tr>
+              </tfoot>
+            )}
           </table>
         </div>
       </div>
@@ -518,15 +574,20 @@ export default function InventoryManagement() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="font-bold text-[#17211C] block mb-1">Harga Beli / Satuan (Rp)</label>
+                  <label className="font-bold text-[#17211C] block mb-1">
+                    Harga Perolehan Total (Rp) <span className="text-red-500">*</span>
+                  </label>
                   <input
                     type="number"
                     min={0}
                     step={10000}
+                    required
                     value={formPrice}
                     onChange={(e) => setFormPrice(Number(e.target.value))}
+                    placeholder="Contoh: 9500000"
                     className="w-full p-2.5 rounded-xl border border-[#DCE3DE] bg-[#F7F8F5] focus:outline-none focus:border-[#075D20]"
                   />
+                  <span className="text-[10px] text-[#7A857F] mt-0.5 block">Total nilai harga pembelian aset ini.</span>
                 </div>
                 <div>
                   <label className="font-bold text-[#17211C] block mb-1">Tanggal Beli</label>

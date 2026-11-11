@@ -1,5 +1,6 @@
 import React from 'react'
 import { ScrollReveal } from './ScrollReveal'
+import { ArrowUpRight } from 'lucide-react'
 
 type Page = 'home' | 'login' | 'register'
 
@@ -46,7 +47,7 @@ export default function CTASection({ onNavigate }: CTASectionProps) {
                 >
                   <span>Daftar Calon Anggota</span>
                   <div className="w-6 h-6 rounded-full bg-stone-200 group-hover:bg-emerald-300 flex items-center justify-center text-stone-900 transition-colors">
-                    <span className="text-xs font-black">↗</span>
+                    <ArrowUpRight className="w-3.5 h-3.5" />
                   </div>
                 </button>
 

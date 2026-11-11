@@ -110,6 +110,15 @@ class CashTransactionController extends Controller
         $expense = CashTransaction::where('type', 'EXPENSE')->sum('amount');
         $saldoKas = (float) ($income - $expense);
 
+        // Kas Tunai vs Kas Bank
+        $kasTunaiIncome = CashTransaction::where('source', 'KAS_TUNAI')->where('type', 'INCOME')->sum('amount');
+        $kasTunaiExpense = CashTransaction::where('source', 'KAS_TUNAI')->where('type', 'EXPENSE')->sum('amount');
+        $kasTunai = (float) ($kasTunaiIncome - $kasTunaiExpense);
+
+        $kasBankIncome = CashTransaction::where('source', 'BANK')->where('type', 'INCOME')->sum('amount');
+        $kasBankExpense = CashTransaction::where('source', 'BANK')->where('type', 'EXPENSE')->sum('amount');
+        $kasBank = (float) ($kasBankIncome - $kasBankExpense);
+
         // Total Simpanan
         $totalSimpanan = (float) SavingsTransaction::sum('amount');
 
@@ -133,6 +142,8 @@ class CashTransactionController extends Controller
                 'totalSimpanan' => $totalSimpanan,
                 'totalPiutang' => $totalPiutang,
                 'saldoKas' => $saldoKas,
+                'kasTunai' => $kasTunai,
+                'kasBank' => $kasBank,
                 'pendapatanAdmin' => $pendapatanAdmin,
                 'activeMembersCount' => $activeMembersCount,
                 'activeLoansCount' => $activeLoansCount,

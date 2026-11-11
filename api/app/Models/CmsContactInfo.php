@@ -18,12 +18,20 @@ class CmsContactInfo extends Model
         'email',
         'operating_hours',
         'google_maps_url',
+        'latitude',
+        'longitude',
+        'zoom',
+        'map_title',
+        'map_address',
         'is_active',
         'updated_by_user_id',
     ];
 
     protected $casts = [
         'is_active' => 'boolean',
+        'latitude' => 'float',
+        'longitude' => 'float',
+        'zoom' => 'integer',
     ];
 
     public function updatedBy()

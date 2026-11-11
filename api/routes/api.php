@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\CashTransactionController;
 use App\Http\Controllers\Api\InventoryController;
 use App\Http\Controllers\Api\AuditLogController;
 use App\Http\Controllers\Api\AiConsultantController;
+use App\Http\Controllers\Api\NotificationController;
 
 /*
 |--------------------------------------------------------------------------
@@ -21,6 +22,12 @@ use App\Http\Controllers\Api\AiConsultantController;
 
 // --- 1. ROUTE PUBLIK & AI KONSULTAN ---
 Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:login');
+Route::post('/auth/social-login', [AuthController::class, 'socialLogin'])->middleware('throttle:login');
+Route::get('/auth/social-accounts/public', [AuthController::class, 'getPublicLinkedAccounts']);
+Route::get('/auth/social-accounts', [AuthController::class, 'getSocialAccounts']);
+Route::post('/auth/social-accounts/link', [AuthController::class, 'linkSocialAccount']);
+Route::delete('/auth/social-accounts/{provider}', [AuthController::class, 'unlinkSocialAccount']);
+Route::post('/auth/device-helper', [AuthController::class, 'deviceHelper']);
 Route::post('/auth/register', [MemberController::class, 'register'])->middleware('throttle:register');
 Route::get('/public/cms', [CmsPublicController::class, 'getContent'])->middleware('throttle:public-cms');
 
@@ -38,38 +45,52 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/auth/logout', [AuthController::class, 'logout']);
     Route::post('/auth/change-password', [AuthController::class, 'changePassword']);
 
-    // Manajemen CMS (Ketua & Sekretaris)
-    Route::prefix('admin/cms')->middleware(['role:ketua,sekretaris', 'throttle:cms-write'])->group(function () {
+    // Notifikasi & Siaran Pengumuman
+    Route::get('/notifications', [NotificationController::class, 'index']);
+    Route::prefix('admin/notifications')->middleware('role:ketua,sekretaris,bendahara,pengawas,admin')->group(function () {
+        Route::post('/', [NotificationController::class, 'store']);
+        Route::delete('/{id}', [NotificationController::class, 'destroy']);
+    });
+
+    // Manajemen CMS (Pengurus: Ketua, Sekretaris, Bendahara, Pengawas)
+    Route::prefix('admin/cms')->middleware(['role:ketua,sekretaris,bendahara,pengawas,admin', 'throttle:cms-write'])->group(function () {
+        Route::get('/', [CmsPublicController::class, 'getContent']);
+        Route::get('/content', [CmsPublicController::class, 'getContent']);
         Route::post('/upload-image', [CmsAdminController::class, 'uploadImage'])->middleware('throttle:upload');
-        Route::put('/bulk-update', [CmsAdminController::class, 'bulkUpdate']);
-        Route::put('/branding', [CmsAdminController::class, 'updateBranding']);
-        Route::put('/hero', [CmsAdminController::class, 'updateHero']);
-        Route::put('/about', [CmsAdminController::class, 'updateAbout']);
-        Route::put('/contact', [CmsAdminController::class, 'updateContact']);
+        Route::match(['put', 'post'], '/bulk-update', [CmsAdminController::class, 'bulkUpdate']);
+        Route::match(['get', 'put', 'post'], '/branding', [CmsAdminController::class, 'updateBranding']);
+        Route::match(['get', 'put', 'post'], '/hero', [CmsAdminController::class, 'updateHero']);
+        Route::match(['get', 'put', 'post'], '/about', [CmsAdminController::class, 'updateAbout']);
+        Route::match(['get', 'put', 'post'], '/contact', [CmsAdminController::class, 'updateContact']);
 
         // Layanan
+        Route::get('/services', [CmsPublicController::class, 'getContent']);
         Route::post('/services', [CmsAdminController::class, 'storeService']);
-        Route::put('/services/{id}', [CmsAdminController::class, 'updateService']);
+        Route::match(['put', 'post'], '/services/{id}', [CmsAdminController::class, 'updateService']);
         Route::delete('/services/{id}', [CmsAdminController::class, 'deleteService']);
 
         // Butir Misi
+        Route::get('/missions', [CmsPublicController::class, 'getContent']);
         Route::post('/missions', [CmsAdminController::class, 'storeMission']);
-        Route::put('/missions/{id}', [CmsAdminController::class, 'updateMission']);
+        Route::match(['put', 'post'], '/missions/{id}', [CmsAdminController::class, 'updateMission']);
         Route::delete('/missions/{id}', [CmsAdminController::class, 'deleteMission']);
 
         // Galeri
+        Route::get('/gallery', [CmsPublicController::class, 'getContent']);
         Route::post('/gallery', [CmsAdminController::class, 'storeGallery']);
-        Route::put('/gallery/{id}', [CmsAdminController::class, 'updateGallery']);
+        Route::match(['put', 'post'], '/gallery/{id}', [CmsAdminController::class, 'updateGallery']);
         Route::delete('/gallery/{id}', [CmsAdminController::class, 'deleteGallery']);
 
         // Struktur Pengurus CMS
+        Route::get('/officers', [CmsPublicController::class, 'getContent']);
         Route::post('/officers', [CmsAdminController::class, 'storeOfficer']);
-        Route::put('/officers/{id}', [CmsAdminController::class, 'updateOfficer']);
+        Route::match(['put', 'post'], '/officers/{id}', [CmsAdminController::class, 'updateOfficer']);
         Route::delete('/officers/{id}', [CmsAdminController::class, 'deleteOfficer']);
 
         // Tanya-Jawab (FAQ)
+        Route::get('/faqs', [CmsPublicController::class, 'getContent']);
         Route::post('/faqs', [CmsAdminController::class, 'storeFaq']);
-        Route::put('/faqs/{id}', [CmsAdminController::class, 'updateFaq']);
+        Route::match(['put', 'post'], '/faqs/{id}', [CmsAdminController::class, 'updateFaq']);
         Route::delete('/faqs/{id}', [CmsAdminController::class, 'deleteFaq']);
         Route::post('/faqs/sync', [CmsAdminController::class, 'syncFaqs']);
     });
@@ -113,11 +134,11 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::patch('/payments/{id}/verify', [LoanController::class, 'verifyPayment'])->middleware(['role:ketua,bendahara', 'throttle:financial']);
 
     // Arus Kas & Ikhtisar Keuangan Koperasi
-    Route::prefix('cash')->middleware('role:ketua,bendahara,pengawas')->group(function () {
+    Route::prefix('cash')->middleware('role:ketua,sekretaris,bendahara,pengawas,admin')->group(function () {
         Route::get('/', [CashTransactionController::class, 'index']);
         Route::post('/', [CashTransactionController::class, 'store']);
     });
-    Route::get('/financial-overview', [CashTransactionController::class, 'overview'])->middleware('role:ketua,bendahara,pengawas');
+    Route::get('/financial-overview', [CashTransactionController::class, 'overview'])->middleware('role:ketua,sekretaris,bendahara,pengawas,admin');
 
     // Inventaris Aset Kantor
     Route::prefix('inventory')->group(function () {

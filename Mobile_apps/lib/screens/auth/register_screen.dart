@@ -1,9 +1,9 @@
-import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import '../../providers/app_state.dart';
+import '../../services/image_picker_helper.dart';
 import '../../theme/app_theme.dart';
 
 class RegisterScreen extends StatefulWidget {
@@ -42,7 +42,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _phoneController = TextEditingController();
   String _selectedOccupation = 'Purna Pekerja Migran Indonesia (PMI)';
   final _addressController = TextEditingController();
-  final ImagePicker _imagePicker = ImagePicker();
   Uint8List? _ktpImageBytes;
   String? _ktpFileName;
   String? _ktpBase64DataUri;
@@ -170,19 +169,19 @@ class _RegisterScreenState extends State<RegisterScreen> {
   Future<void> _pickKtpImage(ImageSource source) async {
     setState(() => _isPickingKtp = true);
     try {
-      final XFile? pickedFile = await _imagePicker.pickImage(
-        source: source,
+      final PickedImageResult? result = await ImagePickerHelper.pickImage(
+        fromCamera: source == ImageSource.camera,
         maxWidth: 1280,
         maxHeight: 960,
         imageQuality: 82,
       );
 
-      if (pickedFile == null) {
+      if (result == null) {
         if (mounted) setState(() => _isPickingKtp = false);
         return;
       }
 
-      final bytes = await pickedFile.readAsBytes();
+      final bytes = result.bytes;
       if (bytes.lengthInBytes > 5 * 1024 * 1024) {
         if (!mounted) return;
         setState(() => _isPickingKtp = false);
@@ -195,15 +194,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
         return;
       }
 
-      final ext = pickedFile.name.split('.').last.toLowerCase();
-      final mime = (ext == 'png') ? 'image/png' : 'image/jpeg';
-      final dataUri = 'data:$mime;base64,${base64Encode(bytes)}';
-
       if (!mounted) return;
       setState(() {
         _ktpImageBytes = bytes;
-        _ktpFileName = pickedFile.name.isNotEmpty ? pickedFile.name : 'foto_ktp_anggota.jpg';
-        _ktpBase64DataUri = dataUri;
+        _ktpFileName = result.fileName;
+        _ktpBase64DataUri = result.dataUri;
         _isPickingKtp = false;
       });
 
@@ -542,17 +537,20 @@ class _RegisterScreenState extends State<RegisterScreen> {
     );
   }
 
-  // --- Step Indicator Bulat Minimalis ---
+  // --- Step Indicator Bulat Minimalis (Responsive with FittedBox) ---
   Widget _buildProgressIndicator() {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        _buildStepPill(1, 'Akun'),
-        _buildDividerLine(_currentStep >= 2),
-        _buildStepPill(2, 'KTP & Profil'),
-        _buildDividerLine(_currentStep >= 3),
-        _buildStepPill(3, 'Konfirmasi'),
-      ],
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          _buildStepPill(1, 'Akun'),
+          _buildDividerLine(_currentStep >= 2),
+          _buildStepPill(2, 'KTP & Profil'),
+          _buildDividerLine(_currentStep >= 3),
+          _buildStepPill(3, 'Konfirmasi'),
+        ],
+      ),
     );
   }
 
@@ -883,11 +881,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
         // Upload Foto KTP Asli (dengan Preview Gambar & Pilihan Kamera/Galeri)
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            _buildInputLabel('Upload Foto e-KTP (Opsional / Mempercepat Verifikasi)'),
+            Expanded(
+              child: _buildInputLabel('Upload Foto e-KTP (Opsional / Mempercepat Verifikasi)'),
+            ),
             if (_isKtpAttached)
               Container(
-                margin: const EdgeInsets.only(bottom: 6),
+                margin: const EdgeInsets.only(bottom: 6, left: 8),
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                 decoration: BoxDecoration(
                   color: AppColors.primaryLight,
@@ -1161,33 +1162,36 @@ class _RegisterScreenState extends State<RegisterScreen> {
         ),
         const SizedBox(height: 18),
 
-        // Ketentuan Simpanan Pokok
+        // Ketentuan Simpanan Pokok (Sesuai Ketentuan Website)
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: AppColors.accentLight,
+            color: const Color(0xFFFEF3C7),
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: AppColors.accentBorder),
+            border: Border.all(color: const Color(0xFFFDE68A)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: const [
-                  Icon(Icons.info_outline_rounded, color: AppColors.accentDark, size: 20),
+                  Icon(Icons.shield_outlined, color: Color(0xFF92400E), size: 20),
                   SizedBox(width: 8),
-                  Text(
-                    'Kewajiban Simpanan Pokok Anggota',
-                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: AppColors.accentDark),
+                  Expanded(
+                    child: Text(
+                      'Ketentuan Setoran Simpanan Pokok Anggota',
+                      style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: Color(0xFF92400E)),
+                    ),
                   ),
                 ],
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 8),
               const Text(
-                'Sesuai AD/ART Koperasi Konsumen Desa Peduli Buruh Migran Indramayu:\n'
-                '• Calon anggota wajib menyetor Simpanan Pokok Rp 100.000 (satu kali) setelah diverifikasi oleh Sekretaris.\n'
-                '• Penyetoran dapat dilakukan via transfer rekening resmi koperasi atau diserahkan langsung ke Bendahara.',
-                style: TextStyle(fontSize: 11, color: AppColors.dark, height: 1.45),
+                'Sesuai regulasi AD/ART Koperasi Konsumen Desa Peduli Buruh Migran Indramayu:\n'
+                '• Calon anggota menyetorkan Simpanan Pokok sebesar Rp 1.000.000 (disetor 1 kali seumur hidup).\n'
+                '• Kemudahan Setoran: Anggota dapat menyetor minimal Rp 500.000 terlebih dahulu di kasir bendahara kantor koperasi saat verifikasi berkas untuk langsung membuka hak fasilitas pinjaman modal dan aktivasi keanggotaan aktif.\n'
+                '• Pembayaran dapat dilakukan tunai di kasir Bendahara kantor atau transfer rekening resmi koperasi.',
+                style: TextStyle(fontSize: 11, color: Color(0xFF78350F), height: 1.45),
               ),
             ],
           ),
@@ -1237,6 +1241,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     backgroundColor: AppColors.primary,
                     foregroundColor: Colors.white,
                     elevation: 0,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    alignment: Alignment.center,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
                   ),
                   child: _isLoading
@@ -1245,13 +1251,21 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           width: 20,
                           child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
                         )
-                      : Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: const [
-                            Text('Kirim Berkas', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
-                            SizedBox(width: 6),
-                            Icon(Icons.check_circle_outline_rounded, size: 18),
-                          ],
+                      : Center(
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: const [
+                              Text(
+                                'Kirim Berkas',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+                              ),
+                              SizedBox(width: 6),
+                              Icon(Icons.check_circle_outline_rounded, size: 18),
+                            ],
+                          ),
                         ),
                 ),
               ),
@@ -1362,7 +1376,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
               const SizedBox(height: 10),
               _buildStepGuideItem('1', 'Kunjungi Kantor Sekretariat Koperasi di Desa Karanganyar, Pasekan, Indramayu.'),
               _buildStepGuideItem('2', 'Tunjukkan KTP fisik asli kepada Sekretaris untuk diverifikasi kesesuaiannya.'),
-              _buildStepGuideItem('3', 'Lakukan penyetoran Simpanan Pokok (Rp 100.000) ke Bendahara untuk mengaktifkan fasilitas pinjaman dan simpanan.'),
+              _buildStepGuideItem('3', 'Setor Simpanan Pokok (Rp 1.000.000 atau minimal Rp 500.000) ke kasir Bendahara untuk aktivasi hak fasilitas pinjaman dan Buku Anggota resmi.'),
             ],
           ),
         ),

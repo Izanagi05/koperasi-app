@@ -47,6 +47,30 @@ export const AuditTrailPage: React.FC = () => {
   const [copiedHash, setCopiedHash] = useState(false)
   const [copiedId, setCopiedId] = useState(false)
 
+  // Sinkronisasi dengan Sidebar Kiri (Sub-Fitur AdminLayout)
+  React.useEffect(() => {
+    const handleSubFeature = (e: Event) => {
+      const custom = e as CustomEvent<{ module: string; subId: string }>
+      if (custom.detail?.module !== 'audit') return
+      const { subId } = custom.detail
+      if (['ALL', 'PINJAMAN', 'SIMPANAN', 'KAS', 'ANGGOTA', 'PENGURUS', 'CMS', 'INVENTARIS'].includes(subId)) {
+        setFilterModule(subId)
+        window.scrollTo({ top: 0, behavior: 'smooth' })
+      }
+    }
+    window.addEventListener('admin-subfeature', handleSubFeature)
+    return () => window.removeEventListener('admin-subfeature', handleSubFeature)
+  }, [])
+
+  // Two-way sync: Update status active sub-feature di sidebar saat modul audit berubah
+  React.useEffect(() => {
+    window.dispatchEvent(
+      new CustomEvent('admin-subfeature-sync', {
+        detail: { module: 'audit', subId: filterModule },
+      })
+    )
+  }, [filterModule])
+
   // Module filter options with counts
   const moduleCounts = useMemo(() => {
     const counts: Record<string, number> = {
@@ -254,47 +278,37 @@ export const AuditTrailPage: React.FC = () => {
   }
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-300">
+    <div className="space-y-5 w-full">
       {/* ─── 1. Header & Executive Summary Bar ─── */}
-      <div className="relative overflow-hidden rounded-3xl bg-white p-6 sm:p-7 border border-[#DCE3DE] shadow-xs">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-          <div className="space-y-1.5 max-w-2xl">
-            <div className="flex items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-semibold">
-                <span className="w-2 h-2 rounded-full bg-emerald-600 animate-pulse" />
-                Audit Trail & Transparansi Akuntabilitas
-              </span>
-              <span className="font-mono text-[11px] bg-[#F8FAF7] px-2.5 py-1 rounded-lg border border-[#DCE3DE] text-[#075D20] font-semibold hidden sm:inline-flex items-center gap-1.5">
-                <IconShield size={12} />
-                APPEND_ONLY_IMMUTABLE
-              </span>
-            </div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-[#17211C] tracking-tight">
+      <div className="relative overflow-hidden rounded-2xl bg-white p-5 sm:p-6 border border-[#DCE3DE] shadow-xs">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="space-y-1 max-w-2xl">
+            <h1 className="text-xl sm:text-2xl font-bold text-[#17211C] tracking-tight">
               Buku Log Rekam Jejak Koperasi
             </h1>
             <p className="text-xs sm:text-sm text-[#526158] leading-relaxed">
-              Seluruh riwayat perubahan data, persetujuan pinjaman, pencairan kas, dan administrasi anggota dicatat secara permanen tanpa celah modifikasi untuk menjamin transparansi penuh kepada seluruh Pengawas & Anggota.
+              Seluruh riwayat perubahan data, persetujuan pinjaman, pencairan kas, dan administrasi anggota dicatat secara permanen tanpa celah modifikasi.
             </p>
           </div>
 
           {/* Quick Metrics & Export */}
-          <div className="flex flex-wrap sm:flex-nowrap items-center gap-3 shrink-0">
-            <div className="px-4 py-3 rounded-2xl bg-[#F8FAF7] border border-[#DCE3DE] text-left">
-              <div className="text-[11px] text-[#7A857F] uppercase tracking-wider font-semibold">Total Log</div>
-              <div className="text-lg font-black text-[#17211C]">{auditLogs.length}</div>
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5 shrink-0">
+            <div className="px-3.5 py-2.5 rounded-xl bg-[#F8FAF7] border border-[#DCE3DE] text-left">
+              <div className="text-[10px] text-[#7A857F] uppercase tracking-wider font-bold">Total Log</div>
+              <div className="text-base font-extrabold text-[#17211C] tabular-nums">{auditLogs.length}</div>
             </div>
-            <div className="px-4 py-3 rounded-2xl bg-emerald-50/60 border border-emerald-200/60 text-left">
-              <div className="text-[11px] text-emerald-800 uppercase tracking-wider font-semibold">Tersaring</div>
-              <div className="text-lg font-black text-emerald-900">{totalFiltered}</div>
+            <div className="px-3.5 py-2.5 rounded-xl bg-emerald-50/60 border border-emerald-200/60 text-left">
+              <div className="text-[10px] text-emerald-800 uppercase tracking-wider font-bold">Tersaring</div>
+              <div className="text-base font-extrabold text-emerald-900 tabular-nums">{totalFiltered}</div>
             </div>
             <Button
               variant="secondary"
               size="sm"
               onClick={handleExportCSV}
-              className="flex items-center gap-2 text-xs font-semibold h-full py-3"
+              className="flex items-center gap-2 text-xs font-semibold h-10 px-3.5"
               title="Unduh data audit terpilih sebagai CSV"
             >
-              <IconDownload size={15} />
+              <IconDownload size={14} />
               <span>Ekspor CSV</span>
             </Button>
           </div>
@@ -302,7 +316,7 @@ export const AuditTrailPage: React.FC = () => {
       </div>
 
       {/* ─── 2. Search, Filters & View Options ─── */}
-      <div ref={tableTopRef} className="bg-white rounded-3xl p-5 sm:p-6 border border-[#DCE3DE] shadow-xs space-y-4">
+      <div ref={tableTopRef} className="bg-white rounded-2xl p-5 sm:p-6 border border-[#DCE3DE] shadow-xs space-y-4">
         {/* Top Controls: Search, Action Filter, Sorting, View Mode */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           {/* Search Input */}

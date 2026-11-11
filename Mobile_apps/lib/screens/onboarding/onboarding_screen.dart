@@ -367,8 +367,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         child: OutlinedButton(
                           onPressed: widget.onFinish,
                           style: OutlinedButton.styleFrom(
+                            alignment: Alignment.center,
                             foregroundColor: AppColors.mutedText,
                             padding: const EdgeInsets.symmetric(vertical: 14),
+                            minimumSize: const Size.fromHeight(48),
                             side: const BorderSide(
                               color: Color(0xFFE5E7EB),
                               width: 1.5,
@@ -377,11 +379,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                               borderRadius: BorderRadius.circular(28),
                             ),
                           ),
-                          child: const Text(
-                            'Lewati',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
+                          child: const Center(
+                            child: Text(
+                              'Lewati',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                           ),
                         ),
@@ -391,34 +396,27 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         child: ElevatedButton(
                           onPressed: _handleNext,
                           style: ElevatedButton.styleFrom(
+                            alignment: Alignment.center,
                             backgroundColor: AppColors.primary,
                             foregroundColor: Colors.white,
                             elevation: 0,
                             padding: const EdgeInsets.symmetric(vertical: 14),
+                            minimumSize: const Size.fromHeight(48),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(28),
                             ),
                           ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Text(
-                                _currentPage == _slides.length - 1
-                                    ? 'Mulai Sekarang'
-                                    : 'Lanjut',
-                                style: const TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w800,
-                                ),
+                          child: Center(
+                            child: Text(
+                              _currentPage == _slides.length - 1
+                                  ? 'Mulai Sekarang'
+                                  : 'Lanjut',
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w800,
                               ),
-                              const SizedBox(width: 6),
-                              Icon(
-                                _currentPage == _slides.length - 1
-                                    ? Icons.check_circle_rounded
-                                    : Icons.arrow_forward_rounded,
-                                size: 16,
-                              ),
-                            ],
+                            ),
                           ),
                         ),
                       ),

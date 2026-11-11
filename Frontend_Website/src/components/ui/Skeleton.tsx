@@ -36,10 +36,10 @@ export const Skeleton: React.FC<SkeletonProps> = ({
 }) => {
   const shimmerVariantClass =
     variant === 'emerald'
-      ? 'animate-shimmer-emerald border-emerald-100/60'
+      ? 'animate-shimmer-emerald border-[#CCEFE1]'
       : variant === 'dark'
-      ? 'animate-shimmer-dark border-emerald-950/40'
-      : 'animate-shimmer border-stone-200/50'
+      ? 'animate-shimmer-dark border-[#067A51]'
+      : 'animate-shimmer border-[#CCEFE1]/50'
 
   return (
     <div
@@ -659,11 +659,6 @@ export const FinancialReportsSkeleton: React.FC = () => (
         <Skeleton className="h-3.5 w-96 max-w-full" />
       </div>
       <div className="flex items-center gap-2.5">
-        <div className="flex bg-[#F0F3EF] p-1 rounded-xl border border-[#DCE3DE] gap-1">
-          <Skeleton className="h-8 w-24 rounded-lg" />
-          <Skeleton className="h-8 w-24 rounded-lg" />
-          <Skeleton className="h-8 w-24 rounded-lg" />
-        </div>
         <Skeleton className="h-10 w-36 rounded-xl" variant="emerald" />
       </div>
     </div>

@@ -65,6 +65,8 @@
 html {
   scroll-behavior: smooth;
   -webkit-text-size-adjust: 100%;
+  scrollbar-gutter: stable;
+  overflow-y: scroll;
 }
 
 /* When Lenis is active, disable native smooth scrolling */
@@ -119,6 +121,28 @@ body {
 }
 
 /* ============================
+   Marquee Animation
+   ============================ */
+@keyframes marquee {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-marquee {
+  display: flex;
+  width: max-content;
+  animation: marquee 20s linear infinite;
+}
+
+.animate-marquee:hover {
+  animation-play-state: paused;
+}
+
+/* ============================
    Focus Styles
    ============================ */
 :focus-visible {
@@ -165,37 +189,39 @@ body {
 .animate-shimmer {
   background: linear-gradient(
     90deg,
-    #e6ebe8 0%,
-    #f5f8f6 35%,
-    #ffffff 50%,
-    #f5f8f6 65%,
-    #e6ebe8 100%
+    #F2F8F5 0%,
+    #FFFFFF 35%,
+    #EFFBF6 50%,
+    #FFFFFF 65%,
+    #F2F8F5 100%
   );
   background-size: 200% 100%;
   animation: skeleton-shimmer 1.75s ease-in-out infinite;
 }
 
+/* Mobile Apps Fresh Emerald & Soft Jade Shimmer (#CCEFE1, #EFFBF6, #FFFFFF) */
 .animate-shimmer-emerald {
   background: linear-gradient(
     90deg,
-    #d1fae5 0%,
-    #ecfdf5 45%,
-    #ffffff 55%,
-    #ecfdf5 65%,
-    #d1fae5 100%
+    #CCEFE1 0%,
+    #EFFBF6 40%,
+    #FFFFFF 50%,
+    #EFFBF6 60%,
+    #CCEFE1 100%
   );
   background-size: 200% 100%;
   animation: skeleton-shimmer 1.75s ease-in-out infinite;
 }
 
+/* Mobile Apps Deep Forest to Vibrant Emerald Shimmer (#067A51, #09A46E, #31B285) */
 .animate-shimmer-dark {
   background: linear-gradient(
     90deg,
-    #0d2017 0%,
-    #173829 45%,
-    #234f3c 55%,
-    #173829 65%,
-    #0d2017 100%
+    #067A51 0%,
+    #09A46E 40%,
+    #31B285 50%,
+    #09A46E 60%,
+    #067A51 100%
   );
   background-size: 200% 100%;
   animation: skeleton-shimmer 1.75s ease-in-out infinite;

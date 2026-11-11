@@ -1,9 +1,20 @@
 import React, { useState } from 'react'
-import { Eye, EyeOff, ShieldCheck, ArrowRight, ArrowLeft } from 'lucide-react'
+import {
+  Eye,
+  EyeOff,
+  ShieldCheck,
+  ArrowRight,
+  ArrowLeft,
+  User,
+  Lock,
+  AlertCircle,
+  CheckCircle2,
+  HelpCircle,
+  Sparkles,
+} from 'lucide-react'
 import { useApp } from '../context/AppContext'
 import { UserRole } from '../types'
 import { COOPERATIVE_INFO } from '../constants/rules'
-import { Testimonial, TestimonialCard, GlassInputWrapper } from '../components/ui/sign-in'
 
 type Page = 'home' | 'login' | 'register'
 
@@ -11,24 +22,33 @@ interface LoginPageProps {
   onNavigate: (page: Page, targetRole?: UserRole) => void
 }
 
-const LOGIN_TESTIMONIALS: Testimonial[] = [
+const LOGIN_TESTIMONIALS = [
   {
     avatarSrc: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=120&h=120&fit=crop&crop=face',
     name: 'Ibu Siti Rahmawati',
-    handle: 'Anggota Sejak 2021',
-    text: 'Sistem keuangan sangat transparan. Pinjaman usaha warung saya bebas dari praktik rente dan denda harian.',
+    handle: 'Purna PMI • Anggota Sejak 2023',
+    text: 'Sistem keuangan sangat transparan. Pinjaman modal usaha warung saya bebas dari praktik rente dan denda harian.',
   },
   {
     avatarSrc: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=120&h=120&fit=crop&crop=face',
     name: 'Budi Santoso',
-    handle: 'Anggota Aktif #001',
-    text: 'Buku kas dan pembagian SHU dapat dipantau langsung dari dashboard anggota secara berkala.',
+    handle: 'Anggota Aktif No. #001',
+    text: 'Buku kas dan pembagian Sisa Hasil Usaha (SHU) dapat dipantau langsung dari dashboard anggota secara berkala.',
   },
 ]
 
+const DEMO_ROLES: { role: UserRole; label: string; desc: string; user: string }[] = [
+  { role: 'ketua', label: 'Ketua Koperasi', desc: 'Persetujuan akhir pinjaman & kebijakan', user: 'admin / ketua' },
+  { role: 'bendahara', label: 'Bendahara', desc: 'Kas, bank & pencairan pinjaman', user: 'bendahara' },
+  { role: 'sekretaris', label: 'Sekretaris', desc: 'Verifikasi anggota & dokumen', user: 'sekretaris' },
+  { role: 'pengawas', label: 'Dewan Pengawas', desc: 'Audit kepatuhan & laporan RAT', user: 'pengawas' },
+  { role: 'anggota', label: 'Anggota Aktif', desc: 'Simpanan & pengajuan pinjaman', user: 'budi / siti' },
+]
+
 export default function LoginPage({ onNavigate }: LoginPageProps) {
-  const { switchRole, loginWithCredentials, isBackendConnected } = useApp()
+  const { switchRole, loginWithCredentials } = useApp()
   const [showPassword, setShowPassword] = useState(false)
+  const [showDemoHelp, setShowDemoHelp] = useState(false)
   const [form, setForm] = useState({ identifier: '', password: '' })
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
@@ -58,7 +78,7 @@ export default function LoginPage({ onNavigate }: LoginPageProps) {
       return
     }
 
-    // Fallback role detection jika server offline
+    // Fallback role detection jika server offline atau demo mode
     const id = form.identifier.toLowerCase()
     let targetRole: UserRole = 'anggota'
     if (id.includes('superadmin') || id.includes('admin') || id.includes('ketua')) targetRole = 'ketua'
@@ -75,169 +95,323 @@ export default function LoginPage({ onNavigate }: LoginPageProps) {
     }, 350)
   }
 
+  const handlePickDemo = (username: string) => {
+    setForm({
+      identifier: username,
+      password: 'password',
+    })
+    setError('')
+  }
+
   return (
-    <div className="h-[100dvh] flex flex-col md:flex-row font-sans w-[100dvw] overflow-y-auto bg-[#F7F8F5] text-[#17211C]">
-      {/* ─── Left column: sign-in form ─── */}
-      <section className="flex-1 flex items-center justify-center p-6 sm:p-10 lg:p-12 overflow-y-auto">
-        <div className="w-full max-w-md py-4">
-          
-          {/* Back button */}
-          <div className="animate-element animate-delay-100 flex items-center justify-between mb-6">
-            <button
-              onClick={() => onNavigate('home')}
-              className="inline-flex items-center gap-2 text-xs font-semibold text-[#526158] hover:text-[#075D20] transition-colors cursor-pointer group"
-            >
-              <div className="w-7 h-7 rounded-xl border border-[#DCE3DE] bg-white flex items-center justify-center group-hover:border-[#075D20] group-hover:bg-emerald-50/50 transition-colors shadow-2xs">
-                <ArrowLeft className="w-3.5 h-3.5 transition-transform group-hover:-translate-x-0.5 text-[#526158] group-hover:text-[#075D20]" />
-              </div>
-              <span>Kembali ke Beranda</span>
-            </button>
+    <div className="min-h-screen w-full bg-[#FAFAF8] text-stone-900 flex flex-col lg:flex-row overflow-x-hidden selection:bg-emerald-100 selection:text-emerald-900">
+      
+      {/* ─── Left column: Sign-In Form & Header ─── */}
+      <section className="w-full lg:w-[50%] xl:w-[46%] min-h-screen flex flex-col justify-between p-6 sm:p-10 lg:p-12 xl:p-16 relative z-10">
+        
+        {/* Top bar: Back to Home + Status Badge */}
+        <div className="flex items-center justify-between gap-4 mb-8">
+          <button
+            type="button"
+            onClick={() => onNavigate('home')}
+            className="inline-flex items-center gap-2 text-xs font-bold text-stone-600 hover:text-emerald-800 transition-colors group cursor-pointer"
+          >
+            <div className="w-8 h-8 rounded-xl border border-stone-200 bg-white shadow-2xs flex items-center justify-center group-hover:border-emerald-600 group-hover:bg-emerald-50 transition-colors">
+              <ArrowLeft className="w-4 h-4 text-stone-600 group-hover:text-emerald-800 transition-transform group-hover:-translate-x-0.5" />
+            </div>
+            <span>Kembali ke Beranda</span>
+          </button>
 
-            <span className="text-[11px] font-semibold text-[#7A857F] uppercase tracking-wider font-mono">
-              Portal Resmi
-            </span>
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-bold tracking-wide">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse" />
+            <span>Portal Resmi Koperasi</span>
           </div>
+        </div>
 
-          <div className="flex flex-col gap-5">
-            {/* Title & Description with 21st.dev staggered fadeSlideIn */}
-            <div>
-              <div className="animate-element animate-delay-100 flex items-center gap-2 mb-2.5">
-                <img
-                  src="/assets/logo.png"
-                  alt="Logo Koperasi"
-                  className="w-7 h-7 object-contain rounded-full bg-white p-0.5 border border-stone-200 shadow-2xs"
-                />
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-semibold">
-                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-700" />
-                  <span>Koperasi Peduli Buruh Migran Indramayu</span>
-                </div>
-              </div>
-              <h1 className="animate-element animate-delay-200 text-3xl sm:text-4xl font-extrabold leading-tight text-[#17211C] tracking-tight">
-                Masuk ke Portal
-              </h1>
-              <p className="animate-element animate-delay-200 text-xs sm:text-sm text-[#526158] mt-1.5 leading-relaxed">
-                Akses terpadu untuk anggota dan pengurus koperasi simpan pinjam gotong royong.
-              </p>
+        {/* Center: Main Form Card */}
+        <div className="w-full max-w-md mx-auto my-auto py-4">
+          
+          {/* Header Brand */}
+          <div className="mb-7">
+            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-2xl bg-white border border-stone-200 shadow-2xs mb-4">
+              <img
+                src="/assets/logo.png"
+                alt="Logo Koperasi"
+                className="w-6 h-6 object-contain rounded-md"
+              />
+              <span className="text-[11px] font-bold text-stone-800">
+                Koperasi Peduli Buruh Migran
+              </span>
             </div>
 
-            {/* Form */}
-            <form className="space-y-4" onSubmit={handleSubmit}>
-              {error && (
-                <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs font-medium">
-                  {error}
-                </div>
-              )}
-
-              <div className="animate-element animate-delay-300">
-                <label className="text-xs font-bold text-[#17211C] block mb-1.5">Username atau Email</label>
-                <GlassInputWrapper>
-                  <input
-                    id="login-identifier"
-                    name="identifier"
-                    type="text"
-                    value={form.identifier}
-                    onChange={(e) => setForm({ ...form, identifier: e.target.value })}
-                    placeholder="Masukkan username atau email terdaftar"
-                    className="w-full bg-white text-xs sm:text-sm p-3.5 rounded-2xl focus:outline-none text-[#17211C] placeholder:text-[#7A857F]"
-                  />
-                </GlassInputWrapper>
-              </div>
-
-              <div className="animate-element animate-delay-400">
-                <div className="flex items-center justify-between mb-1.5">
-                  <label className="text-xs font-bold text-[#17211C]">Password</label>
-                  <button
-                    type="button"
-                    onClick={() => alert('Silakan hubungi Sekretariat / Pengurus Koperasi di kantor atau via WhatsApp resmi koperasi untuk bantuan reset kata sandi.')}
-                    className="text-[11px] font-semibold text-[#075D20] hover:underline cursor-pointer"
-                  >
-                    Lupa password?
-                  </button>
-                </div>
-                <GlassInputWrapper>
-                  <div className="relative">
-                    <input
-                      id="login-password"
-                      name="password"
-                      type={showPassword ? 'text' : 'password'}
-                      value={form.password}
-                      onChange={(e) => setForm({ ...form, password: e.target.value })}
-                      placeholder="Masukkan password Anda"
-                      className="w-full bg-white text-xs sm:text-sm p-3.5 pr-11 rounded-2xl focus:outline-none text-[#17211C] placeholder:text-[#7A857F]"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword(!showPassword)}
-                      className="absolute inset-y-0 right-3 flex items-center cursor-pointer text-[#7A857F] hover:text-[#17211C] p-1"
-                    >
-                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                    </button>
-                  </div>
-                </GlassInputWrapper>
-              </div>
-
-              <button
-                id="btn-login-submit"
-                type="submit"
-                disabled={loading}
-                className="animate-element animate-delay-600 w-full min-h-[44px] rounded-xl bg-[#075D20] hover:bg-[#054919] font-bold text-xs sm:text-sm text-white transition-all cursor-pointer shadow-xs hover:shadow-md active:scale-[0.98] flex items-center justify-center gap-2 disabled:opacity-70 mt-1"
-              >
-                {loading ? (
-                  <span>Memproses Masuk...</span>
-                ) : (
-                  <>
-                    <span>Masuk ke Akun Portal</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </>
-                )}
-              </button>
-            </form>
-
-            <p className="animate-element animate-delay-700 text-center text-xs text-[#526158]">
-              Belum terdaftar sebagai anggota?{' '}
-              <button
-                type="button"
-                onClick={() => onNavigate('register')}
-                className="text-[#075D20] font-bold hover:underline cursor-pointer"
-              >
-                Daftar Calon Anggota Baru &rarr;
-              </button>
+            <h1 className="text-3xl sm:text-4xl font-black text-stone-950 tracking-tight leading-tight">
+              Masuk ke Portal
+            </h1>
+            <p className="text-xs sm:text-sm text-stone-600 mt-2 leading-relaxed">
+              Silakan masukkan username atau email beserta password untuk mengakses layanan anggota dan pengurus.
             </p>
           </div>
+
+          {/* Form */}
+          <form className="space-y-4" onSubmit={handleSubmit}>
+            
+            {/* Error Banner */}
+            {error && (
+              <div className="p-3.5 rounded-2xl bg-red-50 border border-red-200 text-red-800 text-xs font-semibold flex items-start gap-2.5 shadow-2xs animate-fadeIn">
+                <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+                <span className="leading-relaxed">{error}</span>
+              </div>
+            )}
+
+            {/* Field: Username or Email */}
+            <div>
+              <label htmlFor="login-identifier" className="text-xs font-bold text-stone-900 block mb-1.5">
+                Username atau Email
+              </label>
+              <div className="relative rounded-2xl bg-white border border-stone-200 shadow-2xs transition-all focus-within:border-emerald-600 focus-within:ring-4 focus-within:ring-emerald-600/10 hover:border-stone-300">
+                <div className="absolute inset-y-0 left-3.5 flex items-center pointer-events-none text-stone-400">
+                  <User className="w-4 h-4" />
+                </div>
+                <input
+                  id="login-identifier"
+                  name="identifier"
+                  type="text"
+                  autoComplete="username"
+                  value={form.identifier}
+                  onChange={(e) => setForm({ ...form, identifier: e.target.value })}
+                  placeholder="Masukkan username atau email"
+                  className="w-full bg-transparent text-xs sm:text-sm py-3.5 pl-10 pr-4 rounded-2xl focus:outline-none text-stone-900 placeholder:text-stone-400"
+                />
+              </div>
+            </div>
+
+            {/* Field: Password */}
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <label htmlFor="login-password" className="text-xs font-bold text-stone-900">
+                  Password
+                </label>
+                <button
+                  type="button"
+                  onClick={() =>
+                    alert(
+                      'Bantuan Reset Password:\nSilakan hubungi Sekretariat / Pengurus Koperasi di kantor atau melalui WhatsApp resmi untuk verifikasi identitas dan permohonan reset kata sandi.'
+                    )
+                  }
+                  className="text-[11px] font-bold text-emerald-800 hover:text-emerald-950 transition-colors cursor-pointer"
+                >
+                  Lupa password?
+                </button>
+              </div>
+
+              <div className="relative rounded-2xl bg-white border border-stone-200 shadow-2xs transition-all focus-within:border-emerald-600 focus-within:ring-4 focus-within:ring-emerald-600/10 hover:border-stone-300">
+                <div className="absolute inset-y-0 left-3.5 flex items-center pointer-events-none text-stone-400">
+                  <Lock className="w-4 h-4" />
+                </div>
+                <input
+                  id="login-password"
+                  name="password"
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete="current-password"
+                  value={form.password}
+                  onChange={(e) => setForm({ ...form, password: e.target.value })}
+                  placeholder="Masukkan kata sandi akun"
+                  className="w-full bg-transparent text-xs sm:text-sm py-3.5 pl-10 pr-11 rounded-2xl focus:outline-none text-stone-900 placeholder:text-stone-400"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  aria-label={showPassword ? 'Sembunyikan password' : 'Tampilkan password'}
+                  className="absolute inset-y-0 right-3 flex items-center cursor-pointer text-stone-400 hover:text-stone-700 p-1"
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
+
+            {/* Submit Button */}
+            <button
+              id="btn-login-submit"
+              type="submit"
+              disabled={loading}
+              className="w-full min-h-[48px] rounded-2xl bg-emerald-700 hover:bg-emerald-800 font-extrabold text-xs sm:text-sm text-white transition-all cursor-pointer shadow-md hover:shadow-lg active:scale-[0.99] flex items-center justify-center gap-2 disabled:opacity-70 mt-2"
+            >
+              {loading ? (
+                <>
+                  <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                  <span>Memverifikasi Akses...</span>
+                </>
+              ) : (
+                <>
+                  <span>Masuk ke Akun Portal</span>
+                  <ArrowRight className="w-4 h-4" />
+                </>
+              )}
+            </button>
+          </form>
+
+          {/* Quick Demo Helper (Collapsible) */}
+          <div className="mt-5 pt-4 border-t border-stone-200">
+            <button
+              type="button"
+              onClick={() => setShowDemoHelp(!showDemoHelp)}
+              className="w-full flex items-center justify-between text-[11px] font-bold text-stone-500 hover:text-stone-800 transition-colors py-1 cursor-pointer"
+            >
+              <span className="flex items-center gap-1.5">
+                <HelpCircle className="w-3.5 h-3.5 text-emerald-700" />
+                <span>Petunjuk Akun Uji Coba (Demo Mode)</span>
+              </span>
+              <span className="text-xs">{showDemoHelp ? '▲ Tutup' : '▼ Buka'}</span>
+            </button>
+
+            {showDemoHelp && (
+              <div className="mt-3 p-3.5 rounded-2xl bg-stone-100/90 border border-stone-200 text-xs space-y-2 animate-fadeIn">
+                <p className="text-[11px] text-stone-600 leading-relaxed">
+                  Pilih salah satu peran di bawah untuk mengisi form login secara otomatis (password: <code>password</code>):
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-1">
+                  {DEMO_ROLES.map((d) => (
+                    <button
+                      key={d.role}
+                      type="button"
+                      onClick={() => handlePickDemo(d.user.split(' ')[0])}
+                      className="text-left p-2 rounded-xl bg-white hover:bg-emerald-50 border border-stone-200 hover:border-emerald-300 transition-colors cursor-pointer group"
+                    >
+                      <div className="font-bold text-stone-900 group-hover:text-emerald-900 text-[11px]">
+                        {d.label}
+                      </div>
+                      <div className="text-[10px] text-stone-500 font-mono">
+                        user: {d.user}
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Register Link */}
+          <p className="text-center text-xs text-stone-600 mt-6">
+            Belum terdaftar sebagai anggota?{' '}
+            <button
+              type="button"
+              onClick={() => onNavigate('register')}
+              className="text-emerald-800 font-black hover:underline cursor-pointer"
+            >
+              Daftar Calon Anggota Baru →
+            </button>
+          </p>
+        </div>
+
+        {/* Bottom Legal / Copyright */}
+        <div className="pt-6 border-t border-stone-200 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-stone-500">
+          <span>{COOPERATIVE_INFO.LEGAL_NUMBER} • Desa Juntinyuat</span>
+          <span>© {new Date().getFullYear()} {COOPERATIVE_INFO.NAME}</span>
         </div>
       </section>
 
-      {/* ─── Right column: hero image + testimonials (21st.dev style) ─── */}
-      <section className="hidden lg:block flex-1 relative p-4 xl:p-6">
+      {/* ─── Right column: Visual Brand Showcase (Desktop only) ─── */}
+      <section className="hidden lg:flex flex-1 relative p-4 xl:p-6 min-h-screen">
         <div
-          className="animate-slide-right animate-delay-300 absolute inset-4 xl:inset-6 rounded-3xl bg-cover bg-center overflow-hidden shadow-2xl border border-stone-800"
+          className="w-full h-full rounded-[32px] overflow-hidden relative shadow-2xl border border-stone-800 bg-cover bg-center flex flex-col justify-between p-8 xl:p-12 text-white"
           style={{
-            backgroundImage: `url('https://images.unsplash.com/photo-1600880292089-90a7e086ee0c?w=1200&h=900&fit=crop&auto=format')`,
+            backgroundImage: `url('https://images.unsplash.com/photo-1600880292089-90a7e086ee0c?w=1400&h=1000&fit=crop&auto=format')`,
           }}
         >
-          {/* Subtle dark gradient overlay with cooperative green tint */}
-          <div className="absolute inset-0 bg-gradient-to-t from-[#091510] via-[#091510]/60 to-black/40" />
+          {/* Deep Dark Green Gradient Overlay */}
+          <div className="absolute inset-0 bg-gradient-to-t from-[#07190D] via-[#07190D]/75 to-black/40 pointer-events-none" />
 
-          {/* Top Floating Badge */}
-          <div className="absolute top-8 left-8 right-8 flex items-center justify-between text-white/90">
-            <div className="flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-white/10 backdrop-blur-md border border-white/15 text-xs font-semibold">
+          {/* Top Status Bar */}
+          <div className="relative z-10 flex items-center justify-between gap-4">
+            <div className="flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-white/10 backdrop-blur-md border border-white/20 text-xs font-bold text-white shadow-xs">
               <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
               <span>Sistem Koperasi Berbadan Hukum RI</span>
             </div>
-            <span className="font-mono text-xs text-white/70 bg-black/40 px-3 py-1 rounded-full backdrop-blur-md">
-              UU No. 25/1992
-            </span>
-          </div>
 
-          {/* Testimonials at bottom matching 21st.dev pattern */}
-          <div className="absolute bottom-8 left-1/2 -translate-x-1/2 flex gap-4 px-8 w-full justify-center">
-            <TestimonialCard testimonial={LOGIN_TESTIMONIALS[0]} delay="animate-delay-1000" />
-            <div className="hidden xl:flex">
-              <TestimonialCard testimonial={LOGIN_TESTIMONIALS[1]} delay="animate-delay-1200" />
+            <div className="font-mono text-xs text-stone-200 bg-black/40 px-3.5 py-1.5 rounded-full backdrop-blur-md border border-white/10">
+              UU No. 25/1992
             </div>
           </div>
+
+          {/* Center: Mission & Value Proposition */}
+          <div className="relative z-10 max-w-lg my-auto py-8">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 text-xs font-bold font-mono uppercase tracking-wider mb-4 border border-emerald-500/30">
+              <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
+              <span>Gotong Royong & Kemandirian Finansial</span>
+            </div>
+
+            <h2 className="text-3xl xl:text-4xl font-black text-white tracking-tight leading-tight mb-4">
+              Pengelolaan Transparan,<br />
+              <span className="text-emerald-400">Bebas Rentenir & Denda Rente.</span>
+            </h2>
+
+            <p className="text-stone-300 text-sm leading-relaxed mb-6">
+              Mewujudkan kesejahteraan bersama bagi purna buruh migran dan masyarakat desa melalui pembukuan digital yang akuntabel serta kemudahan simpan pinjam yang adil.
+            </p>
+
+            {/* 3 Pillars Row */}
+            <div className="grid grid-cols-3 gap-3 pt-2 border-t border-white/15">
+              <div className="p-3 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-xs">
+                <div className="flex items-center gap-1.5 text-emerald-400 text-xs font-bold mb-1">
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  <span>Tanpa Denda</span>
+                </div>
+                <div className="text-[11px] text-stone-300 leading-tight">
+                  Evaluasi 3 bulan tanpa bunga berbunga
+                </div>
+              </div>
+
+              <div className="p-3 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-xs">
+                <div className="flex items-center gap-1.5 text-emerald-400 text-xs font-bold mb-1">
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  <span>Buku Kas Terbuka</span>
+                </div>
+                <div className="text-[11px] text-stone-300 leading-tight">
+                  Saldo kas & bank diaudit berkala
+                </div>
+              </div>
+
+              <div className="p-3 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-xs">
+                <div className="flex items-center gap-1.5 text-emerald-400 text-xs font-bold mb-1">
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  <span>SHU Transparan</span>
+                </div>
+                <div className="text-[11px] text-stone-300 leading-tight">
+                  Dibagikan adil di Rapat Tahunan (RAT)
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Bottom Testimonials Card */}
+          <div className="relative z-10 pt-4">
+            <div className="p-5 rounded-3xl bg-white/10 backdrop-blur-xl border border-white/15 shadow-xl max-w-xl">
+              <div className="flex items-start gap-4">
+                <img
+                  src={LOGIN_TESTIMONIALS[0].avatarSrc}
+                  alt={LOGIN_TESTIMONIALS[0].name}
+                  className="w-12 h-12 rounded-2xl object-cover border-2 border-white/30 shrink-0"
+                />
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="font-extrabold text-sm text-white">
+                      {LOGIN_TESTIMONIALS[0].name}
+                    </span>
+                    <span className="text-[10px] font-mono font-semibold text-emerald-300 bg-emerald-950/80 px-2 py-0.5 rounded-full border border-emerald-700/50">
+                      {LOGIN_TESTIMONIALS[0].handle}
+                    </span>
+                  </div>
+                  <p className="text-xs text-stone-200 mt-1.5 leading-relaxed italic">
+                    "{LOGIN_TESTIMONIALS[0].text}"
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+
         </div>
       </section>
+
     </div>
   )
 }

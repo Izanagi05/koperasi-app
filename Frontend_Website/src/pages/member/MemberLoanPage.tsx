@@ -137,9 +137,9 @@ export const MemberLoanPage: React.FC = () => {
   return (
     <div className="space-y-6 sm:space-y-8">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-white p-6 sm:p-7 rounded-2xl border border-[#DCE3DE] shadow-xs">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-[#17211C] tracking-tight">Fasilitas Pinjaman Anggota</h1>
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-white p-4 sm:p-7 rounded-2xl border border-[#DCE3DE] shadow-xs">
+        <div className="min-w-0">
+          <h1 className="text-xl sm:text-3xl font-extrabold text-[#17211C] tracking-tight break-words">Fasilitas Pinjaman Anggota</h1>
           <p className="text-xs sm:text-sm text-[#526158] mt-0.5">
             Dukungan pembiayaan modal produktif dengan prinsip transparansi penuh dan tanpa denda bunga majemuk.
           </p>

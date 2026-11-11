@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../providers/app_state.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/social_account_sheets.dart';
 import 'register_screen.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -320,14 +321,14 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
               const SizedBox(height: 24),
 
-              // Divider "Atau"
+              // Divider "Atau Masuk Dengan Akun Sosial Tertaut"
               Row(
                 children: const [
                   Expanded(child: Divider(color: Color(0xFFE5E7EB))),
                   Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 14),
+                    padding: EdgeInsets.symmetric(horizontal: 12),
                     child: Text(
-                      'ATAU AKSES DEMO',
+                      'ATAU MASUK DENGAN AKUN TERTAUT',
                       style: TextStyle(
                         fontSize: 9.5,
                         fontWeight: FontWeight.w800,
@@ -337,6 +338,35 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                   ),
                   Expanded(child: Divider(color: Color(0xFFE5E7EB))),
+                ],
+              ),
+              const SizedBox(height: 14),
+
+              // Tombol Login Cepat: Di Android tampil Google & Facebook (Apple ID hanya di iOS/macOS)
+              Row(
+                children: [
+                  Expanded(
+                    child: _buildSocialLoginButton(
+                      providerId: 'google',
+                      label: 'Google',
+                    ),
+                  ),
+                  if (SocialProviderMeta.isApplePlatform) ...[
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: _buildSocialLoginButton(
+                        providerId: 'apple',
+                        label: 'Apple ID',
+                      ),
+                    ),
+                  ],
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _buildSocialLoginButton(
+                      providerId: 'facebook',
+                      label: 'Facebook',
+                    ),
+                  ),
                 ],
               ),
               const SizedBox(height: 18),
@@ -416,6 +446,51 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSocialLoginButton({
+    required String providerId,
+    required String label,
+  }) {
+    return InkWell(
+      onTap: _isLoading || widget.appState == null
+          ? null
+          : () {
+              SocialLoginPickerSheet.show(
+                context: context,
+                appState: widget.appState!,
+                providerId: providerId,
+              );
+            },
+      borderRadius: BorderRadius.circular(18),
+      child: Container(
+        height: 48,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        decoration: BoxDecoration(
+          color: const Color(0xFFF8FAFC),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: const Color(0xFFE2E8F0), width: 1.2),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            SocialBrandBadge(providerId: providerId, size: 26),
+            const SizedBox(width: 7),
+            Flexible(
+              child: Text(
+                label,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFF1E293B),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

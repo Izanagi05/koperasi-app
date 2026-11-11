@@ -82,7 +82,7 @@ export type MemberStatus =
 export interface Member {
   id: string
   memberNumber: string // e.g. AGT-2024-001
-  userId: string
+  userId?: string
   fullName: string
   nik: string // 16 digit NIK
   email: string
@@ -361,6 +361,11 @@ export interface CmsContent {
     whatsapp?: string
     googleMapsUrl?: string
     hours?: string
+    latitude?: number
+    longitude?: number
+    zoom?: number
+    mapTitle?: string
+    mapAddress?: string
   }
   faqs: Array<{
     id?: string

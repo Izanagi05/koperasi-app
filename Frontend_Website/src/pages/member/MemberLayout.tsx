@@ -67,11 +67,11 @@ export const MemberLayout: React.FC<MemberLayoutProps> = ({
   ]
 
   return (
-    <div className="min-h-screen bg-[#F7F8F5] text-[#17211C] flex flex-col font-sans">
+    <div className="min-h-screen bg-[#F7F8F5] text-[#17211C] flex flex-col font-sans overflow-x-hidden w-full max-w-[100vw]">
       {/* ─── Floating Capsule Navbar (Matching Landing Page Navbar) ─── */}
-      <header className="fixed top-3 sm:top-4 left-0 right-0 z-50 px-4 sm:px-6 pointer-events-none transition-all duration-300">
+      <header className="fixed top-2 sm:top-4 left-0 right-0 z-50 px-3 sm:px-6 pointer-events-none transition-all duration-300">
         <div className="max-w-[1280px] mx-auto pointer-events-auto">
-          <nav className="rounded-full px-4 sm:px-6 py-2.5 sm:py-3 flex items-center justify-between transition-all duration-300 border bg-white/95 backdrop-blur-xl border-stone-300/80 shadow-md">
+          <nav className="rounded-full px-3.5 sm:px-6 py-2 sm:py-3 flex items-center justify-between transition-all duration-300 border bg-white/95 backdrop-blur-xl border-stone-300/80 shadow-md">
             
             {/* Left: Brand Logo + Member Portal Pill */}
             <div className="flex items-center gap-3">
@@ -306,7 +306,7 @@ export const MemberLayout: React.FC<MemberLayoutProps> = ({
       </header>
 
       {/* ─── Main Content (Offset below floating dock) ─── */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-24 sm:pt-28 pb-12 flex-1 w-full">
+      <main className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 pt-20 sm:pt-28 pb-12 flex-1 w-full min-w-0">
         {isTabTransitioning ? (
           <div className="animate-in fade-in duration-150">
             {currentTab === 'dashboard' && <MemberDashboardSkeleton />}

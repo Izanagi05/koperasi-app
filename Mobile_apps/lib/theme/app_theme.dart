@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 
 class AppColors {
-  // Clean Fintech Sage & Deep Pine Midnight Palette (#5bbf7a and #0B2E24)
-  static const Color primary = Color(0xFF5BBF7A);       // Soft Sage Green (Gentle on Eyes)
-  static const Color primaryDark = Color(0xFF0B2E24);   // Deep Pine Midnight
-  static const Color primaryMedium = Color(0xFF1F5C43); // Rich Forest Mid-tone
-  static const Color primaryLight = Color(0xFFF0F7F4);  // Faint Mint Tint (Soothing)
-  static const Color primaryBorder = Color(0xFFD4E8DC); // Subtle Soft Border
+  // Fresh Clean Emerald & Jade Palette (#09A46E as Primary, #31B285 as Secondary)
+  static const Color primary = Color(0xFF09A46E);         // Primary Vibrant Emerald
+  static const Color secondary = Color(0xFF31B285);       // Secondary Fresh Soft Mint Jade
+  static const Color primaryDark = Color(0xFF067A51);     // Deep Elegant Forest (for contrast/borders)
+  static const Color primaryMedium = Color(0xFF1E9B71);   // Mid-tone Jade for smooth gradient blends
+  static const Color primaryLight = Color(0xFFEFFBF6);    // Super Soft Mint Tint (airy, soothing)
+  static const Color primaryBorder = Color(0xFFCCEFE1);   // Light Mint Border (crisp, subtle)
 
   // Soft Warm Apricot Accent (Gentle, Not Blinding)
   static const Color accent = Color(0xFFF59E0B);
@@ -14,27 +15,27 @@ class AppColors {
   static const Color accentLight = Color(0xFFFFFBEB);
   static const Color accentBorder = Color(0xFFFDE68A);
 
-  // Modern Clean Canvas & Whitespace Surfaces (Airy, Zero Eye Strain)
+  // Modern Clean Canvas & Whitespace Surfaces (Airy, Zero Eye Strain, Abundant Whitespace)
   static const Color background = Color(0xFFFAFBFC);
   static const Color surface = Color(0xFFFFFFFF);
-  static const Color surfaceMuted = Color(0xFFF3F6F5);
-  static const Color cardBorder = Color(0xFFE7ECE9);
+  static const Color surfaceMuted = Color(0xFFF2F8F5);
+  static const Color cardBorder = Color(0xFFE5ECE8);
 
-  // Readable Pine & Slate Typography
-  static const Color dark = Color(0xFF0B2E24);
-  static const Color textMain = Color(0xFF1A2E26);
-  static const Color mutedText = Color(0xFF52685E);
-  static const Color lightText = Color(0xFF8FA39A);
+  // Readable Slate & Dark Typography (Gentle contrast, No Harsh Black)
+  static const Color dark = Color(0xFF0F172A);
+  static const Color textMain = Color(0xFF1E293B);
+  static const Color mutedText = Color(0xFF475569);
+  static const Color lightText = Color(0xFF94A3B8);
 
-  // Premium Gradients
+  // Premium Clean Gradients combining #09A46E & #31B285
   static const LinearGradient primaryGradient = LinearGradient(
-    colors: [primaryDark, primary],
+    colors: [primary, secondary],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );
 
   static const LinearGradient heroGradient = LinearGradient(
-    colors: [primaryDark, primaryMedium, primary],
+    colors: [primaryDark, primary, secondary],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );
@@ -71,6 +72,7 @@ class iOSTypography {
       height: height,
       letterSpacing: letterSpacing,
       color: color ?? AppColors.dark,
+      leadingDistribution: TextLeadingDistribution.even,
     );
   }
 
@@ -168,7 +170,7 @@ class AppTheme {
         seedColor: AppColors.primary,
         primary: AppColors.primary,
         onPrimary: Colors.white,
-        secondary: AppColors.primaryDark,
+        secondary: AppColors.secondary,
         surface: AppColors.surface,
         onSurface: AppColors.dark,
       ),
@@ -209,11 +211,35 @@ class AppTheme {
           backgroundColor: AppColors.primary,
           foregroundColor: Colors.white,
           elevation: 0,
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 0),
+          minimumSize: const Size(64, 48),
+          alignment: Alignment.center,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(28),
+            borderRadius: BorderRadius.circular(24),
           ),
           textStyle: iOSTypography.button(),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: AppColors.dark,
+          elevation: 0,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 0),
+          minimumSize: const Size(64, 48),
+          alignment: Alignment.center,
+          side: const BorderSide(color: AppColors.cardBorder, width: 1),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+          ),
+          textStyle: iOSTypography.button(color: AppColors.dark),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: AppColors.primary,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          alignment: Alignment.center,
+          textStyle: iOSTypography.callout(color: AppColors.primary, weight: FontWeight.w600),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(

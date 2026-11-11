@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import '../../models/chat_message_model.dart';
 import '../../providers/app_state.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/formatted_ai_text.dart';
+import '../../widgets/kiko_mascot.dart';
+import '../../widgets/top_notification.dart';
 
 class AiConsultantScreen extends StatefulWidget {
   final AppState appState;
@@ -137,13 +140,12 @@ class _AiConsultantScreenState extends State<AiConsultantScreen> {
                       await widget.appState.setAiLanguageStyle(style);
                       if (!ctx.mounted) return;
                       Navigator.pop(ctx);
+                      if (!mounted) return;
                       setState(() {});
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text('Karakter Sahabat AI diubah ke "$style"'),
-                          backgroundColor: AppColors.primary,
-                          duration: const Duration(seconds: 2),
-                        ),
+                      TopNotification.info(
+                        context,
+                        'Karakter Sahabat AI diubah ke "$style"',
+                        title: 'Preferensi AI',
                       );
                     },
                   );
@@ -165,124 +167,43 @@ class _AiConsultantScreenState extends State<AiConsultantScreen> {
       appBar: AppBar(
         title: Row(
           children: [
-            Container(
-              padding: const EdgeInsets.all(6),
-              decoration: BoxDecoration(
-                color: AppColors.primaryLight,
-                borderRadius: BorderRadius.circular(10),
+            KikoMascotAvatar(
+              state: KikoState.aiConsultant,
+              size: 34,
+              borderRadius: 10,
+              onTap: () => showKikoMascotSheet(
+                context,
+                initialState: KikoState.aiConsultant,
+                memberName: widget.appState.member?.fullName.split(' ').first ?? 'Anggota',
               ),
-              child: const Icon(Icons.auto_awesome_rounded,
-                  size: 18, color: AppColors.primary),
             ),
             const SizedBox(width: 10),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: const [
-                Text('Sahabat AI Usaha',
-                    style:
-                        TextStyle(fontSize: 14, fontWeight: FontWeight.w900)),
-                Text('Konsultan Bisnis & Kas PMI Purna',
-                    style: TextStyle(fontSize: 10, color: AppColors.mutedText)),
-              ],
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: const [
+                  Text('Sahabat AI Usaha',
+                      style:
+                          TextStyle(fontSize: 14, fontWeight: FontWeight.w900)),
+                  Text('Konsultan Bisnis & Kas PMI Purna',
+                      style: TextStyle(fontSize: 10, color: AppColors.mutedText),
+                      overflow: TextOverflow.ellipsis),
+                ],
+              ),
             ),
           ],
         ),
         automaticallyImplyLeading: false,
         actions: [
-          Container(
-            margin: const EdgeInsets.only(right: 16),
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            decoration: BoxDecoration(
-              color: AppColors.primaryLight,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Row(
-              children: const [
-                Icon(Icons.circle, size: 8, color: AppColors.primary),
-                SizedBox(width: 4),
-                Text(
-                  'Online 24/7',
-                  style: TextStyle(
-                      fontSize: 9,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.primary),
-                ),
-              ],
-            ),
+          IconButton(
+            icon: const Icon(Icons.tune_rounded, color: AppColors.primary, size: 20),
+            onPressed: _showStylePickerSheet,
+            tooltip: 'Gaya Respon AI',
           ),
         ],
       ),
       body: Column(
         children: [
-          // Banner Info
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            color: AppColors.primaryLight,
-            child: Row(
-              children: const [
-                Icon(Icons.shield_outlined,
-                    size: 16, color: AppColors.primary),
-                SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'AI dilatih khusus peraturan Koperasi Desa Peduli Buruh Migran Indramayu.',
-                    style: TextStyle(fontSize: 10, color: AppColors.primaryDark),
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          // Gaya Bahasa / Persona AI Switcher Bar
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              border: Border(bottom: BorderSide(color: Color(0xFFE5E7EB), width: 1)),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Row(
-                  children: [
-                    const Icon(Icons.psychology_outlined, size: 16, color: AppColors.primary),
-                    const SizedBox(width: 6),
-                    const Text(
-                      'Gaya Respon:',
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.mutedText),
-                    ),
-                    const SizedBox(width: 5),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: AppColors.primaryLight,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        widget.appState.aiLanguageStyle.split('(').first.trim(),
-                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.primary),
-                      ),
-                    ),
-                  ],
-                ),
-                InkWell(
-                  onTap: _showStylePickerSheet,
-                  borderRadius: BorderRadius.circular(10),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                    child: Row(
-                      children: const [
-                        Text('Ganti', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.primary)),
-                        SizedBox(width: 2),
-                        Icon(Icons.tune_rounded, size: 13, color: AppColors.primary),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-
           // Message List
           Expanded(
             child: ListView.builder(
@@ -309,9 +230,12 @@ class _AiConsultantScreenState extends State<AiConsultantScreen> {
                         strokeWidth: 2, color: AppColors.primary),
                   ),
                   SizedBox(width: 8),
-                  Text(
-                    'Sahabat AI sedang menganalisis data usaha...',
-                    style: TextStyle(fontSize: 10, color: AppColors.mutedText),
+                  Flexible(
+                    child: Text(
+                      'Sahabat AI sedang menganalisis data usaha...',
+                      style: TextStyle(fontSize: 10, color: AppColors.mutedText),
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                 ],
               ),
@@ -417,28 +341,37 @@ class _AiConsultantScreenState extends State<AiConsultantScreen> {
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: const [
-                      Icon(Icons.auto_awesome_rounded,
-                          size: 13, color: AppColors.primary),
+                      KikoMascotAvatar(
+                        state: KikoState.aiConsultant,
+                        size: 16,
+                        borderRadius: 5,
+                      ),
                       SizedBox(width: 4),
-                      Text(
-                        'Sahabat AI Koperasi',
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.primary,
+                      Flexible(
+                        child: Text(
+                          'Sahabat AI Koperasi',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.primary,
+                          ),
                         ),
                       ),
                     ],
                   ),
                   const SizedBox(height: 4),
                 ],
-                Text(
-                  msg.text,
+                FormattedAiText(
+                  text: msg.text,
                   style: TextStyle(
                     fontSize: 12,
                     color: isUser ? Colors.white : AppColors.dark,
-                    height: 1.4,
+                    height: 1.45,
                   ),
+                  boldColor: isUser ? Colors.white : AppColors.dark,
+                  boldWeight: FontWeight.w800,
                 ),
                 const SizedBox(height: 4),
                 Align(
@@ -476,12 +409,19 @@ class _AiConsultantScreenState extends State<AiConsultantScreen> {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(
-                          qr,
-                          style: const TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.primary,
+                        ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: MediaQuery.of(context).size.width * 0.65,
+                          ),
+                          child: Text(
+                            qr,
+                            style: const TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.primary,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
                         const SizedBox(width: 4),

@@ -237,6 +237,11 @@ export const cmsApi = {
     email?: string
     operating_hours?: string
     google_maps_url?: string
+    latitude?: number
+    longitude?: number
+    zoom?: number
+    map_title?: string
+    map_address?: string
   }) => {
     return apiFetch<{ success: boolean; message: string; data: any }>('/admin/cms/contact', {
       method: 'PUT',

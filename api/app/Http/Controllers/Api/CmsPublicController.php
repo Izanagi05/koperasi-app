@@ -134,6 +134,11 @@ class CmsPublicController extends Controller
                     'email' => $contact->email,
                     'operatingHours' => $contact->operating_hours,
                     'googleMapsUrl' => $contact->google_maps_url,
+                    'latitude' => $contact->latitude ? (float) $contact->latitude : -6.4633,
+                    'longitude' => $contact->longitude ? (float) $contact->longitude : 108.4527,
+                    'zoom' => $contact->zoom ?: 16,
+                    'mapTitle' => $contact->map_title ?: 'Peta Lokasi Kantor Sekretariat Koperasi',
+                    'mapAddress' => $contact->map_address ?: $contact->address,
                 ] : null,
                 'faqs' => $faqs->map(function ($f) {
                     return [

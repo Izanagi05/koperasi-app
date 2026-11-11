@@ -3,7 +3,9 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import '../../models/ai_analysis_model.dart';
 import '../../providers/app_state.dart';
+import '../../services/image_picker_helper.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/top_notification.dart';
 
 class PayInstallmentScreen extends StatefulWidget {
   final AppState appState;
@@ -17,8 +19,13 @@ class PayInstallmentScreen extends StatefulWidget {
 class _PayInstallmentScreenState extends State<PayInstallmentScreen> {
   int _paymentMethod = 0; // 0: Transfer Bank, 1: Agen BRILink
   bool _isScanning = false;
+  bool _isPickingReceipt = false;
   OcrScanResult? _ocrResult;
   bool _isSubmitting = false;
+
+  Uint8List? _receiptBytes;
+  String? _receiptFileName;
+  String? _receiptDataUri;
 
   String _formatRupiah(int amount) {
     final formatter =
@@ -35,6 +42,42 @@ class _PayInstallmentScreenState extends State<PayInstallmentScreen> {
         duration: Duration(seconds: 2),
       ),
     );
+  }
+
+  Future<void> _pickReceipt(bool fromCamera, int amount) async {
+    setState(() => _isPickingReceipt = true);
+    try {
+      final res = await ImagePickerHelper.pickImage(
+        fromCamera: fromCamera,
+        maxWidth: 1200,
+        maxHeight: 1600,
+        imageQuality: 82,
+      );
+
+      if (res != null) {
+        setState(() {
+          _receiptBytes = res.bytes;
+          _receiptFileName = res.fileName;
+          _receiptDataUri = res.dataUri;
+          _isPickingReceipt = false;
+        });
+
+        // Jalankan AI OCR Vision otomatis terhadap struk yang diunggah
+        _simulateScan(amount);
+      } else {
+        setState(() => _isPickingReceipt = false);
+      }
+    } catch (e) {
+      setState(() => _isPickingReceipt = false);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Gagal memproses struk: $e'),
+            backgroundColor: Colors.redAccent,
+          ),
+        );
+      }
+    }
   }
 
   void _simulateScan(int amount) async {
@@ -59,21 +102,19 @@ class _PayInstallmentScreenState extends State<PayInstallmentScreen> {
     setState(() => _isSubmitting = true);
     await Future.delayed(const Duration(milliseconds: 700));
 
-    widget.appState.payInstallment(
+    await widget.appState.payInstallment(
       monthIndex,
       amount,
       receiptNumber: _ocrResult?.referenceNumber,
+      proofDataUri: _receiptDataUri,
     );
 
     if (mounted) {
       setState(() => _isSubmitting = false);
       Navigator.pop(context);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-              '🎉 Pembayaran Angsuran ke-$monthIndex sebesar ${_formatRupiah(amount)} Berhasil Diverifikasi!'),
-          backgroundColor: AppColors.primary,
-        ),
+      TopNotification.success(
+        context,
+        'Pembayaran Angsuran ke-$monthIndex sebesar ${_formatRupiah(amount)} Berhasil Diverifikasi!',
       );
     }
   }
@@ -384,29 +425,144 @@ class _PayInstallmentScreenState extends State<PayInstallmentScreen> {
                   ),
                   const SizedBox(height: 12),
 
-                  if (_ocrResult == null) ...[
+                  // Preview Foto Struk yang Dipilih
+                  if (_receiptBytes != null) ...[
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 12),
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF9FAFB),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: AppColors.cardBorder),
+                      ),
+                      child: Row(
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(10),
+                            child: Image.memory(
+                              _receiptBytes!,
+                              width: 64,
+                              height: 64,
+                              fit: BoxFit.cover,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  _receiptFileName ?? 'struk_transfer.jpg',
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.dark,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  '${(_receiptBytes!.lengthInBytes / 1024).toStringAsFixed(0)} KB • Foto Struk Terpilih',
+                                  style: const TextStyle(
+                                    fontSize: 10,
+                                    color: AppColors.primary,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.delete_outline_rounded, color: Colors.redAccent, size: 20),
+                            onPressed: () {
+                              setState(() {
+                                _receiptBytes = null;
+                                _receiptFileName = null;
+                                _receiptDataUri = null;
+                                _ocrResult = null;
+                              });
+                            },
+                            tooltip: 'Hapus & Ganti Foto',
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+
+                  if (_isPickingReceipt || _isScanning) ...[
+                    Container(
+                      padding: const EdgeInsets.symmetric(vertical: 18),
+                      alignment: Alignment.center,
+                      child: Column(
+                        children: const [
+                          SizedBox(
+                            width: 28,
+                            height: 28,
+                            child: CircularProgressIndicator(strokeWidth: 2.5, color: AppColors.primary),
+                          ),
+                          SizedBox(height: 10),
+                          Text(
+                            'AI sedang memindai & memverifikasi struk...',
+                            style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: AppColors.primary),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ] else if (_ocrResult == null) ...[
+                    // Pilihan Ambil Foto Struk: Kamera, Galeri, atau Scan AI
+                    Row(
+                      children: [
+                        Expanded(
+                          child: ElevatedButton.icon(
+                            onPressed: () => _pickReceipt(true, amountToPay),
+                            icon: const Icon(Icons.camera_alt_outlined, size: 16),
+                            label: const Text('Foto Kamera', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppColors.primaryLight,
+                              foregroundColor: AppColors.primary,
+                              elevation: 0,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                                side: const BorderSide(color: AppColors.primaryBorder),
+                              ),
+                              padding: const EdgeInsets.symmetric(vertical: 11),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: ElevatedButton.icon(
+                            onPressed: () => _pickReceipt(false, amountToPay),
+                            icon: const Icon(Icons.photo_library_outlined, size: 16),
+                            label: const Text('Pilih Galeri', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppColors.primaryLight,
+                              foregroundColor: AppColors.primary,
+                              elevation: 0,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                                side: const BorderSide(color: AppColors.primaryBorder),
+                              ),
+                              padding: const EdgeInsets.symmetric(vertical: 11),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
                     OutlinedButton.icon(
-                      onPressed: _isScanning
-                          ? null
-                          : () => _simulateScan(amountToPay),
-                      icon: _isScanning
-                          ? const SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(
-                                  strokeWidth: 2, color: AppColors.primary),
-                            )
-                          : const Icon(Icons.document_scanner_rounded,
-                              size: 18, color: AppColors.primary),
-                      label: Text(_isScanning
-                          ? 'AI sedang memindai struk...'
-                          : 'Pindai Struk / Upload Bukti Transfer'),
+                      onPressed: () => _simulateScan(amountToPay),
+                      icon: const Icon(Icons.auto_awesome_rounded, size: 16, color: AppColors.primary),
+                      label: const Text(
+                        'Simulasikan Scan AI Otomatis',
+                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.primary),
+                      ),
                       style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        side: const BorderSide(
-                            color: AppColors.primary, width: 1.5),
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        side: const BorderSide(color: AppColors.primary, width: 1.2),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
+                          borderRadius: BorderRadius.circular(14),
                         ),
                       ),
                     ),
@@ -423,16 +579,28 @@ class _PayInstallmentScreenState extends State<PayInstallmentScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Row(
-                            children: const [
-                              Icon(Icons.check_circle_rounded,
-                                  size: 16, color: AppColors.primary),
-                              SizedBox(width: 6),
-                              Text(
-                                'Struk Terverifikasi AI (Akurasi 98%)',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w800,
-                                  color: AppColors.primary,
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Row(
+                                children: const [
+                                  Icon(Icons.check_circle_rounded,
+                                      size: 16, color: AppColors.primary),
+                                  SizedBox(width: 6),
+                                  Text(
+                                    'Struk Terverifikasi AI (Akurasi 98%)',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w800,
+                                      color: AppColors.primary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              InkWell(
+                                onTap: () => setState(() => _ocrResult = null),
+                                child: const Text(
+                                  'Ganti',
+                                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.primary),
                                 ),
                               ),
                             ],

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../models/member_model.dart';
 import '../models/loan_model.dart';
@@ -7,6 +8,7 @@ import '../models/chat_message_model.dart';
 import '../models/cms_model.dart';
 import '../services/api_service.dart';
 import '../services/session_service.dart';
+import '../services/biometric_service.dart';
 
 class AppState extends ChangeNotifier {
   final ApiService _api = ApiService();
@@ -17,14 +19,71 @@ class AppState extends ChangeNotifier {
   bool _isSessionLoaded = false;
   int _currentTab = 0;
 
-  // State Keamanan PIN 6-Digit
+  // State Keamanan PIN 6-Digit & Biometrik / Face ID
   bool _isPinEnabled = false;
   String? _pinCode;
   bool _isPinUnlocked = true;
+  bool _isBiometricEnabled = false;
+  bool _isBiometricSupported = false;
+  String _biometricLabel = 'Face ID / Biometrik';
+
+  // State Peran Pengguna (Anggota vs Pengurus / Administrator)
+  String _userRole = 'anggota';
+  String _userAccountKey = '';
+  Map<String, dynamic>? _officerData;
+  Map<String, dynamic>? _currentUserRawData;
+  String _lastLoginIdentifier = '';
+  String _lastLoginPassword = '';
+  Map<String, Map<String, dynamic>> _linkedSocialAccounts = {};
 
   bool _isSyncingWithApi = false;
   String? _apiSyncError;
   CmsPublicData? _cmsData;
+  Timer? _calonSyncTimer;
+
+  void _startCalonSyncPolling() {
+    _calonSyncTimer?.cancel();
+    _calonSyncTimer = Timer.periodic(const Duration(seconds: 5), (_) async {
+      if (!_isAuthenticated || !isCalon) {
+        _stopCalonSyncPolling();
+        return;
+      }
+      if (_isSyncingWithApi) return;
+      await fetchUserDataFromApi();
+    });
+  }
+
+  void _stopCalonSyncPolling() {
+    _calonSyncTimer?.cancel();
+    _calonSyncTimer = null;
+  }
+
+  Future<void> syncCalonStatusNow() async {
+    _isSyncingWithApi = true;
+    notifyListeners();
+    try {
+      await fetchUserDataFromApi();
+    } finally {
+      _isSyncingWithApi = false;
+      notifyListeners();
+    }
+  }
+
+  String _deriveUserAccountKey(Map<String, dynamic>? userData, [String fallback = '']) {
+    if (userData != null) {
+      final id = userData['id']?.toString() ?? '';
+      final username = userData['username']?.toString() ??
+          userData['email']?.toString() ??
+          userData['role']?.toString() ??
+          '';
+      final raw = '${id}_$username'.trim().toLowerCase().replaceAll(RegExp(r'[^a-z0-9_]'), '_');
+      if (raw.isNotEmpty && raw != '_') return raw;
+    }
+    if (fallback.isNotEmpty) {
+      return fallback.trim().toLowerCase().replaceAll(RegExp(r'[^a-z0-9_]'), '_');
+    }
+    return '';
+  }
 
   AppState() {
     _initSessionAndBackend();
@@ -37,9 +96,8 @@ class AppState extends ChangeNotifier {
 
   Future<void> restoreSession() async {
     try {
-      final pinData = await SessionService.loadSecurityPin();
-      _pinCode = pinData['pinCode'] as String?;
-      _isPinEnabled = pinData['isEnabled'] as bool? ?? false;
+      _isBiometricSupported = await BiometricService.canCheckBiometrics();
+      _biometricLabel = await BiometricService.getBiometricLabel();
 
       final session = await SessionService.loadSession();
       if (session != null) {
@@ -49,17 +107,28 @@ class AppState extends ChangeNotifier {
         _hasSeenSplash = true;
         _hasSeenOnboarding = true;
 
-        // Jika PIN Keamanan diaktifkan, wajib masukkan PIN terlebih dahulu saat buka aplikasi
+        final userData = session['user'] as Map<String, dynamic>?;
+        if (userData != null) {
+          _currentUserRawData = userData;
+          _userRole = (userData['role'] ?? 'anggota').toString().toLowerCase();
+          _officerData = userData['officer'] as Map<String, dynamic>?;
+          _userAccountKey = _deriveUserAccountKey(userData);
+          final memberObj = userData['member'] as Map<String, dynamic>?;
+          _member = MemberProfile.fromApi(user: userData, member: memberObj);
+        }
+
+        // Muat pengaturan PIN, Biometrik, dan Tautan Akun Sosial khusus akun yang sedang login ini
+        final pinData = await SessionService.loadSecurityPin(userKey: _userAccountKey);
+        _pinCode = pinData['pinCode'] as String?;
+        _isPinEnabled = pinData['isEnabled'] as bool? ?? false;
+        _isBiometricEnabled = await SessionService.isBiometricEnabled(userKey: _userAccountKey);
+        _linkedSocialAccounts = await SessionService.loadLinkedSocialAccounts(userKey: _userAccountKey);
+
+        // Hanya jika akun ini pernah membuat & mengaktifkan PIN, kunci saat membuka ulang aplikasi
         if (_isPinEnabled && _pinCode != null && _pinCode!.length == 6) {
           _isPinUnlocked = false;
         } else {
           _isPinUnlocked = true;
-        }
-
-        final userData = session['user'] as Map<String, dynamic>?;
-        if (userData != null) {
-          final memberObj = userData['member'] as Map<String, dynamic>?;
-          _member = MemberProfile.fromApi(user: userData, member: memberObj);
         }
 
         // Muat preferensi sensor saldo dan gaya bahasa AI
@@ -97,8 +166,7 @@ class AppState extends ChangeNotifier {
     email: 'siti.masitoh@yahoo.com',
     address: 'Desa Karanganyar Blok C No. 04',
     subdistrict: 'Kecamatan Pasekan, Indramayu',
-    avatarUrl:
-        'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=150&h=150&fit=crop&crop=face',
+    avatarUrl: '',
     simpananPokok: 1000000,
     simpananWajib: 650000,
     simpananSukarela: 750000,
@@ -211,11 +279,56 @@ class AppState extends ChangeNotifier {
   bool get hasSeenOnboarding => _hasSeenOnboarding;
   bool get isSessionLoaded => _isSessionLoaded;
   int get currentTab => _currentTab;
+
+  // Role Pengurus / Anggota
+  bool get isOfficer =>
+      _userRole == 'ketua' ||
+      _userRole == 'sekretaris' ||
+      _userRole == 'bendahara' ||
+      _userRole == 'pengawas' ||
+      _userRole == 'admin';
+
+  bool get isCalon =>
+      _userRole == 'calon_anggota' ||
+      (_member != null && _member!.isCalon);
+
+  String get userRole => _userRole;
+  String get userAccountKey => _userAccountKey.isNotEmpty
+      ? _userAccountKey
+      : (_member?.id ?? _userRole);
+  Map<String, dynamic>? get officerData => _officerData;
+  ApiService get api => _api;
+
+  String get officerTitle {
+    switch (_userRole.toLowerCase()) {
+      case 'ketua':
+        return 'Ketua Koperasi';
+      case 'sekretaris':
+        return 'Sekretaris Koperasi';
+      case 'bendahara':
+        return 'Bendahara Koperasi';
+      case 'pengawas':
+        return 'Pengawas Koperasi';
+      case 'admin':
+        return 'Administrator Koperasi';
+      default:
+        return 'Anggota Koperasi';
+    }
+  }
   bool get isPinEnabled => _isPinEnabled;
   bool get hasPinSet => _pinCode != null && _pinCode!.length == 6;
   bool get isPinRequired => _isAuthenticated && _isPinEnabled && hasPinSet && !_isPinUnlocked;
+  bool get isBiometricEnabled => _isBiometricEnabled;
+  bool get isBiometricSupported => _isBiometricSupported;
+  String get biometricLabel => _biometricLabel;
   bool get isBalanceSensorActive => _isBalanceSensorActive;
   String get aiLanguageStyle => _aiLanguageStyle;
+  Map<String, Map<String, dynamic>> get linkedSocialAccounts =>
+      Map.unmodifiable(_linkedSocialAccounts);
+  bool isSocialLinked(String provider) =>
+      _linkedSocialAccounts.containsKey(provider.trim().toLowerCase());
+  Map<String, dynamic>? getSocialLinkInfo(String provider) =>
+      _linkedSocialAccounts[provider.trim().toLowerCase()];
   MemberProfile? get member => _member;
   LoanRecord? get activeLoan => _activeLoan;
   List<LoanRecord> get loanHistory => List.unmodifiable(_loanHistory);
@@ -289,68 +402,120 @@ class AppState extends ChangeNotifier {
     try {
       final user = await _api.getMe();
       if (user != null) {
+        _userRole = (user['role'] ?? _userRole).toString().toLowerCase();
+        _officerData = user['officer'] as Map<String, dynamic>? ?? _officerData;
+        _userAccountKey = _deriveUserAccountKey(user, _userAccountKey);
         final memberObj = user['member'] as Map<String, dynamic>?;
-        final memberId = memberObj?['id']?.toString() ?? user['id']?.toString() ?? '1';
 
-        // 1. Rangkuman Simpanan Pokok, Wajib & Sukarela Realtime dari Database
-        final savingsSummary = await _api.getSavingsSummary(memberId);
+        if (isOfficer) {
+          // Untuk Pengurus (Ketua, Sekretaris, Bendahara, Pengawas):
+          // Hanya muat profil identitas pengurus tanpa mencampur saldo simpanan/pinjaman anggota
+          _member = MemberProfile.fromApi(
+            user: user,
+            member: memberObj,
+          );
+          _activeLoan = null;
+          _loanHistory.clear();
+          _savingsHistory.clear();
+        } else {
+          final memberId = memberObj?['id']?.toString() ?? user['id']?.toString() ?? '1';
 
-        // 2. Perbarui Profil Anggota Realtime
-        _member = MemberProfile.fromApi(
-          user: user,
-          member: memberObj,
-          savingsSummary: savingsSummary,
-        );
+          // 1. Rangkuman Simpanan Pokok, Wajib & Sukarela Realtime dari Database
+          final savingsSummary = await _api.getSavingsSummary(memberId);
 
-        // 3. Riwayat Transaksi Simpanan Realtime (Selalu sinkron sesuai akun yang login)
-        final savingsList = await _api.getSavings(memberId: memberId);
-        _savingsHistory.clear();
-        _savingsHistory.addAll(savingsList);
+          // 2. Perbarui Profil Anggota Realtime
+          _member = MemberProfile.fromApi(
+            user: user,
+            member: memberObj,
+            savingsSummary: savingsSummary,
+          );
 
-        // 4. Data Pinjaman & Jadwal Angsuran Realtime (Selalu sinkron sesuai akun yang login)
-        final loansList = await _api.getLoans(memberId: memberId);
-        _loanHistory.clear();
+          // 3. Riwayat Transaksi Simpanan Realtime (Selalu sinkron sesuai akun yang login)
+          final savingsList = await _api.getSavings(memberId: memberId);
+          _savingsHistory.clear();
+          _savingsHistory.addAll(savingsList);
 
-        if (loansList.isNotEmpty) {
-          final activeOrSubmitted = loansList.where(
-            (l) => l.status == LoanStatus.active || l.status == LoanStatus.submitted || l.status == LoanStatus.approved,
-          ).toList();
+          // 4. Data Pinjaman & Jadwal Angsuran Realtime (Selalu sinkron sesuai akun yang login)
+          final loansList = await _api.getLoans(memberId: memberId);
+          _loanHistory.clear();
 
-          if (activeOrSubmitted.isNotEmpty) {
-            _activeLoan = activeOrSubmitted.first;
-            _member!.activeBusinessName = _activeLoan!.businessName;
-            _loanHistory.addAll(loansList.where((l) => l.id != _activeLoan?.id));
+          if (loansList.isNotEmpty) {
+            final activeOrSubmitted = loansList.where(
+              (l) => l.status == LoanStatus.active || l.status == LoanStatus.submitted || l.status == LoanStatus.approved,
+            ).toList();
+
+            if (activeOrSubmitted.isNotEmpty) {
+              _activeLoan = activeOrSubmitted.first;
+              _member!.activeBusinessName = _activeLoan!.businessName;
+              _loanHistory.addAll(loansList.where((l) => l.id != _activeLoan?.id));
+            } else {
+              _activeLoan = null;
+              _loanHistory.addAll(loansList);
+            }
           } else {
             _activeLoan = null;
-            _loanHistory.addAll(loansList);
           }
-        } else {
-          _activeLoan = null;
+
+          // 5. Perbarui Sapaan Awal Sahabat AI sesuai Nama & Status Anggota yang Login
+          _chatMessages.clear();
+          _chatMessages.add(
+            ChatMessage(
+              id: 'msg-welcome-${_member!.id}',
+              sender: ChatSender.ai,
+              text:
+                  'Sampurasun ${_member!.fullName}! 🙏 Saya Sahabat AI Usaha Koperasi PMI Indramayu. '
+                  '${_activeLoan != null ? "Pinjaman usaha ${_activeLoan!.businessName} Anda sedang berjalan. " : ""}'
+                  'Mau konsultasi rencana modal usaha, cek sisa angsuran, atau cek saldo simpanan hari ini?',
+              timestamp: 'Baru saja',
+              quickReplies: [
+                'Berapa sisa angsuran pinjaman saya?',
+                'Berapa total simpanan saya saat ini?',
+                'Bantu hitung modal buka ternak bebek',
+                'Aturan simpan pinjam koperasi',
+              ],
+            ),
+          );
         }
 
-        // 5. Perbarui Sapaan Awal Sahabat AI sesuai Nama & Status Anggota yang Login
-        _chatMessages.clear();
-        _chatMessages.add(
-          ChatMessage(
-            id: 'msg-welcome-${_member!.id}',
-            sender: ChatSender.ai,
-            text:
-                'Sampurasun ${_member!.fullName}! 🙏 Saya Sahabat AI Usaha Koperasi PMI Indramayu. '
-                '${_activeLoan != null ? "Pinjaman usaha ${_activeLoan!.businessName} Anda sedang berjalan. " : ""}'
-                'Mau konsultasi rencana modal usaha, cek sisa angsuran, atau cek saldo simpanan hari ini?',
-            timestamp: 'Baru saja',
-            quickReplies: [
-              'Berapa sisa angsuran pinjaman saya?',
-              'Berapa total simpanan saya saat ini?',
-              'Bantu hitung modal buka ternak bebek',
-              'Aturan simpan pinjam koperasi',
-            ],
-          ),
-        );
+        // Sinkronisasi daftar akun sosial (Google, Apple, Facebook) langsung dari Database PostgreSQL
+        final rawSocialList = user['social_accounts'];
+        if (rawSocialList is List) {
+          final dbMap = <String, Map<String, dynamic>>{};
+          for (final item in rawSocialList) {
+            if (item is Map) {
+              final prov = (item['provider'] ?? '').toString().toLowerCase();
+              if (prov.isNotEmpty) {
+                dbMap[prov] = {
+                  'provider': prov,
+                  'email': item['provider_email']?.toString() ?? '',
+                  'displayName': item['provider_name']?.toString() ??
+                      user['name']?.toString() ??
+                      '',
+                  'linkedAt': item['updated_at']
+                          ?.toString()
+                          .replaceFirst('T', ' ')
+                          .split('.')
+                          .first ??
+                      '',
+                };
+              }
+            }
+          }
+          _linkedSocialAccounts = dbMap;
+        }
 
         // Simpan juga update user terbaru ke session
         if (_api.token != null) {
           await SessionService.saveSession(token: _api.token!, userData: user);
+        }
+
+        // Pantau status calon anggota secara berkala jika belum aktif
+        if (isCalon && _isAuthenticated) {
+          if (_calonSyncTimer == null || !_calonSyncTimer!.isActive) {
+            _startCalonSyncPolling();
+          }
+        } else {
+          _stopCalonSyncPolling();
         }
 
         notifyListeners();
@@ -386,17 +551,27 @@ class AppState extends ChangeNotifier {
         _isAuthenticated = true;
         _hasSeenSplash = true;
         _hasSeenOnboarding = true;
+        _currentTab = 0;
 
         final token = _api.token ?? res['token']?.toString() ?? '';
         final userObj = res['user'] as Map<String, dynamic>?;
 
-        // Reset state lama sebelum memuat data anggota yang baru login
+        // Reset state lama sebelum memuat data akun yang baru login
         _activeLoan = null;
         _loanHistory.clear();
         _savingsHistory.clear();
+        _lastLoginIdentifier = nikOrEmail.trim();
+        _lastLoginPassword = password;
+        _currentUserRawData = userObj;
+
         if (userObj != null) {
+          _userRole = (userObj['role'] ?? 'anggota').toString().toLowerCase();
+          _officerData = userObj['officer'] as Map<String, dynamic>?;
+          _userAccountKey = _deriveUserAccountKey(userObj, nikOrEmail);
           final memberObj = userObj['member'] as Map<String, dynamic>?;
           _member = MemberProfile.fromApi(user: userObj, member: memberObj);
+        } else {
+          _userAccountKey = _deriveUserAccountKey(null, nikOrEmail);
         }
 
         // Simpan sesi permanen ke SharedPreferences agar saat buka app di device ini langsung masuk
@@ -405,15 +580,22 @@ class AppState extends ChangeNotifier {
           userData: userObj,
         );
 
-        // Cek apakah PIN Keamanan aktif di perangkat ini; jika aktif, tampilkan tahap verifikasi PIN
-        final pinData = await SessionService.loadSecurityPin();
+        // Simpan kredensial terenkripsi lokal untuk keperluan penautan akun sosial (Google/Apple/Facebook)
+        await SessionService.saveUserCredentials(
+          userKey: _userAccountKey,
+          identifier: _lastLoginIdentifier,
+          password: _lastLoginPassword,
+          token: token,
+          userData: userObj,
+        );
+
+        // Muat status PIN, Biometrik & Tautan Akun Sosial spesifik milik akun ini
+        final pinData = await SessionService.loadSecurityPin(userKey: _userAccountKey);
         _pinCode = pinData['pinCode'] as String?;
         _isPinEnabled = pinData['isEnabled'] as bool? ?? false;
-        if (_isPinEnabled && _pinCode != null && _pinCode!.length == 6) {
-          _isPinUnlocked = false;
-        } else {
-          _isPinUnlocked = true;
-        }
+        _isBiometricEnabled = await SessionService.isBiometricEnabled(userKey: _userAccountKey);
+        _linkedSocialAccounts = await SessionService.loadLinkedSocialAccounts(userKey: _userAccountKey);
+        _isPinUnlocked = true;
 
         await fetchUserDataFromApi();
         _isSyncingWithApi = false;
@@ -475,17 +657,261 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> logout() async {
+    _stopCalonSyncPolling();
     try {
       await _api.logout();
     } catch (_) {}
     await SessionService.clearSession();
     _isAuthenticated = false;
     _isPinUnlocked = true;
+    _pinCode = null;
+    _isPinEnabled = false;
+    _isBiometricEnabled = false;
+    _userRole = 'anggota';
+    _userAccountKey = '';
+    _officerData = null;
+    _currentUserRawData = null;
+    _linkedSocialAccounts = {};
     _currentTab = 0;
     notifyListeners();
   }
 
-  // --- Metode Keamanan PIN 6-Digit ---
+  @override
+  void dispose() {
+    _stopCalonSyncPolling();
+    super.dispose();
+  }
+
+  // =========================================================================
+  // METODE PENAUTAN AKUN SOSIAL (GOOGLE, APPLE ID, FACEBOOK) & SOCIAL LOGIN
+  // TERINTEGRASI DATABASE POSTGRESQL LARAVEL (/api/auth/social-*)
+  // =========================================================================
+  Future<Map<String, dynamic>> linkSocialAccount({
+    required String provider,
+    required String socialEmail,
+    String? displayName,
+  }) async {
+    final fallbackIdentifier = _lastLoginIdentifier.isNotEmpty
+        ? _lastLoginIdentifier
+        : (_officerData?['email']?.toString() ??
+            _member?.email ??
+            _member?.nik ??
+            '');
+    final fullName = _officerData?['fullName']?.toString() ??
+        _officerData?['name']?.toString() ??
+        _member?.fullName ??
+        'Anggota Koperasi';
+
+    final currentUserId = _currentUserRawData?['id']?.toString() ?? '';
+
+    // 1. Simpan ke Tabel Database PostgreSQL (user_social_accounts) via API Backend
+    final apiRes = await _api.linkSocialAccount(
+      provider: provider,
+      providerEmail: socialEmail,
+      providerName: displayName ?? fullName,
+      avatarUrl: _member?.avatarUrl,
+      userId: currentUserId,
+      userEmail: fallbackIdentifier,
+      userRole: _userRole,
+    );
+
+    if (apiRes['success'] != true) {
+      return {
+        'success': false,
+        'message': apiRes['message']?.toString() ??
+            'Gagal menautkan akun ke database server.',
+      };
+    }
+
+    // Jika server menerbitkan token pemulihan baru, simpan ke SessionService
+    final healedToken = apiRes['token']?.toString() ?? '';
+    if (healedToken.isNotEmpty) {
+      await SessionService.saveSession(
+        token: healedToken,
+        userData: _currentUserRawData,
+      );
+    }
+
+    // 2. Simpan juga ke cache lokal perangkat (SessionService) sebagai cadangan
+    await SessionService.linkSocialAccount(
+      userKey: userAccountKey,
+      provider: provider,
+      socialEmail: socialEmail,
+      socialDisplayName: displayName ?? fullName,
+      memberFullName: fullName,
+      userRole: _userRole,
+      loginIdentifier: fallbackIdentifier,
+      loginPassword: _lastLoginPassword.isNotEmpty ? _lastLoginPassword : null,
+      currentToken: _api.token,
+      currentUserData: _currentUserRawData,
+      avatarUrl: _member?.avatarUrl,
+    );
+
+    _linkedSocialAccounts = await SessionService.loadLinkedSocialAccounts(
+      userKey: userAccountKey,
+    );
+    await fetchUserDataFromApi();
+    notifyListeners();
+    return {
+      'success': true,
+      'message': apiRes['message']?.toString() ??
+          'Akun berhasil ditautkan ke database Koperasi.',
+    };
+  }
+
+  Future<void> unlinkSocialAccount(String provider) async {
+    final currentUserId = _currentUserRawData?['id']?.toString() ?? '';
+    final fallbackIdentifier = _lastLoginIdentifier.isNotEmpty
+        ? _lastLoginIdentifier
+        : (_officerData?['email']?.toString() ??
+            _member?.email ??
+            _member?.nik ??
+            '');
+
+    // 1. Hapus dari tabel user_social_accounts di Database PostgreSQL
+    await _api.unlinkSocialAccount(
+      provider,
+      userId: currentUserId,
+      userEmail: fallbackIdentifier,
+      userRole: _userRole,
+    );
+
+    // 2. Hapus dari cache lokal perangkat
+    await SessionService.unlinkSocialAccount(
+      userKey: userAccountKey,
+      provider: provider,
+    );
+    _linkedSocialAccounts.remove(provider.trim().toLowerCase());
+    notifyListeners();
+  }
+
+  Future<List<Map<String, dynamic>>> getRegisteredSocialAccounts(
+    String provider,
+  ) async {
+    // Ambil daftar akun yang tertaut langsung dari Database PostgreSQL Server
+    final dbAccounts = await _api.getPublicLinkedSocialAccounts(provider);
+    final localAccounts = await SessionService.getRegisteredAccountsForProvider(
+      provider,
+    );
+
+    final merged = <String, Map<String, dynamic>>{};
+    for (final item in dbAccounts) {
+      final email = (item['email'] ?? '').toString().toLowerCase();
+      if (email.isNotEmpty) {
+        merged[email] = item;
+      }
+    }
+    for (final item in localAccounts) {
+      final email = (item['email'] ?? '').toString().toLowerCase();
+      if (email.isNotEmpty && !merged.containsKey(email)) {
+        merged[email] = item;
+      }
+    }
+    return merged.values.toList();
+  }
+
+  Future<Map<String, dynamic>> loginWithSocialAccount({
+    required String provider,
+    required String socialEmail,
+  }) async {
+    _isSyncingWithApi = true;
+    notifyListeners();
+
+    try {
+      // 1. Utamakan Otentikasi SSO Langsung ke Database PostgreSQL (/api/auth/social-login)
+      final ssoRes = await _api.socialLogin(
+        provider: provider,
+        providerEmail: socialEmail,
+      );
+
+      if (ssoRes['success'] == true) {
+        _isAuthenticated = true;
+        _hasSeenSplash = true;
+        _hasSeenOnboarding = true;
+        _currentTab = 0;
+
+        final token = ssoRes['token']?.toString() ?? _api.token ?? '';
+        final userObj = ssoRes['user'] is Map
+            ? Map<String, dynamic>.from(ssoRes['user'] as Map)
+            : null;
+
+        _activeLoan = null;
+        _loanHistory.clear();
+        _savingsHistory.clear();
+        _currentUserRawData = userObj;
+
+        if (userObj != null) {
+          _userRole = (userObj['role'] ?? 'anggota').toString().toLowerCase();
+          _officerData = userObj['officer'] as Map<String, dynamic>?;
+          _userAccountKey = _deriveUserAccountKey(userObj, socialEmail);
+          final memberObj = userObj['member'] as Map<String, dynamic>?;
+          _member = MemberProfile.fromApi(user: userObj, member: memberObj);
+        }
+
+        await SessionService.saveSession(token: token, userData: userObj);
+
+        final pinData = await SessionService.loadSecurityPin(
+          userKey: _userAccountKey,
+        );
+        _pinCode = pinData['pinCode'] as String?;
+        _isPinEnabled = pinData['isEnabled'] as bool? ?? false;
+        _isBiometricEnabled = await SessionService.isBiometricEnabled(
+          userKey: _userAccountKey,
+        );
+        _isPinUnlocked = true;
+
+        await fetchUserDataFromApi();
+        _isSyncingWithApi = false;
+        notifyListeners();
+
+        return {
+          'success': true,
+          'memberFullName':
+              userObj?['name'] ?? _member?.fullName ?? 'Pengguna Koperasi',
+        };
+      }
+
+      // 2. Fallback ke registry lokal jika server sedang offline
+      final target = await SessionService.findSocialLoginAccount(
+        provider: provider,
+        socialEmail: socialEmail,
+      );
+
+      if (target != null) {
+        final identifier = target['identifier']?.toString() ?? '';
+        final password = target['password']?.toString() ?? 'password123';
+        if (identifier.isNotEmpty) {
+          final ok = await login(identifier, password);
+          if (ok) {
+            _isSyncingWithApi = false;
+            notifyListeners();
+            return {
+              'success': true,
+              'memberFullName':
+                  target['memberFullName'] ?? 'Pengguna Koperasi',
+            };
+          }
+        }
+      }
+
+      _isSyncingWithApi = false;
+      notifyListeners();
+      return {
+        'success': false,
+        'message': ssoRes['message']?.toString() ??
+            'Akun belum ditautkan di database.',
+      };
+    } catch (e) {
+      _isSyncingWithApi = false;
+      notifyListeners();
+      return {
+        'success': false,
+        'message': 'Terjadi kesalahan saat login SSO: $e',
+      };
+    }
+  }
+
+  // --- Metode Keamanan PIN 6-Digit (Tersimpan Spesifik Per Akun User) ---
   bool verifyAndUnlockPin(String inputPin) {
     if (_pinCode != null && inputPin == _pinCode) {
       _isPinUnlocked = true;
@@ -504,7 +930,11 @@ class AppState extends ChangeNotifier {
     _pinCode = newPin;
     _isPinEnabled = enable;
     _isPinUnlocked = true;
-    await SessionService.saveSecurityPin(pinCode: newPin, isEnabled: enable);
+    await SessionService.saveSecurityPin(
+      pinCode: newPin,
+      isEnabled: enable,
+      userKey: userAccountKey,
+    );
     notifyListeners();
   }
 
@@ -514,7 +944,10 @@ class AppState extends ChangeNotifier {
     if (!enabled) {
       _isPinUnlocked = true;
     }
-    await SessionService.setPinEnabled(enabled);
+    await SessionService.setPinEnabled(
+      enabled,
+      userKey: userAccountKey,
+    );
     notifyListeners();
   }
 
@@ -524,6 +957,27 @@ class AppState extends ChangeNotifier {
       _isPinUnlocked = false;
       notifyListeners();
     }
+  }
+
+  // --- Metode Biometrik / Face ID (Tersimpan Spesifik Per Akun User) ---
+  Future<void> toggleBiometricSecurity(bool enabled) async {
+    _isBiometricEnabled = enabled;
+    await SessionService.setBiometricEnabled(
+      enabled,
+      userKey: userAccountKey,
+    );
+    notifyListeners();
+  }
+
+  Future<bool> unlockWithBiometrics() async {
+    final ok = await BiometricService.authenticate(
+      reason: 'Pindai wajah atau sidik jari untuk membuka akun Koperasi PMI',
+    );
+    if (ok) {
+      _isPinUnlocked = true;
+      notifyListeners();
+    }
+    return ok;
   }
 
   Future<void> toggleBalanceSensor([bool? forceValue]) async {
@@ -584,6 +1038,18 @@ class AppState extends ChangeNotifier {
         currentPassword: currentPassword,
         newPassword: newPassword,
       );
+      if (res['success'] == true) {
+        _lastLoginPassword = newPassword;
+        await SessionService.saveUserCredentials(
+          userKey: userAccountKey,
+          identifier: _lastLoginIdentifier.isNotEmpty
+              ? _lastLoginIdentifier
+              : (_member?.email ?? ''),
+          password: newPassword,
+          token: _api.token,
+          userData: _currentUserRawData,
+        );
+      }
       _isSyncingWithApi = false;
       notifyListeners();
       return res;
@@ -594,27 +1060,39 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  // Setoran Simpanan Sukarela Dinamis (Koneksi Backend)
-  Future<void> submitVoluntaryDeposit(int amount, PaymentChannel method, {String? proofImage}) async {
+  // Setoran Simpanan Dinamis (Pokok, Wajib, Sukarela)
+  Future<void> submitDepositTransaction({
+    required int amount,
+    required SavingsType type,
+    required PaymentChannel method,
+    String? proofImage,
+  }) async {
     if (_member == null) return;
     final now = DateTime.now();
     final dateStr =
         '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
 
+    final prefix = type == SavingsType.pokok ? 'POK' : (type == SavingsType.wajib ? 'WJB' : 'SUK');
     final newTx = SavingsTransaction(
-      id: 'SAV-SUK-${now.millisecondsSinceEpoch.toString().substring(8)}',
+      id: 'SAV-$prefix-${now.millisecondsSinceEpoch.toString().substring(8)}',
       date: dateStr,
-      type: SavingsType.sukarela,
+      type: type,
       amount: amount,
       method: method,
-      referenceNumber: 'SKR-${now.millisecondsSinceEpoch.toString().substring(7)}',
+      referenceNumber: '$prefix-${now.millisecondsSinceEpoch.toString().substring(7)}',
       status: 'CONFIRMED',
       proofImageUrl: proofImage,
-      note: 'Setoran Simpanan Sukarela Mobile',
+      note: 'Setoran Simpanan ${type == SavingsType.pokok ? "Pokok" : (type == SavingsType.wajib ? "Wajib" : "Sukarela")} Mobile',
     );
 
     _savingsHistory.insert(0, newTx);
-    _member!.simpananSukarela += amount;
+    if (type == SavingsType.pokok) {
+      _member!.simpananPokok += amount;
+    } else if (type == SavingsType.wajib) {
+      _member!.simpananWajib += amount;
+    } else {
+      _member!.simpananSukarela += amount;
+    }
     notifyListeners();
 
     // Kirim langsung ke backend API
@@ -623,20 +1101,34 @@ class AppState extends ChangeNotifier {
       if (method == PaymentChannel.agenBrilink) methodStr = 'QRIS';
       if (method == PaymentChannel.kasKeliling) methodStr = 'TUNAI';
 
+      String typeStr = 'SUKARELA';
+      if (type == SavingsType.pokok) typeStr = 'POKOK';
+      if (type == SavingsType.wajib) typeStr = 'WAJIB';
+
       await _api.submitDeposit(
-        type: 'SUKARELA',
+        type: typeStr,
         amount: amount,
         paymentMethod: methodStr,
         proofImageUrl: proofImage ?? 'https://images.unsplash.com/photo-1554415707-9e49017a1430?w=400',
-        notes: 'Setoran Sukarela via Mobile Apps',
+        notes: 'Setoran $typeStr via Mobile Apps',
       );
     } catch (e) {
-      debugPrint('submitVoluntaryDeposit API error: $e');
+      debugPrint('submitDepositTransaction API error: $e');
     }
   }
 
+  // Setoran Simpanan Sukarela Dinamis (Koneksi Backend)
+  Future<void> submitVoluntaryDeposit(int amount, PaymentChannel method, {String? proofImage}) async {
+    await submitDepositTransaction(
+      amount: amount,
+      type: SavingsType.sukarela,
+      method: method,
+      proofImage: proofImage,
+    );
+  }
+
   // Pembayaran Angsuran Pinjaman Dinamis (Koneksi Backend)
-  Future<void> payInstallment(int monthIndex, int amount, {String? receiptNumber}) async {
+  Future<void> payInstallment(int monthIndex, int amount, {String? receiptNumber, String? proofDataUri}) async {
     if (_activeLoan == null) return;
 
     final loanId = _activeLoan!.id;
@@ -666,13 +1158,18 @@ class AppState extends ChangeNotifier {
 
     // Kirim langsung ke backend API
     try {
-      await _api.submitPayment(
+      final res = await _api.submitPayment(
         loanId: loanId,
         amount: amount,
+        monthNumber: monthIndex,
         method: 'BANK_TRANSFER',
-        proofImageUrl: 'https://images.unsplash.com/photo-1554415707-9e49017a1430?w=400',
+        proofImageUrl: proofDataUri ?? 'https://images.unsplash.com/photo-1554415707-9e49017a1430?w=400',
         notes: 'Pembayaran Angsuran Bulan ke-$monthIndex via Mobile Apps',
       );
+      if (res['success'] == true) {
+        // Ambil data terbaru dari backend sehingga benar-benar sinkron permanen
+        await fetchUserDataFromApi();
+      }
     } catch (e) {
       debugPrint('payInstallment API error: $e');
     }
@@ -926,5 +1423,114 @@ class AppState extends ChangeNotifier {
       ),
     );
     notifyListeners();
+  }
+
+  // ==========================================
+  // FITUR PENGURUS: SIARAN NOTIFIKASI & CMS
+  // ==========================================
+  Future<Map<String, dynamic>> broadcastNotification({
+    required String title,
+    required String body,
+    String category = 'INFO & PROMO',
+    String icon = 'campaign',
+  }) async {
+    final res = await _api.postBroadcastNotification(
+      title: title,
+      body: body,
+      category: category,
+      icon: icon,
+    );
+    return res;
+  }
+
+  Future<Map<String, dynamic>> deleteBroadcastNotification(String id) async {
+    final res = await _api.deleteBroadcastNotification(id);
+    return res;
+  }
+
+  Future<Map<String, dynamic>> publishNews({
+    required String title,
+    required String category,
+    required String date,
+    String? location,
+    required String imageUrl,
+    String? description,
+    bool isFeatured = false,
+  }) async {
+    final res = await _api.postCmsGallery(
+      title: title,
+      category: category,
+      date: date,
+      location: location,
+      imageUrl: imageUrl,
+      description: description,
+      isFeatured: isFeatured,
+    );
+    if (res['success'] == true) {
+      await fetchCmsContent();
+    }
+    return res;
+  }
+
+  Future<Map<String, dynamic>> deleteNews(String id) async {
+    final res = await _api.deleteCmsGallery(id);
+    if (res['success'] == true) {
+      await fetchCmsContent();
+    }
+    return res;
+  }
+
+  Future<Map<String, dynamic>> publishWebsiteService({
+    required String code,
+    required String tag,
+    required String title,
+    required String description,
+    List<String>? points,
+    required String footerNote,
+  }) async {
+    final res = await _api.postCmsService(
+      code: code,
+      tag: tag,
+      title: title,
+      description: description,
+      points: points,
+      footerNote: footerNote,
+    );
+    if (res['success'] == true) {
+      await fetchCmsContent();
+    }
+    return res;
+  }
+
+  Future<Map<String, dynamic>> deleteWebsiteService(String id) async {
+    final res = await _api.deleteCmsService(id);
+    if (res['success'] == true) {
+      await fetchCmsContent();
+    }
+    return res;
+  }
+
+  Future<Map<String, dynamic>> updateWebsiteHero({
+    required String badge,
+    required String titleLine1,
+    required String titleHighlight,
+    required String titleLine2,
+    required String description,
+    required String ctaText,
+    required String imageUrl,
+  }) async {
+    final res = await _api.updateCmsHero(
+      badge: badge,
+      titleLine1: titleLine1,
+      titleHighlight: titleHighlight,
+      titleLine2: titleLine2,
+      description: description,
+      ctaText: ctaText,
+      imageUrl: imageUrl,
+    );
+    if (res['success'] == true) {
+      await fetchCmsContent();
+    }
+    return res;
   }
 }

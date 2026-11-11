@@ -60,6 +60,11 @@ class User extends Authenticatable
         return $this->hasOne(Member::class);
     }
 
+    public function socialAccounts()
+    {
+        return $this->hasMany(UserSocialAccount::class);
+    }
+
     public function isOfficer(): bool
     {
         return in_array($this->role, ['ketua', 'sekretaris', 'bendahara', 'pengawas']);

@@ -18,6 +18,14 @@ import {
   IconMembers,
   IconEye,
 } from '../../components/ui/Icons'
+import {
+  ChevronLeft,
+  ChevronRight,
+  ChevronsLeft,
+  ChevronsRight,
+  X,
+  Filter,
+} from 'lucide-react'
 import { Officer, OfficerStatus, UserRole } from '../../types'
 
 export const OfficerManagement: React.FC = () => {
@@ -36,11 +44,18 @@ export const OfficerManagement: React.FC = () => {
   const [roleFilter, setRoleFilter] = useState<'ALL' | UserRole>('ALL')
   const [statusFilter, setStatusFilter] = useState<'ALL' | OfficerStatus>('ALL')
 
+  // Pagination states
+  const [currentPage, setCurrentPage] = useState<number>(1)
+  const [pageSize, setPageSize] = useState<number>(10)
+  const [jumpPageInput, setJumpPageInput] = useState<string>('')
+  const tableTopRef = React.useRef<HTMLDivElement>(null)
+
   // Modals state
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
   const [isPromoteModalOpen, setIsPromoteModalOpen] = useState(false)
   const [resetModalOfficer, setResetModalOfficer] = useState<Officer | null>(null)
   const [credentialSlipOfficer, setCredentialSlipOfficer] = useState<Officer | null>(null)
+
   const [editModalOfficer, setEditModalOfficer] = useState<Officer | null>(null)
   const [copiedSlip, setCopiedSlip] = useState(false)
   const [showSlipPassword, setShowSlipPassword] = useState(false)
@@ -78,6 +93,45 @@ export const OfficerManagement: React.FC = () => {
   // Form state for Reset Password
   const [newResetPassword, setNewResetPassword] = useState('')
 
+  // Quick Random Password Generator
+  const generateRandomPassword = () => {
+    const prefixes = ['Amanah', 'Koperasi', 'Peduli', 'Migran', 'Berkah']
+    const randomPrefix = prefixes[Math.floor(Math.random() * prefixes.length)]
+    const randomDigits = Math.floor(100 + Math.random() * 900)
+    return `${randomPrefix}${randomDigits}!#`
+  }
+
+  // Sinkronisasi dengan Sidebar Kiri (Sub-Fitur AdminLayout)
+  React.useEffect(() => {
+    const handleSubFeature = (e: Event) => {
+      const custom = e as CustomEvent<{ module: string; subId: string }>
+      if (custom.detail?.module !== 'officers') return
+      const { subId } = custom.detail
+      if (['ALL', 'ketua', 'sekretaris', 'bendahara', 'pengawas'].includes(subId)) {
+        setRoleFilter(subId as any)
+      } else if (subId === 'create_officer') {
+        setIsCreateModalOpen(true)
+      } else if (subId === 'promote_member') {
+        setPromoteForm((prev) => ({
+          ...prev,
+          initialPassword: generateRandomPassword(),
+        }))
+        setIsPromoteModalOpen(true)
+      }
+    }
+    window.addEventListener('admin-subfeature', handleSubFeature)
+    return () => window.removeEventListener('admin-subfeature', handleSubFeature)
+  }, [])
+
+  // Two-way sync: Update status active sub-feature di sidebar saat filter jabatan berubah
+  React.useEffect(() => {
+    window.dispatchEvent(
+      new CustomEvent('admin-subfeature-sync', {
+        detail: { module: 'officers', subId: roleFilter },
+      })
+    )
+  }, [roleFilter])
+
   // KPI Calculations
   const totalOfficers = officers.length
   const activeOfficers = officers.filter((o) => o.status === 'ACTIVE').length
@@ -94,23 +148,59 @@ export const OfficerManagement: React.FC = () => {
       officer.skNumber.toLowerCase().includes(searchQuery.toLowerCase())
 
     const matchesRole = roleFilter === 'ALL' || officer.role === roleFilter
-    const matchesStatus = statusFilter === 'ALL' || officer.status === statusFilter
 
-    return matchesSearch && matchesRole && matchesStatus
+    return matchesSearch && matchesRole
   })
+
+  // Reset pagination on search or roleFilter change
+  React.useEffect(() => {
+    setCurrentPage(1)
+  }, [roleFilter, searchQuery])
+
+  const totalItems = filteredOfficers.length
+  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize))
+  const paginatedOfficers = filteredOfficers.slice(
+    (currentPage - 1) * pageSize,
+    currentPage * pageSize
+  )
+
+  const pageNumbers = React.useMemo(() => {
+    if (totalPages <= 7) {
+      return Array.from({ length: totalPages }, (_, i) => i + 1)
+    }
+    if (currentPage <= 4) {
+      return [1, 2, 3, 4, 5, '...', totalPages]
+    }
+    if (currentPage >= totalPages - 3) {
+      return [1, '...', totalPages - 4, totalPages - 3, totalPages - 2, totalPages - 1, totalPages]
+    }
+    return [1, '...', currentPage - 1, currentPage, currentPage + 1, '...', totalPages]
+  }, [currentPage, totalPages])
+
+  const handlePageChange = (page: number) => {
+    const valid = Math.max(1, Math.min(page, totalPages))
+    setCurrentPage(valid)
+    if (tableTopRef.current) {
+      tableTopRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+  }
+
+  const handleJumpSubmit = (e: React.FormEvent) => {
+    e.preventDefault()
+    const target = parseInt(jumpPageInput, 10)
+    if (!isNaN(target) && target >= 1 && target <= totalPages) {
+      setCurrentPage(target)
+      setJumpPageInput('')
+      if (tableTopRef.current) {
+        tableTopRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      }
+    }
+  }
 
   // Active members eligible for promotion (not already an officer)
   const eligibleMembers = members.filter(
     (m) => m.status === 'ACTIVE' && !officers.some((o) => o.memberId === m.id)
   )
-
-  // Quick Random Password Generator
-  const generateRandomPassword = () => {
-    const prefixes = ['Amanah', 'Koperasi', 'Peduli', 'Migran', 'Berkah']
-    const randomPrefix = prefixes[Math.floor(Math.random() * prefixes.length)]
-    const randomDigits = Math.floor(100 + Math.random() * 900)
-    return `${randomPrefix}${randomDigits}!#`
-  }
 
   // Handler: Submit Create New Officer
   const handleCreateSubmit = (e: React.FormEvent) => {
@@ -263,393 +353,486 @@ Diterbitkan oleh: ${currentUser.name} (Ketua Pengurus)`
     setTimeout(() => setCopiedSlip(false), 2500)
   }
 
-  // Helper for role styling
+  // Helper for role styling (minimalist dot + label without heavy box)
   const getRoleBadge = (role: Officer['role']) => {
     switch (role) {
       case 'ketua':
         return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" />
-            Ketua Pengurus
+          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-stone-500">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#075D20] shrink-0" />
+            <span>Ketua Pengurus</span>
           </span>
         )
       case 'bendahara':
         return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200">
-            <span className="w-1.5 h-1.5 rounded-full bg-amber-600" />
-            Bendahara Keuangan
+          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-stone-500">
+            <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
+            <span>Bendahara Keuangan</span>
           </span>
         )
       case 'sekretaris':
         return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold bg-blue-50 text-blue-800 border border-blue-200">
-            <span className="w-1.5 h-1.5 rounded-full bg-blue-600" />
-            Sekretaris Umum
+          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-stone-500">
+            <span className="w-1.5 h-1.5 rounded-full bg-blue-500 shrink-0" />
+            <span>Sekretaris Umum</span>
           </span>
         )
       case 'pengawas':
         return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold bg-purple-50 text-purple-800 border border-purple-200">
-            <span className="w-1.5 h-1.5 rounded-full bg-purple-600" />
-            Badan Pengawas
+          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-stone-500">
+            <span className="w-1.5 h-1.5 rounded-full bg-purple-500 shrink-0" />
+            <span>Badan Pengawas</span>
           </span>
         )
       default:
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-stone-100 text-stone-700 border border-stone-200">
-            {role}
+          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-stone-500">
+            <span className="w-1.5 h-1.5 rounded-full bg-stone-400 shrink-0" />
+            <span>{role}</span>
           </span>
         )
     }
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 w-full">
       {/* ─── Top Header Banner ─── */}
-      <div className="bg-white rounded-3xl p-6 lg:p-7 border border-[#DCE3DE] shadow-xs flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
+      <div className="bg-white rounded-2xl p-5 sm:p-6 border border-[#DCE3DE] shadow-xs flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div>
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 text-xs font-bold mb-2 border border-emerald-200/80">
-            <IconShield size={13} className="text-emerald-700" />
-            <span>Kewenangan Superadmin • Ketua Koperasi</span>
-          </div>
-          <h1 className="text-2xl lg:text-3xl font-black text-stone-900 tracking-tight">
+          <h1 className="text-xl sm:text-2xl font-bold text-stone-900 tracking-tight">
             Manajemen Pengurus & Kredensial
           </h1>
           <p className="text-stone-500 text-xs sm:text-sm mt-1 max-w-2xl leading-relaxed">
-            Kelola pengangkatan pengurus resmi Koperasi Konsumen Desa Peduli Buruh Migran Indramayu, penetapan nomor SK legal, penerbitan akun, serta pemberian kata sandi awal pengurus.
+            Kelola pengangkatan pengurus resmi Koperasi Konsumen Desa Peduli Buruh Migran Indramayu, penetapan nomor SK legal, penerbitan akun, serta kata sandi awal pengurus.
           </p>
         </div>
 
-        {/* Action Buttons */}
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-          <Button
-            variant="outline"
-            onClick={() => {
-              setPromoteForm((prev) => ({
-                ...prev,
-                initialPassword: generateRandomPassword(),
-              }))
-              setIsPromoteModalOpen(true)
-            }}
-            className="border-stone-300 text-stone-700 hover:bg-stone-50 h-10 px-4 active:scale-[0.98] font-bold text-xs"
-          >
-            <IconUserCheck size={16} className="mr-1.5 text-emerald-700" />
-            Angkat dari Anggota
-          </Button>
-
-          <Button
-            id="btn-tambah-pengurus"
-            variant="primary"
-            onClick={() => {
-              setCreateForm((prev) => ({
-                ...prev,
-                initialPassword: generateRandomPassword(),
-              }))
-              setIsCreateModalOpen(true)
-            }}
-            className="bg-emerald-700 hover:bg-emerald-800 text-white font-bold shadow-md shadow-emerald-700/15 h-10 px-4 active:scale-[0.98] cursor-pointer text-xs"
-          >
-            <IconPlus size={16} className="mr-1.5" />
-            Tambah Pengurus Baru
-          </Button>
+        <div className="text-right hidden sm:block shrink-0">
+          <div className="text-xs text-stone-400 font-medium">Periode Kepengurusan</div>
+          <div className="text-xs font-bold text-stone-800">2023 – 2028</div>
         </div>
       </div>
 
       {/* ─── KPI Executive Cards ─── */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white p-5 rounded-2xl border border-stone-200/80 shadow-xs hover:shadow-md transition-shadow">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+        <div className="bg-white p-5 rounded-2xl border border-[#DCE3DE] shadow-xs flex flex-col justify-between">
           <div className="flex items-center justify-between text-stone-500 mb-2">
             <span className="text-xs font-bold uppercase tracking-wider">Total Pengurus</span>
-            <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center">
-              <IconMembers size={18} />
+            <div className="w-8 h-8 rounded-xl bg-[#E8F7F1] text-[#075D20] flex items-center justify-center">
+              <IconMembers size={17} />
             </div>
           </div>
-          <div className="text-3xl font-black text-stone-900 tracking-tight">{totalOfficers}</div>
-          <div className="text-xs text-stone-500 mt-1 font-medium">
-            {activeOfficers} pengurus berstatus aktif
+          <div>
+            <div className="text-2xl font-extrabold text-stone-900 tracking-tight tabular-nums">{totalOfficers}</div>
+            <div className="text-xs text-stone-500 mt-0.5 font-medium">
+              {activeOfficers} pengurus berstatus aktif
+            </div>
           </div>
         </div>
 
-        <div className="bg-white p-5 rounded-2xl border border-stone-200/80 shadow-xs hover:shadow-md transition-shadow">
+        <div className="bg-white p-5 rounded-2xl border border-[#DCE3DE] shadow-xs flex flex-col justify-between">
           <div className="flex items-center justify-between text-stone-500 mb-2">
             <span className="text-xs font-bold uppercase tracking-wider">Pimpinan & Sekretariat</span>
-            <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-700 flex items-center justify-center">
-              <IconShield size={18} />
+            <div className="w-8 h-8 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center">
+              <IconShield size={17} />
             </div>
           </div>
-          <div className="text-3xl font-black text-stone-900 tracking-tight">
-            {officers.filter((o) => (o.role === 'ketua' || o.role === 'sekretaris') && o.status === 'ACTIVE').length}
+          <div>
+            <div className="text-2xl font-extrabold text-stone-900 tracking-tight tabular-nums">
+              {officers.filter((o) => (o.role === 'ketua' || o.role === 'sekretaris') && o.status === 'ACTIVE').length}
+            </div>
+            <div className="text-xs text-stone-500 mt-0.5 font-medium">Ketua & Sekretaris Umum</div>
           </div>
-          <div className="text-xs text-stone-500 mt-1 font-medium">Ketua & Sekretaris Umum</div>
         </div>
 
-        <div className="bg-white p-5 rounded-2xl border border-stone-200/80 shadow-xs hover:shadow-md transition-shadow">
+        <div className="bg-white p-5 rounded-2xl border border-[#DCE3DE] shadow-xs flex flex-col justify-between">
           <div className="flex items-center justify-between text-stone-500 mb-2">
             <span className="text-xs font-bold uppercase tracking-wider">Pengelola Keuangan</span>
-            <div className="w-8 h-8 rounded-lg bg-amber-50 text-amber-700 flex items-center justify-center">
-              <IconKey size={18} />
+            <div className="w-8 h-8 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center">
+              <IconKey size={17} />
             </div>
           </div>
-          <div className="text-3xl font-black text-amber-900 tracking-tight">{bendaharaCount}</div>
-          <div className="text-xs text-stone-500 mt-1 font-medium">Bendahara Kas & Perbankan</div>
+          <div>
+            <div className="text-2xl font-extrabold text-stone-900 tracking-tight tabular-nums">{bendaharaCount}</div>
+            <div className="text-xs text-stone-500 mt-0.5 font-medium">Bendahara Kas & Perbankan</div>
+          </div>
         </div>
 
-        <div className="bg-white p-5 rounded-2xl border border-stone-200/80 shadow-xs hover:shadow-md transition-shadow">
+        <div className="bg-white p-5 rounded-2xl border border-[#DCE3DE] shadow-xs flex flex-col justify-between">
           <div className="flex items-center justify-between text-stone-500 mb-2">
             <span className="text-xs font-bold uppercase tracking-wider">Badan Pengawas</span>
-            <div className="w-8 h-8 rounded-lg bg-purple-50 text-purple-700 flex items-center justify-center">
-              <IconShield size={18} />
+            <div className="w-8 h-8 rounded-xl bg-purple-50 text-purple-700 flex items-center justify-center">
+              <IconShield size={17} />
             </div>
           </div>
-          <div className="text-3xl font-black text-purple-900 tracking-tight">{pengawasCount}</div>
-          <div className="text-xs text-stone-500 mt-1 font-medium">Pengawas Tata Kelola Koperasi</div>
-        </div>
-      </div>
-
-      {/* ─── Search, Tabs & Filter Controls ─── */}
-      <div className="bg-white p-5 rounded-2xl border border-stone-200/80 shadow-xs space-y-4">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-          {/* Search Bar */}
-          <div className="relative flex-1 max-w-md">
-            <IconSearch size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Cari nama, username, jabatan, atau nomor SK..."
-              className="w-full pl-10 pr-4 h-10 rounded-xl border border-stone-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition-all placeholder:text-stone-400 bg-stone-50/50"
-            />
-          </div>
-
-          {/* Status Filter */}
-          <div className="flex items-center gap-2">
-            <label className="text-xs font-bold text-stone-500 uppercase tracking-wider shrink-0">
-              Status:
-            </label>
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value as any)}
-              className="h-10 px-3 rounded-xl border border-stone-300 text-sm font-medium bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
-            >
-              <option value="ALL">Semua Status</option>
-              <option value="ACTIVE">Aktif (Bertugas)</option>
-              <option value="INACTIVE">Nonaktif</option>
-              <option value="DEMISIONER">Demisioner</option>
-            </select>
-          </div>
-        </div>
-
-        {/* Role Tabs */}
-        <div className="flex flex-wrap items-center gap-1.5 border-t border-stone-100 pt-3">
-          {(
-            [
-              { key: 'ALL', label: 'Semua Jabatan' },
-              { key: 'ketua', label: 'Ketua Pengurus' },
-              { key: 'sekretaris', label: 'Sekretariat' },
-              { key: 'bendahara', label: 'Kebendaharaan' },
-              { key: 'pengawas', label: 'Pengawas' },
-            ] as const
-          ).map((tab) => (
-            <button
-              key={tab.key}
-              onClick={() => setRoleFilter(tab.key)}
-              className={`px-3.5 py-1.5 text-xs font-bold rounded-lg transition-all duration-150 active:scale-[0.98] ${
-                roleFilter === tab.key
-                  ? 'bg-emerald-950 text-white shadow-xs'
-                  : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* ─── Officers Table ─── */}
-      <div className="bg-white rounded-2xl border border-stone-200/80 shadow-xs overflow-hidden">
-        <div className="px-6 py-4 border-b border-stone-100 flex items-center justify-between">
           <div>
-            <h3 className="font-extrabold text-base text-stone-900">Daftar Akun Pengurus Resmi</h3>
-            <p className="text-xs text-stone-500 mt-0.5">
-              Menampilkan {filteredOfficers.length} pengurus dari total {totalOfficers} akun terdaftar
-            </p>
+            <div className="text-2xl font-extrabold text-stone-900 tracking-tight tabular-nums">{pengawasCount}</div>
+            <div className="text-xs text-stone-500 mt-0.5 font-medium">Pengawas Tata Kelola Koperasi</div>
+          </div>
+        </div>
+      </div>
+
+      {/* ─── Unified Officers Table & Controls Card ─── */}
+      <div ref={tableTopRef} className="bg-white rounded-2xl p-5 sm:p-6 border border-[#DCE3DE] shadow-xs space-y-4">
+        {/* Baris 1: Judul, Search Bar, & Page Size */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <h2 className="font-bold text-base text-stone-900">
+              Daftar Akun Pengurus Resmi
+            </h2>
+            <span className="text-xs text-stone-400 font-medium">
+              ({totalItems})
+            </span>
+          </div>
+
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+            {/* Search Bar */}
+            <div className="relative min-w-[240px]">
+              <IconSearch size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value)
+                  setCurrentPage(1)
+                }}
+                placeholder="Cari nama, username, atau SK..."
+                className="w-full pl-9 pr-8 py-2 rounded-xl border border-[#DCE3DE] text-xs focus:outline-none focus:border-[#075D20] transition-all placeholder:text-stone-400 bg-[#F8FAF7]"
+              />
+              {searchQuery && (
+                <button
+                  onClick={() => setSearchQuery('')}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-600 cursor-pointer"
+                >
+                  <X size={12} />
+                </button>
+              )}
+            </div>
+
+            {/* Page size limit */}
+            <div className="flex items-center gap-1.5 text-xs text-[#526158] shrink-0">
+              <span>Baris:</span>
+              <div className="inline-flex bg-[#F0F3EF] p-0.5 rounded-lg border border-[#DCE3DE]">
+                {[10, 20, 50].map((limit) => (
+                  <button
+                    key={limit}
+                    type="button"
+                    onClick={() => {
+                      setPageSize(limit)
+                      setCurrentPage(1)
+                    }}
+                    className={`px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer transition-colors ${
+                      pageSize === limit
+                        ? 'bg-white text-[#075D20] shadow-2xs font-bold'
+                        : 'text-[#7A857F] hover:text-[#17211C]'
+                    }`}
+                  >
+                    {limit}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
         </div>
 
-        {filteredOfficers.length === 0 ? (
-          <div className="p-12 text-center">
+        {/* Baris 2: Filter Per Jabatan Chips Tabs */}
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar text-xs border-t border-[#F0F3EF] pt-3">
+          {[
+            { key: 'ALL', label: 'Semua Jabatan', count: officers.length },
+            { key: 'ketua', label: 'Ketua Pengurus', count: officers.filter((o) => o.role === 'ketua').length },
+            { key: 'sekretaris', label: 'Sekretariat', count: officers.filter((o) => o.role === 'sekretaris').length },
+            { key: 'bendahara', label: 'Kebendaharaan', count: officers.filter((o) => o.role === 'bendahara').length },
+            { key: 'pengawas', label: 'Badan Pengawas', count: officers.filter((o) => o.role === 'pengawas').length },
+          ].map(({ key, label, count }) => {
+            const isActive = roleFilter === key
+            return (
+              <button
+                key={key}
+                type="button"
+                onClick={() => {
+                  setRoleFilter(key as any)
+                  setCurrentPage(1)
+                }}
+                className={`px-3.5 py-1.5 rounded-xl font-semibold transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 text-xs ${
+                  isActive
+                    ? 'bg-[#09A46E] text-white shadow-xs font-bold'
+                    : 'bg-[#F8FAF7] text-[#526158] hover:bg-[#EEF2ED] hover:text-[#17211C] border border-[#DCE3DE]'
+                }`}
+              >
+                <span>{label}</span>
+                <span
+                  className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold ${
+                    isActive ? 'bg-white/20 text-white' : 'bg-stone-200/70 text-stone-700'
+                  }`}
+                >
+                  {count}
+                </span>
+              </button>
+            )
+          })}
+        </div>
+
+        {totalItems === 0 ? (
+          <div className="py-8 text-center">
             <EmptyState
               title="Tidak ada data pengurus ditemukan"
-              description="Sesuaikan kata kunci pencarian atau filter peran jabatan yang dipilih."
-              action={
-                <button
-                  type="button"
-                  onClick={() => setIsCreateModalOpen(true)}
-                  className="mt-4 inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-semibold transition shadow-sm"
-                >
-                  Tambah Pengurus Baru
-                </button>
+              description={
+                searchQuery || roleFilter !== 'ALL'
+                  ? 'Tidak ditemukan akun pengurus yang cocok dengan kriteria filter dan kata kunci pencarian.'
+                  : 'Belum ada data pengurus yang tercatat.'
               }
             />
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm text-stone-700">
-              <thead className="bg-[#F8FAF7] text-xs font-bold text-stone-500 uppercase tracking-wider border-b border-stone-200">
-                <tr>
-                  <th className="px-6 py-4">Pengurus & Akun</th>
-                  <th className="px-6 py-4">Nomenklatur & Peran</th>
-                  <th className="px-6 py-4">Legalitas SK & Periode</th>
-                  <th className="px-6 py-4">Kredensial Awal</th>
-                  <th className="px-6 py-4">Status</th>
-                  <th className="px-6 py-4 text-right">Aksi Manajemen</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-stone-100 font-medium">
-                {filteredOfficers.map((officer) => (
-                  <tr key={officer.id} className="hover:bg-stone-50/60 transition-colors">
-                    {/* Column: Officer Info */}
-                    <td className="px-6 py-4.5">
-                      <div className="flex items-center gap-3.5">
-                        <div className="w-10 h-10 rounded-xl bg-stone-100 text-emerald-800 font-extrabold flex items-center justify-center shrink-0 border border-stone-200 text-xs shadow-2xs">
-                          {officer.fullName
-                            .split(' ')
-                            .map((n) => n[0])
-                            .slice(0, 2)
-                            .join('')}
-                        </div>
-                        <div className="min-w-0">
-                          <div className="font-bold text-stone-900 text-sm flex items-center gap-2">
-                            <span>{officer.fullName}</span>
-                            {officer.memberId && (
-                              <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                                Anggota
-                              </span>
-                            )}
+          <>
+            <div className="overflow-x-auto rounded-xl border border-stone-200">
+              <table className="w-full text-left text-sm text-stone-700 min-w-[980px] border-collapse">
+                <thead className="bg-stone-50/90 text-xs font-bold text-stone-600 uppercase tracking-wider border-b border-stone-200/80">
+                  <tr>
+                    <th className="px-5 py-3.5 w-[27%] whitespace-nowrap">Pengurus & Akun</th>
+                    <th className="px-5 py-3.5 w-[20%] whitespace-nowrap">Nomenklatur & Peran</th>
+                    <th className="px-5 py-3.5 w-[17%] whitespace-nowrap">Legalitas SK & Periode</th>
+                    <th className="px-5 py-3.5 w-[14%] whitespace-nowrap">Kredensial Awal</th>
+                    <th className="px-5 py-3.5 w-[8%] whitespace-nowrap">Status</th>
+                    <th className="px-5 py-3.5 w-[14%] text-right whitespace-nowrap">Aksi Manajemen</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-stone-100">
+                  {paginatedOfficers.map((officer) => (
+                    <tr key={officer.id} className="hover:bg-stone-50/70 transition-colors">
+                      {/* Column: Officer Info */}
+                      <td className="px-6 py-3.5 align-middle">
+                        <div className="flex items-center gap-3">
+                          <div className="w-9 h-9 rounded-full bg-stone-100 text-stone-700 font-bold flex items-center justify-center shrink-0 text-xs">
+                            {officer.fullName
+                              .split(' ')
+                              .map((n) => n[0])
+                              .slice(0, 2)
+                              .join('')}
                           </div>
-                          <div className="text-xs text-stone-500 font-mono mt-0.5 flex items-center gap-1.5 flex-wrap">
-                            <span>@{officer.username}</span>
-                            <span className="text-stone-300">•</span>
-                            <span>{officer.email || officer.phone || 'No kontak'}</span>
-                          </div>
-                          <div className="text-[11px] text-stone-400 mt-1">
-                            Diangkat: {officer.appointedAt || '17 Mei 2023'} oleh {officer.appointedBy}
+                          <div className="min-w-0 flex-1">
+                            <div className="font-semibold text-stone-900 text-sm truncate">
+                              {officer.fullName}
+                            </div>
+                            <div className="text-xs text-stone-400 mt-0.5 flex items-center gap-1.5 truncate max-w-[250px]">
+                              <span className="font-mono text-stone-500">@{officer.username}</span>
+                              {(officer.email || officer.phone) && (
+                                <>
+                                  <span className="text-stone-300">•</span>
+                                  <span className="truncate">{officer.email || officer.phone}</span>
+                                </>
+                              )}
+                            </div>
                           </div>
                         </div>
-                      </div>
-                    </td>
+                      </td>
 
-                    {/* Column: Position Title & Role */}
-                    <td className="px-6 py-4.5">
-                      <div className="font-semibold text-stone-900 text-sm">
-                        {officer.positionTitle}
-                      </div>
-                      <div className="mt-1.5">{getRoleBadge(officer.role)}</div>
-                    </td>
+                      {/* Column: Position Title & Role */}
+                      <td className="px-6 py-3.5 align-middle">
+                        <div className="font-semibold text-stone-800 text-xs sm:text-sm leading-snug">
+                          {officer.positionTitle}
+                        </div>
+                        <div className="mt-0.5">{getRoleBadge(officer.role)}</div>
+                      </td>
 
-                    {/* Column: SK & Period */}
-                    <td className="px-6 py-4.5">
-                      <span className="text-xs font-mono font-semibold text-stone-800 bg-stone-100/80 px-2 py-0.5 rounded border border-stone-200 inline-block">
-                        {officer.skNumber}
-                      </span>
-                      <div className="text-xs text-stone-500 mt-1.5 font-medium">
-                        Periode: <strong className="text-stone-700">{officer.termStartYear} – {officer.termEndYear}</strong>
-                      </div>
-                    </td>
+                      {/* Column: Legal SK & Term */}
+                      <td className="px-6 py-3.5 align-middle">
+                        <div className="text-xs font-mono font-semibold text-stone-700 whitespace-nowrap">
+                          {officer.skNumber}
+                        </div>
+                        <div className="text-[11px] text-stone-400 mt-0.5 whitespace-nowrap">
+                          Periode {officer.termStartYear}–{officer.termEndYear}
+                        </div>
+                      </td>
 
-                    {/* Column: Initial Password & Credentials */}
-                    <td className="px-6 py-4.5">
-                      <div className="space-y-1.5">
-                        <button
-                          onClick={() => setCredentialSlipOfficer(officer)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200/90 hover:bg-emerald-100 text-xs font-bold transition-all shadow-2xs active:scale-[0.98] cursor-pointer"
-                          title="Buka slip kredensial resmi & salin info login"
-                        >
-                          <IconKey size={13} className="text-emerald-700" />
-                          <span>Slip Kredensial</span>
-                        </button>
+                      {/* Column: Credentials */}
+                      <td className="px-6 py-3.5 align-middle">
                         {officer.mustChangePassword ? (
-                          <div className="text-[11px] text-amber-700 font-semibold flex items-center gap-1.5">
-                            <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
-                            <span>Wajib ganti password awal</span>
+                          <div className="inline-flex items-center gap-1.5">
+                            <span className="font-mono text-xs text-stone-700 bg-stone-100 px-2 py-0.5 rounded font-medium whitespace-nowrap">
+                              {officer.initialPassword || '******'}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => handleCopySlip(officer)}
+                              className="p-1 rounded text-stone-400 hover:text-stone-700 hover:bg-stone-100 cursor-pointer transition-colors"
+                              title="Salin slip kredensial"
+                            >
+                              <IconCopy size={13} />
+                            </button>
                           </div>
                         ) : (
-                          <div className="text-[11px] text-emerald-700 font-semibold flex items-center gap-1.5">
-                            <IconCheck size={12} />
-                            <span>Password telah aktif</span>
-                          </div>
+                          <span className="text-xs text-stone-400 font-medium whitespace-nowrap">
+                            Sudah diubah
+                          </span>
                         )}
-                      </div>
-                    </td>
+                      </td>
 
-                    {/* Column: Status */}
-                    <td className="px-6 py-4.5">
-                      <Badge
-                        variant={
-                          officer.status === 'ACTIVE'
-                            ? 'success'
+                      {/* Column: Status */}
+                      <td className="px-6 py-3.5 align-middle whitespace-nowrap">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-stone-700">
+                          <span
+                            className={`w-1.5 h-1.5 rounded-full ${
+                              officer.status === 'ACTIVE'
+                                ? 'bg-[#075D20]'
+                                : officer.status === 'DEMISIONER'
+                                ? 'bg-amber-500'
+                                : 'bg-stone-300'
+                            }`}
+                          />
+                          {officer.status === 'ACTIVE'
+                            ? 'Aktif'
                             : officer.status === 'DEMISIONER'
-                            ? 'warning'
-                            : 'neutral'
-                        }
-                        size="sm"
+                            ? 'Demisioner'
+                            : 'Nonaktif'}
+                        </span>
+                      </td>
+
+                      {/* Column: Actions */}
+                      <td className="px-6 py-3.5 text-right align-middle whitespace-nowrap">
+                        <div className="inline-flex items-center justify-end gap-1">
+                          {/* Reset Password Button */}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setResetModalOfficer(officer)
+                              setNewResetPassword(generateRandomPassword())
+                            }}
+                            className="h-7 px-2.5 rounded-lg border border-stone-200 bg-white text-stone-600 hover:bg-stone-50 hover:text-stone-900 text-xs font-medium transition-colors flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                            title="Reset Password Awal Pengurus"
+                          >
+                            <IconKey size={12} className="text-stone-400" />
+                            <span>Reset PW</span>
+                          </button>
+
+                          {/* Edit Button */}
+                          <button
+                            type="button"
+                            onClick={() => setEditModalOfficer(officer)}
+                            className="h-7 px-2.5 rounded-lg border border-stone-200 bg-white text-stone-600 hover:bg-stone-50 hover:text-stone-900 text-xs font-medium transition-colors cursor-pointer flex items-center gap-1 whitespace-nowrap"
+                            title="Edit Data SK & Jabatan"
+                          >
+                            <IconEdit size={12} className="text-stone-400" />
+                            <span>Edit</span>
+                          </button>
+
+                          {/* Toggle Active / Inactive Status */}
+                          <button
+                            type="button"
+                            onClick={() => toggleOfficerStatus(officer.id)}
+                            className={`h-7 px-2.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer flex items-center gap-1 whitespace-nowrap ${
+                              officer.status === 'ACTIVE'
+                                ? 'border-stone-200 bg-white text-stone-500 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600'
+                                : 'border-[#075D20]/30 bg-[#E8F7F1] text-[#075D20] hover:bg-[#D4EFE4]'
+                            }`}
+                            title={officer.status === 'ACTIVE' ? 'Nonaktifkan Pengurus' : 'Aktifkan Kembali Pengurus'}
+                          >
+                            <span>{officer.status === 'ACTIVE' ? 'Nonaktifkan' : 'Aktifkan'}</span>
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Pagination Controls */}
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-3 border-t border-[#DCE3DE]">
+              <div className="flex items-center gap-3 text-xs text-[#526158]">
+                <span>
+                  Menampilkan <strong>{paginatedOfficers.length > 0 ? (currentPage - 1) * pageSize + 1 : 0}</strong> -{' '}
+                  <strong>{Math.min(currentPage * pageSize, totalItems)}</strong> dari{' '}
+                  <strong className="text-[#17211C]">{totalItems}</strong> pengurus
+                </span>
+
+                {totalPages > 5 && (
+                  <form onSubmit={handleJumpSubmit} className="flex items-center gap-1.5 ml-2">
+                    <span className="text-stone-300">|</span>
+                    <span className="text-[11px] text-[#7A857F]">Lompat:</span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={totalPages}
+                      value={jumpPageInput}
+                      onChange={(e) => setJumpPageInput(e.target.value)}
+                      placeholder={String(currentPage)}
+                      className="w-12 px-1.5 py-0.5 text-xs text-center rounded border border-[#DCE3DE] focus:border-[#075D20] focus:outline-none bg-[#F8FAF7]"
+                    />
+                    <button
+                      type="submit"
+                      className="px-2 py-0.5 rounded bg-stone-100 hover:bg-stone-200 text-[#17211C] text-[11px] font-semibold cursor-pointer"
+                    >
+                      Go
+                    </button>
+                  </form>
+                )}
+              </div>
+
+              <div className="flex items-center gap-1">
+                <button
+                  onClick={() => handlePageChange(1)}
+                  disabled={currentPage === 1}
+                  className="p-1.5 rounded-lg border border-[#DCE3DE] text-stone-600 hover:bg-stone-100 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                  title="Halaman Pertama"
+                >
+                  <ChevronsLeft size={16} />
+                </button>
+                <button
+                  onClick={() => handlePageChange(currentPage - 1)}
+                  disabled={currentPage === 1}
+                  className="p-1.5 rounded-lg border border-[#DCE3DE] text-stone-600 hover:bg-stone-100 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                  title="Halaman Sebelumnya"
+                >
+                  <ChevronLeft size={16} />
+                </button>
+
+                <div className="flex items-center gap-1 px-1">
+                  {pageNumbers.map((p, idx) => {
+                    if (p === '...') {
+                      return (
+                        <span key={`officer-ellipsis-${idx}`} className="px-2 text-stone-400 text-xs">
+                          ...
+                        </span>
+                      )
+                    }
+                    const pageNum = Number(p)
+                    const isCurrent = pageNum === currentPage
+                    return (
+                      <button
+                        key={pageNum}
+                        onClick={() => handlePageChange(pageNum)}
+                        className={`min-w-8 h-8 px-2 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+                          isCurrent
+                            ? 'bg-[#09A46E] text-white shadow-xs font-bold'
+                            : 'bg-white border border-[#DCE3DE] text-[#526158] hover:bg-[#F8FAF7] hover:text-[#17211C]'
+                        }`}
                       >
-                        {officer.status === 'ACTIVE'
-                          ? 'Aktif'
-                          : officer.status === 'DEMISIONER'
-                          ? 'Demisioner'
-                          : 'Nonaktif'}
-                      </Badge>
-                    </td>
+                        {pageNum}
+                      </button>
+                    )
+                  })}
+                </div>
 
-                    {/* Column: Actions */}
-                    <td className="px-6 py-4.5 text-right">
-                      <div className="inline-flex items-center gap-2">
-                        {/* Reset Password Button */}
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setResetModalOfficer(officer)
-                            setNewResetPassword(generateRandomPassword())
-                          }}
-                          className="h-8 px-2.5 rounded-lg border border-amber-200 bg-amber-50/70 text-amber-800 hover:bg-amber-100 text-xs font-bold transition-all flex items-center gap-1 shadow-2xs active:scale-[0.98] cursor-pointer"
-                          title="Reset Password Awal Pengurus"
-                        >
-                          <IconKey size={13} className="text-amber-700" />
-                          <span>Reset PW</span>
-                        </button>
-
-                        {/* Edit Button */}
-                        <button
-                          type="button"
-                          onClick={() => setEditModalOfficer(officer)}
-                          className="h-8 px-2.5 rounded-lg border border-stone-200 bg-white text-stone-700 hover:bg-stone-50 text-xs font-medium transition-all shadow-2xs active:scale-[0.98] cursor-pointer flex items-center gap-1"
-                          title="Edit Data SK & Jabatan"
-                        >
-                          <IconEdit size={13} />
-                          <span>Edit</span>
-                        </button>
-
-                        {/* Toggle Active / Inactive Status */}
-                        <button
-                          type="button"
-                          onClick={() => toggleOfficerStatus(officer.id)}
-                          className={`h-8 px-2.5 rounded-lg border text-xs font-medium transition-all shadow-2xs active:scale-[0.98] cursor-pointer flex items-center gap-1 ${
-                            officer.status === 'ACTIVE'
-                              ? 'border-rose-200 bg-rose-50/60 text-rose-700 hover:bg-rose-100'
-                              : 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
-                          }`}
-                          title={officer.status === 'ACTIVE' ? 'Nonaktifkan Pengurus' : 'Aktifkan Kembali Pengurus'}
-                        >
-                          <span>{officer.status === 'ACTIVE' ? 'Nonaktifkan' : 'Aktifkan'}</span>
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                <button
+                  onClick={() => handlePageChange(currentPage + 1)}
+                  disabled={currentPage === totalPages}
+                  className="p-1.5 rounded-lg border border-[#DCE3DE] text-stone-600 hover:bg-stone-100 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                  title="Halaman Berikutnya"
+                >
+                  <ChevronRight size={16} />
+                </button>
+                <button
+                  onClick={() => handlePageChange(totalPages)}
+                  disabled={currentPage === totalPages}
+                  className="p-1.5 rounded-lg border border-[#DCE3DE] text-stone-600 hover:bg-stone-100 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                  title="Halaman Terakhir"
+                >
+                  <ChevronsRight size={16} />
+                </button>
+              </div>
+            </div>
+          </>
         )}
       </div>
 
@@ -661,10 +844,6 @@ Diterbitkan oleh: ${currentUser.name} (Ketua Pengurus)`
           title="Tambah Akun Pengurus Baru (Kredensial Awal)"
         >
           <form onSubmit={handleCreateSubmit} className="space-y-4">
-            <div className="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200/80 text-emerald-900 text-xs leading-relaxed">
-              <strong>Kewenangan Ketua (Superadmin):</strong> Menambahkan pengurus koperasi baru dengan hak akses sistem terproteksi dan menerbitkan kata sandi awal serah terima.
-            </div>
-
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
               <div>
                 <label className="block text-xs font-bold text-stone-700 mb-1">
@@ -836,7 +1015,7 @@ Diterbitkan oleh: ${currentUser.name} (Ketua Pengurus)`
                       initialPassword: generateRandomPassword(),
                     }))
                   }
-                  className="text-xs text-emerald-700 font-bold hover:underline"
+                  className="text-xs text-[#075D20] font-bold hover:underline"
                 >
                   Acak Password
                 </button>
@@ -848,7 +1027,7 @@ Diterbitkan oleh: ${currentUser.name} (Ketua Pengurus)`
                 required
                 value={createForm.initialPassword}
                 onChange={(e) => setCreateForm({ ...createForm, initialPassword: e.target.value })}
-                className="w-full h-10 px-3 rounded-xl border border-stone-300 text-sm font-mono bg-white focus:ring-2 focus:ring-emerald-500 focus:outline-none font-bold text-emerald-950"
+                className="w-full h-10 px-3 rounded-xl border border-stone-300 text-sm font-mono bg-white focus:ring-2 focus:ring-[#075D20]/20 focus:border-[#075D20] focus:outline-none font-bold text-[#17211C]"
               />
 
               <label className="flex items-center gap-2 cursor-pointer text-xs text-stone-700 font-medium">
@@ -856,7 +1035,7 @@ Diterbitkan oleh: ${currentUser.name} (Ketua Pengurus)`
                   type="checkbox"
                   checked={createForm.mustChangePassword}
                   onChange={(e) => setCreateForm({ ...createForm, mustChangePassword: e.target.checked })}
-                  className="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 border-stone-300"
+                  className="w-4 h-4 rounded text-[#075D20] focus:ring-[#075D20] border-stone-300"
                 />
                 Wajibkan pengurus mengganti password ini saat login pertama kali
               </label>
@@ -871,7 +1050,7 @@ Diterbitkan oleh: ${currentUser.name} (Ketua Pengurus)`
                 value={createForm.notes}
                 onChange={(e) => setCreateForm({ ...createForm, notes: e.target.value })}
                 placeholder="Penanggung jawab urusan operasional, legalitas, atau keuangan..."
-                className="w-full p-3 rounded-xl border border-stone-300 text-xs focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                className="w-full p-3 rounded-xl border border-stone-300 text-xs focus:ring-2 focus:ring-[#075D20]/20 focus:border-[#075D20] focus:outline-none"
               />
             </div>
 
@@ -888,7 +1067,7 @@ Diterbitkan oleh: ${currentUser.name} (Ketua Pengurus)`
                 id="btn-submit-officer"
                 variant="primary"
                 type="submit"
-                className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold h-10 px-5 active:scale-[0.98]"
+                className="bg-[#09A46E] hover:bg-[#078559] text-white font-bold h-10 px-5 active:scale-[0.98] shadow-xs cursor-pointer"
               >
                 Simpan & Terbitkan Kredensial
               </Button>
@@ -905,10 +1084,6 @@ Diterbitkan oleh: ${currentUser.name} (Ketua Pengurus)`
           title="Promosikan Anggota Aktif Menjadi Pengurus"
         >
           <form onSubmit={handlePromoteSubmit} className="space-y-4">
-            <div className="p-3.5 rounded-xl bg-blue-50/70 border border-blue-200 text-blue-900 text-xs leading-relaxed">
-              <strong>Sinergi Keanggotaan:</strong> Mengangkat anggota terdaftar menjadi pengurus akan menautkan nomor anggota ({eligibleMembers.length} anggota memenuhi syarat) ke struktur kepengurusan tanpa menghilangkan riwayat simpanan pokok/wajib.
-            </div>
-
             <div>
               <label className="block text-xs font-bold text-stone-700 mb-1">
                 Pilih Anggota Aktif *
@@ -1025,7 +1200,7 @@ Diterbitkan oleh: ${currentUser.name} (Ketua Pengurus)`
                       initialPassword: generateRandomPassword(),
                     }))
                   }
-                  className="text-xs text-emerald-700 font-bold hover:underline"
+                  className="text-xs text-[#075D20] font-bold hover:underline"
                 >
                   Acak Password
                 </button>
@@ -1036,7 +1211,7 @@ Diterbitkan oleh: ${currentUser.name} (Ketua Pengurus)`
                 required
                 value={promoteForm.initialPassword}
                 onChange={(e) => setPromoteForm({ ...promoteForm, initialPassword: e.target.value })}
-                className="w-full h-10 px-3 rounded-xl border border-stone-300 text-sm font-mono bg-white font-bold text-emerald-950 focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                className="w-full h-10 px-3 rounded-xl border border-stone-300 text-sm font-mono bg-white font-bold text-[#17211C] focus:ring-2 focus:ring-[#075D20]/20 focus:border-[#075D20] focus:outline-none"
               />
 
               <label className="flex items-center gap-2 cursor-pointer text-xs text-stone-700 font-medium">
@@ -1044,7 +1219,7 @@ Diterbitkan oleh: ${currentUser.name} (Ketua Pengurus)`
                   type="checkbox"
                   checked={promoteForm.mustChangePassword}
                   onChange={(e) => setPromoteForm({ ...promoteForm, mustChangePassword: e.target.checked })}
-                  className="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 border-stone-300"
+                  className="w-4 h-4 rounded text-[#075D20] focus:ring-[#075D20] border-stone-300"
                 />
                 Wajibkan anggota mengganti password ini saat login panel pengurus
               </label>
@@ -1063,7 +1238,7 @@ Diterbitkan oleh: ${currentUser.name} (Ketua Pengurus)`
                 variant="primary"
                 type="submit"
                 disabled={!promoteForm.selectedMemberId}
-                className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold h-10 px-5 active:scale-[0.98] disabled:opacity-50"
+                className="bg-[#09A46E] hover:bg-[#078559] text-white font-bold h-10 px-5 active:scale-[0.98] shadow-xs cursor-pointer disabled:opacity-50"
               >
                 Angkat & Buat Akun Pengurus
               </Button>
@@ -1080,13 +1255,9 @@ Diterbitkan oleh: ${currentUser.name} (Ketua Pengurus)`
           title="Reset Password Awal Pengurus"
         >
           <form onSubmit={handleResetPasswordSubmit} className="space-y-4">
-            <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs leading-relaxed space-y-1">
-              <div className="font-bold">Konfirmasi Reset Kata Sandi:</div>
-              <div>Pengurus: <strong>{resetModalOfficer.fullName}</strong> (@{resetModalOfficer.username})</div>
-              <div>Jabatan: {resetModalOfficer.positionTitle} ({resetModalOfficer.role})</div>
-              <div className="text-amber-800 text-[11px] pt-1">
-                Password baru akan diterbitkan dan status akun diatur menjadi <em>Wajib Ganti Password</em> pada sesi berikutnya.
-              </div>
+            <div className="p-3.5 rounded-xl bg-[#F8FAF7] border border-[#DCE3DE] text-xs space-y-1">
+              <div className="text-stone-500">Pengurus: <strong className="text-stone-900">{resetModalOfficer.fullName}</strong> (@{resetModalOfficer.username})</div>
+              <div className="text-stone-500">Jabatan: <span className="font-semibold text-stone-800">{resetModalOfficer.positionTitle}</span></div>
             </div>
 
             <div>
@@ -1097,7 +1268,7 @@ Diterbitkan oleh: ${currentUser.name} (Ketua Pengurus)`
                 <button
                   type="button"
                   onClick={() => setNewResetPassword(generateRandomPassword())}
-                  className="text-xs text-emerald-700 font-bold hover:underline"
+                  className="text-xs text-[#075D20] font-bold hover:underline"
                 >
                   Acak Password
                 </button>
@@ -1108,7 +1279,7 @@ Diterbitkan oleh: ${currentUser.name} (Ketua Pengurus)`
                 value={newResetPassword}
                 onChange={(e) => setNewResetPassword(e.target.value)}
                 placeholder="Masukkan kata sandi baru"
-                className="w-full h-10 px-3 rounded-xl border border-stone-300 text-sm font-mono font-bold text-stone-900 focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                className="w-full h-10 px-3 rounded-xl border border-stone-300 text-sm font-mono font-bold text-stone-900 focus:ring-2 focus:ring-[#075D20]/20 focus:border-[#075D20] focus:outline-none"
               />
             </div>
 
@@ -1124,7 +1295,7 @@ Diterbitkan oleh: ${currentUser.name} (Ketua Pengurus)`
               <Button
                 variant="primary"
                 type="submit"
-                className="bg-amber-600 hover:bg-amber-500 text-white font-bold h-10 px-5 active:scale-[0.98]"
+                className="bg-[#09A46E] hover:bg-[#078559] text-white font-bold h-10 px-5 active:scale-[0.98] shadow-xs cursor-pointer"
               >
                 Reset & Tampilkan Slip
               </Button>
@@ -1241,7 +1412,7 @@ Diterbitkan oleh: ${currentUser.name} (Ketua Pengurus)`
               <Button
                 variant="primary"
                 onClick={() => handleCopySlip(credentialSlipOfficer)}
-                className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold h-10 px-5 active:scale-[0.98]"
+                className="bg-[#09A46E] hover:bg-[#078559] text-white font-bold h-10 px-5 active:scale-[0.98] shadow-xs cursor-pointer"
               >
                 {copiedSlip ? (
                   <>
@@ -1412,7 +1583,7 @@ Diterbitkan oleh: ${currentUser.name} (Ketua Pengurus)`
               <Button
                 variant="primary"
                 type="submit"
-                className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold h-10 px-5 active:scale-[0.98]"
+                className="bg-[#09A46E] hover:bg-[#078559] text-white font-bold h-10 px-5 active:scale-[0.98] shadow-xs cursor-pointer"
               >
                 Simpan Perubahan
               </Button>

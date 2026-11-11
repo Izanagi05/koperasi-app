@@ -13,14 +13,43 @@ import {
   Layers,
   Building2,
   ShieldCheck,
+  TrendingUp,
+  Receipt,
+  Scale,
 } from 'lucide-react'
 import { COOPERATIVE_INFO } from '../../constants/rules'
 
 export const FinancialReports: React.FC = () => {
   const { members, loans, savings, getCooperativeFinancialOverview, officers, showToast } = useApp()
-  const [selectedReport, setSelectedReport] = useState<'NERACA' | 'PINJAMAN' | 'SIMPANAN'>('NERACA')
+  const [selectedReport, setSelectedReport] = useState<'NERACA' | 'PHU' | 'PINJAMAN' | 'SIMPANAN'>('NERACA')
   const [isExportOpen, setIsExportOpen] = useState(false)
   const exportDropdownRef = useRef<HTMLDivElement>(null)
+
+  // Sinkronisasi dengan Sidebar Kiri (Sub-Fitur AdminLayout)
+  React.useEffect(() => {
+    const handleSubFeature = (e: Event) => {
+      const custom = e as CustomEvent<{ module: string; subId: string }>
+      if (custom.detail?.module !== 'reports') return
+      const { subId } = custom.detail
+      if (['NERACA', 'PHU', 'PINJAMAN', 'SIMPANAN'].includes(subId)) {
+        setSelectedReport(subId as any)
+        window.scrollTo({ top: 0, behavior: 'smooth' })
+      } else if (subId === 'print_pdf') {
+        window.print()
+      }
+    }
+    window.addEventListener('admin-subfeature', handleSubFeature)
+    return () => window.removeEventListener('admin-subfeature', handleSubFeature)
+  }, [])
+
+  // Two-way sync: Update status active sub-feature di sidebar saat jenis laporan berubah
+  React.useEffect(() => {
+    window.dispatchEvent(
+      new CustomEvent('admin-subfeature-sync', {
+        detail: { module: 'reports', subId: selectedReport },
+      })
+    )
+  }, [selectedReport])
 
   const overview = getCooperativeFinancialOverview()
   const activeMembers = members.filter((m) => m.status === 'ACTIVE')
@@ -90,39 +119,98 @@ export const FinancialReports: React.FC = () => {
           [`BADAN HUKUM: ${COOPERATIVE_INFO.LEGAL_NUMBER}`],
           [COOPERATIVE_INFO.ADDRESS],
           [''],
-          ['LAPORAN POSISI KEUANGAN (NERACA SALDO & PERMODALAN)'],
-          [`Periode: Tahun Buku 2026 | Tanggal Unduh: ${nowStr}`],
-          ['Mata Uang: Rupiah (IDR) | Standar Akuntansi: SAK ETAP Koperasi'],
+          ['LAPORAN POSISI KEUANGAN (NERACA)'],
+          ['PER 30 SEPTEMBER 2026'],
+          [`Tanggal Unduh: ${nowStr} | Standar Akuntansi: SAK ETAP Koperasi`],
           [''],
-          ['KODE REK', 'KOMPONEN / POS KEUANGAN', 'DEBIT (RP)', 'KREDIT (RP)', 'KETERANGAN'],
-          ['1.0.0', 'AKTIVA / ASET KOPERASI', '', '', ''],
-          ['1.1.0', 'Kas Tunai & Rekening Bank', overview.saldoKas, '', 'Kas Operasional & Likuiditas Bank'],
-          ['1.2.0', 'Piutang Pinjaman Anggota (Pokok)', overview.totalPiutang, '', 'Total Piutang Berjalan Anggota'],
-          ['1.9.9', 'TOTAL AKTIVA / ASET KOPERASI', overview.totalAset, '', 'Total Kekayaan Riil'],
+          ['ASET', '30-Sep-26 (RP)', '2025 (RP)', '', 'LIABILITAS DAN EKUITAS', '30-Sep-26 (RP)', '2025 (RP)'],
+          ['ASET LANCAR', '', '', '', 'LIABILITAS JK PENDEK', '', ''],
+          ['Kas', 5500000, 5500000, '', 'Simpanan Sukarela', '-', '-'],
+          ['Bank', 21066000, 17255000, '', 'Dana Pendidikan', '-', '-'],
+          ['Piutang Anggota', '-', '-', '', 'Dana Sosial', '-', '-'],
+          ['Persediaan Barang', '-', '-', '', 'Hutang Pajak', '-', '-'],
+          ['Biaya Bayar Dimuka', '-', '-', '', 'Biaya yg Masih Harus Dibayar', '-', '-'],
+          ['Jumlah Aset Lancar', 26566000, 22755000, '', 'Jumlah Liabilitas', '-', '-'],
+          ['', '', '', '', '', '', ''],
+          ['ASET TETAP', '', '', '', 'EKUITAS', '', ''],
+          ['Inventaris Kantor', '-', '-', '', 'Simpanan Pokok', 20490000, 18340000],
+          ['Akm. Peny. AT', '-', '-', '', 'Simpanan Wajib', 4695000, 4415000],
+          ['Jumlah Aset Tetap', '-', '-', '', 'Cadangan Umum', '-', '-'],
+          ['', '', '', '', 'Donasi / Hibah', 754000, '-'],
+          ['', '', '', '', 'SHU', 627000, '-'],
+          ['', '', '', '', 'Jumlah Ekuitas', 26566000, 22755000],
+          ['', '', '', '', '', '', ''],
+          ['TOTAL ASET', 26566000, 22755000, '', 'TOTAL LIABILITAS & EKUITAS', 26566000, 22755000],
           [''],
-          ['2.0.0', 'PASIVA / KEWAJIBAN & EKUITAS MODAL', '', '', ''],
-          ['2.1.0', `Simpanan Pokok Anggota (${activeMembers.length} Anggota)`, '', totalSimpananPokok, 'Modal Pokok Bersertifikat'],
-          ['2.2.0', 'Simpanan Wajib Rutin Bulanan', '', totalSimpananWajib, 'Iuran Rutin Anggota Berjalan'],
-          ['2.3.0', 'Akumulasi Pendapatan Biaya Administrasi', '', overview.pendapatanAdmin, 'Pendapatan Jasa Pinjaman'],
-          ['2.9.9', 'TOTAL PASIVA & EKUITAS', '', overview.totalSimpanan, 'Total Modal & Kewajiban'],
-          [''],
-          ['LEMBAR PENGESAHAN LAPORAN KEUANGAN:'],
-          [`Ketua Koperasi: ${ketuaOfficer}`],
-          [`Sekretaris: ${sekretarisOfficer}`],
-          [`Bendahara: ${bendaharaOfficer}`],
-          [`Badan Pengawas: ${pengawasOfficer}`],
+          ['Indramayu, 30 September 2026'],
+          ['PENGURUS KOPERASI KONSUMEN DESA PEDULI BURUH MIGRAN INDRAMAYU'],
+          [`Ketua: ${ketuaOfficer}`, '', '', '', `Bendahara: ${bendaharaOfficer}`, '', `Sekretaris: ${sekretarisOfficer}`],
         ]
 
         const ws = XLSX.utils.aoa_to_sheet(dataAOA)
         ws['!cols'] = [
-          { wch: 12 },
-          { wch: 48 },
-          { wch: 22 },
-          { wch: 22 },
-          { wch: 38 },
+          { wch: 28 },
+          { wch: 18 },
+          { wch: 18 },
+          { wch: 4 },
+          { wch: 30 },
+          { wch: 18 },
+          { wch: 18 },
         ]
         XLSX.utils.book_append_sheet(wb, ws, 'Neraca Keuangan')
         XLSX.writeFile(wb, `Laporan_Neraca_Keuangan_${getFileDateSlug()}.xlsx`)
+      } else if (selectedReport === 'PHU') {
+        const dataAOA: (string | number)[][] = [
+          [COOPERATIVE_INFO.NAME.toUpperCase()],
+          [`BADAN HUKUM: ${COOPERATIVE_INFO.LEGAL_NUMBER}`],
+          [COOPERATIVE_INFO.ADDRESS],
+          [''],
+          ['LAPORAN PERHITUNGAN HASIL USAHA (PHU)'],
+          ['PER 30 SEPTEMBER 2026'],
+          [`Tanggal Unduh: ${nowStr} | Standar Akuntansi: SAK ETAP Koperasi`],
+          [''],
+          ['NO', 'URAIAN / POS KEUANGAN', 'JUMLAH (RP)', 'KETERANGAN'],
+          ['I', 'PARTISIPASI BRUTO ANGGOTA', '', ''],
+          ['1', 'Pendapatan Unit Usaha Perdagangan', '', ''],
+          ['', '  - Penjualan', '-', 'Nihil'],
+          ['', '  - Persediaan Awal', '-', 'Nihil'],
+          ['', '  - Pembelian', '-', 'Nihil'],
+          ['', '  - Barang Siap Dijual', '-', 'Nihil'],
+          ['', '  - Persediaan Akhir', '-', 'Nihil'],
+          ['', '  - Harga Pokok Pembelian (HPP)', '-', 'Nihil'],
+          ['', '  - Pendapatan Penjualan', '-', 'Nihil'],
+          ['2', 'Pendapatan Jasa Simpan Pinjam', 735000, 'Jasa Simpan Pinjam s/d 30 September 2026'],
+          ['', 'PARTISIPASI NETO ANGGOTA (A - B)', 735000, 'Total Penerimaan Bersih'],
+          [''],
+          ['II', 'BEBAN OPERASIONAL', '', ''],
+          ['A', 'Beban Usaha', '', ''],
+          ['', '  - Biaya Admin Bank', '-', 'Nihil'],
+          ['', '  - Biaya Transport', '-', 'Nihil'],
+          ['', '  - Biaya ATK', 58000, 'Pengadaan ATK & Formulir'],
+          ['', '  - Biaya Honor Karyawan', '-', 'Nihil'],
+          ['', '  - Biaya Konsumsi', 50000, 'Konsumsi Rapat Koordinasi'],
+          ['', '  - Beban Rapat', '-', 'Nihil'],
+          ['', '  - Biaya Sewa', '-', 'Nihil'],
+          ['', '  - Beban Penyusutan Peralatan', '-', 'Nihil'],
+          ['', 'Jumlah Beban Usaha', 108000, 'Total Pengeluaran Usaha'],
+          ['', 'SHU Sebelum Pajak', 627000, 'Partisipasi Neto - Beban Usaha'],
+          ['B', 'Pajak Penghasilan', '-', 'Nihil'],
+          ['', 'SHU SETELAH PAJAK', 627000, 'Sisa Hasil Usaha Bersih Tahun Berjalan'],
+          [''],
+          ['Indramayu, 30 September 2026'],
+          ['PENGURUS KOPERASI KONSUMEN DESA PEDULI BURUH MIGRAN INDRAMAYU'],
+          [`Ketua: ${ketuaOfficer}`, `Bendahara: ${bendaharaOfficer}`, `Sekretaris: ${sekretarisOfficer}`],
+        ]
+
+        const ws = XLSX.utils.aoa_to_sheet(dataAOA)
+        ws['!cols'] = [
+          { wch: 6 },
+          { wch: 44 },
+          { wch: 20 },
+          { wch: 38 },
+        ]
+        XLSX.utils.book_append_sheet(wb, ws, 'Laporan PHU')
+        XLSX.writeFile(wb, `Laporan_PHU_Hasil_Usaha_${getFileDateSlug()}.xlsx`)
       } else if (selectedReport === 'PINJAMAN') {
         const dataAOA: (string | number)[][] = [
           [COOPERATIVE_INFO.NAME.toUpperCase()],
@@ -255,9 +343,14 @@ export const FinancialReports: React.FC = () => {
   // Report labels
   const reportTitles = {
     NERACA: {
-      title: 'Laporan Posisi Keuangan (Neraca Saldo)',
+      title: 'Laporan Posisi Keuangan (Neraca)',
       code: 'DOK/KEU-RAT/2026/NRC',
-      badge: 'Neraca Saldo & Modal',
+      badge: 'Neraca Posisi Keuangan',
+    },
+    PHU: {
+      title: 'Laporan Perhitungan Hasil Usaha (PHU)',
+      code: 'DOK/KEU-RAT/2026/PHU',
+      badge: 'Perhitungan Hasil Usaha (PHU)',
     },
     PINJAMAN: {
       title: 'Rekapitulasi Portofolio Pinjaman Anggota',
@@ -274,57 +367,19 @@ export const FinancialReports: React.FC = () => {
   const currentReportMeta = reportTitles[selectedReport]
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 w-full">
       {/* ─── 1. Header Web Controls (Hidden in Print) ─── */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white p-5 sm:p-6 rounded-2xl border border-[#DCE3DE] shadow-xs print:hidden">
         <div>
-          <div className="flex items-center gap-2 text-xs font-mono text-[#075D20] font-semibold mb-1">
-            <span className="w-2 h-2 rounded-full bg-[#075D20] animate-pulse" />
-            <span>AKUNTABILITAS & KEUANGAN KOPERASI</span>
-          </div>
-          <h1 className="text-xl sm:text-2xl font-black text-[#17211C] tracking-tight">
+          <h1 className="text-xl sm:text-2xl font-bold text-[#17211C] tracking-tight">
             Laporan Keuangan & Akuntabilitas RAT
           </h1>
-          <p className="text-xs sm:text-sm text-[#526158] mt-0.5">
+          <p className="text-xs sm:text-sm text-[#526158] mt-1">
             Publikasi posisi keuangan, saldo kas, piutang pinjaman, dan rekonsiliasi simpanan resmi pengurus.
           </p>
         </div>
 
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-          {/* Report Type Selector Tabs */}
-          <div className="flex items-center bg-[#F0F3EF] p-1 rounded-xl border border-[#DCE3DE] text-xs font-medium">
-            <button
-              onClick={() => setSelectedReport('NERACA')}
-              className={`flex-1 sm:flex-none px-3.5 py-2 rounded-lg cursor-pointer transition-all ${
-                selectedReport === 'NERACA'
-                  ? 'bg-white text-[#17211C] font-bold shadow-xs'
-                  : 'text-[#526158] hover:text-[#17211C]'
-              }`}
-            >
-              Neraca Koperasi
-            </button>
-            <button
-              onClick={() => setSelectedReport('PINJAMAN')}
-              className={`flex-1 sm:flex-none px-3.5 py-2 rounded-lg cursor-pointer transition-all ${
-                selectedReport === 'PINJAMAN'
-                  ? 'bg-white text-[#17211C] font-bold shadow-xs'
-                  : 'text-[#526158] hover:text-[#17211C]'
-              }`}
-            >
-              Rekap Pinjaman
-            </button>
-            <button
-              onClick={() => setSelectedReport('SIMPANAN')}
-              className={`flex-1 sm:flex-none px-3.5 py-2 rounded-lg cursor-pointer transition-all ${
-                selectedReport === 'SIMPANAN'
-                  ? 'bg-white text-[#17211C] font-bold shadow-xs'
-                  : 'text-[#526158] hover:text-[#17211C]'
-              }`}
-            >
-              Rekap Simpanan
-            </button>
-          </div>
-
           {/* Export Dropdown (PDF & Excel) */}
           <div className="relative" ref={exportDropdownRef}>
             <button
@@ -464,119 +519,437 @@ export const FinancialReports: React.FC = () => {
         {/* ─── 3. LAPORAN POSISI KEUANGAN (NERACA) ─── */}
         {selectedReport === 'NERACA' && (
           <div className="space-y-6">
-            <div className="flex items-center justify-between">
-              <h3 className="font-bold text-sm sm:text-base text-[#17211C] flex items-center gap-2">
-                <FileText size={18} className="text-[#075D20] print:hidden" />
-                <span>Neraca Saldo Posisi Kas, Piutang, dan Permodalan Anggota</span>
-              </h3>
-              <Badge variant="success" size="sm" className="hidden sm:inline-flex print:hidden">
-                Status: Seimbang (Reconciled)
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h3 className="font-bold text-sm sm:text-base text-[#17211C] flex items-center gap-2">
+                  <FileText size={18} className="text-[#075D20] print:hidden" />
+                  <span>Laporan Posisi Keuangan (Neraca) Komparatif</span>
+                </h3>
+                <p className="text-xs text-stone-500 mt-0.5">
+                  Posisi keuangan resmi per 30 September 2026 dibandingkan dengan Tahun Buku 2025
+                </p>
+              </div>
+              <Badge variant="success" size="sm" className="self-start sm:self-auto print:hidden">
+                Neraca Seimbang: Rp26.566.000
               </Badge>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 print:grid-cols-2">
-              {/* Sisi Aktiva (Aset) */}
-              <div className="rounded-xl border border-stone-300 p-4 sm:p-5 bg-stone-50/60 print:bg-white print:border-black flex flex-col justify-between">
-                <div className="space-y-3">
-                  <div className="font-bold text-xs sm:text-sm text-[#075D20] print:text-black border-b-2 border-[#075D20] print:border-black pb-2 flex justify-between items-center">
-                    <span>A. AKTIVA / ASET KOPERASI</span>
-                    <span className="text-[11px] font-mono text-stone-600 print:text-black font-semibold">DEBIT</span>
-                  </div>
-
-                  <div className="space-y-2 text-xs">
-                    <div className="flex justify-between py-1.5 border-b border-stone-200 print:border-stone-400">
-                      <div>
-                        <div className="font-semibold text-stone-900">1. Kas Tunai & Rekening Bank</div>
-                        <div className="text-[11px] text-stone-500">Saldo likuiditas operasional kas</div>
-                      </div>
-                      <span className="font-bold text-stone-900 tabular-nums self-center">
-                        Rp{overview.saldoKas.toLocaleString('id-ID')}
-                      </span>
-                    </div>
-
-                    <div className="flex justify-between py-1.5 border-b border-stone-200 print:border-stone-400">
-                      <div>
-                        <div className="font-semibold text-stone-900">2. Piutang Pinjaman Anggota (Pokok)</div>
-                        <div className="text-[11px] text-stone-500">Pokok pinjaman beredar di anggota</div>
-                      </div>
-                      <span className="font-bold text-stone-900 tabular-nums self-center">
-                        Rp{overview.totalPiutang.toLocaleString('id-ID')}
-                      </span>
-                    </div>
-
-                    <div className="flex justify-between py-1.5 text-stone-500 italic">
-                      <div>
-                        <div>3. Cadangan Kerugian Piutang</div>
-                        <div className="text-[11px]">NPL / Kredit Macet (0%)</div>
-                      </div>
-                      <span className="tabular-nums self-center">Rp0</span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="mt-4 pt-3 border-t-2 border-stone-900 flex justify-between items-center font-bold text-xs sm:text-sm bg-white print:bg-transparent p-2.5 rounded-lg border border-stone-200 print:border-none">
-                  <span className="uppercase tracking-tight text-stone-900">JUMLAH TOTAL AKTIVA (A):</span>
-                  <span className="text-[#075D20] print:text-black tabular-nums text-sm sm:text-base border-b-4 border-double border-stone-900">
-                    Rp{overview.totalAset.toLocaleString('id-ID')}
-                  </span>
-                </div>
-              </div>
-
-              {/* Sisi Pasiva (Kewajiban & Ekuitas) */}
-              <div className="rounded-xl border border-stone-300 p-4 sm:p-5 bg-stone-50/60 print:bg-white print:border-black flex flex-col justify-between">
-                <div className="space-y-3">
-                  <div className="font-bold text-xs sm:text-sm text-[#054919] print:text-black border-b-2 border-[#054919] print:border-black pb-2 flex justify-between items-center">
-                    <span>B. PASIVA / KEWAJIBAN & EKUITAS</span>
-                    <span className="text-[11px] font-mono text-stone-600 print:text-black font-semibold">KREDIT</span>
-                  </div>
-
-                  <div className="space-y-2 text-xs">
-                    <div className="flex justify-between py-1.5 border-b border-stone-200 print:border-stone-400">
-                      <div>
-                        <div className="font-semibold text-stone-900">1. Simpanan Pokok Anggota</div>
-                        <div className="text-[11px] text-stone-500">{activeMembers.length} Anggota terverifikasi aktif</div>
-                      </div>
-                      <span className="font-bold text-stone-900 tabular-nums self-center">
-                        Rp{totalSimpananPokok.toLocaleString('id-ID')}
-                      </span>
-                    </div>
-
-                    <div className="flex justify-between py-1.5 border-b border-stone-200 print:border-stone-400">
-                      <div>
-                        <div className="font-semibold text-stone-900">2. Simpanan Wajib Rutin</div>
-                        <div className="text-[11px] text-stone-500">Iuran bulanan anggota berjalan</div>
-                      </div>
-                      <span className="font-bold text-stone-900 tabular-nums self-center">
-                        Rp{totalSimpananWajib.toLocaleString('id-ID')}
-                      </span>
-                    </div>
-
-                    <div className="flex justify-between py-1.5 border-b border-stone-200 print:border-stone-400">
-                      <div>
-                        <div className="font-semibold text-stone-900">3. Pendapatan Administrasi</div>
-                        <div className="text-[11px] text-stone-500">Akumulasi pendapatan jasa pinjaman</div>
-                      </div>
-                      <span className="font-bold text-stone-900 tabular-nums self-center">
-                        Rp{overview.pendapatanAdmin.toLocaleString('id-ID')}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="mt-4 pt-3 border-t-2 border-stone-900 flex justify-between items-center font-bold text-xs sm:text-sm bg-white print:bg-transparent p-2.5 rounded-lg border border-stone-200 print:border-none">
-                  <span className="uppercase tracking-tight text-stone-900">JUMLAH TOTAL PASIVA (B):</span>
-                  <span className="text-[#054919] print:text-black tabular-nums text-sm sm:text-base border-b-4 border-double border-stone-900">
-                    Rp{overview.totalSimpanan.toLocaleString('id-ID')}
-                  </span>
-                </div>
-              </div>
+            {/* Mobile swipe hint */}
+            <div className="sm:hidden text-[11px] text-[#075D20] bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-lg flex items-center gap-1.5 font-medium print:hidden">
+              <span>👉 Geser tabel ke samping untuk melihat seluruh kolom Neraca</span>
             </div>
 
-            {/* Rekonsiliasi & Kepatuhan Prinsip Koperasi */}
+            {/* Tabular Comparative Neraca (Exact Match to Partner Image 2) */}
+            <div className="overflow-x-auto -mx-4 sm:mx-0 rounded-xl border border-stone-300 print:border-black shadow-xs bg-white">
+              <table className="w-full min-w-[760px] text-xs border-collapse">
+                <thead>
+                  <tr className="border-b-2 border-stone-800 bg-stone-100 text-stone-900 font-extrabold text-center uppercase tracking-tight">
+                    <th className="py-2.5 px-3 border-r border-stone-300 text-left w-[26%]">ASET</th>
+                    <th className="py-2.5 px-3 border-r border-stone-300 w-[12%]">30-Sep-26</th>
+                    <th className="py-2.5 px-3 border-r-2 border-stone-800 w-[12%]">2025</th>
+                    <th className="py-2.5 px-3 border-r border-stone-300 text-left w-[26%]">LIABILITAS DAN EKUITAS</th>
+                    <th className="py-2.5 px-3 border-r border-stone-300 w-[12%]">30-Sep-26</th>
+                    <th className="py-2.5 px-3 w-[12%]">2025</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-stone-200">
+                  {/* Category Header Row */}
+                  <tr className="bg-stone-50 font-bold text-stone-800 text-[11px]">
+                    <td className="py-1.5 px-3 border-r border-stone-300 uppercase tracking-wide">ASET LANCAR</td>
+                    <td className="py-1.5 px-3 border-r border-stone-300"></td>
+                    <td className="py-1.5 px-3 border-r-2 border-stone-800"></td>
+                    <td className="py-1.5 px-3 border-r border-stone-300 uppercase tracking-wide">LIABILITAS JK PENDEK</td>
+                    <td className="py-1.5 px-3 border-r border-stone-300"></td>
+                    <td className="py-1.5 px-3"></td>
+                  </tr>
+
+                  {/* Row 1: Kas & Simpanan Sukarela */}
+                  <tr>
+                    <td className="py-1.5 px-4 border-r border-stone-300">Kas (Tunai Brankas)</td>
+                    <td className="py-1.5 px-3 border-r border-stone-300 text-right tabular-nums font-medium">Rp 5.500.000</td>
+                    <td className="py-1.5 px-3 border-r-2 border-stone-800 text-right tabular-nums text-stone-600">Rp 5.500.000</td>
+                    <td className="py-1.5 px-4 border-r border-stone-300">Simpanan Sukarela</td>
+                    <td className="py-1.5 px-3 border-r border-stone-300 text-center text-stone-400">-</td>
+                    <td className="py-1.5 px-3 text-center text-stone-400">-</td>
+                  </tr>
+
+                  {/* Row 2: Bank & Dana Pendidikan */}
+                  <tr>
+                    <td className="py-1.5 px-4 border-r border-stone-300">Bank (BJB / Mandiri)</td>
+                    <td className="py-1.5 px-3 border-r border-stone-300 text-right tabular-nums font-medium">Rp 21.066.000</td>
+                    <td className="py-1.5 px-3 border-r-2 border-stone-800 text-right tabular-nums text-stone-600">Rp 17.255.000</td>
+                    <td className="py-1.5 px-4 border-r border-stone-300">Dana Pendidikan</td>
+                    <td className="py-1.5 px-3 border-r border-stone-300 text-center text-stone-400">-</td>
+                    <td className="py-1.5 px-3 text-center text-stone-400">-</td>
+                  </tr>
+
+                  {/* Row 3: Piutang Anggota & Dana Sosial */}
+                  <tr>
+                    <td className="py-1.5 px-4 border-r border-stone-300">Piutang Anggota</td>
+                    <td className="py-1.5 px-3 border-r border-stone-300 text-center text-stone-400">-</td>
+                    <td className="py-1.5 px-3 border-r-2 border-stone-800 text-center text-stone-400">-</td>
+                    <td className="py-1.5 px-4 border-r border-stone-300">Dana Sosial</td>
+                    <td className="py-1.5 px-3 border-r border-stone-300 text-center text-stone-400">-</td>
+                    <td className="py-1.5 px-3 text-center text-stone-400">-</td>
+                  </tr>
+
+                  {/* Row 4: Persediaan Barang & Hutang Pajak */}
+                  <tr>
+                    <td className="py-1.5 px-4 border-r border-stone-300">Persediaan Barang</td>
+                    <td className="py-1.5 px-3 border-r border-stone-300 text-center text-stone-400">-</td>
+                    <td className="py-1.5 px-3 border-r-2 border-stone-800 text-center text-stone-400">-</td>
+                    <td className="py-1.5 px-4 border-r border-stone-300">Hutang Pajak</td>
+                    <td className="py-1.5 px-3 border-r border-stone-300 text-center text-stone-400">-</td>
+                    <td className="py-1.5 px-3 text-center text-stone-400">-</td>
+                  </tr>
+
+                  {/* Row 5: Biaya Bayar Dimuka & Biaya yg Masih Harus Dibayar */}
+                  <tr>
+                    <td className="py-1.5 px-4 border-r border-stone-300">Biaya Bayar Dimuka</td>
+                    <td className="py-1.5 px-3 border-r border-stone-300 text-center text-stone-400">-</td>
+                    <td className="py-1.5 px-3 border-r-2 border-stone-800 text-center text-stone-400">-</td>
+                    <td className="py-1.5 px-4 border-r border-stone-300">Biaya yg Masih Harus Dibayar</td>
+                    <td className="py-1.5 px-3 border-r border-stone-300 text-center text-stone-400">-</td>
+                    <td className="py-1.5 px-3 text-center text-stone-400">-</td>
+                  </tr>
+
+                  {/* Subtotal Aset Lancar & Subtotal Liabilitas */}
+                  <tr className="bg-stone-50/80 font-bold border-y border-stone-300">
+                    <td className="py-2 px-3 border-r border-stone-300">Jumlah Aset Lancar</td>
+                    <td className="py-2 px-3 border-r border-stone-300 text-right tabular-nums text-[#075D20]">Rp 26.566.000</td>
+                    <td className="py-2 px-3 border-r-2 border-stone-800 text-right tabular-nums text-stone-700">Rp 22.755.000</td>
+                    <td className="py-2 px-3 border-r border-stone-300">Jumlah Liabilitas</td>
+                    <td className="py-2 px-3 border-r border-stone-300 text-center text-stone-500">-</td>
+                    <td className="py-2 px-3 text-center text-stone-500">-</td>
+                  </tr>
+
+                  {/* Category Header Row 2: Aset Tetap & Ekuitas */}
+                  <tr className="bg-stone-50 font-bold text-stone-800 text-[11px]">
+                    <td className="py-1.5 px-3 border-r border-stone-300 uppercase tracking-wide">ASET TETAP</td>
+                    <td className="py-1.5 px-3 border-r border-stone-300"></td>
+                    <td className="py-1.5 px-3 border-r-2 border-stone-800"></td>
+                    <td className="py-1.5 px-3 border-r border-stone-300 uppercase tracking-wide">EKUITAS</td>
+                    <td className="py-1.5 px-3 border-r border-stone-300"></td>
+                    <td className="py-1.5 px-3"></td>
+                  </tr>
+
+                  {/* Row: Inventaris Kantor & Simpanan Pokok */}
+                  <tr>
+                    <td className="py-1.5 px-4 border-r border-stone-300">Inventaris Kantor</td>
+                    <td className="py-1.5 px-3 border-r border-stone-300 text-center text-stone-400">-</td>
+                    <td className="py-1.5 px-3 border-r-2 border-stone-800 text-center text-stone-400">-</td>
+                    <td className="py-1.5 px-4 border-r border-stone-300">Simpanan Pokok</td>
+                    <td className="py-1.5 px-3 border-r border-stone-300 text-right tabular-nums font-semibold">Rp 20.490.000</td>
+                    <td className="py-1.5 px-3 text-right tabular-nums text-stone-600">Rp 18.340.000</td>
+                  </tr>
+
+                  {/* Row: Akm. Peny. AT & Simpanan Wajib */}
+                  <tr>
+                    <td className="py-1.5 px-4 border-r border-stone-300">Akm. Peny. AT</td>
+                    <td className="py-1.5 px-3 border-r border-stone-300 text-center text-stone-400">-</td>
+                    <td className="py-1.5 px-3 border-r-2 border-stone-800 text-center text-stone-400">-</td>
+                    <td className="py-1.5 px-4 border-r border-stone-300">Simpanan Wajib</td>
+                    <td className="py-1.5 px-3 border-r border-stone-300 text-right tabular-nums font-semibold">Rp 4.695.000</td>
+                    <td className="py-1.5 px-3 text-right tabular-nums text-stone-600">Rp 4.415.000</td>
+                  </tr>
+
+                  {/* Row: Jumlah Aset Tetap & Cadangan Umum */}
+                  <tr>
+                    <td className="py-1.5 px-3 font-semibold border-r border-stone-300">Jumlah Aset Tetap</td>
+                    <td className="py-1.5 px-3 border-r border-stone-300 text-center text-stone-400">-</td>
+                    <td className="py-1.5 px-3 border-r-2 border-stone-800 text-center text-stone-400">-</td>
+                    <td className="py-1.5 px-4 border-r border-stone-300">Cadangan Umum</td>
+                    <td className="py-1.5 px-3 border-r border-stone-300 text-center text-stone-400">-</td>
+                    <td className="py-1.5 px-3 text-center text-stone-400">-</td>
+                  </tr>
+
+                  {/* Row: Empty Left & Donasi/Hibah */}
+                  <tr>
+                    <td className="py-1.5 px-3 border-r border-stone-300 text-stone-400"></td>
+                    <td className="py-1.5 px-3 border-r border-stone-300"></td>
+                    <td className="py-1.5 px-3 border-r-2 border-stone-800"></td>
+                    <td className="py-1.5 px-4 border-r border-stone-300">Donasi / Hibah</td>
+                    <td className="py-1.5 px-3 border-r border-stone-300 text-right tabular-nums font-semibold">Rp 754.000</td>
+                    <td className="py-1.5 px-3 text-center text-stone-400">-</td>
+                  </tr>
+
+                  {/* Row: Empty Left & SHU */}
+                  <tr>
+                    <td className="py-1.5 px-3 border-r border-stone-300 text-stone-400"></td>
+                    <td className="py-1.5 px-3 border-r border-stone-300"></td>
+                    <td className="py-1.5 px-3 border-r-2 border-stone-800"></td>
+                    <td className="py-1.5 px-4 border-r border-stone-300">Sisa Hasil Usaha (SHU)</td>
+                    <td className="py-1.5 px-3 border-r border-stone-300 text-right tabular-nums font-semibold">Rp 627.000</td>
+                    <td className="py-1.5 px-3 text-center text-stone-400">-</td>
+                  </tr>
+
+                  {/* Row: Empty Left & Jumlah Ekuitas */}
+                  <tr className="bg-stone-50/80 font-bold border-t border-stone-300">
+                    <td className="py-2 px-3 border-r border-stone-300"></td>
+                    <td className="py-2 px-3 border-r border-stone-300"></td>
+                    <td className="py-2 px-3 border-r-2 border-stone-800"></td>
+                    <td className="py-2 px-3 border-r border-stone-300">Jumlah Ekuitas</td>
+                    <td className="py-2 px-3 border-r border-stone-300 text-right tabular-nums text-[#075D20]">Rp 26.566.000</td>
+                    <td className="py-2 px-3 text-right tabular-nums text-stone-700">Rp 22.755.000</td>
+                  </tr>
+                </tbody>
+
+                {/* Grand Total Row */}
+                <tfoot>
+                  <tr className="border-t-2 border-stone-900 bg-stone-100 font-black text-stone-900 text-xs sm:text-sm">
+                    <td className="py-3 px-3 border-r border-stone-300 uppercase tracking-tight">TOTAL ASET</td>
+                    <td className="py-3 px-3 border-r border-stone-300 text-right tabular-nums text-[#075D20] border-b-4 border-double border-stone-900">
+                      Rp 26.566.000
+                    </td>
+                    <td className="py-3 px-3 border-r-2 border-stone-800 text-right tabular-nums text-stone-800 border-b-4 border-double border-stone-900">
+                      Rp 22.755.000
+                    </td>
+                    <td className="py-3 px-3 border-r border-stone-300 uppercase tracking-tight">TOTAL LIABILITAS & EKUITAS</td>
+                    <td className="py-3 px-3 border-r border-stone-300 text-right tabular-nums text-[#075D20] border-b-4 border-double border-stone-900">
+                      Rp 26.566.000
+                    </td>
+                    <td className="py-3 px-3 text-right tabular-nums text-stone-800 border-b-4 border-double border-stone-900">
+                      Rp 22.755.000
+                    </td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+
+            {/* Catatan Kepatuhan */}
             <div className="p-3 bg-stone-50 border border-stone-200 rounded-xl text-xs text-stone-600 print:bg-transparent print:border-stone-400">
               <div className="font-semibold text-stone-800">Catatan Neraca Koperasi:</div>
               <p className="mt-0.5 text-[11px] text-stone-600 leading-relaxed">
-                Posisi keuangan per tanggal cetak mencerminkan seluruh transaksi kas, penyetoran simpanan pokok/wajib anggota, dan realisasi pinjaman bergulir yang telah diverifikasi oleh Bendahara dan disahkan Ketua. Sesuai AD/ART, koperasi menerapkan pembukuan berimbang berprinsip transparansi penuh.
+                Posisi keuangan per 30 September 2026 telah diverifikasi dan seimbang antara total Aset Lancar (Kas & Bank) sebesar Rp26.566.000 dengan Total Ekuitas Modal Anggota (Simpanan Pokok Rp20.490.000, Simpanan Wajib Rp4.695.000, Donasi/Hibah Rp754.000, dan SHU Rp627.000). Sesuai standar SAK ETAP Koperasi Indonesia.
+              </p>
+            </div>
+          </div>
+        )}
+
+        {/* ─── 3B. LAPORAN PERHITUNGAN HASIL USAHA (PHU) PER 30 SEPTEMBER 2026 ─── */}
+        {selectedReport === 'PHU' && (
+          <div className="space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h3 className="font-bold text-sm sm:text-base text-[#17211C] flex items-center gap-2">
+                  <TrendingUp size={18} className="text-[#075D20] print:hidden" />
+                  <span>Laporan Perhitungan Hasil Usaha (PHU)</span>
+                </h3>
+                <p className="text-xs text-stone-500 mt-0.5">
+                  Realisasi partisipasi bruto anggota, beban usaha operasional, dan perolehan SHU per 30 September 2026
+                </p>
+              </div>
+              <Badge variant="success" size="sm" className="self-start sm:self-auto print:hidden">
+                SHU Bersih: Rp 627.000
+              </Badge>
+            </div>
+
+            {/* Mobile swipe hint */}
+            <div className="sm:hidden text-[11px] text-[#075D20] bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-lg flex items-center gap-1.5 font-medium print:hidden">
+              <span>👉 Geser tabel ke samping untuk melihat seluruh uraian PHU</span>
+            </div>
+
+            {/* Official PHU Sheet Table (Exact Match to Partner Image 1) */}
+            <div className="overflow-x-auto -mx-4 sm:mx-0 rounded-xl border border-stone-300 print:border-black shadow-xs bg-white">
+              <table className="w-full min-w-[680px] text-xs border-collapse">
+                <thead>
+                  <tr className="border-b-2 border-stone-800 bg-stone-100 text-stone-900 font-extrabold uppercase tracking-tight">
+                    <th className="py-2.5 px-4 text-left w-12 border-r border-stone-200">NO</th>
+                    <th className="py-2.5 px-4 text-left border-r border-stone-200">URAIAN POS KEUANGAN</th>
+                    <th className="py-2.5 px-4 text-right w-44">JUMLAH (RP)</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-stone-200">
+                  {/* I. PARTISIPASI BRUTO ANGGOTA */}
+                  <tr className="bg-stone-50/70 font-bold text-stone-900">
+                    <td className="py-2 px-4 border-r border-stone-200">I.</td>
+                    <td colSpan={2} className="py-2 px-4 uppercase tracking-wide">
+                      PARTISIPASI BRUTO ANGGOTA
+                    </td>
+                  </tr>
+
+                  {/* 1. Pendapatan Unit Usaha Perdagangan */}
+                  <tr>
+                    <td className="py-1.5 px-4 border-r border-stone-200 font-semibold text-stone-700">1</td>
+                    <td className="py-1.5 px-4 border-r border-stone-200 font-semibold text-stone-900">
+                      Pendapatan Unit Usaha Perdagangan
+                    </td>
+                    <td className="py-1.5 px-4 text-right tabular-nums text-stone-500 font-medium">Rp -</td>
+                  </tr>
+                  <tr className="text-stone-600 text-[11px]">
+                    <td className="py-1 px-4 border-r border-stone-200"></td>
+                    <td className="py-1 px-8 border-r border-stone-200">Penjualan</td>
+                    <td className="py-1 px-4 text-right tabular-nums text-stone-400">-</td>
+                  </tr>
+                  <tr className="text-stone-600 text-[11px]">
+                    <td className="py-1 px-4 border-r border-stone-200"></td>
+                    <td className="py-1 px-12 border-r border-stone-200">Persediaan Awal</td>
+                    <td className="py-1 px-4 text-right tabular-nums text-stone-400">-</td>
+                  </tr>
+                  <tr className="text-stone-600 text-[11px]">
+                    <td className="py-1 px-4 border-r border-stone-200"></td>
+                    <td className="py-1 px-12 border-r border-stone-200">Pembelian</td>
+                    <td className="py-1 px-4 text-right tabular-nums text-stone-400">-</td>
+                  </tr>
+                  <tr className="text-stone-600 text-[11px]">
+                    <td className="py-1 px-4 border-r border-stone-200"></td>
+                    <td className="py-1 px-8 border-r border-stone-200">Barang Siap Dijual</td>
+                    <td className="py-1 px-4 text-right tabular-nums text-stone-400">-</td>
+                  </tr>
+                  <tr className="text-stone-600 text-[11px]">
+                    <td className="py-1 px-4 border-r border-stone-200"></td>
+                    <td className="py-1 px-8 border-r border-stone-200">Persediaan Akhir</td>
+                    <td className="py-1 px-4 text-right tabular-nums text-stone-400">-</td>
+                  </tr>
+                  <tr className="text-stone-600 text-[11px]">
+                    <td className="py-1 px-4 border-r border-stone-200"></td>
+                    <td className="py-1 px-8 border-r border-stone-200">Harga Pokok Pembelian (HPP)</td>
+                    <td className="py-1 px-4 text-right tabular-nums text-stone-400">-</td>
+                  </tr>
+                  <tr className="text-stone-600 text-[11px]">
+                    <td className="py-1 px-4 border-r border-stone-200"></td>
+                    <td className="py-1 px-8 border-r border-stone-200">Pendapatan Penjualan</td>
+                    <td className="py-1 px-4 text-right tabular-nums text-stone-400">-</td>
+                  </tr>
+
+                  {/* 2. Pendapatan Jasa Simpan Pinjam */}
+                  <tr className="bg-emerald-50/40">
+                    <td className="py-2 px-4 border-r border-stone-200 font-bold text-stone-800">2</td>
+                    <td className="py-2 px-4 border-r border-stone-200 font-bold text-stone-900">
+                      Pendapatan Jasa Simpan Pinjam
+                    </td>
+                    <td className="py-2 px-4 text-right tabular-nums font-bold text-stone-900">
+                      Rp 735.000
+                    </td>
+                  </tr>
+
+                  {/* Partisipasi Neto Anggota */}
+                  <tr className="bg-stone-100 font-extrabold text-stone-900 border-t border-b border-stone-300">
+                    <td className="py-2 px-4 border-r border-stone-200"></td>
+                    <td className="py-2 px-4 border-r border-stone-200 uppercase tracking-tight">
+                      PARTISIPASI NETO ANGGOTA (A - B)
+                    </td>
+                    <td className="py-2 px-4 text-right tabular-nums text-[#075D20]">
+                      Rp 735.000
+                    </td>
+                  </tr>
+
+                  {/* II. BEBAN OPERASIONAL */}
+                  <tr className="bg-stone-50/70 font-bold text-stone-900">
+                    <td className="py-2 px-4 border-r border-stone-200">II.</td>
+                    <td colSpan={2} className="py-2 px-4 uppercase tracking-wide">
+                      BEBAN OPERASIONAL :
+                    </td>
+                  </tr>
+
+                  {/* A. Beban Usaha */}
+                  <tr>
+                    <td className="py-1.5 px-4 border-r border-stone-200 font-semibold">A.</td>
+                    <td colSpan={2} className="py-1.5 px-4 font-semibold text-stone-900">
+                      Beban Usaha
+                    </td>
+                  </tr>
+                  <tr className="text-stone-600 text-[11px]">
+                    <td className="py-1 px-4 border-r border-stone-200"></td>
+                    <td className="py-1 px-8 border-r border-stone-200">Biaya Admin Bank</td>
+                    <td className="py-1 px-4 text-right tabular-nums text-stone-400">-</td>
+                  </tr>
+                  <tr className="text-stone-600 text-[11px]">
+                    <td className="py-1 px-4 border-r border-stone-200"></td>
+                    <td className="py-1 px-8 border-r border-stone-200">Biaya Transport</td>
+                    <td className="py-1 px-4 text-right tabular-nums text-stone-400">-</td>
+                  </tr>
+                  <tr className="bg-stone-50/40 text-[11px]">
+                    <td className="py-1.5 px-4 border-r border-stone-200"></td>
+                    <td className="py-1.5 px-8 border-r border-stone-200 font-medium text-stone-800">
+                      Biaya ATK (Formulir, Buku Kas, Surat Pengurus)
+                    </td>
+                    <td className="py-1.5 px-4 text-right tabular-nums font-semibold text-stone-900">
+                      Rp 58.000
+                    </td>
+                  </tr>
+                  <tr className="text-stone-600 text-[11px]">
+                    <td className="py-1 px-4 border-r border-stone-200"></td>
+                    <td className="py-1 px-8 border-r border-stone-200">Biaya Honor Karyawan</td>
+                    <td className="py-1 px-4 text-right tabular-nums text-stone-400">-</td>
+                  </tr>
+                  <tr className="bg-stone-50/40 text-[11px]">
+                    <td className="py-1.5 px-4 border-r border-stone-200"></td>
+                    <td className="py-1.5 px-8 border-r border-stone-200 font-medium text-stone-800">
+                      Biaya Konsumsi (Rapat Koordinasi Pengurus)
+                    </td>
+                    <td className="py-1.5 px-4 text-right tabular-nums font-semibold text-stone-900">
+                      Rp 50.000
+                    </td>
+                  </tr>
+                  <tr className="text-stone-600 text-[11px]">
+                    <td className="py-1 px-4 border-r border-stone-200"></td>
+                    <td className="py-1 px-8 border-r border-stone-200">Beban Rapat</td>
+                    <td className="py-1 px-4 text-right tabular-nums text-stone-400">-</td>
+                  </tr>
+                  <tr className="text-stone-600 text-[11px]">
+                    <td className="py-1 px-4 border-r border-stone-200"></td>
+                    <td className="py-1 px-8 border-r border-stone-200">Biaya Sewa</td>
+                    <td className="py-1 px-4 text-right tabular-nums text-stone-400">-</td>
+                  </tr>
+                  <tr className="text-stone-600 text-[11px]">
+                    <td className="py-1 px-4 border-r border-stone-200"></td>
+                    <td className="py-1 px-8 border-r border-stone-200">Beban Penyusutan Peralatan</td>
+                    <td className="py-1 px-4 text-right tabular-nums text-stone-400">-</td>
+                  </tr>
+
+                  {/* Jumlah Beban Usaha */}
+                  <tr className="font-bold text-stone-900 border-t border-stone-300">
+                    <td className="py-2 px-4 border-r border-stone-200"></td>
+                    <td className="py-2 px-8 border-r border-stone-200 uppercase tracking-tight">
+                      Jumlah Beban Usaha
+                    </td>
+                    <td className="py-2 px-4 text-right tabular-nums font-bold text-rose-700">
+                      Rp 108.000
+                    </td>
+                  </tr>
+
+                  {/* SHU Sebelum Pajak */}
+                  <tr className="bg-stone-50 font-extrabold text-stone-900">
+                    <td className="py-2 px-4 border-r border-stone-200"></td>
+                    <td className="py-2 px-4 border-r border-stone-200 uppercase tracking-tight">
+                      SHU Sebelum Pajak
+                    </td>
+                    <td className="py-2 px-4 text-right tabular-nums text-[#075D20]">
+                      Rp 627.000
+                    </td>
+                  </tr>
+
+                  {/* B. Pajak Penghasilan */}
+                  <tr>
+                    <td className="py-1.5 px-4 border-r border-stone-200 font-semibold">B.</td>
+                    <td className="py-1.5 px-4 border-r border-stone-200 font-semibold text-stone-900">
+                      Pajak Penghasilan
+                    </td>
+                    <td className="py-1.5 px-4 text-right tabular-nums text-stone-400">-</td>
+                  </tr>
+                </tbody>
+
+                {/* SHU Setelah Pajak Footer */}
+                <tfoot>
+                  <tr className="border-t-2 border-stone-900 bg-emerald-50 text-stone-900 font-black text-xs sm:text-sm">
+                    <td className="py-3 px-4 border-r border-stone-200"></td>
+                    <td className="py-3 px-4 border-r border-stone-200 uppercase tracking-tight text-stone-900">
+                      SHU SETELAH PAJAK
+                    </td>
+                    <td className="py-3 px-4 text-right tabular-nums text-[#075D20] text-sm sm:text-base border-b-4 border-double border-stone-900">
+                      Rp 627.000
+                    </td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+
+            {/* Catatan PHU */}
+            <div className="p-3 bg-stone-50 border border-stone-200 rounded-xl text-xs text-stone-600 print:bg-transparent print:border-stone-400">
+              <div className="font-semibold text-stone-800">Catatan Perhitungan Hasil Usaha:</div>
+              <p className="mt-0.5 text-[11px] text-stone-600 leading-relaxed">
+                Hasil Usaha Bersih (SHU) per 30 September 2026 sebesar Rp627.000 diperoleh dari penerimaan partisipasi jasa simpan pinjam anggota sebesar Rp735.000 dikurangi total beban operasional usaha sebesar Rp108.000 (Biaya ATK Rp58.000 dan Biaya Konsumsi Rapat Rp50.000). SHU ini akan dialokasikan pada Rapat Anggota Tahunan (RAT) sesuai AD/ART koperasi.
               </p>
             </div>
           </div>
@@ -585,7 +958,7 @@ export const FinancialReports: React.FC = () => {
         {/* ─── 4. REKAPITULASI PORTOFOLIO PINJAMAN ─── */}
         {selectedReport === 'PINJAMAN' && (
           <div className="space-y-4">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <h3 className="font-bold text-sm sm:text-base text-[#17211C] flex items-center gap-2">
                 <FileText size={18} className="text-[#075D20] print:hidden" />
                 <span>Buku Register Pinjaman & Piutang Anggota</span>
@@ -595,8 +968,13 @@ export const FinancialReports: React.FC = () => {
               </div>
             </div>
 
-            <div className="overflow-x-auto print:overflow-visible">
-              <table className="w-full text-left text-xs border border-stone-300 print:border-black">
+            {/* Mobile swipe hint */}
+            <div className="sm:hidden text-[11px] text-[#075D20] bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-lg flex items-center gap-1.5 font-medium print:hidden">
+              <span>👉 Geser tabel ke samping untuk melihat seluruh kolom pinjaman</span>
+            </div>
+
+            <div className="overflow-x-auto -mx-4 sm:mx-0 rounded-xl border border-stone-300 print:border-black print:overflow-visible shadow-xs bg-white">
+              <table className="w-full min-w-[700px] text-left text-xs">
                 <thead>
                   <tr className="border-b-2 border-stone-300 print:border-black bg-stone-100 print:bg-stone-200/50 text-stone-900 font-bold">
                     <th className="py-2.5 px-3 border-r border-stone-200 print:border-stone-400 w-10 text-center">No</th>
@@ -676,7 +1054,7 @@ export const FinancialReports: React.FC = () => {
         {/* ─── 5. REKAPITULASI TABUNGAN SIMPANAN ANGGOTA ─── */}
         {selectedReport === 'SIMPANAN' && (
           <div className="space-y-4">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <h3 className="font-bold text-sm sm:text-base text-[#17211C] flex items-center gap-2">
                 <FileText size={18} className="text-[#075D20] print:hidden" />
                 <span>Buku Register Simpanan Pokok & Wajib per Anggota Aktif</span>
@@ -686,8 +1064,13 @@ export const FinancialReports: React.FC = () => {
               </div>
             </div>
 
-            <div className="overflow-x-auto print:overflow-visible">
-              <table className="w-full text-left text-xs border border-stone-300 print:border-black">
+            {/* Mobile swipe hint */}
+            <div className="sm:hidden text-[11px] text-[#075D20] bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-lg flex items-center gap-1.5 font-medium print:hidden">
+              <span>👉 Geser tabel ke samping untuk melihat rincian simpanan</span>
+            </div>
+
+            <div className="overflow-x-auto -mx-4 sm:mx-0 rounded-xl border border-stone-300 print:border-black print:overflow-visible shadow-xs bg-white">
+              <table className="w-full min-w-[700px] text-left text-xs">
                 <thead>
                   <tr className="border-b-2 border-stone-300 print:border-black bg-stone-100 print:bg-stone-200/50 text-stone-900 font-bold">
                     <th className="py-2.5 px-3 border-r border-stone-200 print:border-stone-400 w-10 text-center">No</th>
@@ -758,17 +1141,17 @@ export const FinancialReports: React.FC = () => {
         {/* ─── 6. LEMBAR PENGESAHAN RESMI (SIGNATURE BLOCK) ─── */}
         <div className="print-signature-section pt-8 border-t-2 border-stone-300 print:border-black mt-8">
           <div className="text-right text-xs text-stone-700 mb-2">
-            Indramayu, {new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}
+            Indramayu, {selectedReport === 'NERACA' || selectedReport === 'PHU' ? '30 September 2026' : new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}
           </div>
           <div className="text-center text-xs font-bold text-stone-800 uppercase tracking-wide mb-6">
-            Ditetapkan dan Disahkan dalam Rapat Anggota Tahunan (RAT) / Rapat Pleno Pengurus & Pengawas
+            PENGURUS KOPERASI KONSUMEN DESA PEDULI BURUH MIGRAN INDRAMAYU
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 print:grid-cols-4 gap-6 text-center text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-3 print:grid-cols-3 gap-6 text-center text-xs">
             {/* 1. Ketua */}
             <div className="flex flex-col justify-between h-36 border border-stone-200 print:border-stone-400 p-2.5 rounded-xl print:rounded-none bg-stone-50/40 print:bg-white">
               <div className="text-[11px] font-semibold text-stone-700 uppercase tracking-tight">
-                Ketua Koperasi,
+                Ketua,
               </div>
               <div className="h-16 flex items-center justify-center">
                 {/* Ruang Tanda Tangan / Cap Stempel */}
@@ -778,20 +1161,7 @@ export const FinancialReports: React.FC = () => {
               </div>
             </div>
 
-            {/* 2. Sekretaris */}
-            <div className="flex flex-col justify-between h-36 border border-stone-200 print:border-stone-400 p-2.5 rounded-xl print:rounded-none bg-stone-50/40 print:bg-white">
-              <div className="text-[11px] font-semibold text-stone-700 uppercase tracking-tight">
-                Sekretaris,
-              </div>
-              <div className="h-16 flex items-center justify-center">
-                {/* Ruang Tanda Tangan / Cap Stempel */}
-              </div>
-              <div className="font-bold text-stone-900 text-xs underline underline-offset-4 decoration-stone-500">
-                {sekretarisOfficer}
-              </div>
-            </div>
-
-            {/* 3. Bendahara */}
+            {/* 2. Bendahara */}
             <div className="flex flex-col justify-between h-36 border border-stone-200 print:border-stone-400 p-2.5 rounded-xl print:rounded-none bg-stone-50/40 print:bg-white">
               <div className="text-[11px] font-semibold text-stone-700 uppercase tracking-tight">
                 Bendahara,
@@ -804,16 +1174,16 @@ export const FinancialReports: React.FC = () => {
               </div>
             </div>
 
-            {/* 4. Pengawas */}
+            {/* 3. Sekretaris */}
             <div className="flex flex-col justify-between h-36 border border-stone-200 print:border-stone-400 p-2.5 rounded-xl print:rounded-none bg-stone-50/40 print:bg-white">
               <div className="text-[11px] font-semibold text-stone-700 uppercase tracking-tight">
-                Badan Pengawas,
+                Sekretaris,
               </div>
               <div className="h-16 flex items-center justify-center">
                 {/* Ruang Tanda Tangan / Cap Stempel */}
               </div>
               <div className="font-bold text-stone-900 text-xs underline underline-offset-4 decoration-stone-500">
-                {pengawasOfficer}
+                {sekretarisOfficer}
               </div>
             </div>
           </div>

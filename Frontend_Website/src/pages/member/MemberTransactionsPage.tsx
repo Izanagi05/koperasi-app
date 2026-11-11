@@ -92,9 +92,9 @@ export const MemberTransactionsPage: React.FC = () => {
   return (
     <div className="space-y-6 sm:space-y-8">
       {/* Header Bar */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-white p-6 sm:p-7 rounded-2xl border border-[#DCE3DE] shadow-xs">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-[#17211C] tracking-tight">Riwayat Transaksi Keuangan</h1>
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-white p-4 sm:p-7 rounded-2xl border border-[#DCE3DE] shadow-xs">
+        <div className="min-w-0">
+          <h1 className="text-xl sm:text-3xl font-extrabold text-[#17211C] tracking-tight break-words">Riwayat Transaksi Keuangan</h1>
           <p className="text-xs sm:text-sm text-[#526158] mt-0.5">
             Seluruh catatan mutasi simpanan, pencairan pinjaman, dan cicilan yang tercatat resmi di buku kas koperasi.
           </p>

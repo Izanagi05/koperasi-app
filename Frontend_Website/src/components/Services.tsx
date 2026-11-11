@@ -1,5 +1,6 @@
 import React from 'react'
 import { ScrollReveal, ScrollRevealGroup } from './ScrollReveal'
+import { Check } from 'lucide-react'
 import { useApp } from '../context/AppContext'
 
 const DEFAULT_SERVICES = [
@@ -222,7 +223,7 @@ export default function Services() {
                 <div className="space-y-2 mb-6 pt-3 border-t border-white/5">
                   {s.points.map((pt, idx) => (
                     <div key={idx} className="flex items-start gap-2 text-xs text-stone-300">
-                      <span className="text-emerald-400 font-bold shrink-0 mt-0.5">✓</span>
+                      <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
                       <span className="leading-snug">{pt}</span>
                     </div>
                   ))}

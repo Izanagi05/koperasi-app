@@ -27,11 +27,11 @@ export default function Footer({ onNavigate }: FooterProps) {
             </div>
             
             <p className="text-xs sm:text-sm text-stone-500 leading-relaxed max-w-sm mb-4">
-              {COOPERATIVE_INFO.NAME}. Berdiri berdasarkan {COOPERATIVE_INFO.LEGAL_NUMBER} di {COOPERATIVE_INFO.VILLAGE_LOCATION}.
+              {cmsContent?.siteTitle || COOPERATIVE_INFO.NAME}. Berdiri berdasarkan {cmsContent?.about?.legalNumber || COOPERATIVE_INFO.LEGAL_NUMBER} di {COOPERATIVE_INFO.VILLAGE_LOCATION}.
             </p>
 
             <p className="text-xs text-stone-500 leading-relaxed mb-6">
-              <strong>Alamat:</strong> {COOPERATIVE_INFO.ADDRESS}
+              <strong>Alamat:</strong> {cmsContent?.contact?.address || COOPERATIVE_INFO.ADDRESS}
             </p>
 
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
@@ -112,8 +112,8 @@ export default function Footer({ onNavigate }: FooterProps) {
               Sekretariat
             </h4>
             <p className="text-xs text-stone-500 leading-relaxed">
-              {COOPERATIVE_INFO.PHONE}<br />
-              {COOPERATIVE_INFO.EMAIL}
+              {cmsContent?.contact?.phone || COOPERATIVE_INFO.PHONE}<br />
+              {cmsContent?.contact?.email || COOPERATIVE_INFO.EMAIL}
             </p>
           </div>
 

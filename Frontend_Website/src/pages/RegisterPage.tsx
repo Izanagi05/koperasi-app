@@ -170,7 +170,7 @@ export default function RegisterPage({ onNavigate }: RegisterPageProps) {
   }
 
   return (
-    <div className="h-[100dvh] flex flex-col md:flex-row font-sans w-[100dvw] overflow-y-auto bg-[#F7F8F5] text-[#17211C]">
+    <div className="min-h-screen w-full flex flex-col md:flex-row font-sans overflow-x-hidden bg-[#F7F8F5] text-[#17211C]">
       {/* ─── Left column: Multi-step registration form ─── */}
       <section className="flex-1 flex items-center justify-center p-6 sm:p-10 lg:p-12 overflow-y-auto">
         <div className="w-full max-w-lg py-4">

@@ -1,5 +1,6 @@
 import React, { useState } from 'react'
 import { ScrollReveal } from './ScrollReveal'
+import { Info, ArrowUpRight } from 'lucide-react'
 import { COOPERATIVE_RULES } from '../constants/rules'
 import {
   calculateMonthlyInstallment,
@@ -168,7 +169,8 @@ export default function LoanCalculatorSection({ onNavigate }: LoanCalculatorSect
               {/* Education alert on no penalties */}
               <div className="mt-6 p-4 rounded-2xl bg-stone-900 border border-stone-800 text-[11px] leading-relaxed text-stone-300">
                 <div className="font-bold text-emerald-400 mb-0.5 flex items-center gap-1.5">
-                  <span>💡</span> Kebijakan Koperasi Tanpa Denda:
+                  <Info className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                  <span>Kebijakan Koperasi Bebas Denda:</span>
                 </div>
                 Tidak dikenakan denda harian atau bunga bergulung. Jika belum lunas pada akhir periode 3 bulan, pinjaman masuk periode perpanjangan dengan biaya administrasi Rp30.000.
               </div>
@@ -178,9 +180,10 @@ export default function LoanCalculatorSection({ onNavigate }: LoanCalculatorSect
               <button
                 type="button"
                 onClick={() => onNavigate('register')}
-                className="w-full py-3.5 px-4 rounded-full font-bold text-sm bg-emerald-600 hover:bg-emerald-500 text-white transition-all shadow-md active:scale-[0.98] text-center block cursor-pointer"
+                className="w-full py-3.5 px-4 rounded-full font-bold text-sm bg-emerald-600 hover:bg-emerald-500 text-white transition-all shadow-md active:scale-[0.98] text-center flex items-center justify-center gap-1.5 cursor-pointer"
               >
-                Ajukan Pinjaman Ini ↗
+                <span>Ajukan Pinjaman Ini</span>
+                <ArrowUpRight className="w-4 h-4" />
               </button>
               <div className="text-center mt-3">
                 <button

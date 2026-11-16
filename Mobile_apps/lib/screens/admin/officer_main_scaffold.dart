@@ -1705,6 +1705,15 @@ class _OfficerMainScaffoldState extends State<OfficerMainScaffold> {
                           Expanded(
                             child: ElevatedButton.icon(
                               onPressed: () async {
+                                final officerRole = widget.appState.userRole.toLowerCase();
+                                final canVerify = officerRole == 'ketua' || officerRole == 'sekretaris' || officerRole == 'admin';
+                                if (!canVerify) {
+                                  TopNotification.warning(
+                                    context,
+                                    'Otoritas Verifikasi KTP hanya untuk Sekretaris atau Ketua Koperasi.',
+                                  );
+                                  return;
+                                }
                                 final res = await _api.verifyMemberAccount(id);
                                 if (!mounted) return;
                                 if (res['success'] == true) {
@@ -1735,6 +1744,15 @@ class _OfficerMainScaffoldState extends State<OfficerMainScaffold> {
                           Expanded(
                             child: OutlinedButton.icon(
                               onPressed: () async {
+                                final officerRole = widget.appState.userRole.toLowerCase();
+                                final canPayPokok = officerRole == 'ketua' || officerRole == 'bendahara' || officerRole == 'admin';
+                                if (!canPayPokok) {
+                                  TopNotification.warning(
+                                    context,
+                                    'Otoritas Pembayaran Simpanan Pokok hanya untuk Bendahara atau Ketua Koperasi.',
+                                  );
+                                  return;
+                                }
                                 final res = await _api.confirmMemberSimpananPokok(id);
                                 if (!mounted) return;
                                 if (res['success'] == true) {

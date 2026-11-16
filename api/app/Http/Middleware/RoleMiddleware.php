@@ -26,7 +26,7 @@ class RoleMiddleware
         }
 
         // Jika user adalah superadmin / ketua, selalu izinkan
-        if ($user->role === 'ketua') {
+        if ($user->role === 'ketua' || $user->role === 'admin') {
             return $next($request);
         }
 

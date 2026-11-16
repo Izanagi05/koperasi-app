@@ -1944,8 +1944,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           setMembers((prev) => [newMember, ...prev.filter((m) => m.nik !== memberData.nik && m.email !== memberData.email)])
           logAudit('CREATE', 'ANGGOTA', newId, `Calon anggota baru terdaftar online: ${memberData.fullName}`)
 
-          setCurrentRole(res.user.role as UserRole)
-          await refreshAppData(res.user.role as UserRole)
+          await refreshAppData()
           return { success: true, message: res?.message || 'Pendaftaran calon anggota berhasil dikirim!', memberNumber: memberNum }
         } catch (err: any) {
           console.error('Registration failed:', err)
@@ -1983,8 +1982,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const backendId = memberId.startsWith('MEM-') ? memberId.replace('MEM-', '') : memberId
         try {
           await membersApi.verify(backendId)
-          setCurrentRole(res.user.role as UserRole)
-          await refreshAppData(res.user.role as UserRole)
+          await refreshAppData()
         } catch (err) {
           console.warn('Backend verify member failed:', err)
         }
@@ -2060,8 +2058,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const backendId = memberId.startsWith('MEM-') ? memberId.replace('MEM-', '') : memberId
         try {
           await membersApi.paySimpananPokok(backendId, { amount: 500000, source })
-          setCurrentRole(res.user.role as UserRole)
-          await refreshAppData(res.user.role as UserRole)
+          await refreshAppData()
         } catch (err) {
           console.warn('Backend pay simpanan pokok partial failed:', err)
         }
@@ -2143,8 +2140,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const backendId = memberId.startsWith('MEM-') ? memberId.replace('MEM-', '') : memberId
         try {
           await membersApi.paySimpananPokok(backendId, { amount: amountToRecord, source })
-          setCurrentRole(res.user.role as UserRole)
-          await refreshAppData(res.user.role as UserRole)
+          await refreshAppData()
         } catch (err) {
           console.warn('Backend pay simpanan pokok full failed:', err)
         }
@@ -2201,8 +2197,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             source: data.source,
             recipient_or_vendor: data.recipientOrVendor,
           })
-          setCurrentRole(res.user.role as UserRole)
-          await refreshAppData(res.user.role as UserRole)
+          await refreshAppData()
         } catch (err) {
           console.warn('Backend record expense failed:', err)
         }
@@ -2261,8 +2256,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             amount,
             source: 'BANK',
           })
-          setCurrentRole(res.user.role as UserRole)
-          await refreshAppData(res.user.role as UserRole)
+          await refreshAppData()
         } catch (err) {
           console.warn('Backend deposit simpanan wajib failed:', err)
         }
@@ -2331,8 +2325,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             proof_image_url: data.proofImage,
             notes: data.notes,
           })
-          setCurrentRole(res.user.role as UserRole)
-          await refreshAppData(res.user.role as UserRole)
+          await refreshAppData()
           return { success: true, message: res.message || 'Setoran simpanan dan bukti transfer berhasil dikirim. Menunggu verifikasi Bendahara.' }
         } catch (err: any) {
           console.warn('Backend savings deposit sync:', err)
@@ -2395,8 +2388,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const backendId = savingsId.startsWith('SAV-') ? savingsId.replace('SAV-', '') : savingsId
         try {
           await savingsApi.verify(backendId, isApproved, rejectionReason)
-          setCurrentRole(res.user.role as UserRole)
-          await refreshAppData(res.user.role as UserRole)
+          await refreshAppData()
         } catch (err) {
           console.warn('Backend verify savings failed:', err)
         }
@@ -2466,8 +2458,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             tenor_months: loanData.tenorMonths,
             purpose: loanData.purpose,
           })
-          setCurrentRole(res.user.role as UserRole)
-          await refreshAppData(res.user.role as UserRole)
+          await refreshAppData()
         } catch (err) {
           console.warn('Backend submit loan application failed:', err)
         }
@@ -2528,8 +2519,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const backendId = loanId.startsWith('LOAN-') ? loanId.replace('LOAN-', '') : loanId
         try {
           await loansApi.verifyBendahara(backendId)
-          setCurrentRole(res.user.role as UserRole)
-          await refreshAppData(res.user.role as UserRole)
+          await refreshAppData()
         } catch (err) {
           console.warn('Backend verify loan failed:', err)
         }
@@ -2568,8 +2558,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const backendId = loanId.startsWith('LOAN-') ? loanId.replace('LOAN-', '') : loanId
         try {
           await loansApi.approveKetua(backendId, 'APPROVED')
-          setCurrentRole(res.user.role as UserRole)
-          await refreshAppData(res.user.role as UserRole)
+          await refreshAppData()
         } catch (err) {
           console.warn('Backend approve loan failed:', err)
         }
@@ -2645,8 +2634,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const backendId = loanId.startsWith('LOAN-') ? loanId.replace('LOAN-', '') : loanId
         try {
           await loansApi.disburse(backendId)
-          setCurrentRole(res.user.role as UserRole)
-          await refreshAppData(res.user.role as UserRole)
+          await refreshAppData()
         } catch (err) {
           console.warn('Backend disburse loan failed:', err)
         }
@@ -2828,8 +2816,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             proof_image_url: data.proofImage,
             notes: data.notes,
           })
-          setCurrentRole(res.user.role as UserRole)
-          await refreshAppData(res.user.role as UserRole)
+          await refreshAppData()
         } catch (err) {
           console.warn('Backend submit payment failed:', err)
         }
@@ -2869,8 +2856,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           const backendPaymentId = paymentId.startsWith('BYR-') ? paymentId.replace('BYR-', '') : paymentId
           try {
             await loansApi.verifyPayment(backendPaymentId, false, rejectionReason)
-            setCurrentRole(res.user.role as UserRole)
-          await refreshAppData(res.user.role as UserRole)
+            await refreshAppData()
           } catch (err) {
             console.warn('Backend reject payment failed:', err)
           }
@@ -2950,8 +2936,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const backendPaymentId = paymentId.startsWith('BYR-') ? paymentId.replace('BYR-', '') : paymentId
         try {
           await loansApi.verifyPayment(backendPaymentId, true)
-          setCurrentRole(res.user.role as UserRole)
-          await refreshAppData(res.user.role as UserRole)
+          await refreshAppData()
         } catch (err) {
           console.warn('Backend verify payment failed:', err)
         }
@@ -2992,8 +2977,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             pic: item.pic,
             notes: item.notes,
           })
-          setCurrentRole(res.user.role as UserRole)
-          await refreshAppData(res.user.role as UserRole)
+          await refreshAppData()
         } catch (err) {
           console.warn('Backend add inventory item failed:', err)
         }
@@ -3027,8 +3011,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             pic: item.pic,
             notes: item.notes,
           })
-          setCurrentRole(res.user.role as UserRole)
-          await refreshAppData(res.user.role as UserRole)
+          await refreshAppData()
         } catch (err) {
           console.warn('Backend update inventory item failed:', err)
         }
@@ -3052,8 +3035,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const backendId = id.startsWith('INV-') ? id.replace('INV-', '') : id
         try {
           await inventoryApi.delete(backendId)
-          setCurrentRole(res.user.role as UserRole)
-          await refreshAppData(res.user.role as UserRole)
+          await refreshAppData()
         } catch (err) {
           console.warn('Backend delete inventory item failed:', err)
         }

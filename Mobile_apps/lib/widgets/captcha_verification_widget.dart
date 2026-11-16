@@ -249,309 +249,357 @@ class _CaptchaVerificationCardState extends State<CaptchaVerificationCard> {
     final isVerified = ctrl.isVerified;
     final isVisual = ctrl.mode == CaptchaMode.visualCode;
 
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 220),
-      padding: EdgeInsets.all(widget.compact ? 14 : 16),
-      decoration: BoxDecoration(
-        color: isVerified ? AppColors.primaryLight : const Color(0xFFF9FAFB),
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(
-          color: isVerified
-              ? AppColors.primary
-              : (ctrl.errorMessage != null
-                  ? const Color(0xFFFDA4AF)
-                  : const Color(0xFFE5E7EB)),
-          width: isVerified ? 1.5 : 1.2,
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // Header Judul & Status Badge
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(6),
-                decoration: BoxDecoration(
-                  color: isVerified
-                      ? AppColors.primary
-                      : AppColors.primaryLight,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(
-                  isVerified ? Icons.verified_user_rounded : Icons.security_rounded,
-                  size: 16,
-                  color: isVerified ? Colors.white : AppColors.primary,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  widget.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.dark,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 6),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: isVerified ? AppColors.primary : const Color(0xFFFEF3C7),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  isVerified ? 'Terverifikasi ✓' : 'Wajib Diisi',
-                  style: TextStyle(
-                    fontSize: 9.5,
-                    fontWeight: FontWeight.w800,
-                    color: isVerified ? Colors.white : const Color(0xFF92400E),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final cardWidth = constraints.maxWidth;
+        final isNarrow = cardWidth < 330;
+        final isUltraNarrow = cardWidth < 280;
+        final pad = isUltraNarrow ? 10.0 : (widget.compact || isNarrow ? 12.0 : 16.0);
+        final canvasHeight = isUltraNarrow
+            ? 52.0
+            : (isNarrow ? 58.0 : (widget.compact ? 62.0 : 68.0));
 
-          if (isVerified) ...[
-            // Tampilan ketika CAPTCHA sudah berhasil diverifikasi
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: AppColors.primaryBorder),
-              ),
-              child: Row(
+        return AnimatedContainer(
+          duration: const Duration(milliseconds: 220),
+          padding: EdgeInsets.all(pad),
+          decoration: BoxDecoration(
+            color: isVerified ? AppColors.primaryLight : const Color(0xFFF9FAFB),
+            borderRadius: BorderRadius.circular(isNarrow ? 18 : 22),
+            border: Border.all(
+              color: isVerified
+                  ? AppColors.primary
+                  : (ctrl.errorMessage != null
+                      ? const Color(0xFFFDA4AF)
+                      : const Color(0xFFE5E7EB)),
+              width: isVerified ? 1.5 : 1.2,
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Header Judul & Status Badge (Auto scale & flex)
+              Row(
                 children: [
-                  const Icon(
-                    Icons.check_circle_rounded,
-                    color: AppColors.primary,
-                    size: 20,
+                  Container(
+                    padding: const EdgeInsets.all(5),
+                    decoration: BoxDecoration(
+                      color: isVerified
+                          ? AppColors.primary
+                          : AppColors.primaryLight,
+                      borderRadius: BorderRadius.circular(9),
+                    ),
+                    child: Icon(
+                      isVerified ? Icons.verified_user_rounded : Icons.security_rounded,
+                      size: isNarrow ? 14 : 16,
+                      color: isVerified ? Colors.white : AppColors.primary,
+                    ),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 8),
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Terverifikasi Bukan Robot',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.dark,
+                    child: Text(
+                      widget.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: isNarrow ? 11 : 12,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.dark,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: isVerified ? AppColors.primary : const Color(0xFFFEF3C7),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        isVerified ? 'Terverifikasi ✓' : 'Wajib Diisi',
+                        style: TextStyle(
+                          fontSize: isNarrow ? 8.5 : 9.5,
+                          fontWeight: FontWeight.w800,
+                          color: isVerified ? Colors.white : const Color(0xFF92400E),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+
+              if (isVerified) ...[
+                // Tampilan ketika CAPTCHA sudah berhasil diverifikasi (Responsive)
+                Container(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: isNarrow ? 10 : 12,
+                    vertical: isNarrow ? 8 : 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: AppColors.primaryBorder),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.check_circle_rounded,
+                        color: AppColors.primary,
+                        size: 20,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Terverifikasi Bukan Robot',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: isNarrow ? 11 : 12,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.dark,
+                              ),
+                            ),
+                            const SizedBox(height: 1),
+                            Text(
+                              'Sesi aman • ${ctrl.verificationToken ?? 'VALID'}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: isNarrow ? 9 : 10,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.primary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: ctrl.reset,
+                        style: TextButton.styleFrom(
+                          foregroundColor: AppColors.mutedText,
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        child: Text(
+                          'Ulangi',
+                          style: TextStyle(fontSize: isNarrow ? 10 : 11, fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ] else ...[
+                // Area Gambar Distorsi CAPTCHA + Tombol Refresh & Ganti Mode
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Expanded(
+                      child: Container(
+                        height: canvasHeight,
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: AppColors.primaryBorder, width: 1.2),
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(13),
+                          child: CustomPaint(
+                            painter: _CaptchaCanvasPainter(
+                              challengeText: ctrl.challengeText,
+                              paintSeed: ctrl.paintSeed,
+                              mode: ctrl.mode,
+                              compact: widget.compact || isNarrow,
+                            ),
+                            child: const SizedBox.expand(),
                           ),
                         ),
-                        const SizedBox(height: 1),
-                        Text(
-                          'Sesi aman • ${ctrl.verificationToken ?? 'VALID'}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.primary,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    SizedBox(
+                      height: canvasHeight,
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Expanded(
+                            child: _buildSmallActionButton(
+                              key: const Key('captcha_refresh_button'),
+                              icon: Icons.refresh_rounded,
+                              tooltip: 'Muat ulang CAPTCHA',
+                              onTap: ctrl.regenerate,
+                              isNarrow: isNarrow,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Expanded(
+                            child: _buildSmallActionButton(
+                              key: const Key('captcha_mode_toggle_button'),
+                              icon: isVisual
+                                  ? Icons.calculate_outlined
+                                  : Icons.text_fields_rounded,
+                              tooltip: isVisual
+                                  ? 'Ganti ke Soal Hitungan'
+                                  : 'Ganti ke Kode Visual',
+                              onTap: ctrl.toggleMode,
+                              isNarrow: isNarrow,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 7),
+
+                Text(
+                  isVisual
+                      ? 'Ketik 5 karakter kode di atas (tidak peka huruf besar/kecil)'
+                      : 'Hitung dan masukkan hasil operasi matematika di atas',
+                  style: TextStyle(
+                    fontSize: isNarrow ? 9.5 : 10.5,
+                    color: AppColors.mutedText,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                const SizedBox(height: 10),
+
+                // Input Kode + Tombol Verifikasi Responsif
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Expanded(
+                      child: SizedBox(
+                        height: isNarrow ? 42 : 46,
+                        child: TextField(
+                          key: const Key('captcha_input_field'),
+                          controller: ctrl.inputController,
+                          textCapitalization: isVisual
+                              ? TextCapitalization.characters
+                              : TextCapitalization.none,
+                          keyboardType: isVisual
+                              ? TextInputType.text
+                              : TextInputType.number,
+                          onChanged: (_) => ctrl.clearError(),
+                          onSubmitted: (_) => _submitVerification(),
+                          style: TextStyle(
+                            fontSize: isNarrow ? 12.5 : 13.5,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: isNarrow ? 0.8 : 1.2,
+                            color: AppColors.dark,
+                          ),
+                          decoration: InputDecoration(
+                            hintText: isVisual ? 'Kode 5 digit' : 'Hasil hitung',
+                            hintStyle: TextStyle(
+                              fontSize: isNarrow ? 11 : 12,
+                              fontWeight: FontWeight.w500,
+                              letterSpacing: 0,
+                              color: AppColors.lightText,
+                            ),
+                            filled: true,
+                            fillColor: Colors.white,
+                            isDense: true,
+                            contentPadding: EdgeInsets.symmetric(
+                              horizontal: isNarrow ? 10 : 14,
+                              vertical: isNarrow ? 10 : 12,
+                            ),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: const BorderSide(
+                                color: AppColors.primary,
+                                width: 1.5,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    SizedBox(
+                      height: isNarrow ? 42 : 46,
+                      child: ElevatedButton(
+                        key: const Key('captcha_verify_button'),
+                        onPressed: _submitVerification,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.primary,
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          padding: EdgeInsets.symmetric(horizontal: isNarrow ? 10 : 14),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.check_circle_outline_rounded, size: isNarrow ? 14 : 16),
+                              const SizedBox(width: 4),
+                              Text(
+                                'Verifikasi',
+                                style: TextStyle(
+                                  fontSize: isNarrow ? 11 : 12,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+
+                if (ctrl.errorMessage != null) ...[
+                  const SizedBox(height: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFFF1F2),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: const Color(0xFFFECDD3)),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.warning_amber_rounded,
+                          size: 15,
+                          color: Color(0xFFE11D48),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            ctrl.errorMessage!,
+                            style: const TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w600,
+                              color: Color(0xFFBE123C),
+                            ),
                           ),
                         ),
                       ],
                     ),
                   ),
-                  TextButton(
-                    onPressed: ctrl.reset,
-                    style: TextButton.styleFrom(
-                      foregroundColor: AppColors.mutedText,
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                      minimumSize: Size.zero,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    ),
-                    child: const Text(
-                      'Ulangi',
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
-                    ),
-                  ),
                 ],
-              ),
-            ),
-          ] else ...[
-            // Area Gambar Distorsi CAPTCHA + Tombol Refresh & Ganti Mode
-            Row(
-              children: [
-                Expanded(
-                  child: Container(
-                    height: widget.compact ? 56 : 64,
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: AppColors.primaryBorder, width: 1.2),
-                    ),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(13),
-                      child: CustomPaint(
-                        painter: _CaptchaCanvasPainter(
-                          challengeText: ctrl.challengeText,
-                          paintSeed: ctrl.paintSeed,
-                          mode: ctrl.mode,
-                          compact: widget.compact,
-                        ),
-                        child: const SizedBox.expand(),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Column(
-                  children: [
-                    _buildSmallActionButton(
-                      key: const Key('captcha_refresh_button'),
-                      icon: Icons.refresh_rounded,
-                      tooltip: 'Muat ulang CAPTCHA',
-                      onTap: ctrl.regenerate,
-                    ),
-                    const SizedBox(height: 6),
-                    _buildSmallActionButton(
-                      key: const Key('captcha_mode_toggle_button'),
-                      icon: isVisual
-                          ? Icons.calculate_outlined
-                          : Icons.text_fields_rounded,
-                      tooltip: isVisual
-                          ? 'Ganti ke Soal Hitungan'
-                          : 'Ganti ke Kode Visual',
-                      onTap: ctrl.toggleMode,
-                    ),
-                  ],
-                ),
               ],
-            ),
-            const SizedBox(height: 8),
-
-            Text(
-              isVisual
-                  ? 'Ketik 5 karakter kode di atas (tidak peka huruf besar/kecil)'
-                  : 'Hitung dan masukkan hasil operasi matematika di atas',
-              style: const TextStyle(
-                fontSize: 10.5,
-                color: AppColors.mutedText,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-            const SizedBox(height: 10),
-
-            // Input Kode + Tombol Verifikasi
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    key: const Key('captcha_input_field'),
-                    controller: ctrl.inputController,
-                    textCapitalization: isVisual
-                        ? TextCapitalization.characters
-                        : TextCapitalization.none,
-                    keyboardType: isVisual
-                        ? TextInputType.text
-                        : TextInputType.number,
-                    onChanged: (_) => ctrl.clearError(),
-                    onSubmitted: (_) => _submitVerification(),
-                    style: const TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 1.4,
-                      color: AppColors.dark,
-                    ),
-                    decoration: InputDecoration(
-                      hintText: isVisual ? 'Kode 5 digit' : 'Hasil hitung',
-                      hintStyle: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                        letterSpacing: 0,
-                        color: AppColors.lightText,
-                      ),
-                      filled: true,
-                      fillColor: Colors.white,
-                      isDense: true,
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 12,
-                      ),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide: const BorderSide(
-                          color: AppColors.primary,
-                          width: 1.5,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                SizedBox(
-                  height: 44,
-                  child: ElevatedButton(
-                    key: const Key('captcha_verify_button'),
-                    onPressed: _submitVerification,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      padding: const EdgeInsets.symmetric(horizontal: 14),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                    child: const Text(
-                      'Verifikasi',
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-
-            if (ctrl.errorMessage != null) ...[
-              const SizedBox(height: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFFF1F2),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: const Color(0xFFFECDD3)),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.warning_amber_rounded,
-                      size: 15,
-                      color: Color(0xFFE11D48),
-                    ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        ctrl.errorMessage!,
-                        style: const TextStyle(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w600,
-                          color: Color(0xFFBE123C),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
             ],
-          ],
-        ],
-      ),
+          ),
+        );
+      },
     );
   }
 
@@ -560,6 +608,7 @@ class _CaptchaVerificationCardState extends State<CaptchaVerificationCard> {
     required IconData icon,
     required String tooltip,
     required VoidCallback onTap,
+    bool isNarrow = false,
   }) {
     return Tooltip(
       message: tooltip,
@@ -568,14 +617,14 @@ class _CaptchaVerificationCardState extends State<CaptchaVerificationCard> {
         onTap: onTap,
         borderRadius: BorderRadius.circular(10),
         child: Container(
-          width: 34,
-          height: widget.compact ? 25 : 29,
+          width: isNarrow ? 34 : 38,
+          alignment: Alignment.center,
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(10),
             border: Border.all(color: const Color(0xFFE5E7EB)),
           ),
-          child: Icon(icon, size: 16, color: AppColors.primary),
+          child: Icon(icon, size: isNarrow ? 15 : 17, color: AppColors.primary),
         ),
       ),
     );
@@ -657,125 +706,146 @@ class _CaptchaVerificationSheetState extends State<CaptchaVerificationSheet> {
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
 
-    return Container(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
-      padding: EdgeInsets.fromLTRB(22, 14, 22, 24 + bottomInset),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFE5E7EB),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Center(
-              child: Container(
-                width: 56,
-                height: 56,
-                decoration: BoxDecoration(
-                  color: AppColors.primaryLight,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: AppColors.primaryBorder, width: 1.5),
-                ),
-                child: const Icon(
-                  Icons.shield_outlined,
-                  color: AppColors.primary,
-                  size: 28,
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              widget.title,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.w900,
-                color: AppColors.dark,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              widget.subtitle,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 12,
-                color: AppColors.mutedText,
-                height: 1.4,
-              ),
-            ),
-            const SizedBox(height: 16),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isNarrow = constraints.maxWidth < 360;
+        final horizontalPadding = isNarrow ? 16.0 : 22.0;
 
-            CaptchaVerificationCard(
-              controller: _controller,
-              title: 'Tantangan Keamanan CAPTCHA',
-            ),
-            const SizedBox(height: 18),
-
-            Row(
+        return Container(
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+          ),
+          padding: EdgeInsets.fromLTRB(
+            horizontalPadding,
+            14,
+            horizontalPadding,
+            24 + bottomInset,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(
-                  flex: 4,
-                  child: SizedBox(
-                    height: 48,
-                    child: OutlinedButton(
-                      onPressed: () => Navigator.of(context).pop(false),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: AppColors.dark,
-                        side: const BorderSide(color: Color(0xFFE5E7EB)),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(24),
-                        ),
-                      ),
-                      child: const Text(
-                        'Batal',
-                        style: TextStyle(fontWeight: FontWeight.w700),
-                      ),
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFE5E7EB),
+                      borderRadius: BorderRadius.circular(2),
                     ),
                   ),
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  flex: 6,
-                  child: SizedBox(
-                    height: 48,
-                    child: ElevatedButton(
-                      key: const Key('captcha_sheet_continue_button'),
-                      onPressed: _handleContinue,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.primary,
-                        foregroundColor: Colors.white,
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(24),
-                        ),
-                      ),
-                      child: Text(
-                        widget.confirmLabel,
-                        style: const TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w800,
+                const SizedBox(height: 16),
+                Center(
+                  child: Container(
+                    width: isNarrow ? 48 : 56,
+                    height: isNarrow ? 48 : 56,
+                    decoration: BoxDecoration(
+                      color: AppColors.primaryLight,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: AppColors.primaryBorder, width: 1.5),
+                    ),
+                    child: Icon(
+                      Icons.shield_outlined,
+                      color: AppColors.primary,
+                      size: isNarrow ? 24 : 28,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  widget.title,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: isNarrow ? 15.5 : 17,
+                    fontWeight: FontWeight.w900,
+                    color: AppColors.dark,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  widget.subtitle,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: isNarrow ? 11 : 12,
+                    color: AppColors.mutedText,
+                    height: 1.4,
+                  ),
+                ),
+                const SizedBox(height: 16),
+
+                CaptchaVerificationCard(
+                  controller: _controller,
+                  title: 'Tantangan Keamanan CAPTCHA',
+                  compact: isNarrow,
+                ),
+                const SizedBox(height: 18),
+
+                Row(
+                  children: [
+                    Expanded(
+                      flex: 4,
+                      child: SizedBox(
+                        height: 46,
+                        child: OutlinedButton(
+                          onPressed: () => Navigator.of(context).pop(false),
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                            foregroundColor: AppColors.dark,
+                            side: const BorderSide(color: Color(0xFFE5E7EB)),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(24),
+                            ),
+                          ),
+                          child: const FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              'Batal',
+                              style: TextStyle(fontWeight: FontWeight.w700),
+                            ),
+                          ),
                         ),
                       ),
                     ),
-                  ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      flex: 6,
+                      child: SizedBox(
+                        height: 46,
+                        child: ElevatedButton(
+                          key: const Key('captcha_sheet_continue_button'),
+                          onPressed: _handleContinue,
+                          style: ElevatedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(horizontal: 10),
+                            backgroundColor: AppColors.primary,
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(24),
+                            ),
+                          ),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              widget.confirmLabel,
+                              style: const TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 }
@@ -868,12 +938,15 @@ class _CaptchaCanvasPainter extends CustomPainter {
         : challengeText.split(' ');
     if (tokens.isEmpty) return;
 
-    final horizontalPad = 14.0;
+    final horizontalPad = size.width < 180 ? 8.0 : 12.0;
     final usableWidth = max(40.0, size.width - horizontalPad * 2);
     final slotWidth = usableWidth / tokens.length;
-    final fontSize = mode == CaptchaMode.visualCode
-        ? (compact ? 21.0 : 24.0)
-        : (compact ? 17.5 : 19.5);
+    final baseFontSize = mode == CaptchaMode.visualCode
+        ? (compact ? 20.0 : 23.0)
+        : (compact ? 16.5 : 18.5);
+    final maxFontSizeByWidth = slotWidth * (mode == CaptchaMode.visualCode ? 1.05 : 0.85);
+    final maxFontSizeByHeight = size.height * 0.46;
+    final fontSize = [baseFontSize, maxFontSizeByWidth, maxFontSizeByHeight].reduce(min);
 
     for (int i = 0; i < tokens.length; i++) {
       final token = tokens[i];
@@ -893,9 +966,9 @@ class _CaptchaCanvasPainter extends CustomPainter {
       )..layout();
 
       final cx = horizontalPad + slotWidth * (i + 0.5);
-      final maxJitterY = max(2.0, (size.height - tp.height) * 0.3);
+      final maxJitterY = max(1.5, (size.height - tp.height) * 0.28);
       final cy = (size.height / 2) + (rng.nextDouble() * 2 - 1) * maxJitterY;
-      final maxAngle = mode == CaptchaMode.visualCode ? 0.24 : 0.12;
+      final maxAngle = mode == CaptchaMode.visualCode ? 0.22 : 0.10;
       final angle = (rng.nextDouble() * 2 - 1) * maxAngle;
 
       canvas.save();

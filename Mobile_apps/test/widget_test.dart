@@ -551,4 +551,50 @@ void main() {
 
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('CaptchaVerificationCard and Sheet responsive test on ultra-narrow screen (320x568)', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(320, 568);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
+
+    final controller = CaptchaController();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        builder: (context, child) {
+          return MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              textScaler: const TextScaler.linear(1.3),
+            ),
+            child: child!,
+          );
+        },
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: CaptchaVerificationCard(
+                controller: controller,
+                compact: true,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Verifikasi Keamanan (CAPTCHA)'), findsOneWidget);
+    expect(find.text('Verifikasi'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    // Test inputting code on narrow screen
+    await tester.enterText(find.byType(TextField).first, controller.expectedAnswer);
+    await tester.tap(find.text('Verifikasi'));
+    await tester.pumpAndSettle();
+
+    expect(controller.isVerified, isTrue);
+    expect(find.text('Terverifikasi ✓'), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
 }

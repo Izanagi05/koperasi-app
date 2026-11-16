@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../providers/app_state.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/captcha_verification_widget.dart';
 import '../../widgets/social_account_sheets.dart';
 import 'register_screen.dart';
 
@@ -23,6 +24,7 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   final _nikController = TextEditingController(text: 'anggota@koperasi.id');
   final _pinController = TextEditingController(text: 'password123');
+  final CaptchaController _captchaController = CaptchaController();
   bool _isLoading = false;
   String? _errorMessage;
   bool _obscurePassword = true;
@@ -31,7 +33,38 @@ class _LoginScreenState extends State<LoginScreen> {
   void dispose() {
     _nikController.dispose();
     _pinController.dispose();
+    _captchaController.dispose();
     super.dispose();
+  }
+
+  Future<bool> _ensureCaptchaVerifiedForLogin() async {
+    if (_captchaController.isVerified) return true;
+
+    // Jika pengguna sudah mengetikkan kode di kotak CAPTCHA halaman login, validasi langsung
+    if (_captchaController.inputController.text.trim().isNotEmpty) {
+      final ok = _captchaController.verify();
+      if (ok) return true;
+      setState(() {
+        _errorMessage =
+            _captchaController.errorMessage ?? 'Verifikasi CAPTCHA gagal. Silakan periksa kembali.';
+      });
+      return false;
+    }
+
+    // Jika belum mengisi CAPTCHA, tampilkan tahap modal verifikasi CAPTCHA sebelum masuk
+    final verifiedViaModal = await CaptchaVerificationSheet.show(
+      context,
+      title: 'Tahap Verifikasi Keamanan Login',
+      subtitle:
+          'Selesaikan verifikasi CAPTCHA terlebih dahulu sebelum masuk ke portal Koperasi Migrant Care.',
+      confirmLabel: 'Verifikasi & Masuk',
+    );
+    if (!mounted) return false;
+    if (verifiedViaModal) {
+      _captchaController.markVerifiedExternally();
+      return true;
+    }
+    return false;
   }
 
   void _handleLogin([String? customUser, String? customPass]) async {
@@ -43,6 +76,9 @@ class _LoginScreenState extends State<LoginScreen> {
       return;
     }
 
+    final captchaOk = await _ensureCaptchaVerifiedForLogin();
+    if (!captchaOk || !mounted) return;
+
     setState(() {
       _isLoading = true;
       _errorMessage = null;
@@ -52,6 +88,7 @@ class _LoginScreenState extends State<LoginScreen> {
       final success = await widget.onLoginWithCredentials!(user, pass);
       if (!success) {
         if (mounted) {
+          _captchaController.reset();
           setState(() {
             _isLoading = false;
             _errorMessage = 'Email/NIK atau kata sandi tidak cocok dengan data database koperasi.';
@@ -265,7 +302,20 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                 ),
               ),
-              const SizedBox(height: 26),
+              const SizedBox(height: 18),
+
+              // Tahap Verifikasi Keamanan (CAPTCHA)
+              CaptchaVerificationCard(
+                controller: _captchaController,
+                compact: true,
+                title: 'Verifikasi Keamanan (CAPTCHA)',
+                onVerified: () {
+                  if (_errorMessage != null && _errorMessage!.contains('CAPTCHA')) {
+                    setState(() => _errorMessage = null);
+                  }
+                },
+              ),
+              const SizedBox(height: 20),
 
               // Tombol Masuk (Solid Green Capsule Pill)
               SizedBox(
@@ -311,9 +361,13 @@ class _LoginScreenState extends State<LoginScreen> {
                     children: const [
                       Icon(Icons.person_add_alt_1_rounded, size: 18),
                       SizedBox(width: 8),
-                      Text(
-                        'Daftar Calon Anggota Baru',
-                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
+                      Flexible(
+                        child: Text(
+                          'Daftar Calon Anggota Baru',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
+                        ),
                       ),
                     ],
                   ),
@@ -326,14 +380,15 @@ class _LoginScreenState extends State<LoginScreen> {
                 children: const [
                   Expanded(child: Divider(color: Color(0xFFE5E7EB))),
                   Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 12),
+                    padding: EdgeInsets.symmetric(horizontal: 10),
                     child: Text(
                       'ATAU MASUK DENGAN AKUN TERTAUT',
+                      maxLines: 1,
                       style: TextStyle(
                         fontSize: 9.5,
                         fontWeight: FontWeight.w800,
                         color: AppColors.lightText,
-                        letterSpacing: 0.5,
+                        letterSpacing: 0.4,
                       ),
                     ),
                   ),
@@ -458,7 +513,9 @@ class _LoginScreenState extends State<LoginScreen> {
     return InkWell(
       onTap: _isLoading || widget.appState == null
           ? null
-          : () {
+          : () async {
+              final captchaOk = await _ensureCaptchaVerifiedForLogin();
+              if (!captchaOk || !mounted) return;
               SocialLoginPickerSheet.show(
                 context: context,
                 appState: widget.appState!,

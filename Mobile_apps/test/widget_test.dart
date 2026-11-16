@@ -15,6 +15,7 @@ import 'package:koperasi_pmi_mobile/screens/savings/deposit_screen.dart';
 import 'package:koperasi_pmi_mobile/screens/ai/ai_consultant_screen.dart';
 import 'package:koperasi_pmi_mobile/models/member_model.dart';
 import 'package:koperasi_pmi_mobile/models/savings_model.dart';
+import 'package:koperasi_pmi_mobile/widgets/captcha_verification_widget.dart';
 import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -214,7 +215,11 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('LoginScreen validation and credential handling test', (WidgetTester tester) async {
+  testWidgets('LoginScreen validation, CAPTCHA stage and credential handling test', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
+
     bool loginSuccessCalled = false;
     String? passedUser;
     String? passedPass;
@@ -235,18 +240,105 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Masuk ke Akun Koperasi'), findsOneWidget);
+    expect(find.text('Verifikasi Keamanan (CAPTCHA)'), findsOneWidget);
     expect(find.text('DEMO LOGIN ANGGOTA AKTIF'), findsOneWidget);
 
-    // Tap demo login button
-    await tester.tap(find.text('DEMO LOGIN ANGGOTA AKTIF'));
+    // Tap demo login button when CAPTCHA not yet completed -> opens CAPTCHA verification stage
+    final demoBtn = find.text('DEMO LOGIN ANGGOTA AKTIF');
+    await tester.ensureVisible(demoBtn);
+    await tester.tap(demoBtn);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Tahap Verifikasi Keamanan Login'), findsOneWidget);
+    expect(loginSuccessCalled, isFalse);
+
+    // Solve CAPTCHA inside modal using its controller's expected answer (case-insensitive)
+    final modalCard = tester.widget<CaptchaVerificationCard>(
+      find.byType(CaptchaVerificationCard).last,
+    );
+    final answer = modalCard.controller.expectedAnswer.toLowerCase();
+
+    await tester.enterText(find.byKey(const Key('captcha_input_field')).last, answer);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('captcha_sheet_continue_button')));
     await tester.pumpAndSettle();
 
     expect(passedUser, equals('anggota@koperasi.id'));
     expect(passedPass, equals('password123'));
     expect(loginSuccessCalled, isTrue);
+    expect(tester.takeException(), isNull);
   });
 
-  testWidgets('RegisterScreen rendering and multi-step flow test', (WidgetTester tester) async {
+  testWidgets('CaptchaVerificationCard interactive modes, refresh & rotation test', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
+
+    final controller = CaptchaController();
+    addTearDown(controller.dispose);
+    bool callbackFired = false;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: Scaffold(
+          body: Padding(
+            padding: const EdgeInsets.all(16),
+            child: CaptchaVerificationCard(
+              controller: controller,
+              onVerified: () => callbackFired = true,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(controller.mode, equals(CaptchaMode.visualCode));
+    expect(controller.challengeText.length, equals(5));
+    expect(controller.isVerified, isFalse);
+
+    // Wrong attempts rotate challenge on 3rd failure
+    final initialChallenge = controller.challengeText;
+    for (int i = 0; i < 2; i++) {
+      await tester.enterText(find.byKey(const Key('captcha_input_field')), 'WRONG');
+      await tester.tap(find.byKey(const Key('captcha_verify_button')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Sisa percobaan'), findsOneWidget);
+    }
+    await tester.enterText(find.byKey(const Key('captcha_input_field')), 'WRONG');
+    await tester.tap(find.byKey(const Key('captcha_verify_button')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Tantangan baru telah dibuat'), findsOneWidget);
+    expect(controller.challengeText, isNot(equals(initialChallenge)));
+
+    // Toggle to math challenge mode
+    await tester.tap(find.byKey(const Key('captcha_mode_toggle_button')));
+    await tester.pumpAndSettle();
+    expect(controller.mode, equals(CaptchaMode.mathChallenge));
+    expect(controller.challengeText, contains('= ?'));
+
+    // Solve math challenge
+    await tester.enterText(
+      find.byKey(const Key('captcha_input_field')),
+      controller.expectedAnswer,
+    );
+    await tester.tap(find.byKey(const Key('captcha_verify_button')));
+    await tester.pumpAndSettle();
+
+    expect(controller.isVerified, isTrue);
+    expect(callbackFired, isTrue);
+    expect(find.text('Terverifikasi Bukan Robot'), findsOneWidget);
+    expect(find.text('Terverifikasi ✓'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('RegisterScreen rendering and multi-step flow including CAPTCHA step test', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
+
     final appState = AppState();
     await tester.pumpWidget(
       MaterialApp(
@@ -258,9 +350,46 @@ void main() {
 
     expect(find.text('Daftar Anggota Baru'), findsOneWidget);
     expect(find.text('Buat Akun Anggota Koperasi'), findsOneWidget);
+    expect(find.text('CAPTCHA'), findsOneWidget);
     expect(find.text('Alamat Email Aktif *'), findsOneWidget);
     expect(find.text('Kata Sandi (Minimal 6 Karakter) *'), findsOneWidget);
     expect(find.text('Lanjut ke Data KTP & Profil'), findsOneWidget);
+
+    // Fill Step 1 and go to Step 2
+    await tester.enterText(find.widgetWithText(TextField, 'contoh: siti.aminah@gmail.com'), 'budi@koperasi.id');
+    await tester.enterText(find.widgetWithText(TextField, 'Buat kata sandi aman'), 'secret123');
+    await tester.enterText(find.widgetWithText(TextField, 'Ulangi kata sandi di atas'), 'secret123');
+    await tester.ensureVisible(find.text('Lanjut ke Data KTP & Profil'));
+    await tester.tap(find.text('Lanjut ke Data KTP & Profil'));
+    await tester.pumpAndSettle();
+
+    // Fill Step 2 and go to Step 3
+    expect(find.text('Identitas Resmi Sesuai KTP'), findsOneWidget);
+    await tester.enterText(find.widgetWithText(TextField, 'contoh: Siti Aminah'), 'Budi Santoso');
+    await tester.enterText(find.widgetWithText(TextField, '16 digit angka NIK di KTP'), '3212011205900001');
+    await tester.enterText(find.widgetWithText(TextField, 'contoh: 081234567890'), '081234567890');
+    await tester.enterText(find.widgetWithText(TextField, 'Nama Jalan, Blok, RT/RW, Desa, Kecamatan'), 'Desa Karanganyar Blok C');
+    await tester.ensureVisible(find.text('Tinjau Berkas'));
+    await tester.tap(find.text('Tinjau Berkas'));
+    await tester.pumpAndSettle();
+
+    // Step 3 -> Step 4 (Tahap Verifikasi CAPTCHA)
+    expect(find.text('Konfirmasi & Ketentuan'), findsOneWidget);
+    await tester.ensureVisible(find.text('Tahap Verifikasi'));
+    await tester.tap(find.text('Tahap Verifikasi'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Tahap Verifikasi Keamanan'), findsOneWidget);
+    expect(find.text('Verifikasi Bukan Robot (CAPTCHA)'), findsOneWidget);
+
+    // Submitting without solving CAPTCHA shows validation error
+    await tester.ensureVisible(find.byKey(const Key('register_submit_after_captcha_button')));
+    await tester.tap(find.byKey(const Key('register_submit_after_captcha_button')));
+    await tester.pumpAndSettle();
+    expect(find.text('Tahap Verifikasi Keamanan'), findsOneWidget);
+    expect(find.byType(CaptchaVerificationCard), findsOneWidget);
+
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('Saved session skips splash screen and login form test', (WidgetTester tester) async {

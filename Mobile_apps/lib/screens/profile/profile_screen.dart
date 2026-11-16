@@ -11,6 +11,7 @@ import '../../services/image_picker_helper.dart';
 import '../../services/session_service.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/file_downloader.dart';
+import '../../widgets/captcha_verification_widget.dart';
 import '../../widgets/logout_dialog.dart';
 import '../../widgets/social_account_sheets.dart';
 import '../../widgets/top_notification.dart';
@@ -857,6 +858,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final currentPwCtrl = TextEditingController();
     final newPwCtrl = TextEditingController();
     final confirmPwCtrl = TextEditingController();
+    final captchaCtrl = CaptchaController();
     bool obscure1 = true;
     bool obscure2 = true;
     bool isSubmitting = false;
@@ -973,6 +975,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       icon: Icons.lock_reset_rounded,
                       obscureText: obscure2,
                     ),
+                    const SizedBox(height: 14),
+                    CaptchaVerificationCard(
+                      controller: captchaCtrl,
+                      compact: true,
+                      title: 'Verifikasi Keamanan (CAPTCHA)',
+                    ),
                     const SizedBox(height: 20),
 
                     SizedBox(
@@ -999,6 +1007,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                     );
                                     return;
                                   }
+                                  if (!captchaCtrl.isVerified && !captchaCtrl.verify()) {
+                                    setModalState(
+                                      () =>
+                                          errorMsg =
+                                              captchaCtrl.errorMessage ??
+                                              'Selesaikan verifikasi CAPTCHA terlebih dahulu.',
+                                    );
+                                    return;
+                                  }
                                   setModalState(() {
                                     isSubmitting = true;
                                     errorMsg = null;
@@ -1013,11 +1030,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                   if (!ctx.mounted) return;
                                   if (res['success'] == true) {
                                     Navigator.pop(ctx);
+                                    if (!mounted) return;
                                     TopNotification.success(
                                       context,
                                       'Kata sandi berhasil diperbarui!',
                                     );
                                   } else {
+                                    captchaCtrl.reset();
                                     setModalState(() {
                                       isSubmitting = false;
                                       errorMsg =
@@ -1056,7 +1075,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
           },
         );
       },
-    );
+    ).whenComplete(() {
+      currentPwCtrl.dispose();
+      newPwCtrl.dispose();
+      confirmPwCtrl.dispose();
+      captchaCtrl.dispose();
+    });
   }
 
   // =========================================================================

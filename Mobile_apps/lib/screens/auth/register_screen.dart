@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../providers/app_state.dart';
 import '../../services/image_picker_helper.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/captcha_verification_widget.dart';
 
 class RegisterScreen extends StatefulWidget {
   final AppState appState;
@@ -21,7 +22,7 @@ class RegisterScreen extends StatefulWidget {
 }
 
 class _RegisterScreenState extends State<RegisterScreen> {
-  int _currentStep = 1; // 1: Akun Digital, 2: Data KTP & Profil, 3: Konfirmasi, 4: Selesai
+  int _currentStep = 1; // 1: Akun Digital, 2: Data KTP & Profil, 3: Konfirmasi, 4: Verifikasi CAPTCHA, 5: Selesai
   bool _isLoading = false;
   String? _errorMessage;
 
@@ -51,6 +52,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
   // Step 3 (Persetujuan AD/ART Koperasi & Simpanan Pokok)
   bool _agreeTerms = true;
 
+  // Step 4 (Tahap Verifikasi Keamanan CAPTCHA)
+  final CaptchaController _captchaController = CaptchaController();
+
   // Data hasil pendaftaran
   Map<String, dynamic>? _registrationResult;
 
@@ -76,6 +80,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     _birthPlaceController.dispose();
     _phoneController.dispose();
     _addressController.dispose();
+    _captchaController.dispose();
     super.dispose();
   }
 
@@ -370,9 +375,28 @@ class _RegisterScreenState extends State<RegisterScreen> {
     );
   }
 
+  void _handleProceedToCaptcha() {
+    if (!_agreeTerms) {
+      setState(() => _errorMessage = 'Harap setujui ketentuan keanggotaan koperasi terlebih dahulu.');
+      return;
+    }
+    setState(() {
+      _errorMessage = null;
+      _currentStep = 4;
+    });
+  }
+
   void _handleSubmitRegistration() async {
     if (!_agreeTerms) {
       setState(() => _errorMessage = 'Harap setujui ketentuan keanggotaan koperasi terlebih dahulu.');
+      return;
+    }
+
+    if (!_captchaController.isVerified && !_captchaController.verify()) {
+      setState(() {
+        _errorMessage =
+            _captchaController.errorMessage ?? 'Selesaikan verifikasi CAPTCHA terlebih dahulu sebelum mengirim berkas.';
+      });
       return;
     }
 
@@ -405,16 +429,18 @@ class _RegisterScreenState extends State<RegisterScreen> {
     if (!mounted) return;
 
     if (res['success'] == true) {
+      final nikTrimmed = _nikController.text.trim();
+      final nikSuffix = nikTrimmed.length >= 16 ? nikTrimmed.substring(12) : nikTrimmed;
       setState(() {
         _isLoading = false;
         _registrationResult = res['data'] is Map<String, dynamic>
             ? res['data']
             : {
-                'memberNumber': 'CALON-${DateTime.now().year}-${_nikController.text.trim().substring(12)}',
+                'memberNumber': 'CALON-${DateTime.now().year}-$nikSuffix',
                 'fullName': _fullNameController.text.trim(),
                 'email': _emailController.text.trim(),
               };
-        _currentStep = 4;
+        _currentStep = 5;
       });
       if (widget.onRegisterSuccessWithEmail != null) {
         widget.onRegisterSuccessWithEmail!(_emailController.text.trim());
@@ -436,10 +462,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
         elevation: 0,
         centerTitle: true,
         title: Text(
-          _currentStep == 4 ? 'Pendaftaran Selesai' : 'Daftar Anggota Baru',
+          _currentStep == 5 ? 'Pendaftaran Selesai' : 'Daftar Anggota Baru',
           style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: AppColors.dark),
         ),
-        leading: _currentStep == 4
+        leading: _currentStep == 5
             ? null
             : IconButton(
                 icon: const Icon(Icons.arrow_back_rounded, color: AppColors.dark),
@@ -462,7 +488,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               // Logo Header Kecil (Sesuai Mockup Medisafe Sign-Up)
-              if (_currentStep < 4) ...[
+              if (_currentStep < 5) ...[
                 Center(
                   child: Container(
                     width: 54,
@@ -529,7 +555,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
               if (_currentStep == 1) _buildStep1Account(),
               if (_currentStep == 2) _buildStep2KtpBiodata(),
               if (_currentStep == 3) _buildStep3Confirmation(),
-              if (_currentStep == 4) _buildStep4Success(),
+              if (_currentStep == 4) _buildStep4CaptchaVerification(),
+              if (_currentStep == 5) _buildStep5Success(),
             ],
           ),
         ),
@@ -549,6 +576,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
           _buildStepPill(2, 'KTP & Profil'),
           _buildDividerLine(_currentStep >= 3),
           _buildStepPill(3, 'Konfirmasi'),
+          _buildDividerLine(_currentStep >= 4),
+          _buildStepPill(4, 'CAPTCHA'),
         ],
       ),
     );
@@ -690,7 +719,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: const [
-                Text('Lanjut ke Data KTP & Profil', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
+                Flexible(
+                  child: Text(
+                    'Lanjut ke Data KTP & Profil',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+                  ),
+                ),
                 SizedBox(width: 8),
                 Icon(Icons.arrow_forward_rounded, size: 18),
               ],
@@ -1079,7 +1115,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: const [
-                      Text('Tinjau Berkas', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
+                      Flexible(
+                        child: Text(
+                          'Tinjau Berkas',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+                        ),
+                      ),
                       SizedBox(width: 6),
                       Icon(Icons.arrow_forward_rounded, size: 18),
                     ],
@@ -1236,6 +1279,169 @@ class _RegisterScreenState extends State<RegisterScreen> {
               child: SizedBox(
                 height: 52,
                 child: ElevatedButton(
+                  onPressed: _isLoading ? null : _handleProceedToCaptcha,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    alignment: Alignment.center,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+                  ),
+                  child: Center(
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: const [
+                        Flexible(
+                          child: Text(
+                            'Tahap Verifikasi',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800),
+                          ),
+                        ),
+                        SizedBox(width: 6),
+                        Icon(Icons.shield_outlined, size: 18),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  // --- STEP 4: Tahap Verifikasi Keamanan (CAPTCHA) ---
+  Widget _buildStep4CaptchaVerification() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Text(
+          'Tahap Verifikasi Keamanan',
+          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: AppColors.dark),
+        ),
+        const SizedBox(height: 4),
+        const Text(
+          'Selesaikan verifikasi CAPTCHA di bawah ini untuk memastikan pendaftaran dilakukan secara sah oleh manusia sebelum dikirim ke koperasi.',
+          style: TextStyle(fontSize: 12, color: AppColors.mutedText, height: 1.45),
+        ),
+        const SizedBox(height: 18),
+
+        // Info Ringkas Status Berkas Siap Kirim
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: AppColors.surfaceMuted,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: AppColors.primaryBorder),
+          ),
+          child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: AppColors.primaryLight,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(Icons.assignment_turned_in_rounded, color: AppColors.primary, size: 20),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _fullNameController.text.trim().isEmpty
+                          ? 'Calon Anggota Koperasi'
+                          : _fullNameController.text.trim(),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.dark),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'NIK: ${_nikController.text.trim()} • Data & Persetujuan Siap',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 11, color: AppColors.mutedText, fontWeight: FontWeight.w600),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 18),
+
+        // Widget Utama Verifikasi CAPTCHA
+        CaptchaVerificationCard(
+          controller: _captchaController,
+          title: 'Verifikasi Bukan Robot (CAPTCHA)',
+          onVerified: () {
+            if (_errorMessage != null && _errorMessage!.contains('CAPTCHA')) {
+              setState(() => _errorMessage = null);
+            }
+          },
+        ),
+        const SizedBox(height: 14),
+
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            color: const Color(0xFFF8FAFC),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: const Color(0xFFE2E8F0)),
+          ),
+          child: Row(
+            children: const [
+              Icon(Icons.info_outline_rounded, size: 17, color: AppColors.mutedText),
+              SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Anda dapat mengganti kode visual ke soal hitungan jika karakter kurang terbaca.',
+                  style: TextStyle(fontSize: 11, color: AppColors.mutedText, height: 1.35),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 26),
+
+        Row(
+          children: [
+            Expanded(
+              flex: 4,
+              child: SizedBox(
+                height: 52,
+                child: OutlinedButton(
+                  onPressed: _isLoading
+                      ? null
+                      : () => setState(() {
+                            _currentStep = 3;
+                            _errorMessage = null;
+                          }),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.dark,
+                    side: const BorderSide(color: Color(0xFFE5E7EB), width: 1.5),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+                  ),
+                  child: const Text('Kembali', style: TextStyle(fontWeight: FontWeight.w700)),
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              flex: 6,
+              child: SizedBox(
+                height: 52,
+                child: ElevatedButton(
+                  key: const Key('register_submit_after_captcha_button'),
                   onPressed: _isLoading ? null : _handleSubmitRegistration,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primary,
@@ -1257,10 +1463,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             mainAxisSize: MainAxisSize.min,
                             crossAxisAlignment: CrossAxisAlignment.center,
                             children: const [
-                              Text(
-                                'Kirim Berkas',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+                              Flexible(
+                                child: Text(
+                                  'Kirim Berkas',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+                                ),
                               ),
                               SizedBox(width: 6),
                               Icon(Icons.check_circle_outline_rounded, size: 18),
@@ -1276,8 +1486,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
     );
   }
 
-  // --- STEP 4: Sukses Pendaftaran ---
-  Widget _buildStep4Success() {
+  // --- STEP 5: Sukses Pendaftaran ---
+  Widget _buildStep5Success() {
     final memberNumber = _registrationResult?['memberNumber'] ?? 'CALON-2026-REG';
     final fullName = _registrationResult?['fullName'] ?? _fullNameController.text;
 

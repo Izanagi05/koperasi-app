@@ -14,6 +14,57 @@ class ApiService {
   String? _customBaseUrl;
   bool isOfflineMode = false;
 
+  static const List<String> _androidCandidateUrls = [
+    'http://127.0.0.1:8000/api',     // USB Debugging via adb reverse
+    'http://localhost:8000/api',     // USB Debugging alternatif
+    'http://192.168.1.113:8000/api', // IP LAN Wi-Fi Laptop Saat Ini
+    'http://10.0.2.2:8000/api',      // Android Emulator
+  ];
+
+  bool _isProbing = false;
+
+  /// Otomatis mendeteksi endpoint API yang aktif (mendukung USB debugging adb reverse & Wi-Fi LAN)
+  Future<String> probeBestBaseUrl() async {
+    if (isOfflineMode) return baseUrl;
+    if (_customBaseUrl != null && _customBaseUrl!.isNotEmpty) {
+      return _customBaseUrl!;
+    }
+    const customUrl = String.fromEnvironment('API_URL');
+    if (customUrl.isNotEmpty) {
+      _customBaseUrl = customUrl;
+      return customUrl;
+    }
+    if (kIsWeb) return baseUrl;
+    if (_isProbing) return baseUrl;
+    _isProbing = true;
+
+    try {
+      final candidates = (defaultTargetPlatform == TargetPlatform.android)
+          ? _androidCandidateUrls
+          : (defaultTargetPlatform == TargetPlatform.iOS)
+              ? ['http://192.168.1.113:8000/api', 'http://localhost:8000/api']
+              : ['http://localhost:8000/api', 'http://127.0.0.1:8000/api'];
+
+      for (final candidate in candidates) {
+        try {
+          final uri = Uri.parse('$candidate/public/cms');
+          final res = await http.get(uri).timeout(const Duration(milliseconds: 1000));
+          if (res.statusCode == 200) {
+            _customBaseUrl = candidate;
+            debugPrint('[ApiService] Berhasil terhubung ke backend di: $candidate');
+            return candidate;
+          }
+        } catch (_) {
+          // Lanjut coba kandidat koneksi berikutnya
+        }
+      }
+    } finally {
+      _isProbing = false;
+    }
+
+    return baseUrl;
+  }
+
   void setBaseUrl(String url) {
     _customBaseUrl = url;
   }
@@ -34,11 +85,14 @@ class ApiService {
         return '$origin/api';
       }
     }
-    // Jika dijalankan di HP Android / iOS fisik, gunakan IP LAN laptop (192.168.1.4)
-    // agar koneksi stabil baik via Wi-Fi maupun USB tanpa ketergantungan adb reverse
-    if (defaultTargetPlatform == TargetPlatform.android ||
-        defaultTargetPlatform == TargetPlatform.iOS) {
-      return 'http://192.168.1.4:8000/api';
+    // Jika dijalankan di HP Android fisik:
+    // Prioritaskan 127.0.0.1:8000 untuk USB Debugging (dengan adb reverse tcp:8000 tcp:8000)
+    // atau 192.168.1.113:8000 untuk koneksi via Wi-Fi LAN
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      return 'http://127.0.0.1:8000/api';
+    }
+    if (defaultTargetPlatform == TargetPlatform.iOS) {
+      return 'http://192.168.1.113:8000/api';
     }
     // Default Desktop (Windows/macOS/Linux)
     return 'http://localhost:8000/api';
@@ -72,6 +126,9 @@ class ApiService {
   // ==========================================
   Future<CmsPublicData?> getPublicCms() async {
     if (isOfflineMode) return null;
+    if (_customBaseUrl == null) {
+      await probeBestBaseUrl();
+    }
     try {
       final response = await http
           .get(

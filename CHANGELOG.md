@@ -26,6 +26,10 @@ Rujukan requirement memakai ID di `PRD.md` v2.0 (REQ-*, AC-*).
 - **Pemisahan Kas & Bank vs Aset & Inventaris serta Proxy Config (`appfiks/src/components/keuangan/RingkasanKpiCards.tsx`, `appfiks/src/pages/admin/laporan/neraca.tsx`, `appfiks/vite.config.ts`, `api/config/jwt.php`):**
   - Memisahkan secara eksplisit seksi Data Keuangan Likuid (Kas & Bank — Simpok & Simwa) dari Aset Tetap & Inventaris Kantor (Non-Likuid).
   - Menyelaraskan target proxy Vite ke `process.env.VITE_BACKEND_URL || 'http://127.0.0.1:8000'` dan algoritma JWT `'HS256'`.
+- **Pembersihan Dead-Code & Pengarsipan Dokumen/Data Penting ke Folder `draft/` (`draft/*`, `docs/api/*`, `appfiks/src/*`):**
+  - Mengamankan dokumen dan data referensi penting ke dalam folder `draft/` (`draft/data_acc.pdf`, `draft/Penjelasan_Payment_Gateway_Koperasi.pdf`, `draft/test_all_roles_and_features.js`, `draft/migrations.zip`, `draft/docs-referensi/*`, serta `draft/frontend-seed-data/mockData.ts`, `seedLedger.ts`, `seedShu.ts`).
+  - Menyalin `keanggotaan-simpanan.md` dan `operasional-keuangan.md` ke lokasi kanonik `docs/api/` sesuai `GEMINI.md` §0.
+  - Menghapus folder sisa `Frontend_Website/` (yang hanya menyisakan `dist/` & `node_modules/` tanpa `package.json`), `api/database/database.sqlite`, serta 23 file duplikat/dead-code yang tidak memiliki referensi aktif di `appfiks/src/` (`pages/admin/cms/{about,branding,contact,faq,galery,hero,index,officers,services}.tsx`, `layouts/AdminCmsFaqsPage.tsx`, `hooks/useCmsAdminContent.ts`, `components/cms/*`, `components/ui/{demo,RoleSwitcherBar}.tsx`, `components/common/PlaceholderPage.tsx`, `components/admin/AdminCharts.tsx`, `components/navigation/MemberNavbar.tsx`, `services/{apiWorkflows,userDirectoryDemo}.ts`, dan `services/ops/{accountingOps,masterOps}.ts`).
 - **Verifikasi Terminal (`GEMINI.md` §12 & §13):**
   - `php -l` pada 7 file controller/service/route PHP: 0 syntax errors.
   - `php artisan route:list --path=api`: 313 routes terdaftar valid.

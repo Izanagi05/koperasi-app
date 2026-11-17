@@ -71,52 +71,74 @@ export const RingkasanKpiCards = ({
         )}
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard
-          label="Total Aset Koperasi"
-          value={rp(totalAset)}
-          variant="highlight"
-          subValue="Kas, Bank, Piutang & Aset Tetap"
-        />
-        <StatCard
-          label="Saldo Kas & Bank (Likuiditas)"
-          value={rp(saldoKas)}
-          subValue="Siap digunakan untuk operasional"
-        />
-        <StatCard
-          label="Total Simpanan Anggota"
-          value={rp(totalSimpanan)}
-          subValue="Pokok, Wajib & Sukarela"
-        />
-        <StatCard
-          label="Sisa Piutang Pinjaman"
-          value={rp(totalPiutang)}
-          subValue={`${overview?.activeLoansCount ?? 0} pinjaman berjalan`}
-        />
+      {/* SEKSI 1: DATA KEUANGAN LIKUID (KAS & BANK — MENCAKUP SIMPANAN POKOK & WAJIB) */}
+      <div className="space-y-2">
+        <div className="flex items-center justify-between">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-[#09A46E]">
+            1. Data Keuangan Likuid (Kas &amp; Bank — Mencakup Simpanan Pokok &amp; Wajib)
+          </span>
+          <span className="text-[11px] text-[#7A857F]">
+            Dana Likuid Operasional Simpan Pinjam
+          </span>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <StatCard
+            label="Saldo Kas & Bank (Likuid)"
+            value={rp(saldoKas)}
+            variant="highlight"
+            subValue="Mencakup dana Simpok & Simwa"
+          />
+          <StatCard
+            label="Total Simpanan Anggota"
+            value={rp(totalSimpanan)}
+            subValue="Simpanan Pokok, Wajib & Sukarela"
+          />
+          <StatCard
+            label="Sisa Piutang Pinjaman"
+            value={rp(totalPiutang)}
+            subValue={`${overview?.activeLoansCount ?? 0} pinjaman berjalan`}
+          />
+          <StatCard
+            label="Estimasi SHU Berjalan"
+            value={rp(shuBerjalan)}
+            variant={shuBerjalan >= 0 ? "default" : "highlight"}
+            subValue={`Termasuk biaya admin • Beban ${rp(totalBeban)}`}
+          />
+        </div>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard
-          label="Nilai Buku Aset Tetap"
-          value={rp(totalBukuAset)}
-          subValue="Inventaris setelah penyusutan"
-        />
-        <StatCard
-          label="Nilai Persediaan Dagang"
-          value={rp(nilaiPersediaan)}
-          subValue="Stok unit usaha aktif"
-        />
-        <StatCard
-          label="Pendapatan vs Beban Berjalan"
-          value={rp(totalPendapatan)}
-          subValue={`Beban tercatat ${rp(totalBeban)}`}
-        />
-        <StatCard
-          label="Estimasi SHU Berjalan"
-          value={rp(shuBerjalan)}
-          variant={shuBerjalan >= 0 ? "default" : "highlight"}
-          subValue="Sebelum pajak & alokasi akhir tahun"
-        />
+      {/* SEKSI 2: ASET TETAP & INVENTARIS (NON-LIKUID — DIPISAHKAN DARI KAS & BANK) */}
+      <div className="space-y-2 pt-2 border-t border-[#E4EDE8]">
+        <div className="flex items-center justify-between">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-[#526158]">
+            2. Aset Tetap &amp; Inventaris Kantor (Non-Likuid — Terpisah dari Kas &amp; Bank)
+          </span>
+          <span className="text-[11px] text-[#7A857F]">
+            Tidak tercampur dengan saldo likuid Simpok/Simwa
+          </span>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <StatCard
+            label="Nilai Buku Aset & Inventaris"
+            value={rp(totalBukuAset)}
+            subValue="Inventaris kantor (setelah penyusutan)"
+          />
+          <StatCard
+            label="Nilai Persediaan Unit Usaha"
+            value={rp(nilaiPersediaan)}
+            subValue="Stok barang dagang aktif"
+          />
+          <StatCard
+            label="Pendapatan Operasional & Admin"
+            value={rp(totalPendapatan)}
+            subValue="Jasa usaha & biaya admin pinjaman"
+          />
+          <StatCard
+            label="Total Kekayaan Koperasi"
+            value={rp(totalAset)}
+            subValue="Gabungan Likuid + Piutang + Inventaris"
+          />
+        </div>
       </div>
     </div>
   );

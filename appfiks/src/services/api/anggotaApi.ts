@@ -325,5 +325,46 @@ export const anggotaApi = {
     } catch (error) {
       handleServiceError(error, "Gagal mengambil riwayat status anggota.");
     }
+   },
+
+  remove: async (
+    anggotaId: string,
+    options?: {
+      alasan?: string;
+      metode_pembayaran?: string;
+      id_akun_kas_bank?: number | string;
+    },
+  ): Promise<{
+    id_anggota: number;
+    nama_lengkap: string;
+    nomor_anggota: string;
+    status_keanggotaan: string;
+    total_dikembalikan: number;
+    rincian_simpanan?: Record<string, number>;
+    message?: string;
+  }> => {
+    try {
+      const response = await apiRequest<{
+        message?: string;
+        data: {
+          id_anggota: number;
+          nama_lengkap: string;
+          nomor_anggota: string;
+          status_keanggotaan: string;
+          total_dikembalikan: number;
+          rincian_simpanan?: Record<string, number>;
+        };
+      }>(`/anggota/${encodeURIComponent(anggotaId)}`, {
+        method: "DELETE",
+        body: options,
+      });
+
+      return {
+        ...response.data,
+        message: response.message,
+      };
+    } catch (error) {
+      handleServiceError(error, "Gagal mengeluarkan/menghapus anggota.");
+    }
   },
 };

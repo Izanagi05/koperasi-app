@@ -18,9 +18,28 @@ use Throwable;
 class AuthController extends Controller
 {
     /**
+     * Normalisasi variasi format nomor HP Indonesia (08xxx / +628xxx / 628xxx)
+     */
+    private function phoneVariants(string $raw): array
+    {
+        $clean = preg_replace('/[\s\-\(\)]+/', '', trim($raw));
+        $variants = array_filter([$raw, $clean]);
+        if (str_starts_with($clean, '+62')) {
+            $local = '0' . substr($clean, 3);
+            $noPlus = substr($clean, 1);
+            $variants = array_merge($variants, [$local, $noPlus]);
+        } elseif (str_starts_with($clean, '62')) {
+            $variants = array_merge($variants, ['0' . substr($clean, 2), '+' . $clean]);
+        } elseif (str_starts_with($clean, '0')) {
+            $variants = array_merge($variants, ['62' . substr($clean, 1), '+62' . substr($clean, 1)]);
+        }
+        return array_values(array_unique($variants));
+    }
+
+    /**
      * LOGIN
      *
-     * Identifier dapat berupa email, NIK, atau nomor anggota.
+     * Identifier dapat berupa email, Nomor HP, NIK, atau nomor anggota.
      * Menghasilkan JWT menggunakan guard api.
      */
     public function login(Request $request): JsonResponse
@@ -29,7 +48,8 @@ class AuthController extends Controller
             $identifier = $request->input('login')
                 ?: $request->input('identifier')
                 ?: $request->input('username')
-                ?: $request->input('email');
+                ?: $request->input('email')
+                ?: $request->input('nomor_telepon');
 
             $request->merge([
                 'login' => $identifier,
@@ -41,18 +61,24 @@ class AuthController extends Controller
             ]);
 
             $login = trim($validated['login']);
+            $phoneCandidates = $this->phoneVariants($login);
+            $digitsOnly = preg_replace('/\D+/', '', $login);
+            $fallbackPhoneEmail = $digitsOnly !== '' ? ('hp_' . $digitsOnly . '@koperasi.local') : null;
 
             // 1. Cari berdasarkan email.
             $user = User::query()
                 ->where('email', $login)
+                ->when($fallbackPhoneEmail, fn ($q) => $q->orWhere('email', $fallbackPhoneEmail))
                 ->first();
 
-            // 2. Cari berdasarkan NIK atau nomor anggota.
+            // 2. Cari berdasarkan NIK, nomor anggota, nomor register, atau nomor telepon.
             if (!$user) {
                 $anggota = Anggota::query()
-                    ->where(function ($query) use ($login) {
+                    ->where(function ($query) use ($login, $phoneCandidates) {
                         $query->where('nik', $login)
-                            ->orWhere('nomor_anggota', $login);
+                            ->orWhere('nomor_anggota', $login)
+                            ->orWhere('nomor_register', $login)
+                            ->orWhereIn('nomor_telepon', $phoneCandidates);
                     })
                     ->first();
 
@@ -72,7 +98,7 @@ class AuthController extends Controller
                 )
             ) {
                 return $this->failure(
-                    'Email, NIK, nomor anggota, atau password salah.',
+                    'Email, Nomor HP, NIK, nomor anggota, atau password salah.',
                     null,
                     401
                 );
@@ -819,6 +845,10 @@ public function registerAnggota(Request $request): JsonResponse
     $ktpPath = null;
 
     try {
+        if ($request->has('email') && trim((string) $request->input('email')) === '') {
+            $request->merge(['email' => null]);
+        }
+
         $validated = $request->validate([
             'nama_lengkap' => [
                 'required',
@@ -826,7 +856,7 @@ public function registerAnggota(Request $request): JsonResponse
                 'max:255',
             ],
             'email' => [
-                'required',
+                'nullable',
                 'email',
                 'max:255',
                 'unique:users,email',
@@ -874,6 +904,14 @@ public function registerAnggota(Request $request): JsonResponse
             ],
         ]);
 
+        // Validasi nomor telepon unik untuk login via No. HP
+        $phoneCandidates = $this->phoneVariants($validated['nomor_telepon']);
+        if (Anggota::query()->whereIn('nomor_telepon', $phoneCandidates)->exists()) {
+            throw ValidationException::withMessages([
+                'nomor_telepon' => ['Nomor telepon/HP ini sudah terdaftar pada anggota lain.'],
+            ]);
+        }
+
         $ktpPath = null;
         if ($request->hasFile('foto_ktp')) {
             $ktpPath = $request->file('foto_ktp')->store('ktp', 'local');
@@ -891,10 +929,19 @@ public function registerAnggota(Request $request): JsonResponse
         }
 
         $data = DB::transaction(function () use ($validated, $ktpPath) {
+            $cleanPhone = preg_replace('/\D+/', '', $validated['nomor_telepon']) ?: (string) time();
+            $userEmail = !empty($validated['email'])
+                ? trim($validated['email'])
+                : ('hp_' . $cleanPhone . '@koperasi.local');
+
+            if (empty($validated['email']) && User::query()->where('email', $userEmail)->exists()) {
+                $userEmail = 'hp_' . $cleanPhone . '_' . random_int(100, 999) . '@koperasi.local';
+            }
+
             $user = new User();
             $user->id_peran = \App\Models\Sistem\Peran::idByName('calon_anggota', 2);
             $user->name = $validated['nama_lengkap'];
-            $user->email = $validated['email'];
+            $user->email = $userEmail;
             $user->password = Hash::make($validated['password']);
             $user->save();
 
@@ -906,7 +953,7 @@ public function registerAnggota(Request $request): JsonResponse
             $anggota->nomor_anggota = $nomorRegistrasi;
             $anggota->nama_lengkap = $validated['nama_lengkap'];
             $anggota->nik = $validated['nik'];
-            $anggota->email = $validated['email'];
+            $anggota->email = $validated['email'] ?? null;
             $anggota->nomor_telepon = $validated['nomor_telepon'];
             $anggota->alamat = $validated['alamat'];
             $anggota->foto_ktp = $ktpPath;

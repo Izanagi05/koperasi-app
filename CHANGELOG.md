@@ -7,6 +7,30 @@ Rujukan requirement memakai ID di `PRD.md` v2.0 (REQ-*, AC-*).
 
 ## [Unreleased]
 
+### Ditambahkan, Diubah & Diperbaiki (Penggabungan Branch `iza2` & `satria` pada Branch `revisi-satria` — Penyelarasan Penuh Aturan Notulen)
+
+- **Autentikasi & Registrasi Fleksibel Nomor HP (`api/app/Http/Controllers/AuthController.php`, `appfiks/src/services/api/authService.ts`, `appfiks/src/pages/login.tsx`, `appfiks/src/pages/register.tsx`) [REQ-KEA-01]:**
+  - Menambahkan normalisasi variasi nomor HP Indonesia (`08...`, `628...`, `+628...`) pada `AuthController::login` sehingga anggota dapat login menggunakan Nomor HP, NIK, Nomor Anggota, atau Email.
+  - Mengubah field `email` pada `POST /api/auth/register-anggota` dan halaman registrasi menjadi opsional (nullable) bagi calon anggota yang mendaftar menggunakan Nomor HP.
+- **UI Navbar & Modal Profil (`appfiks/src/components/ui/AuthNavbar.tsx`, `appfiks/src/layouts/MemberLayout.tsx`, `appfiks/src/components/profile/ProfileSettingsModal.tsx`):**
+  - Menghilangkan tombol Logout di samping kanan avatar pada navbar pengurus dan anggota, serta memindahkan tombol `Keluar Sesi (Logout)` ke dalam `ProfileSettingsModal`.
+- **Fitur Keluar / Hapus Anggota & Pengembalian Saldo Simpanan (`api/routes/api.php`, `api/app/Http/Controllers/Keanggotaan/AnggotaController.php`, `appfiks/src/services/api/anggotaApi.ts`, `appfiks/src/store/slices/anggotaSlice.ts`, `appfiks/src/components/members/MemberManagementTables.tsx`, `appfiks/src/pages/admin/keanggotaan/index.tsx`, `appfiks/src/pages/admin/keanggotaan/detail.tsx`) [REQ-KEA-05, REQ-SIM-03]:**
+  - Membuka otorisasi `DELETE /api/anggota/{id_anggota}` untuk role `admin,ketua,bendahara,sekretaris`.
+  - Mencatat transaksi penarikan (`jenis_transaksi = 'tarik'`, `status = 'diterima'`) otomatis via `KeuanganService::recordSimpanan()` atas seluruh saldo bersih Simpanan Pokok, Wajib, dan Sukarela anggota yang keluar sehingga saldo simpanan dan kas berkurang secara sah tanpa hard-delete riwayat keuangan, mengubah status keanggotaan menjadi `keluar`, menonaktifkan akun `users`, dan mencatat `log_audit`.
+- **Edit & CRUD Transaksi Simpanan oleh Bendahara (`api/app/Http/Controllers/Simpanan/TransaksiSimpananController.php`, `appfiks/src/services/api/simpananApi.ts`, `appfiks/src/store/slices/simpananSlice.ts`, `appfiks/src/components/savings/SavingsTransactionsView.tsx`) [REQ-SIM-01, REQ-SIM-05, AC-07]:**
+  - Mengizinkan Bendahara/Ketua/Admin mengedit `nominal`, `tanggal_pembayaran`, `metode_pembayaran`, dan `catatan` pada `PUT/PATCH /api/transaksi-simpanan/{id}` dengan validasi anti-overpay SP dan sinkronisasi otomatis ke `transaksi_keuangan` & `detail_jurnal_umum` dalam satu `DB::transaction`.
+  - Menambahkan modal Edit Transaksi Simpanan (dengan preset cepat Rp50.000, Rp100.000, Rp500.000, Rp1.000.000) dan tombol Batalkan pada tabel mutasi simpanan.
+- **Biaya Admin Pinjaman Rp30.000 Awal + Rp30.000 per 3 Bulan (Rollover) & Masuk ke SHU (`api/app/Http/Controllers/Pinjaman/PencairanPinjamanController.php`, `api/app/Http/Controllers/Pinjaman/PinjamanController.php`, `api/app/Services/KeuanganService.php`, `appfiks/src/pages/admin/pinjaman/refinancing.tsx`, `appfiks/src/components/landing/LoanCalculatorSection.tsx`) [REQ-PIN-04, REQ-PIN-05]:**
+  - Mengenakan biaya administrasi awal Rp30.000 pada Periode 1 saat pencairan pinjaman (`POST /api/pencairan-pinjaman`) dan menambahkannya ke `total_kewajiban` & `sisa_pinjaman`.
+  - Mendukung perpanjangan periode evaluasi 3 bulan berikutnya (+Rp30.000 biaya administrasi) melalui `PATCH /api/pinjaman/{id_pinjaman}` serta menyertakan seluruh biaya administrasi pinjaman ke dalam pendapatan dan pembagian SHU anggota.
+- **Pemisahan Kas & Bank vs Aset & Inventaris serta Proxy Config (`appfiks/src/components/keuangan/RingkasanKpiCards.tsx`, `appfiks/src/pages/admin/laporan/neraca.tsx`, `appfiks/vite.config.ts`, `api/config/jwt.php`):**
+  - Memisahkan secara eksplisit seksi Data Keuangan Likuid (Kas & Bank — Simpok & Simwa) dari Aset Tetap & Inventaris Kantor (Non-Likuid).
+  - Menyelaraskan target proxy Vite ke `process.env.VITE_BACKEND_URL || 'http://127.0.0.1:8000'` dan algoritma JWT `'HS256'`.
+- **Verifikasi Terminal (`GEMINI.md` §12 & §13):**
+  - `php -l` pada 7 file controller/service/route PHP: 0 syntax errors.
+  - `php artisan route:list --path=api`: 313 routes terdaftar valid.
+  - `npm --prefix appfiks run build`: `tsc -b && vite build` lulus (exit code 0, 2216 modules transformed).
+
 ### Ditambahkan, Diubah & Diperbaiki (Audit Menyeluruh 10 Modul End-to-End, Auto-Journal L2→L3, Kontrak FE–BE & Hardening Keamanan)
 
 - **Fondasi Peran, Audit Trail & Keanggotaan Estafet (`Peran.php`, `AuditLogService.php`, `LogAuditController.php`, `AuthController.php`, `AnggotaController.php`):**

@@ -49,7 +49,7 @@ export interface ChangePasswordDto {
 }
 export interface RegisterAnggotaDto {
   nama_lengkap: string
-  email: string
+  email?: string
   password: string
   password_confirmation: string
   nik: string
@@ -64,7 +64,8 @@ export interface RegisterAnggotaResult {
   nomor_registrasi: string
   nomor_rekening_simpanan: string
   nama_lengkap: string
-  email: string
+  email?: string | null
+  nomor_telepon?: string | null
   foto_ktp: string
   status_keanggotaan: string
 }
@@ -122,7 +123,7 @@ function isRegisterAnggotaResult(
     typeof value.nomor_registrasi === "string" &&
     typeof value.nomor_rekening_simpanan === "string" &&
     typeof value.nama_lengkap === "string" &&
-    typeof value.email === "string" &&
+    (value.email === null || value.email === undefined || typeof value.email === "string") &&
     typeof value.foto_ktp === "string" &&
     typeof value.status_keanggotaan === "string"
   )
@@ -143,7 +144,9 @@ export const authService = {
     const formData = new FormData()
 
     formData.append("nama_lengkap", data.nama_lengkap)
-    formData.append("email", data.email)
+    if (data.email && data.email.trim()) {
+      formData.append("email", data.email.trim())
+    }
     formData.append("password", data.password)
     formData.append("password_confirmation", data.password_confirmation)
     formData.append("nik", data.nik)

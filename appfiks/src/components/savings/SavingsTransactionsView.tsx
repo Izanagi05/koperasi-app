@@ -5,6 +5,7 @@ import { fetchAnggota } from "@/store/slices/anggotaSlice";
 import {
   fetchSimpanan,
   fetchJenisSimpanan,
+  updateSimpananTransaksi,
   verifySavingsDeposit,
 } from "@/store/slices/simpananSlice";
 import { fetchAkunKasBank } from "@/store/slices/akuntansiSlice";
@@ -182,6 +183,11 @@ export default function SavingsTransactionsView({
   );
 
   const [detailRow, setDetailRow] = useState<NormalizedSavingsRow | null>(null);
+  const [editModalItem, setEditModalItem] = useState<NormalizedSavingsRow | null>(null);
+  const [editAmount, setEditAmount] = useState<number>(0);
+  const [editDate, setEditDate] = useState<string>("");
+  const [editMethod, setEditMethod] = useState<string>("TUNAI");
+  const [editNotes, setEditNotes] = useState<string>("");
 
   // Normalisasi seluruh data transaksi simpanan dari relasi API Laravel & Redux
   const allNormalizedRows: NormalizedSavingsRow[] = useMemo(() => {
@@ -475,6 +481,58 @@ export default function SavingsTransactionsView({
     }
   };
 
+  // Handler Buka & Simpan Edit Transaksi Simpanan (oleh Bendahara / Ketua / Admin)
+  const openEditModal = (row: NormalizedSavingsRow) => {
+    setEditModalItem(row);
+    setEditAmount(Number(row.amount || 0));
+    setEditDate((row.transactionDate || "").slice(0, 10) || new Date().toISOString().slice(0, 10));
+    setEditMethod(String(row.paymentMethod || "TUNAI").toUpperCase());
+    setEditNotes(row.notes || "");
+  };
+
+  const handleSaveEditSimpanan = async () => {
+    if (!editModalItem) return;
+    if (!editAmount || editAmount < 500) {
+      notify("Nominal transaksi simpanan minimal Rp 500.", "error");
+      return;
+    }
+
+    try {
+      await withActionLoading(
+        async () => {
+          await dispatch(
+            updateSimpananTransaksi({
+              id: String(editModalItem.raw.id_transaksi_simpanan ?? editModalItem.raw.id ?? editModalItem.id),
+              nominal: editAmount,
+              tanggal_pembayaran: editDate,
+              metode_pembayaran: editMethod,
+              catatan: editNotes.trim() || editModalItem.notes,
+            }),
+          ).unwrap();
+
+          await Promise.all([
+            dispatch(fetchSimpanan({ force: true })),
+            dispatch(fetchAnggota({ force: true })),
+            dispatch(fetchCashTransaksi()),
+            dispatch(fetchKeuanganOverview()),
+          ]);
+          setEditModalItem(null);
+          return true;
+        },
+        {
+          title: "Menyimpan Perubahan Simpanan",
+          description: "Menyesuaikan nominal transaksi simpanan dan menyinkronkan buku kas...",
+          icon: "cash",
+          successMessage: `Transaksi ${editModalItem.referenceNumber} berhasil diperbarui.`,
+        },
+      );
+
+      notify(`Transaksi simpanan ${editModalItem.referenceNumber} milik ${editModalItem.memberName} berhasil diperbarui.`);
+    } catch (err: any) {
+      notify(typeof err === "string" ? err : err?.message || "Gagal memperbarui transaksi simpanan.", "error");
+    }
+  };
+
   // Definisi Kolom BaseTable
   const columns: BaseTableColumn<NormalizedSavingsRow>[] = [
     {
@@ -655,16 +713,39 @@ export default function SavingsTransactionsView({
         }
 
         return (
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              setDetailRow(row);
-            }}
-            className="text-xs font-semibold text-[#09A46E] hover:underline cursor-pointer"
+          <div
+            className="flex items-center justify-center gap-1.5 whitespace-nowrap"
+            onClick={(e) => e.stopPropagation()}
           >
-            Rincian
-          </button>
+            <button
+              type="button"
+              onClick={() => setDetailRow(row)}
+              className="text-xs font-semibold text-[#09A46E] hover:underline cursor-pointer px-1.5 py-0.5"
+            >
+              Rincian
+            </button>
+            {canVerify && !row.isRejected && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => openEditModal(row)}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-[#DCE3DE] bg-white hover:bg-emerald-50 text-[#17211C] hover:border-emerald-300 text-[11px] font-semibold transition-colors cursor-pointer"
+                >
+                  Edit
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRejectionReason("Koreksi / pembatalan transaksi simpanan oleh Bendahara");
+                    setRejectModalItem(row);
+                  }}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-rose-200 bg-white hover:bg-rose-50 text-rose-700 text-[11px] font-semibold transition-colors cursor-pointer"
+                >
+                  Batalkan
+                </button>
+              </>
+            )}
+          </div>
         );
       },
     },
@@ -863,6 +944,106 @@ export default function SavingsTransactionsView({
             </Button>
           </div>
         </div>
+      </Modal>
+
+      {/* Modal Edit Transaksi Simpanan (Bendahara / Ketua / Admin) */}
+      <Modal
+        isOpen={!!editModalItem}
+        onClose={() => setEditModalItem(null)}
+        title="Edit Transaksi Simpanan Anggota"
+        subtitle={
+          editModalItem
+            ? `${editModalItem.referenceNumber} • ${editModalItem.memberName} (${editModalItem.typeName})`
+            : undefined
+        }
+        maxWidth="sm"
+      >
+        {editModalItem && (
+          <div className="space-y-3.5 text-xs">
+            <div>
+              <label className="block font-bold text-[#17211C] mb-1">
+                Nominal Simpanan (Rp)
+              </label>
+              <TextInput
+                type="number"
+                min={500}
+                step={500}
+                value={String(editAmount || "")}
+                onChange={(e) => setEditAmount(Number(e.target.value || 0))}
+              />
+              <div className="flex flex-wrap gap-1.5 mt-2">
+                {[50_000, 100_000, 500_000, 1_000_000].map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => setEditAmount(preset)}
+                    className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold transition-colors cursor-pointer ${
+                      editAmount === preset
+                        ? "bg-[#09A46E] text-white border-[#09A46E]"
+                        : "bg-[#F8FAF7] text-[#17211C] border-[#DCE3DE] hover:border-[#09A46E]"
+                    }`}
+                  >
+                    {rp(preset)}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <label className="block font-bold text-[#17211C] mb-1">
+                Tanggal Pembayaran
+              </label>
+              <TextInput
+                type="date"
+                value={editDate}
+                onChange={(e) => setEditDate(e.target.value)}
+              />
+            </div>
+
+            <div>
+              <label className="block font-bold text-[#17211C] mb-1">
+                Metode Pembayaran
+              </label>
+              <select
+                value={editMethod}
+                onChange={(e) => setEditMethod(e.target.value)}
+                className="w-full rounded-lg border border-[#DDE5DF] bg-white px-3 py-2 text-xs font-semibold text-[#17211C]"
+              >
+                <option value="TUNAI">Kas Tunai</option>
+                <option value="TRANSFER">Transfer Bank</option>
+                <option value="QRIS">QRIS</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block font-bold text-[#17211C] mb-1">
+                Catatan / Keterangan
+              </label>
+              <TextInput
+                value={editNotes}
+                onChange={(e) => setEditNotes(e.target.value)}
+                placeholder="Catatan koreksi / penyesuaian simpanan..."
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-stone-100">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setEditModalItem(null)}
+              >
+                Batal
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={handleSaveEditSimpanan}
+              >
+                Simpan Perubahan
+              </Button>
+            </div>
+          </div>
+        )}
       </Modal>
 
       {/* Modal Penolakan Setoran */}

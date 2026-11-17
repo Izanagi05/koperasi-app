@@ -1,4 +1,4 @@
-import { NavLink, useLocation, useNavigate } from "react-router-dom";
+import { NavLink, useLocation } from "react-router-dom";
 import {
   BookOpen,
   Boxes,
@@ -8,7 +8,6 @@ import {
   FileSpreadsheet,
   Globe,
   LayoutGrid,
-  LogOut,
   Menu,
   Search,
   Settings,
@@ -20,8 +19,7 @@ import {
 import { ADMIN_MENU } from "@/config/navigation";
 import { canAccess } from "@/config/access";
 import { ROUTES } from "@/config/routes";
-import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { logoutPengguna } from "@/store/slices/autentikasiSlice";
+import { useAppSelector } from "@/store/hooks";
 import { resolveImageUrl } from "@/utils/imageUrl";
 
 type AuthNavbarProps = {
@@ -44,8 +42,6 @@ export default function AuthNavbar({
   const loanItems = useAppSelector((state) => state.pinjaman.allItems);
   const cashItems = useAppSelector((state) => state.keuangan.transactions);
 
-  const dispatch = useAppDispatch();
-  const navigate = useNavigate();
   const location = useLocation();
 
   const safeMembers = Array.isArray(memberItems) ? memberItems : [];
@@ -149,12 +145,6 @@ export default function AuthNavbar({
       return <ShieldCheck size={14} />;
     }
     return <Settings size={14} />;
-  };
-
-  // LOGOUT
-  const handleLogout = () => {
-    void dispatch(logoutPengguna());
-    navigate(ROUTES.auth.login, { replace: true });
   };
 
   const logoSrc = cmsKonten?.logoUrl ? resolveImageUrl(cmsKonten.logoUrl) : null;
@@ -323,16 +313,6 @@ export default function AuthNavbar({
             <span className="text-[10px] text-[#6B7280] hidden sm:inline">
               ▾
             </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="w-9 h-9 xl:w-10 xl:h-10 rounded-full bg-white text-[#6B7280] border border-[#E4EDE8] hover:bg-red-50 hover:text-red-600 hover:border-red-200 flex items-center justify-center cursor-pointer transition-all shadow-2xs"
-            aria-label="Keluar dari akun"
-            title="Keluar Sesi"
-          >
-            <LogOut size={15} />
           </button>
         </div>
       </div>

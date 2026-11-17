@@ -1,8 +1,11 @@
 import React, { useState, useEffect, useRef } from "react";
+import { useNavigate } from "react-router-dom";
+import { ROUTES } from "@/config/routes";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import {
   autentikasiActions,
   fetchMe,
+  logoutPengguna,
 } from "@/store/slices/autentikasiSlice";
 import { authService } from "@/services/api/authService";
 import { Modal } from "@/components/ui/Modal";
@@ -21,6 +24,7 @@ import {
   MapPin,
   Trash2,
   Lock,
+  LogOut,
 } from "lucide-react";
 
 interface ProfileSettingsModalProps {
@@ -33,6 +37,7 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
   onClose,
 }) => {
   const dispatch = useAppDispatch();
+  const navigate = useNavigate();
   const currentUser = useAppSelector(
     (state) => state.autentikasi.currentUser,
   );
@@ -523,27 +528,44 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
               />
             </div>
 
-            <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-3 border-t border-[#DCE3DE]">
+            <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2 pt-3 border-t border-[#DCE3DE]">
               <Button
                 type="button"
-                variant="secondary"
+                variant="danger"
                 size="sm"
                 disabled={profileSaving}
-                onClick={onClose}
-                className="w-full sm:w-auto"
+                onClick={async () => {
+                  onClose();
+                  await dispatch(logoutPengguna());
+                  navigate(ROUTES.auth.login, { replace: true });
+                }}
+                className="w-full sm:w-auto flex items-center justify-center gap-1.5"
               >
-                Tutup
+                <LogOut size={14} />
+                <span>Keluar Sesi (Logout)</span>
               </Button>
-              <Button
-                type="submit"
-                variant="primary"
-                size="sm"
-                loading={profileSaving}
-                loadingText="Menyimpan..."
-                className="w-full sm:w-auto"
-              >
-                Simpan Perubahan
-              </Button>
+              <div className="flex flex-col-reverse sm:flex-row gap-2">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  disabled={profileSaving}
+                  onClick={onClose}
+                  className="w-full sm:w-auto"
+                >
+                  Tutup
+                </Button>
+                <Button
+                  type="submit"
+                  variant="primary"
+                  size="sm"
+                  loading={profileSaving}
+                  loadingText="Menyimpan..."
+                  className="w-full sm:w-auto"
+                >
+                  Simpan Perubahan
+                </Button>
+              </div>
             </div>
           </form>
         )}

@@ -306,20 +306,25 @@ $durasiPeriode = $tenorDisetujui;
                 /*
                  * Membuat periode pertama.
                  *
-                 * Periode pertama gratis administrasi
-                 * sesuai aturan bisnis yang telah dibahas.
-                 *
-                 * Biaya administrasi baru dikenakan
-                 * ketika pinjaman memasuki periode perpanjangan.
+                 * Sesuai aturan koperasi:
+                 * Saat pencairan awal (Periode 1 / bulan 1-3) langsung dikenakan
+                 * biaya administrasi dasar Rp 30.000 (atau sesuai jenis_pinjaman),
+                 * dan bertambah Rp 30.000 lagi setiap perpanjangan 3 bulan berikutnya.
+                 * Seluruh biaya administrasi masuk ke dalam SHU.
                  */
+                $biayaAdminDasar = (float) ($jenisPinjaman->biaya_administrasi ?? 0) > 0
+                    ? (float) $jenisPinjaman->biaya_administrasi
+                    : 30000.00;
+                $biayaAdminSen = (int) round($biayaAdminDasar * 100);
+
                 $periodeData = [
                     'id_pinjaman' => $pinjaman->id_pinjaman,
                     'nomor_periode' => 1,
                     'tanggal_mulai' => $tanggalMulai->toDateString(),
                     'tanggal_selesai' => $tanggalSelesai->toDateString(),
                     'saldo_awal' => $nominal,
-                    'biaya_administrasi' => 0,
-                    'status_biaya' => 'gratis',
+                    'biaya_administrasi' => number_format($biayaAdminDasar, 2, '.', ''),
+                    'status_biaya' => 'ditagih',
                     'saldo_akhir' => null,
                     'status' => 'berjalan',
                     'created_at' => now(),
@@ -438,10 +443,11 @@ $durasiPeriode = $tenorDisetujui;
                     $jumlahPokok = $formatNominal($pokokSen);
 
                     $jumlahJasa = '0.00';
-                    $jumlahBiayaAdministrasi = '0.00';
+                    $adminAngsuranSen = ($i === 1) ? $biayaAdminSen : 0;
+                    $jumlahBiayaAdministrasi = $formatNominal($adminAngsuranSen);
 
                     $totalTagihan = $formatNominal(
-                        $pokokSen
+                        $pokokSen + $adminAngsuranSen
                     );
 
                     DB::table('angsuran_pinjaman')->insert([
@@ -470,8 +476,9 @@ $durasiPeriode = $tenorDisetujui;
                  */
                 $pinjaman->status = 'aktif';
 
-                $pinjaman->total_kewajiban = $nominal;
-                $pinjaman->sisa_pinjaman = $nominal;
+                $totalKewajibanAwal = $formatNominal($nominalSen + $biayaAdminSen);
+                $pinjaman->total_kewajiban = $totalKewajibanAwal;
+                $pinjaman->sisa_pinjaman = $totalKewajibanAwal;
 
                 $pinjaman->dicairkan_pada = $tanggalMulai;
                 $pinjaman->diubah_oleh = $user->getAuthIdentifier();

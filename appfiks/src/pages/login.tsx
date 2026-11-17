@@ -201,15 +201,20 @@ export default function LoginPage(): React.JSX.Element {
                 </div>
               )}
 
-              {/* Username or email */}
+              {/* No. HP / NIK / Username / Email */}
 
               <div className="animate-element animate-delay-400">
-                <label
-                  htmlFor="login-identifier"
-                  className="text-xs font-bold text-[#17211C] block mb-1.5"
-                >
-                  Username atau Email
-                </label>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label
+                    htmlFor="login-identifier"
+                    className="text-xs font-bold text-[#17211C]"
+                  >
+                    No. HP / NIK / No. Anggota / Email
+                  </label>
+                  <span className="text-[11px] font-semibold text-[#09A46E]">
+                    Bisa pakai No. HP
+                  </span>
+                </div>
 
                 <GlassInputWrapper>
                   <input
@@ -230,7 +235,7 @@ export default function LoginPage(): React.JSX.Element {
                         setError('')
                       }
                     }}
-                    placeholder="Masukkan username atau email"
+                    placeholder="Contoh: 081234567890, NIK, atau email"
                     disabled={loading}
                     required
                     autoFocus

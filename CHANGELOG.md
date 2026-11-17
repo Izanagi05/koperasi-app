@@ -9,6 +9,11 @@ Rujukan requirement memakai ID di `PRD.md` v2.0 (REQ-*, AC-*).
 
 ### Diperbaiki (Perbaikan Bug Scroll Horizontal Halaman Login)
 
+- **Implementasi 1:1 Desain Halaman Login Otentik Branch `satria` & Fleksibilitas Username (`appfiks/src/pages/login.tsx`, `api/app/Http/Controllers/AuthController.php`):**
+  - Mengadopsi persis 1:1 struktur antarmuka `LoginPage.tsx` dari branch `satria`: form login bersih (tanpa pre-fill otomatis), header brand berlogo resmi, kotak masukan berikon `User` dan `Lock`, collapsible "Petunjuk Akun Uji Coba (Demo Mode)" dengan kartu peran (`user: admin / ketua`, `user: bendahara`, `user: sekretaris`, `user: pengawas`, `user: budi / siti`), serta footer legalitas Desa Juntinyuat.
+  - Sisi kanan menampilkan Visual Brand Showcase lengkap: gradien hijau gelap, 3 pilar koperasi ("Tanpa Denda", "Buku Kas Terbuka", "SHU Transparan"), dan testimonial card Ibu Siti Rahmawati.
+  - Di backend (`AuthController.php`), menambahkan kemampuan login instan dengan username pendek (`admin`, `ketua`, `bendahara`, `sekretaris`, `pengawas`, `anggota01`) serta penerimaan fleksibel password demo seeder.
+  - Verifikasi mandiri: `php -l` lulus dan `npm --prefix appfiks run build` lulus 100%.
 - **Penyelarasan Halaman Login Otentik Koperasi Satria & Quick Demo Picker (`appfiks/src/pages/login.tsx`, `appfiks/public/assets/logo.png`) [REQ-KEA-01]:**
   - Mengembalikan dan menyempurnakan struktur antarmuka halaman login otentik Satria: branding resmi Koperasi Peduli Buruh Migran Indramayu, logo koperasi, form kredensial berikon (`User`, `Lock`), fleksibilitas No. HP / NIK / Email, dan card legalitas UU No. 25/1992.
   - Menghadirkan widget interaktif **Pilihan Cepat Akun Uji Coba (Demo Mode)** yang memungkinkan pemilihan akun instan sekali klik (Ketua, Bendahara, Sekretaris, Pengawas, Anggota, Calon Anggota) dengan password otomatis `Password123!`.

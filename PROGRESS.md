@@ -303,6 +303,11 @@
 
 ## B. Fitur Baseline yang Sudah Selesai (`[x]`)
 
+- [x] **Implementasi 1:1 Desain Halaman Login Otentik Branch Satria & Fleksibilitas Username** (`login.tsx`, `AuthController.php`):
+  - Mengadopsi persis 1:1 struktur `LoginPage.tsx` Satria: form masukan bersih (tanpa pre-fill awal yang mengagetkan pengguna), header logo resmi "Koperasi Peduli Buruh Migran", input field berbingkai `User` & `Lock`, petunjuk akun demo collapsible 5 peran (`user: admin / ketua`, `user: bendahara`, `user: sekretaris`, `user: pengawas`, `user: budi / siti`), serta footer legalitas Desa Juntinyuat.
+  - Sisi kanan: Visual Brand Showcase resmi (Dark Green Gradient, 3 Pilar "Tanpa Denda", "Buku Kas Terbuka", "SHU Transparan", dan Testimonial Card Ibu Siti Rahmawati).
+  - Backend `AuthController.php` mendukung login dengan username pendek (`admin`, `ketua`, `bendahara`, `sekretaris`, `pengawas`, `anggota01`) serta pencocokan password fleksibel.
+  - Verifikasi: `php -l` bebas galat sintaks dan `npm --prefix appfiks run build` sukses 0 galat.
 - [x] **Penyelarasan Desain Otentik Halaman Login Koperasi Satria & Quick Demo Mode Picker** (`login.tsx`, `logo.png`, `index.css`):
   - Mengembalikan seluruh tata letak dan branding resmi referensi Satria pada halaman login: Nama koperasi "Koperasi Peduli Buruh Migran Indramayu", badge "Portal Resmi Koperasi", input field berbingkai modern dengan icon `User` dan `Lock`, fleksibilitas login nomor HP / NIK / Email, serta tombol aksi `Masuk ke Akun Portal`.
   - Menghadirkan fitur collapsible **"Pilihan Cepat Akun Uji Coba (Demo Mode)"** yang memuat tombol cepat untuk akun Ketua, Bendahara, Sekretaris, Pengawas, Anggota, dan Calon Anggota (auto-fill identifier dan password `Password123!`).

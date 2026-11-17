@@ -9,6 +9,11 @@ Rujukan requirement memakai ID di `PRD.md` v2.0 (REQ-*, AC-*).
 
 ### Diperbaiki (Perbaikan Bug Scroll Horizontal Halaman Login)
 
+- **Eliminasi Pembungkus Sempit `AuthLayout` pada Halaman Login (`appfiks/src/layouts/AuthLayout.tsx`, `appfiks/src/router/modules/auth.routes.ts`):**
+  - Mengatasi akar masalah tampilan login yang gepeng/terjepit di tengah layar: komponen `AuthLayout` sebelumnya membungkus seluruh `authRoutes` di dalam `<div class="w-full max-w-md rounded-lg bg-white p-6 shadow">`, sehingga halaman login dua kolom tertekan masuk ke dalam kartu sempit 448px.
+  - Memasang bypass pada `AuthLayout` sehingga route login langsung merender `<Outlet />` secara layar penuh (Full Screen 100% dua kolom), sementara halaman auth bertahap lain (register/lupa-password) tetap rapi di dalam card form.
+  - Menambahkan alias route `/auth/login` ke router auth.
+  - Verifikasi: `npm --prefix appfiks run build` lulus (0 error).
 - **Implementasi 1:1 Desain Halaman Login Otentik Branch `satria` & Fleksibilitas Username (`appfiks/src/pages/login.tsx`, `api/app/Http/Controllers/AuthController.php`):**
   - Mengadopsi persis 1:1 struktur antarmuka `LoginPage.tsx` dari branch `satria`: form login bersih (tanpa pre-fill otomatis), header brand berlogo resmi, kotak masukan berikon `User` dan `Lock`, collapsible "Petunjuk Akun Uji Coba (Demo Mode)" dengan kartu peran (`user: admin / ketua`, `user: bendahara`, `user: sekretaris`, `user: pengawas`, `user: budi / siti`), serta footer legalitas Desa Juntinyuat.
   - Sisi kanan menampilkan Visual Brand Showcase lengkap: gradien hijau gelap, 3 pilar koperasi ("Tanpa Denda", "Buku Kas Terbuka", "SHU Transparan"), dan testimonial card Ibu Siti Rahmawati.

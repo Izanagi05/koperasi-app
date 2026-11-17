@@ -303,6 +303,10 @@
 
 ## B. Fitur Baseline yang Sudah Selesai (`[x]`)
 
+- [x] **Eliminasi Pembungkus Sempit `AuthLayout` pada Halaman Login & Pemulihan Layar Penuh** (`AuthLayout.tsx`, `auth.routes.ts`):
+  - Memperbaiki akar masalah visual berdasarkan hasil inspeksi DevTools: `AuthLayout` membungkus rute auth di dalam `<div class="w-full max-w-md rounded-lg bg-white p-6 shadow">`, sehingga halaman login dua kolom terjepit menjadi 1 kolom sempit 448px di tengah layar.
+  - Membuka halaman login agar langsung merender full-screen dua kolom (`<Outlet />`), mengembalikan tampilan proporsional desktop 100% selebar layar tanpa batasan card sempit.
+  - Verifikasi: `npm --prefix appfiks run build` sukses 0 galat.
 - [x] **Implementasi 1:1 Desain Halaman Login Otentik Branch Satria & Fleksibilitas Username** (`login.tsx`, `AuthController.php`):
   - Mengadopsi persis 1:1 struktur `LoginPage.tsx` Satria: form masukan bersih (tanpa pre-fill awal yang mengagetkan pengguna), header logo resmi "Koperasi Peduli Buruh Migran", input field berbingkai `User` & `Lock`, petunjuk akun demo collapsible 5 peran (`user: admin / ketua`, `user: bendahara`, `user: sekretaris`, `user: pengawas`, `user: budi / siti`), serta footer legalitas Desa Juntinyuat.
   - Sisi kanan: Visual Brand Showcase resmi (Dark Green Gradient, 3 Pilar "Tanpa Denda", "Buku Kas Terbuka", "SHU Transparan", dan Testimonial Card Ibu Siti Rahmawati).

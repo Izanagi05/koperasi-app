@@ -9,6 +9,11 @@ Rujukan requirement memakai ID di `PRD.md` v2.0 (REQ-*, AC-*).
 
 ### Diperbaiki (Perbaikan Bug Scroll Horizontal Halaman Login)
 
+- **Penyelesaian Migrasi Skema PostgreSQL, Database Seeder & Kunci JWT (`api/database/migrations/*`, `api/.env`) [REQ-AUTH-01]:**
+  - Mengatasi galat 500 saat login (`relation "anggota" does not exist` dan `Secret is not set.`): mengeksekusi 46 migrasi kanonik PostgreSQL, men-generate `JWT_SECRET` pada `.env`, serta menjalankan seeder lengkap (`DatabaseSeeder`) untuk peran, pengguna, anggota, kas/bank, simpanan, pinjaman, unit usaha, aset, dan SHU.
+  - Memperbaiki foreign key constraint pada migrasi `add_settings_columns_to_simpanan_and_pinjaman` agar nullable saat `users` belum terisi.
+  - Mengamankan data 106 akun lama ke `draft/users_old_satria_backup.json`.
+  - Verifikasi: Pengujian langsung `POST /api/auth/login` berhasil 200 OK untuk akun `ketua@koperasi.test`, username pendek `bendahara`, dan nomor telepon `081210000001` (Bearer token terbit valid).
 - **Eliminasi Pembungkus Sempit `AuthLayout` pada Halaman Login (`appfiks/src/layouts/AuthLayout.tsx`, `appfiks/src/router/modules/auth.routes.ts`):**
   - Mengatasi akar masalah tampilan login yang gepeng/terjepit di tengah layar: komponen `AuthLayout` sebelumnya membungkus seluruh `authRoutes` di dalam `<div class="w-full max-w-md rounded-lg bg-white p-6 shadow">`, sehingga halaman login dua kolom tertekan masuk ke dalam kartu sempit 448px.
   - Memasang bypass pada `AuthLayout` sehingga route login langsung merender `<Outlet />` secara layar penuh (Full Screen 100% dua kolom), sementara halaman auth bertahap lain (register/lupa-password) tetap rapi di dalam card form.

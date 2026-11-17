@@ -303,6 +303,10 @@
 
 ## B. Fitur Baseline yang Sudah Selesai (`[x]`)
 
+- [x] **Penyelesaian Migrasi Database PostgreSQL, Seeder Kanonik & Kunci JWT** (`api/.env`, `DatabaseSeeder.php`):
+  - Mengatasi akar masalah galat 500 `relation "anggota" does not exist` dan `Secret is not set.` pada backend.
+  - Menjalankan 46 migrasi skema kanonik PostgreSQL, men-generate `JWT_SECRET`, serta mengeksekusi seeder lengkap database koperasi (`DatabaseSeeder`).
+  - Verifikasi: Endpoint `POST /api/auth/login` berhasil 200 OK dengan JWT token valid untuk Ketua, Bendahara, dan Anggota aktif.
 - [x] **Eliminasi Pembungkus Sempit `AuthLayout` pada Halaman Login & Pemulihan Layar Penuh** (`AuthLayout.tsx`, `auth.routes.ts`):
   - Memperbaiki akar masalah visual berdasarkan hasil inspeksi DevTools: `AuthLayout` membungkus rute auth di dalam `<div class="w-full max-w-md rounded-lg bg-white p-6 shadow">`, sehingga halaman login dua kolom terjepit menjadi 1 kolom sempit 448px di tengah layar.
   - Membuka halaman login agar langsung merender full-screen dua kolom (`<Outlet />`), mengembalikan tampilan proporsional desktop 100% selebar layar tanpa batasan card sempit.

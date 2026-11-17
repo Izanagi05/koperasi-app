@@ -149,7 +149,6 @@ export default function AuthNavbar({
 
   const logoSrc = cmsKonten?.logoUrl ? resolveImageUrl(cmsKonten.logoUrl) : null;
   const siteTitle = cmsKonten?.siteTitle || "berkahbersama.";
-  const tagline = cmsKonten?.tagline || "Panel Pengurus";
 
   return (
     <header className="sticky top-0 z-40 bg-[#F2F6F4]/95 backdrop-blur-md border-b border-[#DCE3DE]/70 shadow-[0_4px_20px_-8px_rgba(9,164,110,0.08)] px-4 sm:px-6 lg:px-8 pt-3 pb-2.5 print:hidden transition-shadow">
@@ -200,25 +199,6 @@ export default function AuthNavbar({
                   fillOpacity="0.6"
                 />
               </svg>
-            </span>
-
-            <span className="hidden min-w-0 sm:block">
-              <span className="block whitespace-nowrap text-sm font-black leading-tight tracking-tight text-[#17211C] transition-colors group-hover:text-[#09A46E] xl:text-base">
-                {siteTitle.includes(".") ? (
-                  <>
-                    {siteTitle.slice(0, siteTitle.lastIndexOf("."))}
-                    <span className="text-[#09A46E]">.</span>
-                  </>
-                ) : (
-                  <>
-                    {siteTitle}
-                    <span className="text-[#09A46E]">.</span>
-                  </>
-                )}
-              </span>
-              <span className="mt-0.5 block whitespace-nowrap font-mono text-[9px] font-semibold uppercase tracking-wider text-[#09A46E]">
-                {tagline}
-              </span>
             </span>
           </NavLink>
         </div>

@@ -7,6 +7,12 @@ Rujukan requirement memakai ID di `PRD.md` v2.0 (REQ-*, AC-*).
 
 ## [Unreleased]
 
+### Diperbaiki (Penyederhanaan Brand Header Navbar Pengurus)
+
+- **Penyederhanaan Brand Header Navbar Pengurus (`appfiks/src/components/ui/AuthNavbar.tsx`):**
+  - Menghapus teks judul koperasi (`siteTitle`) dan tagline samping logo (`span.hidden.min-w-0.sm:block`), menyisakan logo murni / brand mark ikonik pada navbar pengurus agar tampilan navbar lebih bersih, minimalis, dan memberikan ruang optimal untuk pil navigasi menu di berbagai resolusi layar.
+  - Verifikasi: `npm --prefix appfiks run build` lulus 100% (`built in 1.83s`).
+
 ### Diperbaiki (Perbaikan Bug Scroll Horizontal Halaman Login)
 
 - **Penyelarasan Desain & Warna Footer Pengurus Bergaya Bento Card (`appfiks/src/layouts/AdminLayout.tsx`):**

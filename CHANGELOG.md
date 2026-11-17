@@ -9,6 +9,10 @@ Rujukan requirement memakai ID di `PRD.md` v2.0 (REQ-*, AC-*).
 
 ### Diperbaiki (Perbaikan Bug Scroll Horizontal Halaman Login)
 
+- **Penyelarasan Halaman Login Otentik Koperasi Satria & Quick Demo Picker (`appfiks/src/pages/login.tsx`, `appfiks/public/assets/logo.png`) [REQ-KEA-01]:**
+  - Mengembalikan dan menyempurnakan struktur antarmuka halaman login otentik Satria: branding resmi Koperasi Peduli Buruh Migran Indramayu, logo koperasi, form kredensial berikon (`User`, `Lock`), fleksibilitas No. HP / NIK / Email, dan card legalitas UU No. 25/1992.
+  - Menghadirkan widget interaktif **Pilihan Cepat Akun Uji Coba (Demo Mode)** yang memungkinkan pemilihan akun instan sekali klik (Ketua, Bendahara, Sekretaris, Pengawas, Anggota, Calon Anggota) dengan password otomatis `Password123!`.
+  - Memasang visual showcase sebelah kanan yang lengkap: Dark Green Gradient Overlay, Value Proposition ("Pengelolaan Transparan, Bebas Rentenir & Denda Rente"), 3 Pilar Koperasi (Tanpa Denda, Buku Kas Terbuka, SHU Transparan), dan Testimonial Card anggota purna PMI.
 - **Eliminasi Scroll Horizontal pada Halaman Login (`appfiks/src/pages/login.tsx`, `appfiks/src/components/ui/sign-in.tsx`, `appfiks/src/components/ui/Skeleton.tsx`, `appfiks/src/index.css`):**
   - Mengubah deklarasi kontainer luar dari `w-[100dvw]` menjadi `w-full max-w-full overflow-x-hidden` pada `login.tsx`, `sign-in.tsx`, dan `Skeleton.tsx` (`LoginSkeleton`, `RegisterSkeleton`). Penggunaan unit viewport `100vw`/`100dvw` sebelumnya menyertakan lebar bilah scroll vertikal browser (~15-17px), sehingga menyebabkan lebar elemen melampaui batas layar dan memicu scrollbar horizontal yang tidak diinginkan.
   - Memasang `overflow-x: hidden;` dan `max-width: 100%;` secara global pada elemen `html` dan `body` di `index.css` guna menjamin viewport tetap terkunci rapat pada sumbu horizontal dan kebal terhadap overflow elemen anak maupun keyframe animation.

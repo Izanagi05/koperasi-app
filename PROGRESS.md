@@ -303,6 +303,11 @@
 
 ## B. Fitur Baseline yang Sudah Selesai (`[x]`)
 
+- [x] **Penyelarasan Desain Otentik Halaman Login Koperasi Satria & Quick Demo Mode Picker** (`login.tsx`, `logo.png`, `index.css`):
+  - Mengembalikan seluruh tata letak dan branding resmi referensi Satria pada halaman login: Nama koperasi "Koperasi Peduli Buruh Migran Indramayu", badge "Portal Resmi Koperasi", input field berbingkai modern dengan icon `User` dan `Lock`, fleksibilitas login nomor HP / NIK / Email, serta tombol aksi `Masuk ke Akun Portal`.
+  - Menghadirkan fitur collapsible **"Pilihan Cepat Akun Uji Coba (Demo Mode)"** yang memuat tombol cepat untuk akun Ketua, Bendahara, Sekretaris, Pengawas, Anggota, dan Calon Anggota (auto-fill identifier dan password `Password123!`).
+  - Menyematkan visual hero showcase sebelah kanan dengan Dark Green Gradient, 3 Pilar ("Tanpa Denda", "Buku Kas Terbuka", "SHU Transparan"), serta Testimonial Card Ibu Siti Rahmawati.
+  - Bebas dari horizontal scrollbar (`w-full max-w-full overflow-x-hidden`) dan lulus `npm --prefix appfiks run build`.
 - [x] **Perbaikan Tampilan Scroll Horizontal Halaman Login & Guard Viewport X-Axis Global** (`login.tsx`, `sign-in.tsx`, `Skeleton.tsx`, `index.css`):
   - Mengeliminasi bug bilah gulir horizontal (horizontal scrollbar) pada halaman login yang disebabkan oleh deklarasi lebar `w-[100dvw]`. Dalam spesifikasi CSS browser (terutama saat `html` menggunakan `overflow-y: scroll`), unit viewport `100vw`/`100dvw` mencakup lebar vertical scrollbar gutter (~15–17px), sehingga kontainer melebihi lebar layar `clientWidth`.
   - Mengubah kontainer luar menjadi `w-full max-w-full overflow-x-hidden` pada `login.tsx`, `sign-in.tsx`, serta `Skeleton.tsx` (`LoginSkeleton`, `RegisterSkeleton`), dan membungkus kolom kanan hero image dengan `max-w-full overflow-hidden`.

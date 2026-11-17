@@ -7,6 +7,14 @@ Rujukan requirement memakai ID di `PRD.md` v2.0 (REQ-*, AC-*).
 
 ## [Unreleased]
 
+### Diperbaiki (Perbaikan Bug Scroll Horizontal Halaman Login)
+
+- **Eliminasi Scroll Horizontal pada Halaman Login (`appfiks/src/pages/login.tsx`, `appfiks/src/components/ui/sign-in.tsx`, `appfiks/src/components/ui/Skeleton.tsx`, `appfiks/src/index.css`):**
+  - Mengubah deklarasi kontainer luar dari `w-[100dvw]` menjadi `w-full max-w-full overflow-x-hidden` pada `login.tsx`, `sign-in.tsx`, dan `Skeleton.tsx` (`LoginSkeleton`, `RegisterSkeleton`). Penggunaan unit viewport `100vw`/`100dvw` sebelumnya menyertakan lebar bilah scroll vertikal browser (~15-17px), sehingga menyebabkan lebar elemen melampaui batas layar dan memicu scrollbar horizontal yang tidak diinginkan.
+  - Memasang `overflow-x: hidden;` dan `max-width: 100%;` secara global pada elemen `html` dan `body` di `index.css` guna menjamin viewport tetap terkunci rapat pada sumbu horizontal dan kebal terhadap overflow elemen anak maupun keyframe animation.
+  - Memberi pembatas `max-w-full overflow-hidden` pada kolom kanan hero image `login.tsx`.
+  - **Verifikasi Terminal:** `npm --prefix appfiks run build` lulus 100% tanpa galat (`built in 1.83s`).
+
 ### Ditambahkan, Diubah & Diperbaiki (Penggabungan Branch `iza2` & `satria` pada Branch `revisi-satria` — Penyelarasan Penuh Aturan Notulen)
 
 - **Autentikasi & Registrasi Fleksibel Nomor HP (`api/app/Http/Controllers/AuthController.php`, `appfiks/src/services/api/authService.ts`, `appfiks/src/pages/login.tsx`, `appfiks/src/pages/register.tsx`) [REQ-KEA-01]:**

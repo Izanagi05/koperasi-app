@@ -129,10 +129,10 @@ export default function LoginPage(): React.JSX.Element {
   // ==========================================
 
   return (
-    <div className="h-[100dvh] flex flex-col md:flex-row font-sans w-[100dvw] overflow-y-auto bg-[#F7F8F5] text-[#17211C]">
+    <div className="min-h-[100dvh] h-[100dvh] flex flex-col lg:flex-row font-sans w-full max-w-full overflow-x-hidden overflow-y-auto bg-[#F7F8F5] text-[#17211C]">
       {/* LEFT COLUMN: LOGIN FORM */}
 
-      <section className="flex-1 flex items-center justify-center p-6 sm:p-10 lg:p-12 overflow-y-auto">
+      <section className="flex-1 flex items-center justify-center p-6 sm:p-10 lg:p-12 overflow-y-auto max-w-full">
         <div className="w-full max-w-md py-4">
           {/* Back button */}
 
@@ -360,7 +360,7 @@ export default function LoginPage(): React.JSX.Element {
 
       {/* RIGHT COLUMN: HERO IMAGE AND TESTIMONIALS */}
 
-      <section className="hidden lg:block flex-1 relative p-4 xl:p-6">
+      <section className="hidden lg:block flex-1 relative p-4 xl:p-6 max-w-full overflow-hidden">
         <div
           className="animate-slide-right animate-delay-300 absolute inset-4 xl:inset-6 rounded-3xl bg-cover bg-center overflow-hidden shadow-2xl border border-stone-800"
           style={{

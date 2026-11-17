@@ -303,6 +303,12 @@
 
 ## B. Fitur Baseline yang Sudah Selesai (`[x]`)
 
+- [x] **Perbaikan Tampilan Scroll Horizontal Halaman Login & Guard Viewport X-Axis Global** (`login.tsx`, `sign-in.tsx`, `Skeleton.tsx`, `index.css`):
+  - Mengeliminasi bug bilah gulir horizontal (horizontal scrollbar) pada halaman login yang disebabkan oleh deklarasi lebar `w-[100dvw]`. Dalam spesifikasi CSS browser (terutama saat `html` menggunakan `overflow-y: scroll`), unit viewport `100vw`/`100dvw` mencakup lebar vertical scrollbar gutter (~15–17px), sehingga kontainer melebihi lebar layar `clientWidth`.
+  - Mengubah kontainer luar menjadi `w-full max-w-full overflow-x-hidden` pada `login.tsx`, `sign-in.tsx`, serta `Skeleton.tsx` (`LoginSkeleton`, `RegisterSkeleton`), dan membungkus kolom kanan hero image dengan `max-w-full overflow-hidden`.
+  - Menetapkan aturan global `overflow-x: hidden; max-width: 100%;` pada `html` dan `body` di `index.css`.
+  - Verifikasi mandiri: `npm --prefix appfiks run build` lulus (exit code 0).
+
 - [x] **Penggabungan Komprehensif Branch `iza2` & `satria` pada Branch `revisi-satria`** (`AuthController.php`, `AnggotaController.php`, `TransaksiSimpananController.php`, `PencairanPinjamanController.php`, `PinjamanController.php`, `KeuanganService.php`, `api/routes/api.php`, `api/config/jwt.php`, `vite.config.ts`, `authService.ts`, `login.tsx`, `register.tsx`, `AuthNavbar.tsx`, `MemberLayout.tsx`, `ProfileSettingsModal.tsx`, `anggotaApi.ts`, `anggotaSlice.ts`, `MemberManagementTables.tsx`, `pages/admin/keanggotaan/index.tsx`, `pages/admin/keanggotaan/detail.tsx`, `simpananApi.ts`, `simpananSlice.ts`, `SavingsTransactionsView.tsx`, `pages/admin/pinjaman/refinancing.tsx`, `LoanCalculatorSection.tsx`, `RingkasanKpiCards.tsx`, `pages/admin/laporan/neraca.tsx`, `Mobile_apps/*`):
   - **Login & Registrasi dengan Nomor HP (Email Opsional):** Mendukung login via Nomor HP (`08...`, `628...`, `+628...`), NIK, Nomor Anggota, maupun Email; mengizinkan registrasi calon anggota tanpa email (otomatis menggunakan fallback email internal untuk `users.email` dan `anggota.email = null`).
   - **Penghilangan Tombol Logout di Samping Avatar:** Menghapus tombol logout di samping kanan avatar pada `AuthNavbar.tsx` dan `MemberLayout.tsx`, serta menambahkan tombol `Keluar Sesi (Logout)` di dalam `ProfileSettingsModal.tsx`.

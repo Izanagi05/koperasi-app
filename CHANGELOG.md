@@ -9,6 +9,10 @@ Rujukan requirement memakai ID di `PRD.md` v2.0 (REQ-*, AC-*).
 
 ### Diperbaiki (Perbaikan Bug Scroll Horizontal Halaman Login)
 
+- **Penyelarasan Desain & Warna Footer Pengurus Bergaya Bento Card (`appfiks/src/layouts/AdminLayout.tsx`):**
+  - Mengganti footer blok datar putih full-bleed yang kaku dan masih hardcoded "Berkah Bersama" menjadi Floating Bento Footer Card (`rounded-2xl border-[#E4EDE8] bg-white shadow-[0_2px_16px_rgba(9,164,110,0.05)]`) yang terletak sejajar rapi di bawah konten utama di atas kanvas mint `#F2F6F4`.
+  - Menggunakan palet warna konsisten dengan dashboard pengurus (`#09A46E`, `#E8F7F1`, `#17211C`, `#526158`, `#7A857F`), nama koperasi dinamis dari CMS (`siteTitle`), badge regulasi `UU No. 25/1992`, serta tautan navigasi cepat terotorisasi (*Audit Log*, *Pengaturan*, *Portal Publik*).
+  - Verifikasi: `npm --prefix appfiks run build` lulus 100% (`built in 1.54s`).
 - **Sticky On Top untuk Navbar & Sidebar Dashboard Pengurus (`appfiks/src/index.css`, `appfiks/src/layouts/AdminLayout.tsx`, `appfiks/src/components/ui/AuthNavbar.tsx`, `appfiks/src/components/navigation/SectionNav.tsx`, `appfiks/src/components/dashboard/DashboardParts.tsx`):**
   - Mengganti `overflow-x: hidden` menjadi `overflow-x: clip` pada `html`, `body` (`index.css`) dan root wrapper `AdminLayout.tsx` — sebelumnya `overflow-x: hidden` menyebabkan browser memutus `position: sticky` sehingga navbar dan sidebar ikut terbawa ke atas saat halaman di-scroll.
   - Memperkuat tampilan sticky `AuthNavbar` (`sticky top-0 z-40` dengan efek glassmorphism `backdrop-blur-md`, border bawah halus, dan shadow pemisah) serta Sidebar `SectionNav` (`sticky top-[82px] z-30` di desktop dan `sticky top-[66px] sm:top-[70px] z-30` pada mobile sub-menu pill bar).

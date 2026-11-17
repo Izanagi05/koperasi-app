@@ -303,6 +303,9 @@
 
 ## B. Fitur Baseline yang Sudah Selesai (`[x]`)
 
+- [x] **Penyelarasan Desain & Palet Warna Footer Pengurus Bergaya Bento Card (`AdminLayout.tsx`):**
+  - Merombak footer dashboard pengurus dari blok datar full-width menjadi Floating Bento Footer Card (`rounded-2xl border-[#E4EDE8] bg-white`) sejajar dengan kartu-kartu konten di atas latar `#F2F6F4`, memakai palet aksen `#09A46E` / `#E8F7F1`, nama koperasi dinamis dari CMS (`siteTitle`), badge `UU No. 25/1992`, dan pintasan cepat (*Audit Log*, *Pengaturan*, *Portal Publik*) sesuai otorisasi role.
+  - Verifikasi mandiri: `npm --prefix appfiks run build` sukses 0 galat.
 - [x] **Aktifkan Sticky On Top Navbar & Sidebar Dashboard Pengurus (`AdminLayout.tsx`, `AuthNavbar.tsx`, `SectionNav.tsx`, `index.css`, `DashboardParts.tsx`):**
   - Mengganti `overflow-x: hidden` pada `html`, `body` (`index.css`), dan `AdminLayout.tsx` menjadi `overflow-x: clip` agar `position: sticky` berjalan 100% tanpa memicu horizontal scroll.
   - Menyempurnakan sticky navbar atas (`AuthNavbar`, `sticky top-0 z-40` dengan backdrop blur + border bawah pemisah), sticky vertical dock sidebar kiri (`SectionNav`, `sticky top-[82px] z-30`), sticky sub-menu mobile (`sticky top-[66px] sm:top-[70px] z-30`), serta menambahkan offset scroll `-92px` dan `scroll-mt-[92px]` untuk section dashboard.

@@ -366,7 +366,7 @@ export default function AdminLayout() {
   // ==========================================================================
 
   return (
-    <div className="min-h-screen w-full overflow-x-hidden bg-[#F2F6F4] font-sans antialiased text-[#17211C] selection:bg-[#09A46E]/15 selection:text-[#09A46E]">
+    <div className="min-h-screen flex flex-col w-full overflow-x-clip bg-[#F2F6F4] font-sans antialiased text-[#17211C] selection:bg-[#09A46E]/15 selection:text-[#09A46E]">
 
       {/* SIDEBAR */}
       <AdminSidebar

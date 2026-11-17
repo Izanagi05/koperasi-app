@@ -165,13 +165,27 @@ export default function SectionNav({ onOpenProfile }: SectionNavProps) {
 
   const handleDashboardJump = (id: string, targetId: string | null) => {
     setActiveDashAnchor(id);
+    const lenis = (window as unknown as {
+      lenis?: { scrollTo: (target: HTMLElement | number, opts?: { offset?: number }) => void };
+    }).lenis;
+
     if (!targetId) {
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      if (lenis?.scrollTo) {
+        lenis.scrollTo(0);
+      } else {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
       return;
     }
+
     const el = document.getElementById(targetId);
     if (el) {
-      el.scrollIntoView({ behavior: "smooth", block: "start" });
+      if (lenis?.scrollTo) {
+        lenis.scrollTo(el, { offset: -92 });
+      } else {
+        const y = el.getBoundingClientRect().top + window.scrollY - 92;
+        window.scrollTo({ top: y, behavior: "smooth" });
+      }
     }
   };
 
@@ -204,7 +218,7 @@ export default function SectionNav({ onOpenProfile }: SectionNavProps) {
       {/* Desktop Left Floating Vertical Icon Dock (Consistent 72px width across all admin pages) */}
       <aside
         aria-label={`Sub-Fitur ${dockTitle}`}
-        className="sticky top-[84px] hidden h-[calc(100vh-108px)] w-[72px] shrink-0 flex-col items-center justify-between print:hidden lg:flex z-20"
+        className="sticky top-[82px] hidden h-[calc(100vh-100px)] max-h-[calc(100vh-100px)] w-[72px] shrink-0 flex-col items-center justify-between py-1 print:hidden lg:flex z-30"
       >
         {/* Contextual Sub-Features Pill */}
         <div className="flex flex-col items-center gap-1.5">
@@ -316,7 +330,7 @@ export default function SectionNav({ onOpenProfile }: SectionNavProps) {
       {navItemsToRender.length >= 2 && (
         <nav
           aria-label="Sub-menu"
-          className="mb-4 flex w-full min-w-0 items-center gap-1 overflow-x-auto rounded-2xl border border-[#E4EDE8] bg-white p-1.5 text-xs shadow-xs print:hidden lg:hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="sticky top-[66px] sm:top-[70px] z-30 mb-3 flex w-full min-w-0 items-center gap-1 overflow-x-auto rounded-2xl border border-[#DCE3DE] bg-white/95 backdrop-blur-md p-1.5 text-xs shadow-sm print:hidden lg:hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           {navItemsToRender.map((item) => {
             const isActive = activeNav?.to === item.to;

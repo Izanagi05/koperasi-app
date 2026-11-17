@@ -152,7 +152,7 @@ export default function AuthNavbar({
   const tagline = cmsKonten?.tagline || "Panel Pengurus";
 
   return (
-    <header className="sticky top-0 z-30 bg-[#F2F6F4]/90 backdrop-blur-md px-4 sm:px-6 lg:px-8 pt-3.5 pb-3 print:hidden">
+    <header className="sticky top-0 z-40 bg-[#F2F6F4]/95 backdrop-blur-md border-b border-[#DCE3DE]/70 shadow-[0_4px_20px_-8px_rgba(9,164,110,0.08)] px-4 sm:px-6 lg:px-8 pt-3 pb-2.5 print:hidden transition-shadow">
       <div className="max-w-[1440px] mx-auto flex items-center justify-between gap-2.5 xl:gap-4">
         {/* Left: Mobile Trigger & Brand Mark */}
         <div className="flex items-center gap-2 shrink-0">

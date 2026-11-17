@@ -9,6 +9,11 @@ Rujukan requirement memakai ID di `PRD.md` v2.0 (REQ-*, AC-*).
 
 ### Diperbaiki (Perbaikan Bug Scroll Horizontal Halaman Login)
 
+- **Sticky On Top untuk Navbar & Sidebar Dashboard Pengurus (`appfiks/src/index.css`, `appfiks/src/layouts/AdminLayout.tsx`, `appfiks/src/components/ui/AuthNavbar.tsx`, `appfiks/src/components/navigation/SectionNav.tsx`, `appfiks/src/components/dashboard/DashboardParts.tsx`):**
+  - Mengganti `overflow-x: hidden` menjadi `overflow-x: clip` pada `html`, `body` (`index.css`) dan root wrapper `AdminLayout.tsx` — sebelumnya `overflow-x: hidden` menyebabkan browser memutus `position: sticky` sehingga navbar dan sidebar ikut terbawa ke atas saat halaman di-scroll.
+  - Memperkuat tampilan sticky `AuthNavbar` (`sticky top-0 z-40` dengan efek glassmorphism `backdrop-blur-md`, border bawah halus, dan shadow pemisah) serta Sidebar `SectionNav` (`sticky top-[82px] z-30` di desktop dan `sticky top-[66px] sm:top-[70px] z-30` pada mobile sub-menu pill bar).
+  - Menyelaraskan jump anchor scroll pada `SectionNav` (`lenis.scrollTo(..., { offset: -92 })` / `scroll-mt-[92px]` di `DashboardParts.tsx`) agar bagian yang dituju tidak tertutup oleh navbar sticky.
+  - Verifikasi: `npm --prefix appfiks run build` lulus 100% tanpa galat (`built in 2.66s`).
 - **Penyelesaian Migrasi Skema PostgreSQL, Database Seeder & Kunci JWT (`api/database/migrations/*`, `api/.env`) [REQ-AUTH-01]:**
   - Mengatasi galat 500 saat login (`relation "anggota" does not exist` dan `Secret is not set.`): mengeksekusi 46 migrasi kanonik PostgreSQL, men-generate `JWT_SECRET` pada `.env`, serta menjalankan seeder lengkap (`DatabaseSeeder`) untuk peran, pengguna, anggota, kas/bank, simpanan, pinjaman, unit usaha, aset, dan SHU.
   - Memperbaiki foreign key constraint pada migrasi `add_settings_columns_to_simpanan_and_pinjaman` agar nullable saat `users` belum terisi.

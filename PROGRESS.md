@@ -303,6 +303,10 @@
 
 ## B. Fitur Baseline yang Sudah Selesai (`[x]`)
 
+- [x] **Aktifkan Sticky On Top Navbar & Sidebar Dashboard Pengurus (`AdminLayout.tsx`, `AuthNavbar.tsx`, `SectionNav.tsx`, `index.css`, `DashboardParts.tsx`):**
+  - Mengganti `overflow-x: hidden` pada `html`, `body` (`index.css`), dan `AdminLayout.tsx` menjadi `overflow-x: clip` agar `position: sticky` berjalan 100% tanpa memicu horizontal scroll.
+  - Menyempurnakan sticky navbar atas (`AuthNavbar`, `sticky top-0 z-40` dengan backdrop blur + border bawah pemisah), sticky vertical dock sidebar kiri (`SectionNav`, `sticky top-[82px] z-30`), sticky sub-menu mobile (`sticky top-[66px] sm:top-[70px] z-30`), serta menambahkan offset scroll `-92px` dan `scroll-mt-[92px]` untuk section dashboard.
+  - Verifikasi mandiri: `npm --prefix appfiks run build` lulus (exit code 0).
 - [x] **Penyelesaian Migrasi Database PostgreSQL, Seeder Kanonik & Kunci JWT** (`api/.env`, `DatabaseSeeder.php`):
   - Mengatasi akar masalah galat 500 `relation "anggota" does not exist` dan `Secret is not set.` pada backend.
   - Menjalankan 46 migrasi skema kanonik PostgreSQL, men-generate `JWT_SECRET`, serta mengeksekusi seeder lengkap database koperasi (`DatabaseSeeder`).

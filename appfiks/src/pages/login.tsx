@@ -19,49 +19,66 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { getAuthorizedReturnPath, HOME_BY_ROLE } from '@/config/access'
 import { ROUTES } from '@/config/routes'
 
-interface DemoAccount {
+interface DemoRole {
   role: string
   label: string
   desc: string
+  user: string
   identifier: string
 }
 
-const DEMO_ACCOUNTS: DemoAccount[] = [
+const LOGIN_TESTIMONIALS = [
+  {
+    avatarSrc:
+      'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=120&h=120&fit=crop&crop=face',
+    name: 'Ibu Siti Rahmawati',
+    handle: 'Purna PMI • Anggota Sejak 2023',
+    text: 'Sistem keuangan sangat transparan. Pinjaman modal usaha warung saya bebas dari praktik rente dan denda harian.',
+  },
+  {
+    avatarSrc:
+      'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=120&h=120&fit=crop&crop=face',
+    name: 'Budi Santoso',
+    handle: 'Anggota Aktif No. #001',
+    text: 'Buku kas dan pembagian Sisa Hasil Usaha (SHU) dapat dipantau langsung dari dashboard anggota secara berkala.',
+  },
+]
+
+const DEMO_ROLES: DemoRole[] = [
   {
     role: 'ketua',
     label: 'Ketua Koperasi',
-    desc: 'Persetujuan akhir pinjaman & master data',
-    identifier: 'ketua@koperasi.test',
+    desc: 'Persetujuan akhir pinjaman & kebijakan',
+    user: 'admin / ketua',
+    identifier: 'ketua',
   },
   {
     role: 'bendahara',
     label: 'Bendahara',
-    desc: 'Kas, bank, SP & pencairan pinjaman',
-    identifier: 'bendahara@koperasi.test',
+    desc: 'Kas, bank & pencairan pinjaman',
+    user: 'bendahara',
+    identifier: 'bendahara',
   },
   {
     role: 'sekretaris',
     label: 'Sekretaris',
-    desc: 'Verifikasi berkas & data anggota',
-    identifier: 'sekretaris@koperasi.test',
+    desc: 'Verifikasi anggota & dokumen',
+    user: 'sekretaris',
+    identifier: 'sekretaris',
   },
   {
     role: 'pengawas',
     label: 'Dewan Pengawas',
-    desc: 'Audit kepatuhan & pengawasan keuangan',
-    identifier: 'pengawas@koperasi.test',
+    desc: 'Audit kepatuhan & laporan RAT',
+    user: 'pengawas',
+    identifier: 'pengawas',
   },
   {
     role: 'anggota',
     label: 'Anggota Aktif',
-    desc: 'Simpanan, pinjaman & pantau SHU',
-    identifier: 'anggota01@koperasi.test',
-  },
-  {
-    role: 'calon_anggota',
-    label: 'Calon Anggota',
-    desc: 'Pantau status verifikasi pendaftaran',
-    identifier: 'calon01@koperasi.test',
+    desc: 'Simpanan & pengajuan pinjaman',
+    user: 'budi / siti',
+    identifier: 'anggota01',
   },
 ]
 
@@ -74,12 +91,13 @@ export default function LoginPage(): React.JSX.Element {
   const [showPassword, setShowPassword] = useState<boolean>(false)
   const [showDemoHelp, setShowDemoHelp] = useState<boolean>(false)
 
+  // Default form bersih & kosong
   const [form, setForm] = useState<{
     identifier: string
     password: string
   }>({
-    identifier: 'ketua@koperasi.test',
-    password: 'Password123!',
+    identifier: '',
+    password: '',
   })
 
   const [error, setError] = useState<string>('')
@@ -102,7 +120,7 @@ export default function LoginPage(): React.JSX.Element {
     const password = form.password
 
     if (!identifier || !password) {
-      setError('Mohon lengkapi username, email, atau nomor HP beserta password Anda.')
+      setError('Mohon lengkapi username/email dan password Anda.')
       return
     }
 
@@ -128,10 +146,10 @@ export default function LoginPage(): React.JSX.Element {
           navigate(destination, { replace: true })
         },
         {
-          title: 'Memverifikasi Kredensial',
+          title: 'Memverifikasi Akses',
           description: 'Memeriksa hak akses dan mengautentikasi sesi akun Anda...',
           icon: 'check',
-          minDuration: 500,
+          minDuration: 400,
         }
       )
     } catch (err: unknown) {
@@ -140,7 +158,7 @@ export default function LoginPage(): React.JSX.Element {
           ? err
           : err instanceof Error
             ? err.message
-            : 'Login gagal. Silakan periksa kembali kredensial Anda.'
+            : 'Username atau password yang Anda masukkan salah.'
 
       setError(message)
     } finally {
@@ -183,16 +201,16 @@ export default function LoginPage(): React.JSX.Element {
         <div className="w-full max-w-md mx-auto my-auto py-4">
           {/* Header Brand */}
           <div className="mb-7">
-            <div className="inline-flex items-center gap-2.5 px-3 py-1.5 rounded-2xl bg-white border border-stone-200 shadow-2xs mb-4">
+            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-2xl bg-white border border-stone-200 shadow-2xs mb-4">
               <img
                 src="/assets/logo.png"
                 alt="Logo Koperasi"
-                className="w-7 h-7 object-contain rounded-md"
+                className="w-6 h-6 object-contain rounded-md"
                 onError={(e) => {
                   (e.currentTarget as HTMLImageElement).style.display = 'none'
                 }}
               />
-              <span className="text-xs font-bold text-stone-800 tracking-tight">
+              <span className="text-[11px] font-bold text-stone-800">
                 Koperasi Peduli Buruh Migran
               </span>
             </div>
@@ -201,7 +219,7 @@ export default function LoginPage(): React.JSX.Element {
               Masuk ke Portal
             </h1>
             <p className="text-xs sm:text-sm text-stone-600 mt-2 leading-relaxed">
-              Silakan masukkan No. HP, NIK, username, atau email beserta password untuk mengakses layanan anggota dan pengurus.
+              Silakan masukkan username atau email beserta password untuk mengakses layanan anggota dan pengurus.
             </p>
           </div>
 
@@ -226,9 +244,9 @@ export default function LoginPage(): React.JSX.Element {
                   htmlFor="login-identifier"
                   className="text-xs font-bold text-stone-900"
                 >
-                  No. HP / NIK / No. Anggota / Email
+                  No. HP / Username / Email
                 </label>
-                <span className="text-[11px] font-semibold text-emerald-700">
+                <span className="text-[11px] font-medium text-emerald-700">
                   Bisa pakai No. HP
                 </span>
               </div>
@@ -246,7 +264,7 @@ export default function LoginPage(): React.JSX.Element {
                     setForm((prev) => ({ ...prev, identifier: e.target.value }))
                     if (error) setError('')
                   }}
-                  placeholder="Contoh: 081234567890, NIK, atau email"
+                  placeholder="Contoh: 081234567890 atau username"
                   disabled={loading}
                   required
                   autoFocus
@@ -268,7 +286,7 @@ export default function LoginPage(): React.JSX.Element {
                   type="button"
                   onClick={() =>
                     window.alert(
-                      'Bantuan Reset Password:\nSilakan hubungi Sekretariat / Pengurus Koperasi di kantor atau melalui kontak resmi untuk verifikasi identitas dan permohonan reset kata sandi.'
+                      'Bantuan Reset Password:\nSilakan hubungi Sekretariat / Pengurus Koperasi di kantor atau melalui WhatsApp resmi untuk verifikasi identitas dan permohonan reset kata sandi.'
                     )
                   }
                   className="text-[11px] font-bold text-emerald-800 hover:text-emerald-950 transition-colors cursor-pointer"
@@ -291,7 +309,7 @@ export default function LoginPage(): React.JSX.Element {
                     setForm((prev) => ({ ...prev, password: e.target.value }))
                     if (error) setError('')
                   }}
-                  placeholder="Masukkan password Anda"
+                  placeholder="Masukkan kata sandi akun"
                   disabled={loading}
                   required
                   className="w-full bg-transparent text-xs sm:text-sm py-3.5 pl-10 pr-11 rounded-2xl focus:outline-none text-stone-900 placeholder:text-stone-400 disabled:opacity-60"
@@ -343,7 +361,7 @@ export default function LoginPage(): React.JSX.Element {
             >
               <span className="flex items-center gap-1.5">
                 <HelpCircle className="w-3.5 h-3.5 text-emerald-700" />
-                <span>Pilihan Cepat Akun Uji Coba (Demo Mode)</span>
+                <span>Petunjuk Akun Uji Coba (Demo Mode)</span>
               </span>
               <span className="text-xs font-mono">{showDemoHelp ? '▲ Tutup' : '▼ Buka'}</span>
             </button>
@@ -351,21 +369,21 @@ export default function LoginPage(): React.JSX.Element {
             {showDemoHelp && (
               <div className="mt-3 p-3.5 rounded-2xl bg-stone-100/90 border border-stone-200 text-xs space-y-2 animate-in fade-in duration-200">
                 <p className="text-[11px] text-stone-600 leading-relaxed">
-                  Klik peran di bawah untuk mengisi formulir login secara otomatis (password: <code>Password123!</code>):
+                  Pilih salah satu peran di bawah untuk mengisi form login secara otomatis (password: <code>Password123!</code>):
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-1">
-                  {DEMO_ACCOUNTS.map((d) => (
+                  {DEMO_ROLES.map((d) => (
                     <button
                       key={d.role}
                       type="button"
                       onClick={() => handlePickDemo(d.identifier)}
-                      className="text-left p-2.5 rounded-xl bg-white hover:bg-emerald-50 border border-stone-200 hover:border-emerald-300 transition-colors cursor-pointer group"
+                      className="text-left p-2 rounded-xl bg-white hover:bg-emerald-50 border border-stone-200 hover:border-emerald-300 transition-colors cursor-pointer group"
                     >
-                      <div className="font-bold text-stone-900 group-hover:text-emerald-900 text-xs">
+                      <div className="font-bold text-stone-900 group-hover:text-emerald-900 text-[11px]">
                         {d.label}
                       </div>
-                      <div className="text-[10px] text-stone-500 font-mono mt-0.5">
-                        {d.identifier}
+                      <div className="text-[10px] text-stone-500 font-mono">
+                        user: {d.user}
                       </div>
                     </button>
                   ))}
@@ -389,12 +407,12 @@ export default function LoginPage(): React.JSX.Element {
 
         {/* Bottom Legal / Copyright */}
         <div className="pt-6 border-t border-stone-200 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-stone-500">
-          <span>UU No. 25/1992 • Indramayu, Jawa Barat</span>
+          <span>Badan Hukum No. AHU-0001234.AH.01.26.TAHUN 2023 • Desa Juntinyuat</span>
           <span>© {new Date().getFullYear()} Koperasi Peduli Buruh Migran</span>
         </div>
       </section>
 
-      {/* ─── RIGHT COLUMN: VISUAL BRAND SHOWCASE (Desktop Only) ─── */}
+      {/* ─── RIGHT COLUMN: VISUAL BRAND SHOWCASE (Desktop only) ─── */}
       <section className="hidden lg:flex flex-1 relative p-4 xl:p-6 min-h-screen">
         <div
           className="w-full h-full rounded-[32px] overflow-hidden relative shadow-2xl border border-stone-800 bg-cover bg-center flex flex-col justify-between p-8 xl:p-12 text-white"
@@ -472,21 +490,21 @@ export default function LoginPage(): React.JSX.Element {
             <div className="p-5 rounded-3xl bg-white/10 backdrop-blur-xl border border-white/15 shadow-xl max-w-xl">
               <div className="flex items-start gap-4">
                 <img
-                  src="https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=120&h=120&fit=crop&crop=face"
-                  alt="Ibu Siti Rahmawati"
+                  src={LOGIN_TESTIMONIALS[0].avatarSrc}
+                  alt={LOGIN_TESTIMONIALS[0].name}
                   className="w-12 h-12 rounded-2xl object-cover border-2 border-white/30 shrink-0"
                 />
                 <div>
                   <div className="flex items-center gap-2">
                     <span className="font-extrabold text-sm text-white">
-                      Ibu Siti Rahmawati
+                      {LOGIN_TESTIMONIALS[0].name}
                     </span>
                     <span className="text-[10px] font-mono font-semibold text-emerald-300 bg-emerald-950/80 px-2 py-0.5 rounded-full border border-emerald-700/50">
-                      Purna PMI • Anggota Sejak 2023
+                      {LOGIN_TESTIMONIALS[0].handle}
                     </span>
                   </div>
                   <p className="text-xs text-stone-200 mt-1.5 leading-relaxed italic">
-                    "Sistem keuangan sangat transparan. Pinjaman modal usaha warung saya bebas dari praktik rente dan denda harian."
+                    "{LOGIN_TESTIMONIALS[0].text}"
                   </p>
                 </div>
               </div>

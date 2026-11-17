@@ -1,5 +1,5 @@
 /** Typed domain contracts based on the cooperative's SHU/inventory/financial report templates. */
-export interface MemberShuRow {
+export interface AnggotaShuRow {
   memberId: string
   memberNumber: string
   memberName: string
@@ -14,7 +14,7 @@ export interface MemberShuRow {
   totalShu: number
 }
 
-export interface InventoryItem {
+export interface BarisLaporanAset {
   id: string
   kodeBarang: string
   namaBarang: string
@@ -29,7 +29,7 @@ export interface InventoryItem {
   nilaiBuku: number
 }
 
-export interface InventoryMovement {
+export interface AsetMovement {
   id: string
   tanggal: string
   kodeBarang: string

@@ -1,35 +1,60 @@
-import { useApp } from "@/context/AppContext";
-import { useModules } from "@/context/ModulesContext";
+import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import {
+  activateAnggotaAfterBasicSimpanan,
+  fetchAnggota,
+  fetchAnggotaStatusHistory,
+  verifyAnggota,
+} from "@/store/slices/anggotaSlice";
+import { fetchSimpanan } from "@/store/slices/simpananSlice";
+import {
+  fetchCashTransaksi,
+  fetchKeuanganOverview,
+} from "@/store/slices/keuanganSlice";
+import { hasPermission } from "@/services/rbac";
 
-/**
- * Alur keanggotaan: verifikasi berkas fisik (sekretaris) → pembayaran simpanan pokok (bendahara) → aktif.
- * Memakai aksi useApp yang sudah ada dan menambahkan catatan verifikasi + riwayat status.
- */
-export function useMemberFlow() {
-  const { members, verifyMemberPhysical, paySimpananPokok } = useApp();
-  const { master, ops, can } = useModules();
+export function useAnggotaFlow() {
+  const dispatch = useAppDispatch();
+  const { allItems, detailMember, documentsByMemberId } = useAppSelector(
+    (state) => state.anggota,
+  );
+  const role = useAppSelector((state) => state.autentikasi.currentRole);
+  const anggota = allItems.slice();
+  if (detailMember && !anggota.some((anggota) => anggota.id === detailMember.id)) {
+    anggota.push(detailMember);
+  }
 
-  const docsOf = (memberId: string) => master.memberDocuments.filter((d) => d.memberId === memberId);
+  const docsOf = (anggotaId: string) =>
+    documentsByMemberId[anggotaId] ?? [];
 
-  const verify = (memberId: string): string | undefined => {
-    const m = members.find((x) => x.id === memberId);
-    if (!m) return "Anggota tidak ditemukan.";
-    if (m.status !== "PENDING_VERIFICATION") return "Anggota tidak dalam status menunggu verifikasi.";
-    const r = ops.master.recordVerification(memberId, "APPROVED");
-    if (!r.ok) return r.message;
-    verifyMemberPhysical(memberId);
-    ops.master.addStatusHistory(memberId, m.status, "PAYMENT_PENDING", "Berkas fisik terverifikasi; menunggu simpanan pokok");
-    return undefined;
+  const verify = async (anggotaId: string) => {
+    await dispatch(verifyAnggota({ memberId: anggotaId })).unwrap();
+    await dispatch(fetchAnggotaStatusHistory(anggotaId)).unwrap();
   };
 
-  const activate = (memberId: string): string | undefined => {
-    const m = members.find((x) => x.id === memberId);
-    if (!m) return "Anggota tidak ditemukan.";
-    if (m.status !== "PAYMENT_PENDING") return "Anggota belum diverifikasi atau sudah aktif.";
-    paySimpananPokok(memberId);
-    ops.master.addStatusHistory(memberId, m.status, "ACTIVE", "Simpanan pokok dibayar; anggota diaktifkan");
-    return undefined;
+  const activate = async (anggotaId: string) => {
+    await dispatch(
+      activateAnggotaAfterBasicSimpanan({
+        memberId: anggotaId,
+        payment: {
+          receiptNumber: `SP-${Date.now().toString().slice(-6)}`,
+          date: new Date().toISOString().slice(0, 10),
+        },
+      }),
+    ).unwrap();
+    void dispatch(fetchAnggota());
+    void dispatch(fetchSimpanan());
+    void dispatch(fetchCashTransaksi());
+    void dispatch(fetchKeuanganOverview());
+    await dispatch(fetchAnggotaStatusHistory(anggotaId)).unwrap();
   };
 
-  return { members, docsOf, verify, activate, canVerify: can("members.verify"), canReceiveCash: can("savings.create"), ops, master };
+  return {
+    anggota,
+    members: anggota,
+    docsOf,
+    verify,
+    activate,
+    canVerify: hasPermission(role, "members.verify"),
+    canReceiveCash: hasPermission(role, "savings.create"),
+  };
 }

@@ -1,5 +1,5 @@
-import SavingsTransactionsView from "@/components/savings/SavingsTransactionsView";
+import SimpananTransaksiView from "@/components/savings/SavingsTransactionsView";
 
 export default function AdminSimpananTransaksiIndexPage() {
-  return <SavingsTransactionsView />;
+  return <SimpananTransaksiView />;
 }

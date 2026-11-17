@@ -1,9 +1,10 @@
 import type { RouteObject } from "react-router-dom";
 import { ROUTES } from "@/config/routes";
 import { page } from "../page";
+import { roleDashboardLoader } from "../guards";
 
 export const adminRoutes: RouteObject[] = [
-  { path: ROUTES.admin.dashboard.root, ...page(() => import("@/pages/admin/dashboard/index")) },
+  { path: ROUTES.admin.dashboard.root, loader: roleDashboardLoader },
   { path: ROUTES.admin.dashboard.sekretaris, ...page(() => import("@/pages/admin/dashboard/sekretaris")) },
   { path: ROUTES.admin.dashboard.bendahara, ...page(() => import("@/pages/admin/dashboard/bendahara")) },
   { path: ROUTES.admin.dashboard.ketua, ...page(() => import("@/pages/admin/dashboard/ketua")) },
@@ -54,8 +55,8 @@ export const adminRoutes: RouteObject[] = [
   { path: ROUTES.admin.persediaan.penjualan.detail, ...page(() => import("@/pages/admin/persediaan/penjualan/detail")) },
   { path: ROUTES.admin.persediaan.mutasi, ...page(() => import("@/pages/admin/persediaan/mutasi")) },
   { path: ROUTES.admin.persediaan.laporan, ...page(() => import("@/pages/admin/persediaan/laporan")) },
-  { path: ROUTES.admin.inventarisKantor.root, ...page(() => import("@/pages/admin/inventaris-kantor/index")) },
-  { path: ROUTES.admin.inventarisKantor.detail, ...page(() => import("@/pages/admin/inventaris-kantor/detail")) },
+  { path: ROUTES.admin.inventarisKantor.root, ...page(() => import("@/pages/admin/inventaris-kantor/daftar")) },
+  { path: ROUTES.admin.inventarisKantor.rincian, ...page(() => import("@/pages/admin/inventaris-kantor/rincian")) },
   { path: ROUTES.admin.inventarisKantor.penyusutan, ...page(() => import("@/pages/admin/inventaris-kantor/penyusutan")) },
   { path: ROUTES.admin.inventarisKantor.laporan, ...page(() => import("@/pages/admin/inventaris-kantor/laporan")) },
   { path: ROUTES.admin.akuntansi.root, ...page(() => import("@/pages/admin/akuntansi/index")) },
@@ -78,10 +79,23 @@ export const adminRoutes: RouteObject[] = [
   { path: ROUTES.admin.shu.penerima, ...page(() => import("@/pages/admin/shu/penerima")) },
   { path: ROUTES.admin.shu.potongan, ...page(() => import("@/pages/admin/shu/potongan")) },
   { path: ROUTES.admin.shu.pembayaran, ...page(() => import("@/pages/admin/shu/pembayaran")) },
-  { path: ROUTES.admin.konten.root, ...page(() => import("@/pages/admin/konten/index")) },
-  { path: ROUTES.admin.konten.halaman.root, ...page(() => import("@/pages/admin/konten/halaman/index")) },
-  { path: ROUTES.admin.konten.halaman.detail, ...page(() => import("@/pages/admin/konten/halaman/detail")) },
-  { path: ROUTES.admin.konten.media, ...page(() => import("@/pages/admin/konten/media")) },
+
+  // ROUTES CMS ADMIN (NESTED SINGLE INSTANCE — NO REMOUNT & PERSISTENT DRAFT)
+  {
+    path: ROUTES.admin.konten.root,
+    ...page(() => import("@/pages/admin/cms/CmsManagement")),
+    children: [
+      { index: true, element: null },
+      { path: "hero", element: null },
+      { path: "tentang", element: null },
+      { path: "pengurus", element: null },
+      { path: "layanan", element: null },
+      { path: "galeri", element: null },
+      { path: "kontak", element: null },
+      { path: "faq", element: null },
+    ],
+  },
+
   { path: ROUTES.admin.pengguna.root, ...page(() => import("@/pages/admin/pengguna/index")) },
   { path: ROUTES.admin.pengguna.detail, ...page(() => import("@/pages/admin/pengguna/detail")) },
   { path: ROUTES.admin.peran, ...page(() => import("@/pages/admin/peran")) },

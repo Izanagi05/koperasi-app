@@ -13,21 +13,22 @@ import type { MerchandiseDocumentLine } from "@/types/cooperative-modules";
 
 /** Halaman rincian dokumen pembelian/penjualan (datanya banyak, jadi berupa halaman). */
 export default function DocumentDetail({
-  title, backTo, backLabel, number, status, meta, lines, total, showCost, actions, financeTransactionId,
+  title, backTo, backLabel, number, status, meta, lines, total, showCost, actions, keuanganTransaksiId,
   onPost, postLabel,
 }: {
   title: string; backTo: string; backLabel: string; number: string; status: string; meta: Array<[string, ReactNode]>;
-  lines: MerchandiseDocumentLine[]; total: number; showCost?: boolean; actions?: ReactNode; financeTransactionId?: string;
+  lines: MerchandiseDocumentLine[]; total: number; showCost?: boolean; actions?: ReactNode; keuanganTransaksiId?: string;
   /** Pemilihan kas/bank + posting. Mengembalikan pesan galat bila gagal. */
-  onPost?: (cashBankAccountId: string) => string | undefined; postLabel?: string;
+  onPost?: (cashBankAccountId: string) => string | void | Promise<string | void>; postLabel?: string;
 }) {
-  const { stock, finance, accounting, can } = useModules();
+  const { persediaan, keuangan, akuntansi, can } = useModules();
   const [postOpen, setPostOpen] = useState(false);
   const [acc, setAcc] = useState("");
   const [error, setError] = useState("");
-  const itemOf = (id: string) => stock.items.find((i) => i.id === id);
-  const journals = financeTransactionId ? accounting.journals.filter((j) => j.financeTransactionId === financeTransactionId) : [];
-  const cogs = lines.reduce((s, l) => s + (l.subtotalCostOfGoods ?? 0), 0);
+  const safeLines = Array.isArray(lines) ? lines : [];
+  const itemOf = (id: string) => persediaan.items.find((i) => i.id === id);
+  const journals = keuanganTransaksiId ? akuntansi.journals.filter((j) => j.financeTransactionId === keuanganTransaksiId) : [];
+  const cogs = safeLines.reduce((s, l) => s + (l.subtotalCostOfGoods ?? 0), 0);
 
   return (
     <div className="space-y-6">
@@ -47,19 +48,19 @@ export default function DocumentDetail({
           <table className="w-full text-xs">
             <thead><tr className="border-b border-[#DCE3DE] text-[10px] uppercase tracking-wider text-[#7A857F]"><th className="py-2 text-left font-medium">Barang</th><th className="text-right font-medium">Jumlah</th><th className="text-right font-medium">Harga</th><th className="text-right font-medium">Subtotal</th>{showCost && <th className="text-right font-medium">HPP</th>}</tr></thead>
             <tbody className="divide-y divide-[#F0F3EF]">
-              {lines.map((l) => { const it = itemOf(l.itemId); return (<tr key={l.id}><td className="py-2.5"><span className="font-mono text-[#0B6B4F] font-semibold">{it?.code}</span> {it?.name}</td><td className="text-right tabular-nums">{l.quantity} {it?.unit}</td><td className="text-right tabular-nums">{rp(l.unitPrice)}</td><td className="text-right tabular-nums font-semibold">{rp(l.subtotal)}</td>{showCost && <td className="text-right tabular-nums text-[#526158]">{l.subtotalCostOfGoods !== undefined ? rp(l.subtotalCostOfGoods) : "-"}</td>}</tr>); })}
+              {safeLines.map((l) => { const it = itemOf(l.itemId); return (<tr key={l.id}><td className="py-2.5"><span className="font-mono text-[#09A46E] font-semibold">{it?.code}</span> {it?.name}</td><td className="text-right tabular-nums">{l.quantity} {it?.unit}</td><td className="text-right tabular-nums">{rp(l.unitPrice)}</td><td className="text-right tabular-nums font-semibold">{rp(l.subtotal)}</td>{showCost && <td className="text-right tabular-nums text-[#526158]">{l.subtotalCostOfGoods !== undefined ? rp(l.subtotalCostOfGoods) : "-"}</td>}</tr>); })}
             </tbody>
             <tfoot><tr className="font-bold border-t border-[#DCE3DE]"><td colSpan={3} className="pt-3">Total</td><td className="pt-3 text-right tabular-nums">{rp(total)}</td>{showCost && <td className="pt-3 text-right tabular-nums">{rp(cogs)}</td>}</tr></tfoot>
           </table>
         </div>
       </Card>
-      {journals.length > 0 && <Card title="Jurnal Terkait"><div className="text-xs space-y-1">{journals.map((j) => (<Link key={j.id} to={ROUTES.admin.akuntansi.jurnal.detail.replace(":id", j.id)} className="block font-mono font-semibold text-[#0B6B4F] hover:underline">{j.number} — {j.description}</Link>))}</div></Card>}
+      {journals.length > 0 && <Card title="Jurnal Terkait"><div className="text-xs space-y-1">{journals.map((j) => (<Link key={j.id} to={ROUTES.admin.akuntansi.jurnal.detail.replace(":id", j.id)} className="block font-mono font-semibold text-[#09A46E] hover:underline">{j.number} — {j.description}</Link>))}</div></Card>}
 
       <Modal isOpen={postOpen} onClose={() => setPostOpen(false)} title={postLabel ?? "Posting"} subtitle="Pilih akun kas/bank. Dokumen akan membuat transaksi kas dan jurnal." maxWidth="sm">
         <div className="space-y-3 text-xs">
-          <Field label="Kas / Bank"><SelectInput value={acc} onChange={(e) => setAcc(e.target.value)}><option value="">Pilih...</option>{finance.accounts.filter((a) => a.isActive).map((a) => <option key={a.id} value={a.id}>{a.name} ({rp(cashBalance(finance.transactions, a.id))})</option>)}</SelectInput></Field>
+          <Field label="Kas / Bank"><SelectInput value={acc} onChange={(e) => setAcc(e.target.value)}><option value="">Pilih...</option>{keuangan.cashBankAccounts.filter((a) => a.isActive).map((a) => <option key={a.id} value={a.id}>{a.name} ({rp(cashBalance(keuangan.transactions, a.id, a.openingBalance, a.openingBalanceDate))})</option>)}</SelectInput></Field>
           <FormError message={error} />
-          <div className="flex justify-end gap-2"><Button variant="secondary" size="sm" onClick={() => setPostOpen(false)}>Batal</Button><Button size="sm" onClick={() => { const e = onPost?.(acc); if (e) setError(e); else setPostOpen(false); }}>Posting</Button></div>
+          <div className="flex justify-end gap-2"><Button variant="secondary" size="sm" onClick={() => setPostOpen(false)}>Batal</Button><Button size="sm" onClick={async () => { const e = await onPost?.(acc); if (e) setError(e); else setPostOpen(false); }}>Posting</Button></div>
         </div>
       </Modal>
     </div>

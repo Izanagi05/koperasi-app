@@ -16,7 +16,7 @@ import type {
   ShuSchemeComponent,
 } from '../types/cooperative-modules'
 
-export interface MemberBasis {
+export interface AnggotaBasis {
   memberId: string
   name: string
   basicSavings: number
@@ -31,7 +31,7 @@ export interface ShuEngineInput {
   calculationId: string
   distributionBasis: number
   components: ShuSchemeComponent[]
-  members: MemberBasis[]
+  members: AnggotaBasis[]
   deductionRules: ShuDeductionRule[]
 }
 
@@ -82,7 +82,13 @@ export function validateScheme(components: ShuSchemeComponent[]): { valid: boole
 const round2 = (n: number) => Math.round(n * 100) / 100
 
 export function runShuCalculation(input: ShuEngineInput): ShuEngineResult {
-  const { calculationId, distributionBasis, components, members, deductionRules } = input
+  const {
+    calculationId,
+    distributionBasis,
+    components,
+    members: anggota,
+    deductionRules,
+  } = input
   const check = validateScheme(components)
   const errors = [...check.errors]
   const active = components.filter((c) => c.isActive).sort((a, b) => a.displayOrder - b.displayOrder)
@@ -119,9 +125,9 @@ export function runShuCalculation(input: ShuEngineInput): ShuEngineResult {
   // 2) penerima
   const recipients: ShuRecipient[] = []
   const recipientComponents: ShuRecipientComponent[] = []
-  const memberRecipients = new Map<string, ShuRecipient>()
-  const ensureMember = (m: MemberBasis): ShuRecipient => {
-    let r = memberRecipients.get(m.memberId)
+  const anggotaRecipients = new Map<string, ShuRecipient>()
+  const ensureAnggota = (m: AnggotaBasis): ShuRecipient => {
+    let r = anggotaRecipients.get(m.memberId)
     if (!r) {
       r = {
         id: `${calculationId}-RC-${m.memberId}`, calculationId, recipientType: 'MEMBER', memberId: m.memberId,
@@ -130,7 +136,7 @@ export function runShuCalculation(input: ShuEngineInput): ShuEngineResult {
         loanServiceSnapshot: m.loanService, purchasesSnapshot: m.purchases, trainingSnapshot: m.training,
         grossShu: 0, totalDeductions: 0, netShu: 0, paymentStatus: 'UNPAID',
       }
-      memberRecipients.set(m.memberId, r)
+      anggotaRecipients.set(m.memberId, r)
       recipients.push(r)
     }
     return r
@@ -142,18 +148,18 @@ export function runShuCalculation(input: ShuEngineInput): ShuEngineResult {
     const parentAlloc = leaf.parentComponentId ? allocMap.get(leaf.parentComponentId) ?? 0 : distributionBasis
     const pct = leaf.percentage
     if (leaf.recipientType === 'MEMBER') {
-      const basisOf = (m: MemberBasis) =>
+      const basisOf = (m: AnggotaBasis) =>
         leaf.distributionMethod === 'SAVINGS' ? m.basicSavings + m.mandatorySavings
         : leaf.distributionMethod === 'LOAN_SERVICE' ? m.loanService
         : leaf.distributionMethod === 'PURCHASES' ? m.purchases
         : leaf.distributionMethod === 'TRAINING' ? m.training
         : 1
-      const weights = members.map(basisOf)
+      const weights = anggota.map(basisOf)
       const shares = distributeByWeight(amount, weights)
       const totalBasis = weights.reduce((a, b) => a + b, 0)
       if (amount > 0 && totalBasis === 0) errors.push(`Komponen "${leaf.name}" memiliki alokasi tetapi basis anggota bernilai 0.`)
-      members.forEach((m, i) => {
-        const r = ensureMember(m)
+      anggota.forEach((m, i) => {
+        const r = ensureAnggota(m)
         r.grossShu += shares[i]
         rcSeq += 1
         recipientComponents.push({

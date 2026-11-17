@@ -1,8 +1,8 @@
-import { ROLE_PERMISSIONS, getRoleBadgeLabel } from "src3/services/rbac";
-import PageHeader, { Card } from "src3/components/common/PageHeader";
-import type { Permission, UserRole } from "src3/types";
+import { ROLE_PERMISSIONS, getRoleBadgeLabel } from "@/services/rbac";
+import PageHeader, { Card } from "@/components/common/PageHeader";
+import type { Permission, PenggunaRole } from "@/types";
 
-const ROLES: UserRole[] = ["ketua", "sekretaris", "bendahara", "pengawas", "anggota", "calon_anggota"];
+const ROLES: PenggunaRole[] = ["ketua", "sekretaris", "bendahara", "pengawas", "anggota", "calon_anggota"];
 const GROUPS: Array<[string, string]> = [["members", "Keanggotaan"], ["savings", "Simpanan"], ["loans", "Pinjaman"], ["cash", "Kas"], ["accounting", "Akuntansi"], ["stock", "Persediaan"], ["shu", "SHU"], ["reports", "Laporan"], ["content", "Konten"], ["settings", "Pengaturan"], ["audit", "Audit"], ["users", "Pengguna"]];
 
 export default function AdminHakAksesPage() {

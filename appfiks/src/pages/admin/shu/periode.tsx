@@ -10,9 +10,12 @@ import { Field, FormError, SelectInput, TextInput } from "@/components/common/Fi
 import { useNotice } from "@/hooks/useNotice";
 import { fmtDate, todayStr } from "@/utils/format";
 import type { ShuPeriod } from "@/types/cooperative-modules";
+import { useAppDispatch } from "@/store/hooks";
+import { closeShuPeriod, createShuPeriod } from "@/store/slices/shuSlice";
 
 export default function AdminShuPeriodePage() {
-  const { shu, accounting, ops, can } = useModules();
+  const { shu, akuntansi, can } = useModules();
+  const dispatch = useAppDispatch();
   const canEdit = can("shu.manage");
   const [notice, notify] = useNotice();
   const [open, setOpen] = useState(false);
@@ -21,24 +24,46 @@ export default function AdminShuPeriodePage() {
   const [close, setClose] = useState<ShuPeriod | null>(null);
   const [meet, setMeet] = useState({ number: "", date: todayStr() });
   const [meetError, setMeetError] = useState("");
-  const available = accounting.periods.filter((p) => !shu.periods.some((s) => s.accountingPeriodId === p.id));
+  const safePeriods = Array.isArray(shu.periods) ? shu.periods : [];
+  const safeAkuntansiPeriods = Array.isArray(akuntansi.periods) ? akuntansi.periods : [];
+  const available = safeAkuntansiPeriods.filter((p) => !safePeriods.some((s) => String(s.accountingPeriodId) === String(p.id)));
 
   const columns: Column<ShuPeriod>[] = [
     { key: "y", header: "Tahun Buku", render: (p) => <span className="font-semibold text-[#17211C]">SHU {p.fiscalYear}</span> },
     { key: "r", header: "Rentang", render: (p) => `${fmtDate(p.startDate)} – ${fmtDate(p.endDate)}` },
     { key: "s", header: "Status", render: (p) => <StatusBadge status={p.status} /> },
     { key: "k", header: "Keputusan Rapat", render: (p) => (p.meetingDecisionNumber ? `${p.meetingDecisionNumber} (${fmtDate(p.decisionDate)})` : "-") },
-    ...(canEdit ? [{ key: "x", header: "", align: "right" as const, render: (p: ShuPeriod) => p.status === "APPROVED" ? <button type="button" className="text-[#0B6B4F] font-semibold hover:underline cursor-pointer" onClick={() => { setMeetError(""); setClose(p); }}>Tutup Periode</button> : null }] : []),
+    ...(canEdit ? [{ key: "x", header: "", align: "right" as const, render: (p: ShuPeriod) => p.status === "APPROVED" ? <button type="button" className="text-[#09A46E] font-semibold hover:underline cursor-pointer" onClick={() => { setMeetError(""); setClose(p); }}>Tutup Periode</button> : null }] : []),
   ];
 
-  const create = () => { const r = ops.shu.createShuPeriod(apId); if (!r.ok) return setError(r.message); notify(`Periode SHU ${r.data.fiscalYear} dibuka.`); setOpen(false); };
-  const doClose = () => { if (!close) return; if (!meet.number.trim()) return setMeetError("Nomor keputusan rapat wajib diisi."); const r = ops.shu.setShuPeriodStatus(close.id, "CLOSED", meet); if (!r.ok) return setMeetError(r.message); notify("Periode SHU ditutup."); setClose(null); };
+  const create = async () => {
+    setError("");
+    try {
+      const period = await dispatch(createShuPeriod(apId)).unwrap();
+      notify(`Periode SHU ${period.fiscalYear} dibuka.`);
+      setOpen(false);
+    } catch (error) {
+      setError(typeof error === "string" ? error : "Gagal membuka periode SHU.");
+    }
+  };
+  const doClose = async () => {
+    if (!close) return;
+    if (!meet.number.trim()) return setMeetError("Nomor keputusan rapat wajib diisi.");
+    setMeetError("");
+    try {
+      await dispatch(closeShuPeriod({ id: close.id, meeting: meet })).unwrap();
+      notify("Periode SHU ditutup.");
+      setClose(null);
+    } catch (error) {
+      setMeetError(typeof error === "string" ? error : "Gagal menutup periode SHU.");
+    }
+  };
 
   return (
     <div className="space-y-6">
       <PageHeader title="Periode SHU" description="Satu periode SHU per tahun buku. Status berjalan otomatis: Terbuka → Dihitung → Menunggu Persetujuan → Disetujui → Ditutup." actions={canEdit && <Button size="sm" onClick={() => { setError(""); setApId(available[0]?.id ?? ""); setOpen(true); }} className="flex items-center gap-1.5"><IconPlus size={16} />Buka Periode SHU</Button>} />
       {notice}
-      <Card><DataTable rows={shu.periods.slice().sort((a, b) => b.fiscalYear - a.fiscalYear)} columns={columns} rowKey={(p) => p.id} /></Card>
+      <Card><DataTable rows={safePeriods.slice().sort((a, b) => b.fiscalYear - a.fiscalYear)} columns={columns} rowKey={(p) => p.id} /></Card>
       <Modal isOpen={open} onClose={() => setOpen(false)} title="Buka Periode SHU" maxWidth="sm">
         <div className="space-y-3 text-xs">
           <Field label="Periode Akuntansi"><SelectInput value={apId} onChange={(e) => setApId(e.target.value)}><option value="">Pilih...</option>{available.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</SelectInput></Field>

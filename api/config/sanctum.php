@@ -46,7 +46,7 @@ return [
     |
     */
 
-    'expiration' => env('SANCTUM_EXPIRATION', 30), // Kedaluwarsa otomatis setelah 30 menit (OWASP A07)
+    'expiration' => null,
 
     /*
     |--------------------------------------------------------------------------

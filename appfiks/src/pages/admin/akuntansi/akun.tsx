@@ -11,43 +11,57 @@ import { Field, FormError, SelectInput, TextInput } from "@/components/common/Fi
 import { useNotice } from "@/hooks/useNotice";
 import { naturalBalance, totalsByAccount } from "@/services/accountingEngine";
 import { rp } from "@/utils/format";
-import type { AccountingAccount, AccountType } from "@/types/cooperative-modules";
+import type { AkuntansiAccount, AccountType } from "@/types/cooperative-modules";
+import { useAppDispatch } from "@/store/hooks";
+import { saveAkuntansiAccount, fetchAkuntansiAccounts } from "@/store/slices/akuntansiSlice";
 
 const TYPE_LABEL: Record<AccountType, string> = { ASSET: "Aset", LIABILITY: "Kewajiban", EQUITY: "Ekuitas", REVENUE: "Pendapatan", EXPENSE: "Beban" };
-const blank = (): Omit<AccountingAccount, "id"> & { id?: string } => ({
+const blank = (): Omit<AkuntansiAccount, "id"> & { id?: string } => ({
   code: "", name: "", type: "ASSET", group: "", normalBalance: "DEBIT", reportPosition: "BALANCE_SHEET", isActive: true,
 });
 
 export default function AdminAkuntansiAkunPage() {
-  const { accounting, ops, can } = useModules();
+  const { akuntansi, can } = useModules();
+  const dispatch = useAppDispatch();
   const canEdit = can("accounting.manage");
   const [notice, notify] = useNotice();
   const [filter, setFilter] = useState<"ALL" | AccountType>("ALL");
   const [form, setForm] = useState<ReturnType<typeof blank> | null>(null);
   const [error, setError] = useState("");
+  const [isSaving, setIsSaving] = useState(false);
 
-  const totals = totalsByAccount(accounting.journals);
-  const rows = accounting.accounts.filter((a) => filter === "ALL" || a.type === filter).sort((a, b) => a.code.localeCompare(b.code));
+  const safeJournals = Array.isArray(akuntansi.journals) ? akuntansi.journals : [];
+  const safeAccounts = Array.isArray(akuntansi.accounts) ? akuntansi.accounts : [];
 
-  const columns: Column<AccountingAccount>[] = [
-    { key: "code", header: "Kode", render: (a) => <span className="font-mono font-semibold text-[#0B6B4F]">{a.code}</span> },
+  const totals = totalsByAccount(safeJournals);
+  const rows = safeAccounts.filter((a) => filter === "ALL" || a.type === filter).sort((a, b) => a.code.localeCompare(b.code));
+
+  const columns: Column<AkuntansiAccount>[] = [
+    { key: "code", header: "Kode", render: (a) => <span className="font-mono font-semibold text-[#09A46E]">{a.code}</span> },
     { key: "name", header: "Nama Akun", render: (a) => <span className="font-semibold text-[#17211C]">{a.name}</span> },
     { key: "type", header: "Jenis", render: (a) => <Badge variant="neutral" size="sm">{TYPE_LABEL[a.type]}</Badge> },
     { key: "group", header: "Kelompok", render: (a) => a.group },
     { key: "normal", header: "Saldo Normal", render: (a) => (a.normalBalance === "DEBIT" ? "Debit" : "Kredit") },
     { key: "bal", header: "Saldo", align: "right", render: (a) => <span className="tabular-nums font-semibold">{rp(naturalBalance(a, totals.get(a.id)))}</span> },
     { key: "st", header: "Status", render: (a) => <Badge variant={a.isActive ? "success" : "neutral"} size="sm">{a.isActive ? "Aktif" : "Nonaktif"}</Badge> },
-    ...(canEdit ? [{ key: "act", header: "", align: "right" as const, render: (a: AccountingAccount) => (
-      <button type="button" onClick={() => { setError(""); setForm({ ...a }); }} className="text-[#0B6B4F] font-semibold hover:underline cursor-pointer">Ubah</button>
+    ...(canEdit ? [{ key: "act", header: "", align: "right" as const, render: (a: AkuntansiAccount) => (
+      <button type="button" onClick={() => { setError(""); setForm({ ...a }); }} className="text-[#09A46E] font-semibold hover:underline cursor-pointer">Ubah</button>
     ) }] : []),
   ];
 
-  const save = () => {
-    if (!form) return;
-    const r = ops.accounting.saveAccount(form);
-    if (!r.ok) return setError(r.message);
-    notify(`Akun ${r.data.code} ${r.data.name} disimpan.`);
-    setForm(null);
+  const save = async () => {
+    if (!form || isSaving) return;
+    setIsSaving(true);
+    setError("");
+    try {
+      const account = await dispatch(saveAkuntansiAccount(form)).unwrap();
+      notify(`Akun ${account.code} ${account.name} disimpan.`);
+      setForm(null);
+    } catch (caught) {
+      setError(typeof caught === "string" ? caught : "Gagal menyimpan akun.");
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   return (
@@ -59,7 +73,18 @@ export default function AdminAkuntansiAkunPage() {
       />
       {notice}
       <Card actions={<Tabs value={filter} onChange={setFilter} tabs={[{ id: "ALL", label: "Semua" }, ...(Object.keys(TYPE_LABEL) as AccountType[]).map((t) => ({ id: t, label: TYPE_LABEL[t] }))]} />}>
-        <DataTable rows={rows} columns={columns} rowKey={(a) => a.id} searchText={(a) => `${a.code} ${a.name} ${a.group}`} searchPlaceholder="Cari kode / nama akun..." pageSize={20} />
+        <DataTable
+          rows={rows}
+          columns={columns}
+          rowKey={(a) => a.id}
+          searchText={(a) => `${a.code} ${a.name} ${a.group}`}
+          searchPlaceholder="Cari kode / nama akun..."
+          pageSize={20}
+          onRefresh={async () => {
+            await dispatch(fetchAkuntansiAccounts());
+          }}
+          loading={akuntansi.loadingAccounts}
+        />
       </Card>
 
       <Modal isOpen={!!form} onClose={() => setForm(null)} title={form?.id ? "Ubah Akun" : "Tambah Akun"}>
@@ -85,7 +110,7 @@ export default function AdminAkuntansiAkunPage() {
                 </SelectInput>
               </Field>
               <Field label="Muncul di Laporan">
-                <SelectInput value={form.reportPosition} onChange={(e) => setForm({ ...form, reportPosition: e.target.value as AccountingAccount["reportPosition"] })}>
+                <SelectInput value={form.reportPosition} onChange={(e) => setForm({ ...form, reportPosition: e.target.value as AkuntansiAccount["reportPosition"] })}>
                   <option value="BALANCE_SHEET">Neraca</option><option value="PHU">PHU</option><option value="RELATED">Terkait</option>
                 </SelectInput>
               </Field>
@@ -95,8 +120,8 @@ export default function AdminAkuntansiAkunPage() {
             </label>
             <FormError message={error} />
             <div className="flex justify-end gap-2 pt-1">
-              <Button variant="secondary" size="sm" onClick={() => setForm(null)}>Batal</Button>
-              <Button size="sm" onClick={save}>Simpan</Button>
+              <Button variant="secondary" size="sm" onClick={() => setForm(null)} disabled={isSaving}>Batal</Button>
+              <Button size="sm" onClick={save} disabled={isSaving} loading={isSaving} loadingText="Menyimpan...">Simpan</Button>
             </div>
           </div>
         )}

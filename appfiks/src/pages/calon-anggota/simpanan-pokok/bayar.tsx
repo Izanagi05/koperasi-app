@@ -4,13 +4,13 @@ import { COOPERATIVE_INFO, COOPERATIVE_RULES } from "@/config/constants/rules";
 import { useMe } from "@/hooks/useMe";
 import { Button } from "@/components/ui/Button";
 import PageHeader, { Card } from "@/components/common/PageHeader";
-import NoMemberProfile from "@/components/common/NoMemberProfile";
+import NoAnggotaProfile from "@/components/common/NoMemberProfile";
 import { rp } from "@/utils/format";
 
 // Pembayaran offline (PRD): halaman ini hanya berisi slip & petunjuk, tidak memproses uang.
 export default function CalonAnggotaSimpananPokokBayarPage() {
   const { me } = useMe();
-  if (!me) return <NoMemberProfile />;
+  if (!me) return <NoAnggotaProfile />;
   const ready = me.status === "PAYMENT_PENDING";
   return (
     <div className="space-y-6 max-w-2xl">

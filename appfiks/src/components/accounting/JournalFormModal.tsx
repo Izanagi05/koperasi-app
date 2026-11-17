@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { Field, FormError, MoneyInput, SelectInput, TextInput, inputCls } from "@/components/common/Field";
@@ -6,6 +6,11 @@ import { useModules } from "@/context/ModulesContext";
 import { validateJournalLines } from "@/services/accountingEngine";
 import { rp, todayStr } from "@/utils/format";
 import type { GeneralJournal } from "@/types/cooperative-modules";
+import { useAppDispatch } from "@/store/hooks";
+import {
+  createGeneralJournal,
+  updateGeneralJournal,
+} from "@/store/slices/akuntansiSlice";
 
 type Line = { accountingAccountId: string; debit: number; credit: number; description: string };
 const emptyLine = (): Line => ({ accountingAccountId: "", debit: 0, credit: 0, description: "" });
@@ -16,49 +21,81 @@ const TYPES: Array<{ id: GeneralJournal["type"]; label: string }> = [
   { id: "CORRECTION", label: "Koreksi" },
 ];
 
-export default function JournalFormModal({
+type JournalFormModalProps = {
+  isOpen: boolean;
+  onClose: () => void;
+  journal?: GeneralJournal;
+  onSaved?: (journal: GeneralJournal) => void;
+};
+
+export default function JournalFormModal(props: JournalFormModalProps) {
+  return <JournalFormModalContent key={`${props.isOpen}:${props.journal?.id ?? "new"}`} {...props} />;
+}
+
+function JournalFormModalContent({
   isOpen,
   onClose,
   journal,
   onSaved,
-}: {
-  isOpen: boolean;
-  onClose: () => void;
-  /** Bila diisi: mengubah draf yang ada. */
-  journal?: GeneralJournal;
-  onSaved?: (journal: GeneralJournal) => void;
-}) {
-  const { accounting, ops } = useModules();
-  const [date, setDate] = useState(todayStr());
-  const [type, setType] = useState<GeneralJournal["type"]>("TRANSACTION");
-  const [description, setDescription] = useState("");
-  const [lines, setLines] = useState<Line[]>([emptyLine(), emptyLine()]);
+}: JournalFormModalProps) {
+  const { akuntansi, actor } = useModules();
+  const dispatch = useAppDispatch();
+  const [date, setDate] = useState(journal?.date ?? todayStr());
+  const [type, setType] = useState<GeneralJournal["type"]>(journal?.type ?? "TRANSACTION");
+  const [description, setDescription] = useState(journal?.description ?? "");
+  const [lines, setLines] = useState<Line[]>(() => journal
+    ? journal.lines.map((line) => ({
+        accountingAccountId: line.accountingAccountId,
+        debit: line.debit,
+        credit: line.credit,
+        description: line.description ?? "",
+      }))
+    : [emptyLine(), emptyLine()]);
   const [error, setError] = useState("");
-
-  useEffect(() => {
-    if (!isOpen) return;
-    setError("");
-    if (journal) {
-      setDate(journal.date);
-      setType(journal.type);
-      setDescription(journal.description);
-      setLines(journal.lines.map((l) => ({ accountingAccountId: l.accountingAccountId, debit: l.debit, credit: l.credit, description: l.description ?? "" })));
-    } else {
-      setDate(todayStr());
-      setType("TRANSACTION");
-      setDescription("");
-      setLines([emptyLine(), emptyLine()]);
-    }
-  }, [isOpen, journal]);
+  const [saving, setSaving] = useState(false);
 
   const check = validateJournalLines(lines);
   const setLine = (i: number, patch: Partial<Line>) => setLines((ls) => ls.map((l, idx) => (idx === i ? { ...l, ...patch } : l)));
 
-  const save = () => {
-    const r = ops.accounting.saveJournalDraft({ id: journal?.id, date, type, description, lines });
-    if (!r.ok) return setError(r.message);
-    onSaved?.(r.data);
-    onClose();
+  const save = async () => {
+    if (!check.balanced) {
+      setError(check.messages[0] ?? "Jurnal belum seimbang.");
+      return;
+    }
+
+    setSaving(true);
+    setError("");
+    try {
+      const journalLines = lines.map((line) => ({
+        ...line,
+        description: line.description || undefined,
+      }));
+      const savedJournal = journal
+        ? await dispatch(updateGeneralJournal({
+            id: journal.id,
+            data: { date, type, description, lines: journalLines },
+          })).unwrap()
+        : await (() => {
+            const period = akuntansi.periods.find(
+              (item) => item.status === "OPEN" && date >= item.startDate && date <= item.endDate,
+            );
+            if (!period) throw new Error("Tidak ada periode akuntansi OPEN untuk tanggal jurnal.");
+            return dispatch(createGeneralJournal({
+              accountingPeriodId: period.id,
+              date,
+              type,
+              description,
+              createdBy: actor.name,
+              lines: journalLines,
+            })).unwrap();
+          })();
+      onSaved?.(savedJournal);
+      onClose();
+    } catch (caught) {
+      setError(typeof caught === "string" ? caught : caught instanceof Error ? caught.message : "Gagal menyimpan jurnal.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -91,7 +128,7 @@ export default function JournalFormModal({
                   <td className="pr-2 pb-2 min-w-48">
                     <select value={l.accountingAccountId} onChange={(e) => setLine(i, { accountingAccountId: e.target.value })} className={inputCls}>
                       <option value="">Pilih akun...</option>
-                      {accounting.accounts.filter((a) => a.isActive).map((a) => <option key={a.id} value={a.id}>{a.code} - {a.name}</option>)}
+                      {akuntansi.accounts.filter((a) => a.isActive).map((a) => <option key={a.id} value={a.id}>{a.code} - {a.name}</option>)}
                     </select>
                   </td>
                   <td className="pr-2 pb-2"><TextInput value={l.description} onChange={(e) => setLine(i, { description: e.target.value })} /></td>
@@ -108,7 +145,7 @@ export default function JournalFormModal({
             <tfoot>
               <tr className="font-bold text-[#17211C]">
                 <td colSpan={2} className="pt-2">
-                  <button type="button" onClick={() => setLines((ls) => [...ls, emptyLine()])} className="text-[#0B6B4F] font-semibold cursor-pointer hover:underline">+ Tambah baris</button>
+                  <button type="button" onClick={() => setLines((ls) => [...ls, emptyLine()])} className="text-[#09A46E] font-semibold cursor-pointer hover:underline">+ Tambah baris</button>
                 </td>
                 <td className="pt-2 text-right pr-2 tabular-nums">{rp(check.totalDebit)}</td>
                 <td className="pt-2 text-right pr-2 tabular-nums">{rp(check.totalCredit)}</td>
@@ -123,8 +160,8 @@ export default function JournalFormModal({
         </div>
         <FormError message={error} />
         <div className="flex justify-end gap-2 pt-1">
-          <Button variant="secondary" size="sm" onClick={onClose}>Batal</Button>
-          <Button size="sm" onClick={save}>Simpan Draf</Button>
+          <Button variant="secondary" size="sm" onClick={onClose} disabled={saving}>Batal</Button>
+          <Button size="sm" onClick={save} disabled={saving} loading={saving} loadingText="Menyimpan...">Simpan Draf</Button>
         </div>
       </div>
     </Modal>

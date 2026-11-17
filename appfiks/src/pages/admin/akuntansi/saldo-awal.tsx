@@ -8,27 +8,34 @@ import { FormError, MoneyInput, SelectInput } from "@/components/common/Field";
 import { useNotice } from "@/hooks/useNotice";
 import { validateJournalLines } from "@/services/accountingEngine";
 import { rp } from "@/utils/format";
+import { useAppDispatch } from "@/store/hooks";
+import { saveAkuntansiOpeningBalances } from "@/store/slices/akuntansiSlice";
 
 export default function AdminAkuntansiSaldoAwalPage() {
-  const { accounting, ops, can } = useModules();
+  const { akuntansi, can } = useModules();
+  const dispatch = useAppDispatch();
   const canEdit = can("accounting.manage");
   const [notice, notify] = useNotice();
-  const [periodId, setPeriodId] = useState(accounting.periods.find((p) => p.status === "OPEN")?.id ?? accounting.periods[0]?.id ?? "");
+  const [periodId, setPeriodId] = useState(akuntansi.periods.find((p) => p.status === "OPEN")?.id ?? akuntansi.periods[0]?.id ?? "");
   const [editing, setEditing] = useState<Record<string, { debit: number; credit: number }> | null>(null);
   const [error, setError] = useState("");
 
-  const period = accounting.periods.find((p) => p.id === periodId);
-  const opening = accounting.journals.find((j) => j.accountingPeriodId === periodId && j.type === "OPENING_BALANCE" && j.status !== "CANCELLED");
+  const safePeriods = Array.isArray(akuntansi.periods) ? akuntansi.periods : [];
+  const safeJournals = Array.isArray(akuntansi.journals) ? akuntansi.journals : [];
+  const safeAccounts = Array.isArray(akuntansi.accounts) ? akuntansi.accounts : [];
+
+  const period = safePeriods.find((p) => String(p.id) === String(periodId));
+  const opening = safeJournals.find((j) => String(j.accountingPeriodId) === String(periodId) && j.type === "OPENING_BALANCE" && j.status !== "CANCELLED");
   const rows = useMemo(
-    () => accounting.accounts.map((a) => ({ a, line: opening?.lines.find((l) => l.accountingAccountId === a.id) })).filter((r) => r.line),
-    [accounting.accounts, opening],
+    () => safeAccounts.map((a) => ({ a, line: opening?.lines?.find((l) => String(l.accountingAccountId) === String(a.id)) })).filter((r) => r.line),
+    [safeAccounts, opening],
   );
 
   const startEdit = () => {
     setError("");
     const draft: Record<string, { debit: number; credit: number }> = {};
-    accounting.accounts.filter((a) => a.reportPosition === "BALANCE_SHEET").forEach((a) => {
-      const l = opening?.lines.find((x) => x.accountingAccountId === a.id);
+    safeAccounts.filter((a) => a.reportPosition === "BALANCE_SHEET").forEach((a) => {
+      const l = opening?.lines?.find((x) => String(x.accountingAccountId) === String(a.id));
       draft[a.id] = { debit: l?.debit ?? 0, credit: l?.credit ?? 0 };
     });
     setEditing(draft);
@@ -36,19 +43,26 @@ export default function AdminAkuntansiSaldoAwalPage() {
 
   const check = editing ? validateJournalLines(Object.entries(editing).map(([id, v]) => ({ accountingAccountId: id, ...v }))) : null;
 
-  const save = () => {
+  const save = async () => {
     if (!editing) return;
-    const r = ops.accounting.saveOpeningBalances(periodId, Object.entries(editing).map(([accountId, v]) => ({ accountId, ...v })));
-    if (!r.ok) return setError(r.message);
-    notify("Saldo awal disimpan.");
-    setEditing(null);
+    setError("");
+    try {
+      await dispatch(saveAkuntansiOpeningBalances({
+        periodId,
+        balances: Object.entries(editing).map(([accountId, value]) => ({ accountId, ...value })),
+      })).unwrap();
+      notify("Saldo awal disimpan.");
+      setEditing(null);
+    } catch (error) {
+      setError(typeof error === "string" ? error : "Gagal menyimpan saldo awal.");
+    }
   };
 
   return (
     <div className="space-y-6">
       <PageHeader title="Saldo Awal" description="Posisi akun neraca pada awal tahun buku. Jumlah debit harus sama dengan kredit."
         actions={<>
-          <SelectInput value={periodId} onChange={(e) => setPeriodId(e.target.value)} className="!w-auto">{accounting.periods.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</SelectInput>
+          <SelectInput value={periodId} onChange={(e) => setPeriodId(e.target.value)} className="!w-auto">{safePeriods.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</SelectInput>
           {canEdit && period?.status === "OPEN" && <Button size="sm" onClick={startEdit}>Atur Saldo Awal</Button>}
         </>} />
       {notice}
@@ -58,7 +72,7 @@ export default function AdminAkuntansiSaldoAwalPage() {
             <thead><tr className="border-b border-[#DCE3DE] text-[#7A857F] uppercase tracking-wider text-[10px]"><th className="py-2 text-left font-medium">Kode</th><th className="text-left font-medium">Akun</th><th className="text-right font-medium">Debit</th><th className="text-right font-medium">Kredit</th></tr></thead>
             <tbody className="divide-y divide-[#F0F3EF]">
               {rows.map(({ a, line }) => (
-                <tr key={a.id}><td className="py-2.5 font-mono text-[#0B6B4F] font-semibold">{a.code}</td><td className="font-medium">{a.name}</td><td className="text-right tabular-nums">{line!.debit ? rp(line!.debit) : "-"}</td><td className="text-right tabular-nums">{line!.credit ? rp(line!.credit) : "-"}</td></tr>
+                <tr key={a.id}><td className="py-2.5 font-mono text-[#09A46E] font-semibold">{a.code}</td><td className="font-medium">{a.name}</td><td className="text-right tabular-nums">{line?.debit ? rp(line.debit) : "-"}</td><td className="text-right tabular-nums">{line?.credit ? rp(line.credit) : "-"}</td></tr>
               ))}
             </tbody>
             {opening && <tfoot><tr className="font-bold border-t border-[#DCE3DE]"><td colSpan={2} className="pt-3">Total</td><td className="pt-3 text-right tabular-nums">{rp(opening.totalDebit)}</td><td className="pt-3 text-right tabular-nums">{rp(opening.totalCredit)}</td></tr></tfoot>}
@@ -70,9 +84,9 @@ export default function AdminAkuntansiSaldoAwalPage() {
         {editing && check && (
           <div className="space-y-3 text-xs">
             <div className="space-y-2">
-              {accounting.accounts.filter((a) => a.reportPosition === "BALANCE_SHEET").map((a) => (
+              {akuntansi.accounts.filter((a) => a.reportPosition === "BALANCE_SHEET").map((a) => (
                 <div key={a.id} className="grid grid-cols-[1fr_9rem_9rem] gap-2 items-center">
-                  <span className="font-medium"><span className="font-mono text-[#0B6B4F]">{a.code}</span> {a.name}</span>
+                  <span className="font-medium"><span className="font-mono text-[#09A46E]">{a.code}</span> {a.name}</span>
                   <MoneyInput placeholder="Debit" value={editing[a.id].debit} onChange={(n) => setEditing({ ...editing, [a.id]: { debit: n, credit: n ? 0 : editing[a.id].credit } })} />
                   <MoneyInput placeholder="Kredit" value={editing[a.id].credit} onChange={(n) => setEditing({ ...editing, [a.id]: { credit: n, debit: n ? 0 : editing[a.id].debit } })} />
                 </div>

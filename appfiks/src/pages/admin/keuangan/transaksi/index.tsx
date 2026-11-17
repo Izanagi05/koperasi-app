@@ -1,5 +1,5 @@
-import TransactionsView from "@/components/finance/TransactionsView";
+import TransaksiView from "@/components/finance/TransactionsView";
 
 export default function AdminKeuanganTransaksiIndexPage() {
-  return <TransactionsView />;
+  return <TransaksiView />;
 }

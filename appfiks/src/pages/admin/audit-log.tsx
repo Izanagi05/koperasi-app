@@ -1,24 +1,30 @@
 import { useState } from "react";
-import { useApp } from "@/context/AppContext";
 import { Badge } from "@/components/ui/Badge";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import {
-  IconAudit,
+  IconLogAudit,
   IconSearch,
   IconShield,
 } from "@/components/ui/Icons";
-import type { AuditLog } from "@/types";
+import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import { fetchLogAuditLogs } from "@/store/slices/logAuditSlice";
+import { RefreshButton } from "@/components/ui/RefreshButton";
+import { AuditTrailSkeleton } from "@/components/ui/Skeleton";
+import type { LogAuditTrailRecord } from "@/types/cooperative-modules";
 
-export default function AdminAuditLogPage() {
-  const { auditLogs } = useApp();
+export default function AdminLogAuditLogPage() {
+  const dispatch = useAppDispatch();
+  const { records: logAuditLogs, loading, error } = useAppSelector(
+    (state) => state.logAudit,
+  );
 
   const [filterModule, setFilterModule] = useState<string>("ALL");
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedLog, setSelectedLog] = useState<AuditLog | null>(null);
+  const [selectedLog, setSelectedLog] = useState<LogAuditTrailRecord | null>(null);
 
-  const filteredLogs = auditLogs.filter((log) => {
+  const filteredLogs = logAuditLogs.filter((log) => {
     if (filterModule !== "ALL" && log.module !== filterModule) {
       return false;
     }
@@ -27,15 +33,20 @@ export default function AdminAuditLogPage() {
       const q = searchQuery.toLowerCase();
 
       return (
-        log.userName.toLowerCase().includes(q) ||
-        log.description.toLowerCase().includes(q) ||
+        (log.userId ?? "").toLowerCase().includes(q) ||
+        (log.tableName ?? "").toLowerCase().includes(q) ||
+        (log.dataId ?? "").toLowerCase().includes(q) ||
         log.action.toLowerCase().includes(q) ||
-        log.userRole.toLowerCase().includes(q)
+        log.module.toLowerCase().includes(q)
       );
     }
 
     return true;
   });
+
+  if (loading && logAuditLogs.length === 0) {
+    return <AuditTrailSkeleton />;
+  }
 
   return (
     <div className="space-y-6">
@@ -47,8 +58,7 @@ export default function AdminAuditLogPage() {
           </h1>
 
           <p className="text-xs sm:text-sm text-[#526158] mt-0.5">
-            Rekam jejak mutasi data terenkripsi dan append-only untuk
-            memastikan integritas dan transparansi penuh koperasi.
+            Rekam aktivitas modul yang dicatat oleh server.
           </p>
         </div>
 
@@ -59,8 +69,8 @@ export default function AdminAuditLogPage() {
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Cari nama / uraian..."
-              className="w-full sm:w-52 pl-8 pr-3 py-1.5 text-xs rounded-xl border border-[#DCE3DE] focus:border-[#0B6B4F] focus:outline-none bg-[#F8FAF7]"
+              placeholder="Cari petugas, modul, atau ID data..."
+              className="w-full sm:w-52 pl-8 pr-3 py-1.5 text-xs rounded-xl border border-[#DCE3DE] focus:border-[#09A46E] focus:outline-none bg-[#F8FAF7]"
             />
 
             <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[#7A857F]">
@@ -93,19 +103,33 @@ export default function AdminAuditLogPage() {
       <div className="bg-white rounded-2xl p-6 border border-[#DCE3DE] shadow-xs space-y-4">
         <div className="flex items-center justify-between text-xs text-[#526158]">
           <span>
-            Menampilkan <strong>{filteredLogs.length}</strong> rekam jejak
-            aktivitas
+            {loading ? "Memuat log audit..." : (
+              <>Menampilkan <strong>{filteredLogs.length}</strong> rekam jejak aktivitas</>
+            )}
           </span>
 
-          <span className="font-mono text-[11px] bg-[#F8FAF7] px-2.5 py-1 rounded-lg border border-[#DCE3DE] text-[#0B6B4F] font-semibold flex items-center gap-1.5">
-            <IconShield size={12} />
-            APPEND_ONLY_IMMUTABLE
-          </span>
+          <div className="flex items-center gap-2">
+            <RefreshButton
+              onRefresh={async () => {
+                await dispatch(fetchLogAuditLogs());
+              }}
+              loading={loading}
+              size="sm"
+            />
+            <span className="font-mono text-[11px] bg-[#F8FAF7] px-2.5 py-1 rounded-lg border border-[#DCE3DE] text-[#09A46E] font-semibold flex items-center gap-1.5">
+              <IconShield size={12} />
+              AUDIT_SERVER
+            </span>
+          </div>
         </div>
 
-        {filteredLogs.length === 0 ? (
+        {error ? (
+          <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
+            Gagal memuat log audit: {error}
+          </div>
+        ) : filteredLogs.length === 0 ? (
           <EmptyState
-            icon={<IconAudit size={28} />}
+            icon={<IconLogAudit size={28} />}
             title="Tidak Ada Rekam Jejak"
             description={
               searchQuery
@@ -124,14 +148,10 @@ export default function AdminAuditLogPage() {
                   <th className="py-2.5 font-medium">
                     Petugas Pelaksana
                   </th>
-                  <th className="py-2.5 font-medium">
-                    Peran / Role
-                  </th>
                   <th className="py-2.5 font-medium">Modul</th>
                   <th className="py-2.5 font-medium">Tindakan</th>
-                  <th className="py-2.5 font-medium">
-                    Uraian Rinci Aktivitas
-                  </th>
+                  <th className="py-2.5 font-medium">ID Data</th>
+                  <th className="py-2.5 font-medium">IP Address</th>
                   <th className="py-2.5 font-medium text-right">
                     Detail
                   </th>
@@ -145,17 +165,11 @@ export default function AdminAuditLogPage() {
                     className="hover:bg-[#F8FAF7] transition-colors"
                   >
                     <td className="py-3 font-mono text-xs text-[#526158] whitespace-nowrap">
-                      {log.timestamp}
+                      {log.createdAt}
                     </td>
 
                     <td className="py-3 font-semibold text-[#17211C] whitespace-nowrap">
-                      {log.userName}
-                    </td>
-
-                    <td className="py-3 whitespace-nowrap">
-                      <span className="text-xs uppercase font-semibold text-[#526158]">
-                        {log.userRole}
-                      </span>
+                      {log.userId ?? "Tidak diketahui"}
                     </td>
 
                     <td className="py-3 whitespace-nowrap">
@@ -186,14 +200,18 @@ export default function AdminAuditLogPage() {
                     </td>
 
                     <td className="py-3 text-xs text-[#17211C] max-w-md">
-                      {log.description}
+                      {log.dataId ? `ID data: ${log.dataId}` : "—"}
+                    </td>
+
+                    <td className="py-3 text-xs text-[#526158] whitespace-nowrap">
+                      {log.ipAddress ?? "—"}
                     </td>
 
                     <td className="py-3 text-right">
                       <button
                         type="button"
                         onClick={() => setSelectedLog(log)}
-                        className="text-xs text-[#0B6B4F] font-semibold hover:underline cursor-pointer"
+                        className="text-xs text-[#09A46E] font-semibold hover:underline cursor-pointer"
                       >
                         Detail ↗
                       </button>
@@ -213,7 +231,7 @@ export default function AdminAuditLogPage() {
         title="Detail Rekam Jejak Audit Log"
         subtitle={
           selectedLog
-            ? `ID: ${selectedLog.id} • ${selectedLog.timestamp}`
+            ? `ID: ${selectedLog.id} • ${selectedLog.createdAt}`
             : ""
         }
       >
@@ -221,12 +239,11 @@ export default function AdminAuditLogPage() {
           <div className="space-y-4 text-xs">
             <div className="p-3 rounded-xl bg-[#F8FAF7] border border-[#DCE3DE] space-y-1.5">
               <div>
-                Petugas: <strong>{selectedLog.userName}</strong> (
-                {selectedLog.userRole})
+                ID Petugas: <strong>{selectedLog.userId ?? "Tidak diketahui"}</strong>
               </div>
 
               <div>
-                Aktivitas: <strong>{selectedLog.description}</strong>
+                Tabel: <strong>{selectedLog.tableName ?? "—"}</strong>
               </div>
 
               <div>
@@ -237,31 +254,29 @@ export default function AdminAuditLogPage() {
               </div>
 
               <div>
-                ID Entitas Terkait:{" "}
-                <span className="font-mono text-[#0B6B4F] font-semibold">
-                  {selectedLog.entityId}
+                ID Data Terkait:{" "}
+                <span className="font-mono text-[#09A46E] font-semibold">
+                  {selectedLog.dataId ?? "—"}
                 </span>
               </div>
             </div>
 
-            <div className="p-3 bg-stone-900 text-stone-200 rounded-xl space-y-1 font-mono text-[11px]">
-              <div className="text-emerald-400 font-semibold">
-                // Record Immutability Verification:
+            {selectedLog.previousData !== undefined && (
+              <div className="space-y-1">
+                <div className="font-semibold">Data sebelumnya</div>
+                <pre className="overflow-auto rounded-xl bg-stone-900 p-3 text-[11px] text-stone-100">
+                  {JSON.stringify(selectedLog.previousData, null, 2)}
+                </pre>
               </div>
-
-              <div>
-                LOG_HASH: sha256:
-                {selectedLog.id.replace(/-/g, "").padEnd(32, "a")}
+            )}
+            {selectedLog.nextData !== undefined && (
+              <div className="space-y-1">
+                <div className="font-semibold">Data berikutnya</div>
+                <pre className="overflow-auto rounded-xl bg-stone-900 p-3 text-[11px] text-stone-100">
+                  {JSON.stringify(selectedLog.nextData, null, 2)}
+                </pre>
               </div>
-
-              <div>RECORDED_AT: {selectedLog.timestamp}</div>
-
-              <div>
-                ACTOR_ROLE: {selectedLog.userRole.toUpperCase()}
-              </div>
-
-              <div>STATUS: VERIFIED_TAMPER_PROOF</div>
-            </div>
+            )}
 
             <div className="flex justify-end pt-2">
               <Button

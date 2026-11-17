@@ -4,17 +4,17 @@
  * -> cooperativeService -> cooperativeSlice, hanya dipecah per modul.
  */
 import type { AppDispatch, RootState } from '../../store'
-import type { AuditLog, User, UserRole } from '../../types'
+import type { LogAuditLog, Pengguna, PenggunaRole } from '../../types'
 import type { GeneralJournal, JournalLine } from '../../types/cooperative-modules'
-import { accountingActions } from '../../store/slices/accountingSlice'
-import { cooperativeActions } from '../../store/slices/cooperativeSlice'
-import { createAuditLog } from '../cooperativeService'
+import { akuntansiActions } from '../../store/slices/akuntansiSlice'
+import { koperasiActions } from '../../store/slices/koperasiSlice'
+import { createLogAuditLog } from '../cooperativeService'
 
 export interface OpsCtx {
   dispatch: AppDispatch
   getState: () => RootState
-  actor: User
-  role: UserRole
+  actor: Pengguna
+  role: PenggunaRole
 }
 
 export type Result<T = undefined> = { ok: true; data: T; message?: string } | { ok: false; message: string }
@@ -26,23 +26,23 @@ export const nowStamp = (): string => new Date().toISOString().replace('T', ' ')
 export const uid = (prefix: string): string => `${prefix}-${Date.now().toString(36).toUpperCase()}${Math.random().toString(36).slice(2, 5).toUpperCase()}`
 export const pad = (n: number, w = 3): string => String(n).padStart(w, '0')
 
-export function audit(
+export function logAudit(
   ctx: OpsCtx,
-  action: AuditLog['action'],
-  module: AuditLog['module'],
+  action: LogAuditLog['action'],
+  module: LogAuditLog['module'],
   entityId: string,
   description: string,
 ): void {
-  ctx.dispatch(cooperativeActions.auditRecorded(createAuditLog(ctx.actor, ctx.role, action, module, entityId, description)))
+  ctx.dispatch(koperasiActions.auditRecorded(createLogAuditLog(ctx.actor, ctx.role, action, module, entityId, description)))
 }
 
 /** Periode akuntansi yang memuat tanggal. */
 export const periodFor = (ctx: OpsCtx, date: string) =>
-  ctx.getState().accounting.periods.find((p) => date >= p.startDate && date <= p.endDate)
+  ctx.getState().akuntansi.periods.find((p) => date >= p.startDate && date <= p.endDate)
 
 export function nextJournalNumber(ctx: OpsCtx, date: string): string {
   const year = date.slice(0, 4)
-  const count = ctx.getState().accounting.journals.filter((j) => j.number.startsWith(`JU-${year}-`)).length
+  const count = ctx.getState().akuntansi.journals.filter((j) => j.number.startsWith(`JU-${year}-`)).length
   return `JU-${year}-${pad(count + 1)}`
 }
 
@@ -81,6 +81,6 @@ export function postNewJournal(
     totalDebit,
     totalCredit,
   }
-  ctx.dispatch(accountingActions.journalSaved(journal))
+  ctx.dispatch(akuntansiActions.journalSaved(journal))
   return ok(journal)
 }

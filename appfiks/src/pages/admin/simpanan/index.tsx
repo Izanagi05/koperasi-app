@@ -1,89 +1,433 @@
-import { useState } from "react";
-import { useApp } from "@/context/AppContext";
-import { StatCard } from "@/components/ui/StatCard";
-import { Badge } from "@/components/ui/Badge";
-import { Button } from "@/components/ui/Button";
-import { Modal } from "@/components/ui/Modal";
-import { EmptyState } from "@/components/ui/EmptyState";
+import { useEffect, useMemo, useState } from "react";
+import { useAppDispatch, useAppSelector } from "@/store/hooks";
+
 import {
-  IconSavings,
-  IconShield,
-  IconTrendingUp,
+  fetchJenisSimpanan,
+  fetchSimpanan,
+  verifySavingsDeposit,
+} from "@/store/slices/simpananSlice";
+import { fetchAnggota } from "@/store/slices/anggotaSlice";
+import { fetchSimpananTypes } from "@/store/slices/referensiSlice";
+import { fetchAkunKasBank } from "@/store/slices/akuntansiSlice";
+import {
+  fetchCashTransaksi,
+  fetchKeuanganOverview,
+} from "@/store/slices/keuanganSlice";
+
+import { StatCard } from "@/components/ui/StatCard";
+import { Button } from "@/components/ui/Button";
+import { AdminDepositModal } from "@/components/savings/AdminDepositModal";
+import { SavingsManagementSkeleton } from "@/components/ui/Skeleton";
+
+import {
+  IconSimpanan,
   IconPlus,
-  IconSearch,
 } from "@/components/ui/Icons";
-import { COOPERATIVE_RULES } from "@/config/constants/rules";
+
 import { hasPermission } from "@/services/rbac";
+import { useNotice } from "@/hooks/useNotice";
+
+import {
+  SimpananMutationTable,
+  type SavingsMutationApiItem,
+  type SavingsMutationRow,
+  type SavingsTypeOption,
+} from "@/components/savings/SimpananMutationTable";
+
+/**
+ * Representasi anggota untuk pilihan pada modal.
+ */
+interface MemberOption {
+  id?: number | string;
+  id_anggota?: number | string;
+  status?: string;
+  status_keanggotaan?: string;
+  fullName?: string;
+  nama_lengkap?: string;
+  memberNumber?: string;
+  nomor_anggota?: string;
+  total_simpanan_pokok?: number | string;
+  basicSavingsPaid?: number | string;
+}
+
+/**
+ * Mengubah unknown menjadi object yang aman dibaca.
+ */
+function toRecord(
+  value: unknown,
+): Record<string, unknown> {
+  if (
+    typeof value === "object" &&
+    value !== null &&
+    !Array.isArray(value)
+  ) {
+    return value as Record<string, unknown>;
+  }
+
+  return {};
+}
+
+/**
+ * Mengambil array dari response backend.
+ *
+ * Mendukung:
+ * - Array langsung.
+ * - Object dengan properti data.
+ */
+function extractArray(value: unknown): unknown[] {
+  if (Array.isArray(value)) {
+    return value;
+  }
+
+  const record = toRecord(value);
+
+  if (Array.isArray(record.data)) {
+    return record.data;
+  }
+
+  return [];
+}
+
+/**
+ * Normalisasi transaksi simpanan dari Redux.
+ *
+ * Data utama berasal dari transaksi_simpanan,
+ * dengan relasi simpanan.jenis_simpanan dan anggota.
+ */
+function extractSavingsTransactions(
+  value: unknown,
+): SavingsMutationApiItem[] {
+  return extractArray(value) as SavingsMutationApiItem[];
+}
+
+/**
+ * Normalisasi anggota.
+ */
+function extractMembers(
+  value: unknown,
+): MemberOption[] {
+  return extractArray(value) as MemberOption[];
+}
+
+/**
+ * Normalisasi jenis simpanan dari MasterState.
+ *
+ * Field backend:
+ * id_jenis_simpanan
+ * kode
+ * nama
+ * nominal_standar
+ */
+function extractSavingsTypes(
+  value: unknown,
+): SavingsTypeOption[] {
+  return extractArray(value)
+    .map((item) => {
+      const record = toRecord(item);
+
+      const id =
+        record.id_jenis_simpanan ??
+        record.id;
+
+      const code =
+        record.kode ??
+        record.code;
+
+      const name =
+        record.nama ??
+        record.name;
+
+      const standardAmount =
+        record.nominal_standar ??
+        record.standardAmount ??
+        0;
+
+      if (id === undefined || id === null) {
+        return null;
+      }
+
+      return {
+        id: String(id),
+        code: String(code ?? "").toUpperCase(),
+        name: String(name ?? "Jenis Simpanan"),
+        standardAmount: Number(standardAmount) || 0,
+      };
+    })
+    .filter(
+      (item): item is SavingsTypeOption =>
+        item !== null,
+    );
+}
+
+/**
+ * Mengambil ID jenis simpanan dari transaksi.
+ */
+function getSavingsTypeId(
+  transaction: SavingsMutationApiItem,
+): string {
+  return String(
+    transaction.simpanan?.jenis_simpanan?.id_jenis_simpanan ??
+      transaction.simpanan?.id_jenis_simpanan ??
+      "",
+  );
+}
+
+/**
+ * Memastikan transaksi sudah diterima.
+ */
+function isVerifiedTransaction(status: string): boolean {
+  return ["diterima", "terverifikasi"].includes(
+    status?.toLowerCase(),
+  );
+}
+
+/**
+ * Format nominal rupiah.
+ */
+function formatCurrency(value: number) {
+  return value.toLocaleString("id-ID");
+}
 
 export default function AdminSimpananIndexPage() {
-  const {
-    currentUser,
-    members,
-    savings,
-    depositSimpananWajib,
-  } = useApp();
+  const dispatch = useAppDispatch();
 
-  const [isDepositModalOpen, setIsDepositModalOpen] = useState(false);
-  const [selectedMemberId, setSelectedMemberId] = useState<string>(
-    members[0]?.id || "",
+  /**
+   * Data pengguna yang sedang login.
+   */
+  const currentPengguna = useAppSelector(
+    (state) => state.autentikasi.currentUser,
   );
-  const [depositMonths, setDepositMonths] = useState(1);
-  const [filterType, setFilterType] = useState<
-    "ALL" | "POKOK" | "WAJIB"
-  >("ALL");
-  const [searchQuery, setSearchQuery] = useState("");
 
+  /**
+   * Data anggota.
+   */
+  const anggotaRaw = useAppSelector(
+    (state) => state.anggota.allItems,
+  );
+
+  /**
+   * Data transaksi simpanan.
+   */
+  const simpananRaw = useAppSelector(
+    (state) => state.simpanan.allItems,
+  );
+
+  const simpananLoading = useAppSelector(
+    (state) => state.simpanan.loadingAll,
+  );
+
+  const simpananError = useAppSelector(
+    (state) => state.simpanan.error,
+  );
+
+  /**
+   * Data jenis simpanan dari MasterState & SimpananState.
+   */
+  const savingsTypesRaw = useAppSelector(
+    (state) => state.referensi.savingsTypes,
+  );
+  const jenisSimpananItems = useAppSelector(
+    (state) => state.simpanan.jenisSimpananItems,
+  );
+  const akunKasBankList = useAppSelector(
+    (state) => state.akuntansi.akunKasBank,
+  );
+
+  useEffect(() => {
+    void dispatch(fetchSimpanan());
+    void dispatch(fetchJenisSimpanan());
+    void dispatch(fetchSimpananTypes());
+    void dispatch(fetchAnggota());
+    void dispatch(fetchAkunKasBank());
+  }, [dispatch]);
+
+  /**
+   * State modal dan form.
+   */
+  const [isDepositModalOpen, setIsDepositModalOpen] =
+    useState(false);
+
+  const [notice, notify] = useNotice();
+
+  /**
+   * Normalisasi data Redux.
+   */
+  const anggota = useMemo(
+    () => extractMembers(anggotaRaw),
+    [anggotaRaw],
+  );
+
+  const mutasiSimpanan = useMemo(
+    () => extractSavingsTransactions(simpananRaw),
+    [simpananRaw],
+  );
+
+  const savingsTypes = useMemo<SavingsTypeOption[]>(() => {
+    const fromSimpanan = extractSavingsTypes(jenisSimpananItems);
+    if (fromSimpanan.length > 0) return fromSimpanan;
+    const fromRef = extractSavingsTypes(savingsTypesRaw);
+    if (fromRef.length > 0) return fromRef;
+    return [
+      { id: "1", code: "POKOK", name: "Simpanan Pokok", standardAmount: 100_000 },
+      { id: "2", code: "WAJIB", name: "Simpanan Wajib", standardAmount: 50_000 },
+      { id: "3", code: "SUKARELA", name: "Simpanan Sukarela", standardAmount: 0 },
+    ];
+  }, [jenisSimpananItems, savingsTypesRaw]);
+
+  const activeCashAccounts = useMemo(
+    () =>
+      (Array.isArray(akunKasBankList) ? akunKasBankList : []).filter(
+        (a: any) => a?.aktif !== false && a?.status_aktif !== false && a?.status !== "non-aktif",
+      ),
+    [akunKasBankList],
+  );
+
+  /**
+   * Hak akses pencatatan & verifikasi simpanan.
+   */
+  const roleStr = String(currentPengguna.role || "").toLowerCase();
   const canMutate =
-    hasPermission(currentUser.role, "savings.create") ||
-    currentUser.role === "ketua";
+    hasPermission(
+      currentPengguna.role,
+      "savings.create",
+    ) ||
+    roleStr === "ketua" ||
+    roleStr === "bendahara" ||
+    roleStr === "admin";
 
-  const activeMembers = members.filter(
-    (m) => m.status === "ACTIVE",
+  const canVerify =
+    hasPermission(
+      currentPengguna.role,
+      "savings.update",
+    ) ||
+    roleStr === "ketua" ||
+    roleStr === "bendahara" ||
+    roleStr === "admin";
+
+  /**
+   * Hanya transaksi yang sudah diterima
+   * yang dihitung sebagai simpanan terkumpul (Setor - Tarik).
+   */
+  const verifiedMutasi = mutasiSimpanan.filter(
+    (transaction) =>
+      isVerifiedTransaction(transaction.status),
   );
 
-  const totalPokok = savings
-    .filter((s) => s.type === "POKOK")
-    .reduce((sum, s) => sum + s.amount, 0);
+  const netNominal = (t: SavingsMutationApiItem) => {
+    const val = Number(t.nominal) || 0;
+    return String(t.jenis_transaksi || "setor").toLowerCase() === "tarik"
+      ? -val
+      : val;
+  };
 
-  const totalWajib = savings
-    .filter((s) => s.type === "WAJIB")
-    .reduce((sum, s) => sum + s.amount, 0);
+  /**
+   * Total seluruh simpanan terverifikasi.
+   */
+  const totalSimpanan = verifiedMutasi.reduce(
+    (sum, transaction) => sum + netNominal(transaction),
+    0,
+  );
 
-  const filteredSavings = savings.filter((s) => {
-    if (filterType === "POKOK" && s.type !== "POKOK") {
-      return false;
+  /**
+   * Ringkasan nominal setiap jenis simpanan dari MasterState.
+   */
+  const savingsTypeSummaries = savingsTypes.map(
+    (type) => {
+      const transactions = verifiedMutasi.filter(
+        (transaction) =>
+          getSavingsTypeId(transaction) === type.id ||
+          String(transaction.simpanan?.jenis_simpanan?.kode || "").toUpperCase() ===
+            type.code.toUpperCase(),
+      );
+
+      const totalAmount = transactions.reduce(
+        (sum, transaction) => sum + netNominal(transaction),
+        0,
+      );
+
+      return {
+        ...type,
+        totalAmount,
+        transactionCount: transactions.length,
+      };
+    },
+  );
+
+  /**
+   * Verifikasi Terima / Tolak langsung dari tabel mutasi.
+   */
+  const handleApproveRow = async (row: SavingsMutationRow) => {
+    if (
+      !window.confirm(
+        `Terima ${row.transactionKind === "tarik" ? "penarikan" : "setoran"} ${row.typeName} sebesar Rp${formatCurrency(row.amount)} dari ${row.memberName}?`,
+      )
+    ) {
+      return;
     }
-
-    if (filterType === "WAJIB" && s.type !== "WAJIB") {
-      return false;
-    }
-
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase();
-
-      return (
-        s.memberName.toLowerCase().includes(q) ||
-        s.referenceNumber.toLowerCase().includes(q) ||
-        s.recordedBy.toLowerCase().includes(q)
+    try {
+      await dispatch(
+        verifySavingsDeposit({
+          savingsId: String(row.id),
+          isApproved: true,
+        }),
+      ).unwrap();
+      void dispatch(fetchSimpanan());
+      void dispatch(fetchAnggota());
+      void dispatch(fetchAkunKasBank());
+      void dispatch(fetchCashTransaksi());
+      void dispatch(fetchKeuanganOverview());
+      notify(`Transaksi #${row.id} berhasil diterima & dibukukan.`);
+    } catch (error: unknown) {
+      notify(
+        error instanceof Error ? error.message : "Gagal menerima transaksi.",
+        "error",
       );
     }
-
-    return true;
-  });
-
-  const handleDeposit = () => {
-    if (!selectedMemberId) return;
-
-    depositSimpananWajib(
-      selectedMemberId,
-      depositMonths * COOPERATIVE_RULES.MONTHLY_SAVINGS,
-    );
-
-    setIsDepositModalOpen(false);
   };
+
+  const handleRejectRow = async (row: SavingsMutationRow) => {
+    const reason = window.prompt(
+      `Masukkan alasan penolakan untuk transaksi #${row.id} (${row.memberName}):`,
+      "Bukti pembayaran tidak sesuai",
+    );
+    if (reason === null) return;
+    try {
+      await dispatch(
+        verifySavingsDeposit({
+          savingsId: String(row.id),
+          isApproved: false,
+          rejectionReason: reason,
+        }),
+      ).unwrap();
+      void dispatch(fetchSimpanan());
+      void dispatch(fetchAnggota());
+      notify(`Transaksi #${row.id} telah ditolak.`);
+    } catch (error: unknown) {
+      notify(
+        error instanceof Error ? error.message : "Gagal menolak transaksi.",
+        "error",
+      );
+    }
+  };
+
+  if (simpananLoading && mutasiSimpanan.length === 0) {
+    return <SavingsManagementSkeleton />;
+  }
 
   return (
     <div className="space-y-6">
+      {notice}
+
+      {/* Error */}
+      {simpananError && (
+        <p
+          role="alert"
+          className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"
+        >
+          {simpananError}
+        </p>
+      )}
+
       {/* Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-[#DCE3DE] shadow-xs">
         <div>
@@ -92,8 +436,8 @@ export default function AdminSimpananIndexPage() {
           </h1>
 
           <p className="text-xs sm:text-sm text-[#526158] mt-0.5">
-            Buku besar Simpanan Pokok (Rp1.000.000) dan Simpanan Wajib
-            rutin (Rp5.000/bulan) seluruh anggota.
+            Buku besar mutasi seluruh jenis simpanan
+            anggota koperasi.
           </p>
         </div>
 
@@ -101,272 +445,60 @@ export default function AdminSimpananIndexPage() {
           <Button
             variant="primary"
             size="sm"
-            onClick={() => setIsDepositModalOpen(true)}
+            onClick={() =>
+              setIsDepositModalOpen(true)
+            }
             className="flex items-center gap-1.5"
           >
             <IconPlus size={16} />
-            Catat Setoran Simpanan Wajib
+            Catat Transaksi Simpanan Manual
           </Button>
         )}
       </div>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5">
         <StatCard
           label="Total Simpanan Terkumpul"
-          value={`Rp${(totalPokok + totalWajib).toLocaleString("id-ID")}`}
-          subValue="Saldo tabungan anggota di neraca"
+          value={`Rp${formatCurrency(totalSimpanan)}`}
+          subValue="Akumulasi seluruh transaksi diterima"
           variant="highlight"
-          icon={<IconSavings size={22} />}
+          icon={<IconSimpanan size={22} />}
         />
 
-        <StatCard
-          label="Total Simpanan Pokok"
-          value={`Rp${totalPokok.toLocaleString("id-ID")}`}
-          subValue={`${
-            totalPokok / COOPERATIVE_RULES.BASIC_SAVINGS
-          } Anggota telah melunasi`}
-          icon={<IconShield size={22} />}
-        />
-
-        <StatCard
-          label="Total Simpanan Wajib"
-          value={`Rp${totalWajib.toLocaleString("id-ID")}`}
-          subValue={`Akumulasi setoran bulanan (@Rp${COOPERATIVE_RULES.MONTHLY_SAVINGS.toLocaleString("id-ID")})`}
-          icon={<IconTrendingUp size={22} />}
-        />
-      </div>
-
-      {/* Tabel Mutasi Simpanan Keseluruhan */}
-      <div className="bg-white rounded-2xl p-6 border border-[#DCE3DE] shadow-xs space-y-4">
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-          <h2 className="text-base font-bold text-[#17211C]">
-            Catatan Mutasi Simpanan ({filteredSavings.length})
-          </h2>
-
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-            <div className="relative">
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Cari anggota / bukti..."
-                className="w-full sm:w-52 pl-8 pr-3 py-1.5 text-xs rounded-xl border border-[#DCE3DE] focus:border-[#0B6B4F] focus:outline-none bg-[#F8FAF7]"
-              />
-
-              <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[#7A857F]">
-                <IconSearch size={14} />
-              </span>
-            </div>
-
-            <div className="flex items-center gap-1 bg-[#F8FAF7] p-1 rounded-xl border border-[#DCE3DE] text-xs">
-              <button
-                type="button"
-                onClick={() => setFilterType("ALL")}
-                className={`px-3 py-1.5 rounded-lg font-medium cursor-pointer transition-colors ${
-                  filterType === "ALL"
-                    ? "bg-white text-[#17211C] font-semibold shadow-xs"
-                    : "text-[#526158] hover:text-[#17211C]"
-                }`}
-              >
-                Semua ({savings.length})
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setFilterType("POKOK")}
-                className={`px-3 py-1.5 rounded-lg font-medium cursor-pointer transition-colors ${
-                  filterType === "POKOK"
-                    ? "bg-white text-[#17211C] font-semibold shadow-xs"
-                    : "text-[#526158] hover:text-[#17211C]"
-                }`}
-              >
-                Pokok
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setFilterType("WAJIB")}
-                className={`px-3 py-1.5 rounded-lg font-medium cursor-pointer transition-colors ${
-                  filterType === "WAJIB"
-                    ? "bg-white text-[#17211C] font-semibold shadow-xs"
-                    : "text-[#526158] hover:text-[#17211C]"
-                }`}
-              >
-                Wajib
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {filteredSavings.length === 0 ? (
-          <EmptyState
-            icon={<IconSavings size={28} />}
-            title="Tidak Ada Mutasi Simpanan"
-            description={
-              searchQuery
-                ? "Tidak ditemukan catatan mutasi simpanan yang cocok dengan pencarian."
-                : "Belum ada data simpanan yang tercatat."
-            }
+        {savingsTypeSummaries.map((type) => (
+          <StatCard
+            key={type.id}
+            label={`Total ${type.name}`}
+            value={`Rp${formatCurrency(type.totalAmount)}`}
+            subValue={`${type.transactionCount} transaksi diterima`}
+            icon={<IconSimpanan size={22} />}
           />
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead>
-                <tr className="border-b border-[#DCE3DE] text-xs text-[#7A857F] uppercase tracking-wider">
-                  <th className="py-2.5 font-medium">
-                    No. Bukti Kuitansi
-                  </th>
-                  <th className="py-2.5 font-medium">
-                    Nama Anggota
-                  </th>
-                  <th className="py-2.5 font-medium">
-                    Jenis Simpanan
-                  </th>
-                  <th className="py-2.5 font-medium">Tanggal</th>
-                  <th className="py-2.5 font-medium">
-                    Petugas Bendahara
-                  </th>
-                  <th className="py-2.5 font-medium text-right">
-                    Nominal Masuk
-                  </th>
-                </tr>
-              </thead>
-
-              <tbody className="divide-y divide-[#F0F3EF]">
-                {filteredSavings.map((s) => (
-                  <tr
-                    key={s.id}
-                    className="hover:bg-[#F8FAF7] transition-colors"
-                  >
-                    <td className="py-3 font-mono text-xs text-[#0B6B4F] font-semibold">
-                      {s.referenceNumber}
-                    </td>
-
-                    <td className="py-3 font-semibold text-[#17211C]">
-                      {s.memberName}
-                    </td>
-
-                    <td className="py-3">
-                      <Badge
-                        variant={s.type === "POKOK" ? "emerald" : "info"}
-                        size="sm"
-                      >
-                        {s.type === "POKOK"
-                          ? "Simpanan Pokok"
-                          : "Simpanan Wajib"}
-                      </Badge>
-                    </td>
-
-                    <td className="py-3 text-xs text-[#526158]">
-                      {s.transactionDate}
-                    </td>
-
-                    <td className="py-3 text-xs text-[#526158]">
-                      {s.recordedBy}
-                    </td>
-
-                    <td className="py-3 text-right font-bold text-[#0B6B4F] tabular-nums">
-                      +Rp{s.amount.toLocaleString("id-ID")}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+        ))}
       </div>
 
-      {/* Modal Catat Setoran Simpanan Wajib */}
-      <Modal
-        isOpen={isDepositModalOpen}
-        onClose={() => setIsDepositModalOpen(false)}
-        title="Catat Setoran Simpanan Wajib"
-        subtitle="Oleh Bendahara / Kasir Koperasi"
-      >
-        <div className="space-y-4 text-xs">
-          <div>
-            <label className="block font-semibold text-[#17211C] mb-1">
-              Pilih Anggota:
-            </label>
+      {/* Tabel Mutasi Simpanan */}
+      <SimpananMutationTable
+        transactions={mutasiSimpanan}
+        savingsTypes={savingsTypes}
+        loading={simpananLoading}
+        canVerify={canVerify}
+        onApprove={(row) => void handleApproveRow(row)}
+        onReject={(row) => void handleRejectRow(row)}
+      />
 
-            <select
-              value={selectedMemberId}
-              onChange={(e) => setSelectedMemberId(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl border border-[#DCE3DE] text-sm font-medium focus:outline-none focus:border-[#0B6B4F] bg-[#F8FAF7]"
-            >
-              {activeMembers.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.fullName} ({m.memberNumber})
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label className="block font-semibold text-[#17211C] mb-1">
-              Jumlah Bulan Setoran:
-            </label>
-
-            <div className="grid grid-cols-4 gap-2">
-              {[1, 3, 6, 12].map((m) => (
-                <button
-                  key={m}
-                  type="button"
-                  onClick={() => setDepositMonths(m)}
-                  className={`py-2 px-3 rounded-xl font-medium border cursor-pointer transition-all ${
-                    depositMonths === m
-                      ? "border-[#0B6B4F] bg-emerald-50 text-[#0B6B4F] font-bold shadow-xs"
-                      : "border-[#DCE3DE] text-[#526158] hover:bg-stone-50"
-                  }`}
-                >
-                  {m} Bulan
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="p-3 rounded-xl bg-[#F8FAF7] border border-[#DCE3DE] space-y-1">
-            <div className="flex justify-between">
-              <span>Nominal per bulan:</span>
-
-              <span className="tabular-nums">
-                Rp{COOPERATIVE_RULES.MONTHLY_SAVINGS.toLocaleString("id-ID")}
-              </span>
-            </div>
-
-            <div className="border-t border-[#DCE3DE] pt-1.5 flex justify-between font-bold text-sm text-[#17211C]">
-              <span>Total Setoran Diterima:</span>
-
-              <span className="text-[#0B6B4F] tabular-nums">
-                Rp
-                {(
-                  depositMonths *
-                  COOPERATIVE_RULES.MONTHLY_SAVINGS
-                ).toLocaleString("id-ID")}
-              </span>
-            </div>
-          </div>
-
-          <div className="flex justify-end gap-2 pt-2">
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => setIsDepositModalOpen(false)}
-            >
-              Batal
-            </Button>
-
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={handleDeposit}
-            >
-              Simpan & Cetak Bukti
-            </Button>
-          </div>
-        </div>
-      </Modal>
+      {/* Modal Terpisah: Catat Transaksi Simpanan Manual (Semua Jenis Simpanan) */}
+      {isDepositModalOpen && (
+        <AdminDepositModal
+          isOpen={isDepositModalOpen}
+          onClose={() => setIsDepositModalOpen(false)}
+          anggotaList={anggota}
+          savingsTypes={savingsTypes}
+          activeCashAccounts={activeCashAccounts}
+          onSuccess={(msg) => notify(msg)}
+          onError={(err) => notify(err, "error")}
+        />
+      )}
     </div>
   );
 }

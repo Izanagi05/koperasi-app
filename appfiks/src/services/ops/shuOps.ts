@@ -2,12 +2,12 @@ import type {
   ShuCalculation, ShuDeductionRule, ShuPayment, ShuPeriod, ShuRecipient, ShuScheme, ShuSchemeComponent,
 } from '../../types/cooperative-modules'
 import { shuActions } from '../../store/slices/shuSlice'
-import { financeActions } from '../../store/slices/financeSlice'
+import { keuanganActions } from '../../store/slices/keuanganSlice'
 
 import { buildProfitAndLoss, totalsByAccount, naturalBalance } from '../accountingEngine'
-import { runShuCalculation, validateScheme, type MemberBasis } from '../shuEngine'
+import { runShuCalculation, validateScheme, type AnggotaBasis } from '../shuEngine'
 import { cashBalance } from './financeOps'
-import { audit, fail, nowStamp, ok, pad, postNewJournal, today, uid, type OpsCtx, type Result } from './context'
+import { logAudit, fail, nowStamp, ok, pad, postNewJournal, today, uid, type OpsCtx, type Result } from './context'
 
 export const SHU_ACCOUNTS = { payable: '2101', taxPayable: '2102', current: '3401', reserve: '3201', education: '3301', social: '3302', wilker: '3303' }
 
@@ -28,7 +28,7 @@ export function saveScheme(ctx: OpsCtx, d: Omit<ShuScheme, 'id' | 'status'> & { 
   if (old && old.status === 'APPROVED') return fail('Skema yang sudah disetujui tidak dapat diubah. Buat skema baru.')
   const scheme: ShuScheme = { ...d, id: d.id ?? uid('SCH'), code: d.code.trim(), name: d.name.trim(), status: old?.status ?? 'DRAFT' }
   ctx.dispatch(shuActions.schemeSaved(scheme))
-  audit(ctx, old ? 'UPDATE' : 'CREATE', 'SHU', scheme.id, `Skema SHU ${scheme.name} ${old ? 'diperbarui' : 'dibuat'}.`)
+  logAudit(ctx, old ? 'UPDATE' : 'CREATE', 'SHU', scheme.id, `Skema SHU ${scheme.name} ${old ? 'diperbarui' : 'dibuat'}.`)
   return ok(scheme)
 }
 
@@ -36,14 +36,14 @@ export function approveScheme(ctx: OpsCtx, id: string): Result<ShuScheme> {
   const s = ctx.getState().shu
   const scheme = s.schemes.find((x) => x.id === id)
   if (!scheme) return fail('Skema tidak ditemukan.')
-  const v = validateScheme(s.components.filter((c) => c.schemeId === id))
+  const v = validateScheme(s.schemeComponents.filter((c) => c.schemeId === id))
   if (!v.valid) return fail(v.errors[0])
   s.schemes.filter((x) => x.fiscalYear === scheme.fiscalYear && x.status === 'APPROVED' && x.id !== id).forEach((x) =>
     ctx.dispatch(shuActions.schemeSaved({ ...x, status: 'INACTIVE' })),
   )
   const next: ShuScheme = { ...scheme, status: 'APPROVED', appointedBy: ctx.actor.name, appointedAt: today() }
   ctx.dispatch(shuActions.schemeSaved(next))
-  audit(ctx, 'APPROVE', 'SHU', id, `Skema SHU ${scheme.name} ditetapkan untuk tahun ${scheme.fiscalYear}.`)
+  logAudit(ctx, 'APPROVE', 'SHU', id, `Skema SHU ${scheme.name} ditetapkan untuk tahun ${scheme.fiscalYear}.`)
   return ok(next)
 }
 
@@ -54,34 +54,34 @@ export function saveComponent(ctx: OpsCtx, d: Omit<ShuSchemeComponent, 'id' | 'h
   if (scheme.status === 'APPROVED') return fail('Skema sudah disetujui; komponen tidak dapat diubah.')
   if (!d.name.trim() || !d.code.trim()) return fail('Kode dan nama komponen wajib diisi.')
   if (!(d.percentage > 0 && d.percentage <= 100)) return fail('Persentase harus antara 0 dan 100.')
-  const parent = d.parentComponentId ? s.components.find((c) => c.id === d.parentComponentId) : undefined
+  const parent = d.parentComponentId ? s.schemeComponents.find((c) => c.id === d.parentComponentId) : undefined
   if (d.parentComponentId && !parent) return fail('Komponen induk tidak ditemukan.')
   if (d.id && d.parentComponentId === d.id) return fail('Komponen tidak boleh menjadi induk dirinya sendiri.')
   if (d.percentageBasis === 'PARENT_ALLOCATION' && !parent) return fail('Basis "alokasi induk" memerlukan komponen induk.')
   const comp: ShuSchemeComponent = { ...d, id: d.id ?? uid('CMP'), name: d.name.trim(), code: d.code.trim(), hierarchyLevel: (parent?.hierarchyLevel ?? 0) + 1 }
   ctx.dispatch(shuActions.componentSaved(comp))
-  audit(ctx, d.id ? 'UPDATE' : 'CREATE', 'SHU', comp.id, `Komponen SHU ${comp.name} (${comp.percentage}%) ${d.id ? 'diperbarui' : 'ditambahkan'}.`)
+  logAudit(ctx, d.id ? 'UPDATE' : 'CREATE', 'SHU', comp.id, `Komponen SHU ${comp.name} (${comp.percentage}%) ${d.id ? 'diperbarui' : 'ditambahkan'}.`)
   return ok(comp)
 }
 
 export function removeComponent(ctx: OpsCtx, id: string): Result {
   const s = ctx.getState().shu
-  const c = s.components.find((x) => x.id === id)
+  const c = s.schemeComponents.find((x) => x.id === id)
   if (!c) return fail('Komponen tidak ditemukan.')
   if (s.schemes.find((x) => x.id === c.schemeId)?.status === 'APPROVED') return fail('Skema sudah disetujui; komponen tidak dapat dihapus.')
   ctx.dispatch(shuActions.componentRemoved(id))
-  audit(ctx, 'DELETE', 'SHU', id, `Komponen SHU ${c.name} dihapus.`)
+  logAudit(ctx, 'DELETE', 'SHU', id, `Komponen SHU ${c.name} dihapus.`)
   return ok()
 }
 
-export function createShuPeriod(ctx: OpsCtx, accountingPeriodId: string): Result<ShuPeriod> {
+export function createShuPeriod(ctx: OpsCtx, akuntansiPeriodId: string): Result<ShuPeriod> {
   const s = ctx.getState()
-  const ap = s.accounting.periods.find((p) => p.id === accountingPeriodId)
+  const ap = s.akuntansi.periods.find((p) => p.id === akuntansiPeriodId)
   if (!ap) return fail('Periode akuntansi tidak ditemukan.')
-  if (s.shu.periods.some((p) => p.accountingPeriodId === accountingPeriodId)) return fail('Periode SHU untuk periode akuntansi ini sudah ada.')
-  const p: ShuPeriod = { id: uid('SHUP'), accountingPeriodId, fiscalYear: Number(ap.endDate.slice(0, 4)), startDate: ap.startDate, endDate: ap.endDate, status: 'OPEN' }
+  if (s.shu.periods.some((p) => p.accountingPeriodId === akuntansiPeriodId)) return fail('Periode SHU untuk periode akuntansi ini sudah ada.')
+  const p: ShuPeriod = { id: uid('SHUP'), accountingPeriodId: akuntansiPeriodId, fiscalYear: Number(ap.endDate.slice(0, 4)), startDate: ap.startDate, endDate: ap.endDate, status: 'OPEN' }
   ctx.dispatch(shuActions.periodSaved(p))
-  audit(ctx, 'CREATE', 'SHU', p.id, `Periode SHU tahun ${p.fiscalYear} dibuka.`)
+  logAudit(ctx, 'CREATE', 'SHU', p.id, `Periode SHU tahun ${p.fiscalYear} dibuka.`)
   return ok(p)
 }
 
@@ -94,29 +94,29 @@ export function setShuPeriodStatus(ctx: OpsCtx, id: string, status: ShuPeriod['s
   }
   const next: ShuPeriod = { ...p, status, ...(meeting ? { meetingDecisionNumber: meeting.number, decisionDate: meeting.date } : {}) }
   ctx.dispatch(shuActions.periodSaved(next))
-  audit(ctx, 'UPDATE', 'SHU', id, `Periode SHU ${p.fiscalYear} berstatus ${status}.`)
+  logAudit(ctx, 'UPDATE', 'SHU', id, `Periode SHU ${p.fiscalYear} berstatus ${status}.`)
   return ok(next)
 }
 
 /** Basis per anggota ditarik dari transaksi (simpanan, jasa pinjaman = biaya admin, pembelian) pada tahun tersebut. */
-export function deriveMemberBases(ctx: OpsCtx, year: number): MemberBasis[] {
+export function deriveAnggotaBases(ctx: OpsCtx, year: number): AnggotaBasis[] {
   const s = ctx.getState()
   const inYear = (d: string) => Number(d.slice(0, 4)) <= year // saldo simpanan kumulatif
-  return s.cooperative.members
+  return s.anggota.allItems
     .filter((m) => m.status === 'ACTIVE')
     .map((m) => {
-      const sv = s.cooperative.savings.filter((x) => x.memberId === m.id && inYear(x.transactionDate))
-      const loans = s.cooperative.loans.filter((l) => l.memberId === m.id)
-      const loanIds = new Set(loans.map((l) => l.id))
+      const sv = s.simpanan.allItems.filter((x) => x.memberId === m.id && inYear(x.transactionDate))
+      const pinjaman = s.pinjaman.allItems.filter((l) => l.memberId === m.id)
+      const pinjamanIds = new Set(pinjaman.map((l) => l.id))
       return {
-        memberId: m.id, name: m.fullName,
+        memberId: m.id, name: m.fullName ?? m.nama_lengkap ?? '',
         basicSavings: sv.filter((x) => x.type === 'POKOK').reduce((a, x) => a + x.amount, 0),
         mandatorySavings: sv.filter((x) => x.type === 'WAJIB').reduce((a, x) => a + x.amount, 0),
-        remainingDebt: loans.filter((l) => ['ACTIVE', 'EXTENDED'].includes(l.status)).reduce((a, l) => a + l.remainingBalance, 0),
-        loanService: s.cooperative.cashTransactions
-          .filter((c) => c.category === 'BIAYA_ADMIN_PINJAMAN' && c.relatedId && loanIds.has(c.relatedId) && Number(c.date.slice(0, 4)) === year)
+        remainingDebt: pinjaman.filter((l) => ['ACTIVE', 'EXTENDED'].includes(l.status)).reduce((a, l) => a + l.remainingBalance, 0),
+        loanService: s.keuangan.cashTransactions
+          .filter((c) => c.category === 'BIAYA_ADMIN_PINJAMAN' && c.relatedId && pinjamanIds.has(c.relatedId) && Number(c.date.slice(0, 4)) === year)
           .reduce((a, c) => a + c.amount, 0),
-        purchases: s.stock.sales
+        purchases: s.persediaan.sales
           .filter((x) => x.memberId === m.id && Number(x.date.slice(0, 4)) === year && (x.status === 'COMPLETED' || x.status === 'POSTED'))
           .reduce((a, x) => a + x.total, 0),
         training: 0,
@@ -125,7 +125,7 @@ export function deriveMemberBases(ctx: OpsCtx, year: number): MemberBasis[] {
 }
 
 /** Basis dari perhitungan terakhir (snapshot) sebagai titik awal yang dapat diedit. */
-export function basesFromLatestCalculation(ctx: OpsCtx): MemberBasis[] {
+export function basesFromLatestCalculation(ctx: OpsCtx): AnggotaBasis[] {
   const s = ctx.getState().shu
   const latest = s.calculations.slice().sort((a, b) => b.version - a.version)[0]
   if (!latest) return []
@@ -139,7 +139,7 @@ export function basesFromLatestCalculation(ctx: OpsCtx): MemberBasis[] {
 
 export function calculateShu(
   ctx: OpsCtx,
-  d: { periodId: string; schemeId: string; taxAndAdjustments?: number; notes?: string; members: MemberBasis[] },
+  d: { periodId: string; schemeId: string; taxAndAdjustments?: number; notes?: string; members: AnggotaBasis[] },
 ): Result<ShuCalculation> {
   const s = ctx.getState()
   const period = s.shu.periods.find((p) => p.id === d.periodId)
@@ -150,7 +150,7 @@ export function calculateShu(
   if (['APPROVED', 'CLOSED'].includes(period.status)) return fail('Periode SHU sudah disetujui/ditutup.')
   if (s.shu.calculations.some((c) => c.shuPeriodId === d.periodId && c.status === 'APPROVED')) return fail('Sudah ada perhitungan yang disetujui.')
   if (d.members.length === 0) return fail('Tidak ada data basis anggota.')
-  const pnl = buildProfitAndLoss(s.accounting.accounts, s.accounting.journals, period.fiscalYear, '')
+  const pnl = buildProfitAndLoss(s.akuntansi.accounts, s.akuntansi.journals, period.fiscalYear, '')
   const before = pnl.shuSebelumPajak
   const tax = d.taxAndAdjustments ?? pnl.pajakPenghasilan
   // Pajak yang sudah dijurnal pada PHU tidak boleh dikurangkan dua kali.
@@ -160,7 +160,7 @@ export function calculateShu(
   const id = uid('SHUC')
   const result = runShuCalculation({
     calculationId: id, distributionBasis: basis,
-    components: s.shu.components.filter((c) => c.schemeId === d.schemeId),
+    components: s.shu.schemeComponents.filter((c) => c.schemeId === d.schemeId),
     members: d.members, deductionRules: s.shu.deductionRules,
   })
   if (result.errors.length) return fail(result.errors[0])
@@ -173,7 +173,7 @@ export function calculateShu(
   }
   ctx.dispatch(shuActions.calculationResultStored({ calculation: calc, allocations: result.allocations, recipients: result.recipients, recipientComponents: result.recipientComponents, deductions: result.deductions }))
   ctx.dispatch(shuActions.periodSaved({ ...period, status: 'CALCULATING' }))
-  audit(ctx, 'CALCULATE', 'SHU', id, `Perhitungan SHU ${period.fiscalYear} versi ${version}: dasar Rp${basis.toLocaleString('id-ID')} dibagi ke ${result.recipients.length} penerima.`)
+  logAudit(ctx, 'CALCULATE', 'SHU', id, `Perhitungan SHU ${period.fiscalYear} versi ${version}: dasar Rp${basis.toLocaleString('id-ID')} dibagi ke ${result.recipients.length} penerima.`)
   return ok(calc)
 }
 
@@ -187,7 +187,7 @@ export function reviewCalculation(ctx: OpsCtx, id: string, notes?: string): Resu
   ctx.dispatch(shuActions.calculationSaved(next))
   const p = s.periods.find((x) => x.id === c.shuPeriodId)
   if (p) ctx.dispatch(shuActions.periodSaved({ ...p, status: 'PENDING_APPROVAL' }))
-  audit(ctx, 'VERIFY', 'SHU', id, `Perhitungan SHU versi ${c.version} ditinjau.`)
+  logAudit(ctx, 'VERIFY', 'SHU', id, `Perhitungan SHU versi ${c.version} ditinjau.`)
   return ok(next)
 }
 
@@ -197,7 +197,7 @@ export function cancelCalculation(ctx: OpsCtx, id: string): Result<ShuCalculatio
   if (c.status === 'APPROVED') return fail('Perhitungan yang disetujui tidak dapat dibatalkan.')
   const next: ShuCalculation = { ...c, status: 'CANCELLED' }
   ctx.dispatch(shuActions.calculationSaved(next))
-  audit(ctx, 'CANCEL', 'SHU', id, `Perhitungan SHU versi ${c.version} dibatalkan.`)
+  logAudit(ctx, 'CANCEL', 'SHU', id, `Perhitungan SHU versi ${c.version} dibatalkan.`)
   return ok(next)
 }
 
@@ -214,17 +214,17 @@ export function approveCalculation(ctx: OpsCtx, id: string, notes?: string): Res
   if (c.status !== 'REVIEWED') return fail('Perhitungan harus ditinjau terlebih dahulu.')
   const period = s.shu.periods.find((p) => p.id === c.shuPeriodId)
   if (!period) return fail('Periode SHU tidak ditemukan.')
-  const alreadyClosed = s.accounting.journals.some((j) => j.status === 'POSTED' && j.type === 'CLOSING' && j.accountingPeriodId === period.accountingPeriodId)
+  const alreadyClosed = s.akuntansi.journals.some((j) => j.status === 'POSTED' && j.type === 'CLOSING' && j.accountingPeriodId === period.accountingPeriodId)
   if (alreadyClosed) return fail('Periode akuntansi ini sudah memiliki jurnal penutup.')
-  const comps = new Map(s.shu.components.map((x) => [x.id, x]))
+  const comps = new Map(s.shu.schemeComponents.map((x) => [x.id, x]))
   const recipients = s.shu.recipients.filter((r) => r.calculationId === id)
-  const recComps = s.shu.recipientComponents
+  const recComps = s.shu.recipientDetails
 
   const apStart = period.startDate, apEnd = period.endDate
-  const totals = totalsByAccount(s.accounting.journals, { from: apStart, to: apEnd, excludeTypes: ['OPENING_BALANCE', 'CLOSING'] })
+  const totals = totalsByAccount(s.akuntansi.journals, { from: apStart, to: apEnd, excludeTypes: ['OPENING_BALANCE', 'CLOSING'] })
   const lines: Array<{ accountingAccountId: string; debit: number; credit: number; description?: string }> = []
   let netToCurrent = 0
-  for (const a of s.accounting.accounts.filter((x) => x.type === 'REVENUE' || x.type === 'EXPENSE')) {
+  for (const a of s.akuntansi.accounts.filter((x) => x.type === 'REVENUE' || x.type === 'EXPENSE')) {
     const b = naturalBalance(a, totals.get(a.id))
     if (b === 0) continue
     if (a.type === 'REVENUE') { lines.push({ accountingAccountId: a.id, debit: b, credit: 0 }); netToCurrent += b }
@@ -252,7 +252,7 @@ export function approveCalculation(ctx: OpsCtx, id: string, notes?: string): Res
   ctx.dispatch(shuActions.calculationSaved(next))
   s.shu.deductions.filter((d) => recipients.some((r) => r.id === d.recipientResultId) && d.status === 'DRAFT').forEach((d) => ctx.dispatch(shuActions.deductionSaved({ ...d, status: 'APPROVED' })))
   ctx.dispatch(shuActions.periodSaved({ ...period, status: 'APPROVED', decisionDate: today() }))
-  audit(ctx, 'APPROVE', 'SHU', id, `Perhitungan SHU ${period.fiscalYear} versi ${c.version} disetujui; jurnal penutup ${j.data.number} diposting.`)
+  logAudit(ctx, 'APPROVE', 'SHU', id, `Perhitungan SHU ${period.fiscalYear} versi ${c.version} disetujui; jurnal penutup ${j.data.number} diposting.`)
   return ok(next)
 }
 
@@ -262,7 +262,7 @@ export function saveDeductionRule(ctx: OpsCtx, d: Omit<ShuDeductionRule, 'id' | 
   if (d.method === 'FIXED_AMOUNT' && !((d.fixedAmount ?? 0) > 0)) return fail('Nominal tetap harus lebih dari 0.')
   const rule: ShuDeductionRule = { ...d, id: d.id ?? uid('DR'), appointedBy: ctx.actor.name }
   ctx.dispatch(shuActions.deductionRuleSaved(rule))
-  audit(ctx, d.id ? 'UPDATE' : 'CREATE', 'SHU', rule.id, `Aturan potongan SHU ${rule.name} ${d.id ? 'diperbarui' : 'dibuat'}. Berlaku untuk perhitungan baru berikutnya.`)
+  logAudit(ctx, d.id ? 'UPDATE' : 'CREATE', 'SHU', rule.id, `Aturan potongan SHU ${rule.name} ${d.id ? 'diperbarui' : 'dibuat'}. Berlaku untuk perhitungan baru berikutnya.`)
   return ok(rule)
 }
 
@@ -284,17 +284,17 @@ export function payRecipient(
   const paid = paidAmount(s.shu.payments, recipientId)
   const remaining = r.netShu - paid
   if (d.amount > remaining) return fail(`Nominal melebihi sisa hak (Rp${remaining.toLocaleString('id-ID')}).`)
-  const acct = s.finance.accounts.find((a) => a.id === d.cashBankAccountId)
-  if (!acct) return fail('Pilih akun kas/bank.')
-  if (cashBalance(s.finance.transactions, acct.id) < d.amount) return fail(`Saldo ${acct.name} tidak cukup.`)
+  const acct = s.keuangan.cashBankAccounts.find((a) => a.id === d.cashBankAccountId)
+  if (!acct || !acct.accountingAccountId) return fail('Pilih akun kas/bank yang valid.')
+  if (cashBalance(s.keuangan.transactions, acct.id, acct.openingBalance, acct.openingBalanceDate) < d.amount) return fail(`Saldo ${acct.name} tidak cukup.`)
   const ftId = uid('FT')
   const j = postNewJournal(ctx, {
     date: d.paymentDate, type: 'TRANSACTION', description: `Pembayaran SHU ${r.nameSnapshot}`, financeTransactionId: ftId,
     lines: [{ accountingAccountId: SHU_ACCOUNTS.payable, debit: d.amount, credit: 0 }, { accountingAccountId: acct.accountingAccountId, debit: 0, credit: d.amount }],
   })
   if (!j.ok) return j
-  const ref = `KAS-${d.paymentDate.slice(0, 4)}-${pad(s.finance.transactions.length + 1)}`
-  ctx.dispatch(financeActions.transactionSaved({
+  const ref = `KAS-${d.paymentDate.slice(0, 4)}-${pad(s.keuangan.transactions.length + 1)}`
+  ctx.dispatch(keuanganActions.transactionSaved({
     id: ftId, referenceNumber: ref, date: d.paymentDate, direction: 'EXPENSE', categoryId: 'CAT-SHU', cashBankAccountId: d.cashBankAccountId, amount: d.amount,
     description: `Pembayaran SHU ${r.nameSnapshot}`, sourceModule: 'SHU', sourceId: recipientId, status: 'POSTED', createdBy: ctx.actor.name, verifiedBy: ctx.actor.name, postedAt: nowStamp(),
   }))
@@ -305,7 +305,6 @@ export function payRecipient(
   ctx.dispatch(shuActions.paymentSaved(payment))
   const status: ShuRecipient['paymentStatus'] = paid + d.amount >= r.netShu ? 'PAID' : 'PARTIALLY_PAID'
   ctx.dispatch(shuActions.recipientSaved({ ...r, paymentStatus: status }))
-  audit(ctx, 'PAY', 'SHU', recipientId, `Pembayaran SHU Rp${d.amount.toLocaleString('id-ID')} kepada ${r.nameSnapshot} (${status === 'PAID' ? 'lunas' : 'sebagian'}).`)
+  logAudit(ctx, 'PAY', 'SHU', recipientId, `Pembayaran SHU Rp${d.amount.toLocaleString('id-ID')} kepada ${r.nameSnapshot} (${status === 'PAID' ? 'lunas' : 'sebagian'}).`)
   return ok(payment)
 }
-

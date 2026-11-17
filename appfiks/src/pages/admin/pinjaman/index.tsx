@@ -1,501 +1,704 @@
-import { useState } from "react";
-import { useApp } from "@/context/AppContext";
-import { Badge } from "@/components/ui/Badge";
-import { Button } from "@/components/ui/Button";
-import { Modal } from "@/components/ui/Modal";
-import { EmptyState } from "@/components/ui/EmptyState";
+
+import { useEffect, useMemo, useState } from "react";
+import type { FormEvent } from "react";
+
+import { useAppDispatch, useAppSelector } from "@/store/hooks";
+
 import {
-  IconLoans,
-  IconSearch,
-  IconShield,
-  IconCheck,
-  IconDollar,
-} from "@/components/ui/Icons";
-import type { Loan } from "@/types";
+  fetchAnggota,
+} from "@/store/slices/anggotaSlice";
+
+import {
+  approvePinjamanApplication,
+  cancelPinjamanApplication,
+  createPinjamanDariPengurus,
+  disbursePinjaman as disbursePinjamanThunk,
+  extendPinjamanTerm,
+  fetchPinjaman,
+  fetchPinjamanProducts,
+  rejectPinjamanApplication,
+  reviewPinjamanApplication,
+} from "@/store/slices/pinjamanSlice";
+
+import {
+  fetchCashTransaksi,
+  fetchKeuanganOverview,
+} from "@/store/slices/keuanganSlice";
+
+import { Button } from "@/components/ui/Button";
+import { IconShield } from "@/components/ui/Icons";
+
 import { hasPermission } from "@/services/rbac";
+import { useNotice } from "@/hooks/useNotice";
+import { useLoading } from "@/context/LoadingContext";
+import { LoanManagementSkeleton } from "@/components/ui/Skeleton";
+
+import type { Pinjaman } from "@/types";
+
+import {
+  PinjamanTable,
+  type PinjamanTableRow,
+} from "@/components/loans/PinjamanTable";
+
+import { PinjamanDetailModal } from "@/components/loans/PinjamanDetailModal";
+
+import {
+  PinjamanInputModal,
+  type PinjamanFormState,
+  type PinjamanAnggotaOption,
+  type PinjamanJenisPinjamanOption,
+} from "@/components/loans/PinjamanInputModal";
+
+const initialForm: PinjamanFormState = {
+  id_anggota: "",
+  id_jenis_pinjaman: "",
+  skema_pembayaran: "tetap",
+  jumlah_pokok_pengajuan: "",
+  tenor_bulan_diajukan: "",
+  tujuan: "",
+};
 
 export default function AdminPinjamanIndexPage() {
-  const {
-    currentUser,
-    loans,
-    reviewLoan,
-    approveLoan,
-    disburseLoan,
-    extendLoan,
-  } = useApp();
+  const dispatch = useAppDispatch();
+  const { withActionLoading } = useLoading();
 
-  const [selectedLoan, setSelectedLoan] = useState<Loan | null>(null);
+  const currentPengguna = useAppSelector(
+    (state) => state.autentikasi.currentUser,
+  );
+
+  const pinjamanRaw = useAppSelector(
+    (state) => state.pinjaman.allItems,
+  );
+
+  const anggotaRaw = useAppSelector(
+    (state) => state.anggota.allItems,
+  );
+
+  const anggotaLoading = useAppSelector(
+    (state) => state.anggota.loadingAll,
+  );
+
+  const anggotaError = useAppSelector(
+    (state) => state.anggota.error,
+  );
+
+  const productsRaw = useAppSelector(
+    (state) => state.pinjaman.products,
+  );
+
+  const pinjaman = pinjamanRaw as unknown as PinjamanTableRow[];
+
+  const pinjamanLoading = useAppSelector(
+    (state) => state.pinjaman.loadingAll,
+  );
+
+  const pinjamanError = useAppSelector(
+    (state) => state.pinjaman.error,
+  );
+
+  // Loading untuk aksi pinjaman selain pembuatan pengajuan.
+  const processing = useAppSelector(
+    (state) => state.pinjaman.loadingMutation,
+  );
+
+  // Loading khusus input pengajuan pinjaman.
+  const processingCreate = useAppSelector(
+    (state) => state.pinjaman.loadingCreate,
+  );
+
+  const [selectedPinjaman, setSelectedPinjaman] =
+    useState<PinjamanTableRow | null>(null);
+
   const [isDetailOpen, setIsDetailOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState<
-    "pending" | "active" | "completed"
-  >("active");
-  const [searchQuery, setSearchQuery] = useState("");
+  const [isInputOpen, setIsInputOpen] = useState(false);
+  const [isActionRunning, setIsActionRunning] = useState(false);
+
+  const [form, setForm] =
+    useState<PinjamanFormState>(initialForm);
+
+  const [formError, setFormError] = useState("");
+
+  const [notice, notify] = useNotice();
+
+  const role = String(
+    currentPengguna?.role ?? "",
+  ).toLowerCase();
+
+  const userRole = currentPengguna?.role;
+
+  const isPetugas = [
+    "admin",
+    "ketua",
+    "bendahara",
+    "sekretaris",
+  ].includes(role);
+
+  const canCreate =
+    hasPermission(userRole, "loans.create") || isPetugas;
 
   const canReview =
-    hasPermission(currentUser.role, "loans.review") ||
-    currentUser.role === "ketua";
+    role === "admin" || role === "bendahara";
 
   const canApprove =
-    hasPermission(currentUser.role, "loans.approve") ||
-    currentUser.role === "ketua";
+    role === "admin" || role === "ketua";
+
+  const canReject =
+    role === "admin" || role === "ketua";
+
+  const canCancel = isPetugas;
 
   const canDisburse =
-    hasPermission(currentUser.role, "loans.disburse") ||
-    currentUser.role === "ketua";
+    hasPermission(userRole, "loans.disburse") ||
+    ["admin", "ketua", "bendahara"].includes(role);
 
   const canExtend =
-    hasPermission(currentUser.role, "loans.extend") ||
-    currentUser.role === "ketua";
+    hasPermission(userRole, "loans.extend") ||
+    ["admin", "ketua", "bendahara"].includes(role);
 
-  const pendingLoans = loans.filter(
-    (l) =>
-      l.status === "SUBMITTED" ||
-      l.status === "UNDER_REVIEW" ||
-      l.status === "APPROVED",
+  // Data anggota menggunakan kolom asli dari tabel anggota.
+  // Hanya anggota dengan status_keanggotaan "aktif" yang ditampilkan.
+  const anggotaOptions = useMemo<PinjamanAnggotaOption[]>(
+    () => {
+      if (!Array.isArray(anggotaRaw)) return [];
+
+      return (
+        anggotaRaw as unknown as PinjamanAnggotaOption[]
+      ).filter(
+        (anggota) =>
+          anggota.status_keanggotaan === "aktif",
+      );
+    },
+    [anggotaRaw],
   );
 
-  const activeLoans = loans.filter(
-    (l) => l.status === "ACTIVE" || l.status === "EXTENDED",
-  );
+  const jenisPinjamanOptions =
+    useMemo<PinjamanJenisPinjamanOption[]>(
+      () =>
+        productsRaw
+          .map((product) => {
+            const item = product as unknown as Record<
+              string,
+              unknown
+            >;
 
-  const completedLoans = loans.filter(
-    (l) => l.status === "PAID_OFF" || l.status === "REJECTED",
-  );
-
-  const baseList =
-    activeTab === "pending"
-      ? pendingLoans
-      : activeTab === "active"
-        ? activeLoans
-        : completedLoans;
-
-  const currentDisplayList = baseList.filter((l) => {
-    if (!searchQuery.trim()) return true;
-
-    const q = searchQuery.toLowerCase();
-
-    return (
-      l.loanNumber.toLowerCase().includes(q) ||
-      l.memberName.toLowerCase().includes(q) ||
-      l.purpose.toLowerCase().includes(q)
+            return {
+              id: String(
+                item.id_jenis_pinjaman ?? item.id ?? "",
+              ),
+              nama: String(
+                item.nama ?? item.name ?? "",
+              ),
+              minimal: Number(
+                item.minimal_pinjaman ??
+                  item.minimumAmount ??
+                  item.minAmount ??
+                  0,
+              ),
+              maksimal: Number(
+                item.maksimal_pinjaman ??
+                  item.maximumAmount ??
+                  item.maxAmount ??
+                  0,
+              ),
+              biayaAdministrasi: Number(
+                item.biaya_administrasi ??
+                  item.administrationFee ??
+                  0,
+              ),
+              periodeBiaya: Number(
+                item.periode_biaya_bulan ??
+                  item.feePeriodMonths ??
+                  1,
+              ),
+              minimalTenor: Number(item.minimal_tenor ?? 1),
+              maksimalTenor: Number(item.maksimal_tenor ?? 12),
+              persentaseJasa: Number(item.persentase_jasa ?? 0),
+              dendaKeterlambatan: Number(item.denda_keterlambatan ?? 0),
+              status: String(item.status ?? ""),
+            };
+          })
+          .filter(
+            (product) =>
+              product.id &&
+              product.nama &&
+              (!product.status ||
+                ["aktif", "active"].includes(
+                  product.status.toLowerCase(),
+                )),
+          ),
+      [productsRaw],
     );
-  });
+
+  useEffect(() => {
+    void dispatch(fetchPinjaman());
+  }, [dispatch]);
+
+  useEffect(() => {
+    if (!isInputOpen) return;
+
+    if (anggotaRaw.length === 0) {
+      void dispatch(
+        fetchAnggota({
+          per_page: 100,
+        } as Parameters<typeof fetchAnggota>[0]),
+      );
+    }
+
+    if (productsRaw.length === 0) {
+      void dispatch(fetchPinjamanProducts(true));
+    }
+  }, [
+    isInputOpen,
+    anggotaRaw.length,
+    productsRaw.length,
+    dispatch,
+  ]);
+
+  const updateForm = (
+    field: keyof PinjamanFormState,
+    value: string,
+  ) => {
+    setForm((current) => ({
+      ...current,
+      [field]: value,
+    }));
+  };
+
+  const resetForm = () => {
+    setForm(initialForm);
+    setFormError("");
+    setIsInputOpen(false);
+  };
+
+  const handleCreatePinjaman = async (
+    event: FormEvent<HTMLFormElement>,
+  ) => {
+    event.preventDefault();
+    setFormError("");
+
+    if (!form.id_anggota) {
+      setFormError("Silakan pilih anggota terlebih dahulu.");
+      return;
+    }
+
+    if (!form.id_jenis_pinjaman) {
+      setFormError("Silakan pilih jenis pinjaman.");
+      return;
+    }
+
+    const matchedType = jenisPinjamanOptions.find(
+      (opt) => String(opt.id) === String(form.id_jenis_pinjaman)
+    );
+
+    const nominalPengajuan = Number(form.jumlah_pokok_pengajuan);
+    if (!form.jumlah_pokok_pengajuan || !Number.isFinite(nominalPengajuan) || nominalPengajuan <= 0) {
+      setFormError("Jumlah pokok pengajuan harus lebih dari nol.");
+      return;
+    }
+
+    if (matchedType) {
+      if (nominalPengajuan < matchedType.minimal) {
+        setFormError(`Jumlah pokok pengajuan minimal Rp${matchedType.minimal.toLocaleString("id-ID")}.`);
+        return;
+      }
+      if (nominalPengajuan > matchedType.maksimal) {
+        setFormError(`Jumlah pokok pengajuan melebihi plafon maksimal Rp${matchedType.maksimal.toLocaleString("id-ID")}.`);
+        return;
+      }
+    }
+
+    const tenorPengajuan = Number(form.tenor_bulan_diajukan);
+    if (!form.tenor_bulan_diajukan || !Number.isInteger(tenorPengajuan) || tenorPengajuan < 1) {
+      setFormError("Tenor pengajuan harus berupa bilangan bulat positif.");
+      return;
+    }
+
+    if (matchedType) {
+      const minTenor = matchedType.minimalTenor ?? 1;
+      const maxTenor = matchedType.maksimalTenor ?? 60;
+      if (tenorPengajuan < minTenor || tenorPengajuan > maxTenor) {
+        setFormError(`Tenor pengajuan untuk ${matchedType.nama} harus antara ${minTenor} hingga ${maxTenor} bulan.`);
+        return;
+      }
+    }
+
+    try {
+      await withActionLoading(
+        async () => {
+          await dispatch(
+            createPinjamanDariPengurus({
+              id_anggota: Number(form.id_anggota),
+              id_jenis_pinjaman: Number(
+                form.id_jenis_pinjaman,
+              ),
+              skema_pembayaran: form.skema_pembayaran,
+              jumlah_pokok_pengajuan: Number(
+                form.jumlah_pokok_pengajuan,
+              ),
+              tenor_bulan_diajukan: Number(
+                form.tenor_bulan_diajukan,
+              ),
+              tujuan: form.tujuan.trim() || null,
+            }),
+          ).unwrap();
+
+          await dispatch(fetchPinjaman({ force: true })).unwrap();
+
+          resetForm();
+          return true;
+        },
+        {
+          title: "Mencatat Pengajuan Pinjaman",
+          description: "Membukukan pengajuan pinjaman baru oleh pengurus...",
+          icon: "cash",
+          successMessage: "Pengajuan pinjaman berhasil ditambahkan!",
+        }
+      );
+
+      notify("Pengajuan pinjaman berhasil ditambahkan.");
+    } catch (error: unknown) {
+      setFormError(
+        typeof error === "string"
+          ? error
+          : error instanceof Error
+            ? error.message
+            : "Gagal membuat pengajuan pinjaman.",
+      );
+    }
+  };
+
+  const reviewPinjaman = (pinjamanId: string) =>
+    dispatch(
+      reviewPinjamanApplication({
+        loanId: pinjamanId,
+      }),
+    ).unwrap();
+
+  const approvePinjaman = (pinjamanId: string) => {
+    const loan = pinjaman.find(
+      (item) =>
+        String(item.id_pinjaman) === pinjamanId,
+    );
+
+    return dispatch(
+      approvePinjamanApplication({
+        loanId: pinjamanId,
+        jumlah_pokok_disetujui: loan
+          ? Number(loan.jumlah_pokok_pengajuan)
+          : undefined,
+        tenor_bulan_disetujui: loan
+          ? Number(loan.tenor_bulan_diajukan)
+          : undefined,
+      }),
+    ).unwrap();
+  };
+
+  const rejectPinjaman = (pinjamanId: string) =>
+    dispatch(
+      rejectPinjamanApplication({
+        loanId: pinjamanId,
+      }),
+    ).unwrap();
+
+  const cancelPinjaman = (pinjamanId: string) =>
+    dispatch(
+      cancelPinjamanApplication({
+        loanId: pinjamanId,
+      }),
+    ).unwrap();
+
+ const disbursePinjaman = async (pinjamanId: string) => {
+  const loan = pinjaman.find(
+    (item) =>
+      String(item.id_pinjaman) === pinjamanId,
+  );
+
+  if (!loan) {
+    notify("Data pinjaman tidak ditemukan.", "error");
+    return;
+  }
+
+  const nominal = Number(loan.jumlah_pokok_disetujui);
+
+  if (!Number.isFinite(nominal) || nominal <= 0) {
+    notify(
+      "Nominal pinjaman yang disetujui tidak valid.",
+      "error",
+    );
+    return;
+  }
+
+  try {
+    await withActionLoading(
+      async () => {
+        await dispatch(
+          disbursePinjamanThunk({
+            loanId: pinjamanId,
+            nominal,
+            tanggal_pencairan: new Date().toLocaleDateString("en-CA"),
+            metode_pembayaran: "tunai",
+            nomor_referensi: null,
+            catatan: null,
+          }),
+        ).unwrap();
+
+        setIsDetailOpen(false);
+        setSelectedPinjaman(null);
+        return true;
+      },
+      {
+        title: "Mencairkan Dana Pinjaman",
+        description: "Membukukan pengeluaran kas dan mengaktifkan status pinjaman anggota...",
+        icon: "cash",
+        successMessage: "Pinjaman berhasil dicairkan!",
+      }
+    );
+
+    notify("Pinjaman berhasil dicairkan.");
+  } catch (error: unknown) {
+    notify(
+      typeof error === "string"
+        ? error
+        : error instanceof Error
+          ? error.message
+          : "Gagal mencairkan pinjaman.",
+      "error",
+    );
+  }
+};
+
+  const extendPinjaman = async (pinjamanId: string) => {
+    const result = await dispatch(
+      extendPinjamanTerm({
+        loanId: pinjamanId,
+      }),
+    ).unwrap();
+
+    void dispatch(fetchCashTransaksi());
+    void dispatch(fetchKeuanganOverview());
+
+    return result;
+  };
+
+  const runPinjamanAction = async (
+    action: (pinjamanId: string) => Promise<Pinjaman>,
+    pinjamanId: string,
+    successMessage: string,
+  ) => {
+    if (isActionRunning) return;
+    setIsActionRunning(true);
+    try {
+      const result = await action(pinjamanId);
+
+      setSelectedPinjaman((current) => {
+        if (!current || String(current.id_pinjaman) !== pinjamanId) return current;
+        const res = result as unknown as Partial<PinjamanTableRow>;
+        return {
+          ...current,
+          ...res,
+          anggota: res.anggota ?? current.anggota,
+          jenis_pinjaman: res.jenis_pinjaman ?? current.jenis_pinjaman,
+        };
+      });
+
+      notify(successMessage);
+    } catch (error: unknown) {
+      notify(
+        typeof error === "string"
+          ? error
+          : error instanceof Error
+            ? error.message
+            : "Aksi pinjaman gagal diproses.",
+        "error",
+      );
+    } finally {
+      setIsActionRunning(false);
+    }
+  };
+
+  const handleOpenDetail = (
+    loan: PinjamanTableRow,
+  ) => {
+    setSelectedPinjaman(loan);
+    setIsDetailOpen(true);
+  };
+
+  const handleCloseDetail = () => {
+    setIsDetailOpen(false);
+    setSelectedPinjaman(null);
+  };
+
+  const selectedPinjamanId = selectedPinjaman
+    ? String(selectedPinjaman.id_pinjaman)
+    : "";
+
+  if (pinjamanLoading && (!pinjaman || pinjaman.length === 0)) {
+    return <LoanManagementSkeleton />;
+  }
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-[#DCE3DE] shadow-xs">
+      {notice}
+
+      {pinjamanError && (
+        <p
+          role="alert"
+          className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"
+        >
+          {pinjamanError}
+        </p>
+      )}
+
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-5 bg-white p-6 sm:p-7 rounded-3xl border border-[#DCE3DE] shadow-xs">
         <div>
-          <h1 className="text-2xl font-bold text-[#17211C] tracking-tight">
-            Manajemen Pinjaman Koperasi
+          <h1 className="text-2xl font-black text-[#17211C] tracking-tight">
+            Manajemen Pinjaman
           </h1>
 
-          <p className="text-xs sm:text-sm text-[#526158] mt-0.5">
-            Persetujuan, pencairan dana, pemantauan jadwal angsuran, dan
-            perpanjangan periode 3 bulanan tanpa denda.
+          <p className="text-xs sm:text-sm text-[#526158] mt-1">
+            Pengajuan pinjaman, persetujuan, pencairan dana,
+            pemantauan angsuran, dan perpanjangan periode.
           </p>
         </div>
 
-        {/* Tab Filter */}
-        <div className="flex items-center gap-1.5 bg-[#F8FAF7] p-1 rounded-xl border border-[#DCE3DE] text-xs">
-          <button
-            type="button"
-            onClick={() => setActiveTab("active")}
-            className={`px-3 py-1.5 rounded-lg font-medium cursor-pointer transition-colors ${
-              activeTab === "active"
-                ? "bg-white text-[#17211C] font-semibold shadow-xs"
-                : "text-[#526158] hover:text-[#17211C]"
-            }`}
-          >
-            Pinjaman Aktif ({activeLoans.length})
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab("pending")}
-            className={`px-3 py-1.5 rounded-lg font-medium cursor-pointer transition-colors ${
-              activeTab === "pending"
-                ? "bg-white text-[#17211C] font-semibold shadow-xs"
-                : "text-[#526158] hover:text-[#17211C]"
-            }`}
-          >
-            Pengajuan Masuk ({pendingLoans.length})
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab("completed")}
-            className={`px-3 py-1.5 rounded-lg font-medium cursor-pointer transition-colors ${
-              activeTab === "completed"
-                ? "bg-white text-[#17211C] font-semibold shadow-xs"
-                : "text-[#526158] hover:text-[#17211C]"
-            }`}
-          >
-            Lunas ({completedLoans.length})
-          </button>
+        <div className="flex flex-wrap items-center gap-3">
+          {canCreate && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setFormError("");
+                setIsInputOpen(true);
+              }}
+              className="flex items-center gap-1.5 border-[#075D20] text-[#075D20] hover:bg-[#F0F7F4] h-9 px-3.5 font-bold text-xs shadow-2xs"
+            >
+              <span className="text-base leading-none">+</span>
+              <span>Input Pinjaman</span>
+            </Button>
+          )}
         </div>
       </div>
 
-      {/* Reassurance Rule Box */}
-      <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs flex items-center justify-between shadow-xs">
-        <div className="flex items-center gap-2.5">
-          <IconShield size={18} className="text-emerald-700 shrink-0" />
+      <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs flex items-center gap-2.5">
+        <IconShield
+          size={18}
+          className="text-emerald-700 shrink-0"
+        />
 
-          <span>
-            <strong>Aturan Kebijakan Pinjaman:</strong> Tidak ada sistem
-            denda atau bunga majemuk. Pinjaman berjalan per siklus 3 bulan
-            dengan biaya admin terjangkau Rp30.000. Jika belum lunas,
-            perpanjangan periode dapat dieksekusi dengan mendebit admin fee
-            periode baru Rp30.000 secara transparan.
-          </span>
-        </div>
+        <span>
+          <strong>Aturan Kebijakan Pinjaman:</strong>{" "}
+          Tidak ada denda keterlambatan. Pinjaman menggunakan
+          skema pembayaran tetap atau bebas, dengan biaya
+          administrasi sesuai jenis dan periode pinjaman.
+        </span>
       </div>
 
-      {/* Main Table */}
-      <div className="bg-white rounded-2xl p-6 border border-[#DCE3DE] shadow-xs space-y-4">
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-          <h2 className="text-base font-bold text-[#17211C]">
-            Daftar Pinjaman ({currentDisplayList.length})
-          </h2>
+      <PinjamanTable
+        data={pinjaman}
+        loading={pinjamanLoading || isActionRunning}
+        onRefresh={async () => {
+          await Promise.all([
+            dispatch(fetchPinjaman()),
+            dispatch(fetchPinjamanProducts()),
+            dispatch(fetchAnggota()),
+          ]);
+        }}
+        canReview={canReview}
+        canApprove={canApprove}
+        canReject={canReject}
+        canCancel={canCancel}
+        canDisburse={canDisburse}
+        canExtend={canExtend}
+        onReview={(loan) =>
+          void runPinjamanAction(
+            reviewPinjaman,
+            String(loan.id_pinjaman),
+            "Persetujuan pertama berhasil dicatat.",
+          )
+        }
+        onApprove={(loan) =>
+          void runPinjamanAction(
+            approvePinjaman,
+            String(loan.id_pinjaman),
+            "Pinjaman berhasil disetujui.",
+          )
+        }
+        onReject={(loan) =>
+          void runPinjamanAction(
+            rejectPinjaman,
+            String(loan.id_pinjaman),
+            "Pengajuan pinjaman berhasil ditolak.",
+          )
+        }
+        onCancel={(loan) =>
+          void runPinjamanAction(
+            cancelPinjaman,
+            String(loan.id_pinjaman),
+            "Pengajuan pinjaman berhasil dibatalkan.",
+          )
+        }
+       onDisburse={(loan) =>
+  void disbursePinjaman(String(loan.id_pinjaman))
+}
+        onExtend={(loan) =>
+          void runPinjamanAction(
+            extendPinjaman,
+            String(loan.id_pinjaman),
+            "Pinjaman berhasil diperpanjang.",
+          )
+        }
+        onDetail={handleOpenDetail}
+      />
 
-          <div className="relative">
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Cari peminjam / nomor..."
-              className="w-full sm:w-60 pl-8 pr-3 py-1.5 text-xs rounded-xl border border-[#DCE3DE] focus:border-[#0B6B4F] focus:outline-none bg-[#F8FAF7]"
-            />
+      <PinjamanDetailModal
+        isOpen={isDetailOpen}
+        pinjaman={selectedPinjaman}
+        onClose={handleCloseDetail}
+        canReview={canReview}
+        canApprove={canApprove}
+        canDisburse={canDisburse}
+        canExtend={canExtend}
+        processing={processing}
+        onReview={() =>
+          void runPinjamanAction(
+            reviewPinjaman,
+            selectedPinjamanId,
+            "Persetujuan pertama berhasil dicatat.",
+          )
+        }
+        onApprove={() =>
+          void runPinjamanAction(
+            approvePinjaman,
+            selectedPinjamanId,
+            "Pinjaman berhasil disetujui.",
+          )
+        }
+onDisburse={() =>
+  void disbursePinjaman(selectedPinjamanId)
+}
+        onExtend={() =>
+          void runPinjamanAction(
+            extendPinjaman,
+            selectedPinjamanId,
+            "Pinjaman berhasil diperpanjang.",
+          )
+        }
+      />
 
-            <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[#7A857F]">
-              <IconSearch size={14} />
-            </span>
-          </div>
-        </div>
-
-        {currentDisplayList.length === 0 ? (
-          <EmptyState
-            icon={<IconLoans size={28} />}
-            title="Tidak Ada Data Pinjaman"
-            description={
-              searchQuery
-                ? "Tidak ditemukan pinjaman yang cocok dengan pencarian."
-                : "Tidak ada pinjaman pada kategori ini."
-            }
-          />
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead>
-                <tr className="border-b border-[#DCE3DE] text-xs text-[#7A857F] uppercase tracking-wider">
-                  <th className="py-2.5 font-medium">No. Pinjaman</th>
-                  <th className="py-2.5 font-medium">Nama Anggota</th>
-                  <th className="py-2.5 font-medium">Pokok Pinjaman</th>
-                  <th className="py-2.5 font-medium">Tenor / Periode</th>
-                  <th className="py-2.5 font-medium">Sisa Pokok</th>
-                  <th className="py-2.5 font-medium">Status Pinjaman</th>
-                  <th className="py-2.5 font-medium text-right">
-                    Tindakan Pengurus
-                  </th>
-                </tr>
-              </thead>
-
-              <tbody className="divide-y divide-[#F0F3EF]">
-                {currentDisplayList.map((loan) => (
-                  <tr
-                    key={loan.id}
-                    className="hover:bg-[#F8FAF7] transition-colors"
-                  >
-                    <td className="py-3 font-mono text-xs text-[#0B6B4F] font-semibold">
-                      {loan.loanNumber}
-                    </td>
-
-                    <td className="py-3">
-                      <div className="font-semibold text-[#17211C]">
-                        {loan.memberName}
-                      </div>
-
-                      <div className="text-xs text-[#7A857F] truncate max-w-xs">
-                        {loan.purpose}
-                      </div>
-                    </td>
-
-                    <td className="py-3 font-semibold text-[#17211C] tabular-nums">
-                      Rp{loan.principalAmount.toLocaleString("id-ID")}
-                    </td>
-
-                    <td className="py-3 text-xs text-[#526158]">
-                      {loan.tenorMonths} Bulan ({loan.periods.length} Periode)
-                    </td>
-
-                    <td className="py-3 font-bold text-[#17211C] tabular-nums">
-                      Rp{loan.remainingBalance.toLocaleString("id-ID")}
-                    </td>
-
-                    <td className="py-3">
-                      <Badge
-                        variant={
-                          loan.status === "ACTIVE"
-                            ? "success"
-                            : loan.status === "EXTENDED"
-                              ? "warning"
-                              : loan.status === "PAID_OFF"
-                                ? "neutral"
-                                : "info"
-                        }
-                        size="sm"
-                      >
-                        {loan.status === "ACTIVE"
-                          ? "Pinjaman Aktif"
-                          : loan.status === "EXTENDED"
-                            ? "Periode Diperpanjang"
-                            : loan.status === "SUBMITTED"
-                              ? "Menunggu Review"
-                              : loan.status === "UNDER_REVIEW"
-                                ? "Sedang Ditinjau"
-                                : loan.status === "APPROVED"
-                                  ? "Disetujui, Siap Cair"
-                                  : "Lunas"}
-                      </Badge>
-                    </td>
-
-                    <td className="py-3 text-right">
-                      <div className="flex items-center justify-end gap-1.5 flex-wrap">
-                        {/* Workflow Actions */}
-                        {loan.status === "SUBMITTED" && canReview && (
-                          <Button
-                            variant="secondary"
-                            size="sm"
-                            onClick={() => reviewLoan(loan.id)}
-                            className="flex items-center gap-1"
-                          >
-                            <IconSearch size={12} />
-                            Review
-                          </Button>
-                        )}
-
-                        {loan.status === "UNDER_REVIEW" && canApprove && (
-                          <Button
-                            variant="primary"
-                            size="sm"
-                            onClick={() => approveLoan(loan.id)}
-                            className="flex items-center gap-1"
-                          >
-                            <IconCheck size={12} />
-                            Setujui
-                          </Button>
-                        )}
-
-                        {loan.status === "APPROVED" && canDisburse && (
-                          <Button
-                            variant="primary"
-                            size="sm"
-                            onClick={() => disburseLoan(loan.id)}
-                            className="flex items-center gap-1"
-                          >
-                            <IconDollar size={12} />
-                            Cairkan Dana
-                          </Button>
-                        )}
-
-                        {/* Loan Extension Action */}
-                        {(loan.status === "ACTIVE" ||
-                          loan.status === "EXTENDED") &&
-                          canExtend && (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => extendLoan(loan.id)}
-                              title="Perpanjang 3 bulan ke depan & catat biaya admin Rp30.000 (tanpa denda)"
-                            >
-                              Perpanjang (+3 Bln)
-                            </Button>
-                          )}
-
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => {
-                            setSelectedLoan(loan);
-                            setIsDetailOpen(true);
-                          }}
-                        >
-                          Detail ↗
-                        </Button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
-
-      {/* Modal Detail & Timeline Pinjaman */}
-      <Modal
-        isOpen={isDetailOpen && !!selectedLoan}
-        onClose={() => setIsDetailOpen(false)}
-        title={`Detail Pinjaman: ${selectedLoan?.loanNumber}`}
-        subtitle={`Peminjam: ${selectedLoan?.memberName} (${selectedLoan?.memberNumber})`}
-        maxWidth="lg"
-      >
-        {selectedLoan && (
-          <div className="space-y-5 text-xs">
-            {/* KPI Summary */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-4 rounded-xl bg-[#F8FAF7] border border-[#DCE3DE]">
-              <div>
-                <span className="text-[#7A857F] block">
-                  Pokok Pinjaman:
-                </span>
-
-                <span className="font-bold text-sm text-[#17211C] tabular-nums">
-                  Rp{selectedLoan.principalAmount.toLocaleString("id-ID")}
-                </span>
-              </div>
-
-              <div>
-                <span className="text-[#7A857F] block">
-                  Sisa Saldo Pokok:
-                </span>
-
-                <span className="font-bold text-sm text-[#0B6B4F] tabular-nums">
-                  Rp{selectedLoan.remainingBalance.toLocaleString("id-ID")}
-                </span>
-              </div>
-
-              <div>
-                <span className="text-[#7A857F] block">
-                  Angsuran per Bulan:
-                </span>
-
-                <span className="font-semibold text-sm text-[#17211C] tabular-nums">
-                  Rp{selectedLoan.monthlyInstallment.toLocaleString("id-ID")}
-                </span>
-              </div>
-
-              <div>
-                <span className="text-[#7A857F] block">
-                  Total Biaya Admin:
-                </span>
-
-                <span className="font-semibold text-sm text-[#17211C] tabular-nums">
-                  Rp{selectedLoan.totalAdminFees.toLocaleString("id-ID")}
-                </span>
-              </div>
-            </div>
-
-            {/* Timeline Periode 3 Bulanan */}
-            <div>
-              <h3 className="font-bold text-sm text-[#17211C] mb-2 flex items-center gap-1.5">
-                <IconShield size={16} className="text-[#0B6B4F]" />
-                Timeline Riwayat Periode Pinjaman (Siklus 3 Bulan):
-              </h3>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {selectedLoan.periods.map((p) => (
-                  <div
-                    key={p.id}
-                    className={`p-3 rounded-xl border ${
-                      p.status === "ACTIVE"
-                        ? "border-[#0B6B4F] bg-emerald-50/50"
-                        : p.status === "EXTENDED"
-                          ? "border-amber-300 bg-amber-50/50"
-                          : "border-[#DCE3DE] bg-[#F8FAF7]"
-                    }`}
-                  >
-                    <div className="flex items-center justify-between font-bold mb-1">
-                      <span>Periode {p.periodNumber}</span>
-
-                      <Badge
-                        size="sm"
-                        variant={
-                          p.status === "ACTIVE" ? "success" : "neutral"
-                        }
-                      >
-                        {p.status}
-                      </Badge>
-                    </div>
-
-                    <div className="text-[#526158]">
-                      {p.startDate} s/d {p.endDate}
-                    </div>
-
-                    <div className="text-[#0B6B4F] font-semibold mt-1 tabular-nums">
-                      Biaya Admin: Rp{p.adminFee.toLocaleString("id-ID")} (Lunas)
-                    </div>
-
-                    <div className="text-[10px] text-[#7A857F] mt-1">
-                      {p.notes}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Jadwal Angsuran */}
-            <div>
-              <h3 className="font-bold text-sm text-[#17211C] mb-2">
-                Tabel Cicilan Angsuran:
-              </h3>
-
-              <div className="overflow-x-auto max-h-48 overflow-y-auto border border-[#DCE3DE] rounded-xl">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-[#F8FAF7] border-b border-[#DCE3DE] sticky top-0">
-                    <tr>
-                      <th className="py-2 px-3">Bulan</th>
-                      <th className="py-2 px-3">Jatuh Tempo</th>
-                      <th className="py-2 px-3">Nominal</th>
-                      <th className="py-2 px-3">Status</th>
-                    </tr>
-                  </thead>
-
-                  <tbody className="divide-y divide-[#F0F3EF]">
-                    {selectedLoan.installments.map((ins) => (
-                      <tr key={ins.id}>
-                        <td className="py-2 px-3 font-semibold">
-                          Bulan ke-{ins.monthNumber}
-                        </td>
-
-                        <td className="py-2 px-3 text-[#526158]">
-                          {ins.dueDate}
-                        </td>
-
-                        <td className="py-2 px-3 font-bold tabular-nums">
-                          Rp{ins.amount.toLocaleString("id-ID")}
-                        </td>
-
-                        <td className="py-2 px-3">
-                          <Badge
-                            variant={
-                              ins.status === "PAID" ? "success" : "neutral"
-                            }
-                            size="sm"
-                          >
-                            {ins.status === "PAID"
-                              ? "Lunas"
-                              : "Belum Dibayar"}
-                          </Badge>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-
-            <div className="flex justify-end pt-2">
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => setIsDetailOpen(false)}
-              >
-                Tutup
-              </Button>
-            </div>
-          </div>
-        )}
-      </Modal>
+      <PinjamanInputModal
+        isOpen={isInputOpen}
+        processing={processingCreate}
+        anggotaOptions={anggotaOptions}
+        anggotaLoading={anggotaLoading}
+        anggotaError={anggotaError ?? null}
+        jenisPinjamanOptions={jenisPinjamanOptions}
+        productsCount={productsRaw.length}
+        form={form}
+        formError={formError}
+        onChange={updateForm}
+        onSubmit={handleCreatePinjaman}
+        onClose={resetForm}
+      />
     </div>
   );
 }

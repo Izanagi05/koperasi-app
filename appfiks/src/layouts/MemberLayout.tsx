@@ -1,26 +1,65 @@
-import { useState } from "react";
+
+import { useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Settings } from "lucide-react";
 import { COOPERATIVE_INFO } from "@/config/constants/rules";
-import { useAuth } from "@/context/AuthContext";
 import { ROUTES } from "@/config/routes";
-import type { MemberStatus } from "@/types/auth";
+import type { AnggotaStatus } from "@/types/auth";
 import {
   IconHome,
-  IconSavings,
-  IconLoans,
-  IconTransactions,
+  IconSimpanan,
+  IconPinjaman,
+  IconTransaksi,
 } from "@/components/ui/Icons";
+import { IdleSessionModal } from "@/components/ui/IdleSessionModal";
+import { ProfileSettingsModal } from "@/components/profile/ProfileSettingsModal";
+import { useAppDispatch, useAppSelector } from "../store/hooks";
+import { fetchMe, logoutPengguna } from "@/store/slices/autentikasiSlice";
 
-export default function MemberLayout({
+export default function AnggotaLayout({
   status,
 }: {
-  status: MemberStatus;
+  status: AnggotaStatus;
 }) {
-  const { user, logout } = useAuth();
+  const pengguna = useAppSelector(
+    (state) => state.autentikasi.currentUser,
+  );
+
+  const dispatch = useAppDispatch();
+
+  const sessionInitialized = useAppSelector(
+    (state) => state.autentikasi.sessionInitialized,
+  );
+
+  const isAuthenticated = useAppSelector(
+    (state) => state.autentikasi.isAuthenticated,
+  );
+
+  const hasRequestedMe = useRef(false);
+
+  const authStatus = useAppSelector(
+    (state) => state.autentikasi.status,
+  );
+
   const location = useLocation();
   const navigate = useNavigate();
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
+
+  useEffect(() => {
+    if (hasRequestedMe.current || authStatus === "loading") return;
+
+    if (!sessionInitialized || isAuthenticated) {
+      hasRequestedMe.current = true;
+      void dispatch(fetchMe());
+    }
+  }, [
+    dispatch,
+    sessionInitialized,
+    isAuthenticated,
+    authStatus,
+  ]);
 
   const isCalon = status === "calon";
 
@@ -28,21 +67,38 @@ export default function MemberLayout({
     ? ROUTES.calonAnggota.dashboard
     : ROUTES.anggota.dashboard;
 
-  const displayName = user?.name ?? (isCalon ? "Calon Anggota" : "Anggota");
+  const displayName =
+    pengguna?.name ?? (isCalon ? "Calon Anggota" : "Anggota");
 
   const avatarUrl =
-    user &&
-    "avatarUrl" in user &&
-    typeof user.avatarUrl === "string"
-      ? user.avatarUrl
+    pengguna &&
+    "avatarUrl" in pengguna &&
+    typeof pengguna.avatarUrl === "string"
+      ? pengguna.avatarUrl
       : undefined;
 
-  const memberNumber =
-    user &&
-    "memberNumber" in user &&
-    typeof user.memberNumber === "string"
-      ? user.memberNumber
+  const anggotaNumber =
+    pengguna &&
+    "memberNumber" in pengguna &&
+    typeof pengguna.memberNumber === "string"
+      ? pengguna.memberNumber
       : undefined;
+
+  // Hak akses berdasarkan level_akses dinamis dari backend atau akumulasi Simpanan Pokok
+  const totalSimpananPokok = Number(
+    pengguna?.anggota?.total_simpanan_pokok ?? 0,
+  );
+
+  const levelAkses =
+    pengguna?.anggota?.level_akses !== undefined && pengguna?.anggota?.level_akses !== null
+      ? Number(pengguna.anggota.level_akses)
+      : totalSimpananPokok >= 1_000_000
+        ? 3
+        : totalSimpananPokok >= 500_000
+          ? 2
+          : totalSimpananPokok >= 100_000
+            ? 1
+            : 0;
 
   const officerRoles = [
     "ketua",
@@ -52,7 +108,7 @@ export default function MemberLayout({
   ];
 
   const canSwitchToAdmin =
-    !!user && officerRoles.includes(user.role);
+    !!pengguna && officerRoles.includes(pengguna.role);
 
   const navItems = [
     {
@@ -60,27 +116,28 @@ export default function MemberLayout({
       label: "Beranda",
       icon: <IconHome size={15} />,
       to: dashboardRoute,
+      requiredLevel: 0,
     },
     {
       id: "savings",
       label: "Simpanan",
-      icon: <IconSavings size={15} />,
+      icon: <IconSimpanan size={15} />,
       to: ROUTES.anggota.simpanan.root,
-      disabledForCalon: true,
+      requiredLevel: 1,
     },
     {
       id: "loans",
       label: "Pinjaman",
-      icon: <IconLoans size={15} />,
+      icon: <IconPinjaman size={15} />,
       to: ROUTES.anggota.pinjaman.root,
-      disabledForCalon: true,
+      requiredLevel: 2,
     },
     {
       id: "transactions",
       label: "Riwayat Transaksi",
-      icon: <IconTransactions size={15} />,
+      icon: <IconTransaksi size={15} />,
       to: ROUTES.anggota.riwayatTransaksi,
-      disabledForCalon: true,
+      requiredLevel: 2,
     },
   ];
 
@@ -101,7 +158,7 @@ export default function MemberLayout({
 
   const handleLogout = () => {
     setMobileMenuOpen(false);
-    logout();
+    void dispatch(logoutPengguna());
     navigate(ROUTES.auth.login, { replace: true });
   };
 
@@ -112,10 +169,12 @@ export default function MemberLayout({
 
   return (
     <div className="min-h-screen bg-[#F7F8F5] text-[#17211C] flex flex-col font-sans">
-      {/* ─── Floating Capsule Navbar (Matching Landing Page Navbar) ─── */}
+
+      {/* ─── Floating Capsule Navbar ─── */}
       <header className="fixed top-3 sm:top-4 left-0 right-0 z-50 px-4 sm:px-6 pointer-events-none transition-all duration-300">
         <div className="max-w-[1280px] mx-auto pointer-events-auto">
           <nav className="rounded-full px-4 sm:px-6 py-2.5 sm:py-3 flex items-center justify-between transition-all duration-300 border bg-white/95 backdrop-blur-xl border-stone-300/80 shadow-md">
+
             {/* Left: Brand Logo + Member Portal Pill */}
             <div className="flex items-center gap-3">
               <button
@@ -144,7 +203,6 @@ export default function MemberLayout({
                 </span>
               </button>
 
-              {/* Portal Badge */}
               <div className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200/80 text-[11px] font-semibold text-emerald-800">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse" />
                 <span>
@@ -153,12 +211,11 @@ export default function MemberLayout({
               </div>
             </div>
 
-            {/* Center: Desktop Navigation Tabs with Animated Underline */}
+            {/* Desktop Navigation */}
             <div className="hidden lg:flex items-center gap-6 xl:gap-8">
               {navItems.map((item) => {
                 const isActive = isRouteActive(item.to);
-                const isDisabled =
-                  isCalon && Boolean(item.disabledForCalon);
+                const isDisabled = levelAkses < item.requiredLevel;
 
                 const linkClassName = `group relative py-1 text-xs font-semibold transition-all duration-200 cursor-pointer flex items-center gap-1.5 ${
                   isActive
@@ -190,7 +247,6 @@ export default function MemberLayout({
                       </span>
                     )}
 
-                    {/* Animated Underline */}
                     <span
                       className={`absolute bottom-0 left-0 h-[2px] rounded-full transition-all duration-300 ${
                         isActive
@@ -233,36 +289,43 @@ export default function MemberLayout({
               })}
             </div>
 
-            {/* Right: User Profile Chip & Action Buttons */}
+            {/* Right: User Profile & Actions */}
             <div className="flex items-center gap-2 sm:gap-3">
-              {/* Member Profile Cardlet */}
-              <div className="flex items-center gap-2.5 py-1 px-2 sm:px-2.5 rounded-full bg-stone-100/90 border border-stone-200/80">
+              <button
+                type="button"
+                onClick={() => setIsProfileModalOpen(true)}
+                className="flex items-center gap-2 sm:gap-2.5 py-1 px-2 sm:px-3 rounded-full bg-stone-100/90 hover:bg-emerald-50/80 border border-stone-200/80 hover:border-emerald-300 transition-all cursor-pointer group shadow-2xs text-left"
+                title="Buka Pengaturan Profil & Kata Sandi"
+              >
                 {avatarUrl ? (
                   <img
                     src={avatarUrl}
                     alt={displayName}
-                    className="w-7 h-7 rounded-full object-cover border border-white shadow-xs"
+                    className="w-7 h-7 rounded-full object-cover border border-white shadow-xs group-hover:scale-105 transition-transform"
                   />
                 ) : (
-                  <div className="w-7 h-7 rounded-full bg-emerald-800 text-white font-bold text-xs flex items-center justify-center">
+                  <div className="w-7 h-7 rounded-full bg-[#09A46E] group-hover:bg-[#078559] text-white font-bold text-xs flex items-center justify-center transition-colors">
                     {displayName.charAt(0).toUpperCase()}
                   </div>
                 )}
 
                 <div className="text-left leading-tight pr-1 hidden sm:block">
-                  <span className="text-xs font-bold text-stone-900 block truncate max-w-[120px]">
+                  <span className="text-xs font-bold text-stone-900 group-hover:text-emerald-900 block truncate max-w-[120px]">
                     {displayName.split(" ")[0]}
                   </span>
 
                   <span className="text-[10px] font-mono text-emerald-800 font-medium block">
                     {isCalon
                       ? "Calon Anggota"
-                      : memberNumber || "Anggota"}
+                      : anggotaNumber || "Anggota"}
                   </span>
                 </div>
-              </div>
+                <Settings
+                  size={13}
+                  className="text-stone-400 group-hover:text-emerald-700 group-hover:rotate-45 transition-all hidden md:block"
+                />
+              </button>
 
-              {/* Officer Portal Switcher */}
               {canSwitchToAdmin && (
                 <button
                   type="button"
@@ -276,7 +339,6 @@ export default function MemberLayout({
                 </button>
               )}
 
-              {/* Exit to Public Link */}
               <button
                 type="button"
                 onClick={goToPublic}
@@ -297,7 +359,7 @@ export default function MemberLayout({
                 Keluar
               </button>
 
-              {/* Mobile Menu Toggle Button */}
+              {/* Mobile Menu Toggle */}
               <button
                 type="button"
                 className="lg:hidden p-2 rounded-full hover:bg-stone-100 transition-colors cursor-pointer text-stone-700"
@@ -338,10 +400,9 @@ export default function MemberLayout({
             </div>
           </nav>
 
-          {/* ─── Mobile Dropdown Overlay ─── */}
+          {/* Mobile Dropdown */}
           {mobileMenuOpen && (
             <div className="lg:hidden mt-2 p-4 rounded-3xl bg-white/95 backdrop-blur-xl border border-stone-300/90 shadow-xl space-y-4 animate-in fade-in slide-in-from-top-2 duration-200 pointer-events-auto">
-              {/* Member Profile Mobile Info */}
               <div className="flex items-center gap-3 p-3 rounded-2xl bg-[#F7F8F5] border border-stone-200">
                 {avatarUrl && (
                   <img
@@ -359,17 +420,16 @@ export default function MemberLayout({
                   <div className="text-xs font-mono text-emerald-800 font-semibold mt-0.5">
                     {isCalon
                       ? "Status: Calon Anggota (Tahap Verifikasi)"
-                      : memberNumber || "No. Anggota: -"}
+                      : anggotaNumber || "No. Anggota: -"}
                   </div>
                 </div>
               </div>
 
-              {/* Mobile Tab Links */}
+              {/* Mobile Navigation */}
               <div className="space-y-1">
                 {navItems.map((item) => {
                   const isActive = isRouteActive(item.to);
-                  const isDisabled =
-                    isCalon && Boolean(item.disabledForCalon);
+                  const isDisabled = levelAkses < item.requiredLevel;
 
                   const linkClassName = `w-full text-left py-2.5 px-3 rounded-xl text-xs font-semibold flex items-center justify-between transition-colors cursor-pointer ${
                     isActive
@@ -439,6 +499,18 @@ export default function MemberLayout({
 
               {/* Mobile Exit & Admin Links */}
               <div className="pt-2 border-t border-stone-200 space-y-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    setIsProfileModalOpen(true);
+                  }}
+                  className="w-full py-2.5 px-3 rounded-xl text-xs font-bold text-emerald-900 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <Settings size={14} className="text-emerald-700" />
+                  <span>Pengaturan Profil &amp; Sandi</span>
+                </button>
+
                 {canSwitchToAdmin && (
                   <button
                     type="button"
@@ -472,12 +544,12 @@ export default function MemberLayout({
         </div>
       </header>
 
-      {/* ─── Main Content (Offset below floating dock) ─── */}
+      {/* Main Content */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-24 sm:pt-28 pb-12 flex-1 w-full">
         <Outlet />
       </main>
 
-      {/* ─── Footer ─── */}
+      {/* Footer */}
       <footer className="bg-white border-t border-[#DCE3DE] py-6 text-center text-xs text-[#7A857F]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <p>
@@ -491,6 +563,15 @@ export default function MemberLayout({
           </p>
         </div>
       </footer>
+
+      {/* IDLE SESSION AUTO-LOGOUT SECURITY */}
+      <IdleSessionModal />
+
+      {/* MODAL PENGATURAN PROFIL & KATA SANDI */}
+      <ProfileSettingsModal
+        isOpen={isProfileModalOpen}
+        onClose={() => setIsProfileModalOpen(false)}
+      />
     </div>
   );
 }

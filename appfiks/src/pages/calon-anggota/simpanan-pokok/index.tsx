@@ -5,12 +5,12 @@ import { useMe } from "@/hooks/useMe";
 import { StatCard } from "@/components/ui/StatCard";
 import { Button } from "@/components/ui/Button";
 import PageHeader, { Card } from "@/components/common/PageHeader";
-import NoMemberProfile from "@/components/common/NoMemberProfile";
+import NoAnggotaProfile from "@/components/common/NoMemberProfile";
 import { fmtDate, rp } from "@/utils/format";
 
 export default function CalonAnggotaSimpananPokokPage() {
   const { me } = useMe();
-  if (!me) return <NoMemberProfile />;
+  if (!me) return <NoAnggotaProfile />;
   return (
     <div className="space-y-6">
       <PageHeader title="Simpanan Pokok" description="Dibayar satu kali, secara offline kepada bendahara." actions={!me.simpananPokokPaid && <Link to={ROUTES.calonAnggota.simpananPokok.bayar}><Button size="sm">Cara Pembayaran</Button></Link>} />

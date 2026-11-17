@@ -1,8 +1,9 @@
 import React, { useState } from 'react'
-import { useApp } from '../../context/AppContext'
-import { UserRole } from '../../types'
+import { useAppDispatch, useAppSelector } from '../../store/hooks'
+import { autentikasiActions } from '../../store/slices/autentikasiSlice'
+import type { UserRole } from '../../types'
 import { getRoleBadgeLabel } from '../../services/rbac'
-import { IconShield, IconChevronDown } from './Icons'
+import { IconShield } from './Icons'
 
 interface RoleSwitcherBarProps {
   currentView: 'public' | 'member' | 'admin' | 'login' | 'register'
@@ -13,9 +14,11 @@ export const RoleSwitcherBar: React.FC<RoleSwitcherBarProps> = ({
   currentView,
   onNavigateView,
 }) => {
-  const { currentUser, switchRole } = useApp()
+  const dispatch = useAppDispatch()
+  const currentUser = useAppSelector((state) => state.autentikasi.currentUser)
+  const switchRole = (r: UserRole) => dispatch(autentikasiActions.switchCurrentRole(r))
   const currentBadge = getRoleBadgeLabel(currentUser.role)
-  const [isMinimized, setIsMinimized] = useState(false)
+  const [isMinimized, setIsMinimized] = useState(true)
 
   const roles: { role: UserRole; shortLabel: string; portal: 'member' | 'admin' }[] = [
     { role: 'calon_anggota', shortLabel: 'Calon Anggota', portal: 'member' },
@@ -41,7 +44,7 @@ export const RoleSwitcherBar: React.FC<RoleSwitcherBarProps> = ({
   // Minimized Floating Pill View
   if (isMinimized) {
     return (
-      <aside aria-label="Simulasi Peran" className="fixed bottom-4 right-4 z-50 animate-fade-in">
+      <aside aria-label="Simulasi Peran" className="fixed bottom-4 right-4 z-50 animate-fade-in print:hidden">
         <button
           onClick={() => setIsMinimized(false)}
           className="flex items-center gap-2 bg-[#091510]/95 backdrop-blur-md text-stone-200 border border-stone-700/80 px-3 py-2 rounded-full shadow-2xl hover:border-emerald-600 transition-all text-xs cursor-pointer group"
@@ -62,7 +65,7 @@ export const RoleSwitcherBar: React.FC<RoleSwitcherBarProps> = ({
   return (
     <aside
       aria-label="Simulasi Peran dan Portal"
-      className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 w-[95%] max-w-4xl animate-fade-in"
+      className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 w-[95%] max-w-4xl animate-fade-in print:hidden"
     >
       <div className="bg-[#091510]/95 backdrop-blur-md text-stone-200 border border-stone-800 rounded-2xl p-2.5 sm:px-4 sm:py-2.5 shadow-2xl flex flex-col md:flex-row items-stretch md:items-center justify-between gap-2.5 text-xs">
         {/* Left: Current Active Role Badge */}

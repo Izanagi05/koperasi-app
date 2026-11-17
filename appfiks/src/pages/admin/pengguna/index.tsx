@@ -1,5 +1,5 @@
-import UsersView from "@/components/users/UsersView";
+import PenggunaView from "@/components/users/UsersView";
 
 export default function AdminPenggunaIndexPage() {
-  return <UsersView />;
+  return <PenggunaView />;
 }

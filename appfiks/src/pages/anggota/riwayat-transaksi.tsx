@@ -1,30 +1,31 @@
 import { useState } from "react";
-import { useApp } from "@/context/AppContext";
+import { useAppSelector } from "@/store/hooks";
 import { Badge } from "@/components/ui/Badge";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { MemberTransactionsSkeleton } from "@/components/ui/Skeleton";
 import {
   IconSearch,
-  IconTransactions,
+  IconTransaksi,
   IconArrowDownLeft,
   IconArrowUpRight,
 } from "@/components/ui/Icons";
 
 export default function AnggotaRiwayatTransaksiPage() {
-  const {
-    currentUser,
-    members,
-    savings,
-    loans,
-    cashTransactions,
-  } = useApp();
+  const currentPengguna = useAppSelector((state) => state.autentikasi.currentUser);
+  const anggota = useAppSelector((state) => state.anggota.allItems);
+  const simpanan = useAppSelector((state) => state.simpanan.allItems);
+  const pinjaman = useAppSelector((state) => state.pinjaman.allItems);
+  const cashTransaksi = useAppSelector((state) => state.keuangan.cashTransactions);
+  const loadingSimpanan = useAppSelector((state) => state.simpanan.loadingAll);
+  const loadingPinjaman = useAppSelector((state) => state.pinjaman.loadingAll);
 
-  const memberProfile = members.find(
+  const anggotaProfile = anggota.find(
     (m) =>
-      m.userId === currentUser.id ||
-      m.id === currentUser.memberId,
+      m.userId === currentPengguna.id ||
+      m.id === currentPengguna.memberId,
   );
 
-  const memberId = memberProfile?.id || "MEM-001";
+  const anggotaId = anggotaProfile?.id || "MEM-001";
 
   const [filterType, setFilterType] = useState<
     "ALL" | "SAVINGS" | "LOANS"
@@ -32,18 +33,22 @@ export default function AnggotaRiwayatTransaksiPage() {
 
   const [searchQuery, setSearchQuery] = useState("");
 
-  const memberSavings = savings.filter(
-    (s) => s.memberId === memberId,
+  if ((loadingSimpanan || loadingPinjaman) && simpanan.length === 0 && pinjaman.length === 0) {
+    return <MemberTransactionsSkeleton />;
+  }
+
+  const anggotaSimpanan = simpanan.filter(
+    (s) => s.memberId === anggotaId,
   );
 
-  const memberCash = cashTransactions.filter((c) => {
-    const loan = loans.find(
+  const anggotaCash = cashTransaksi.filter((c) => {
+    const dataPinjaman = pinjaman.find(
       (l) =>
         l.id === c.relatedId &&
-        l.memberId === memberId,
+        l.memberId === anggotaId,
     );
 
-    return !!loan || c.relatedId === memberId;
+    return !!dataPinjaman || c.relatedId === anggotaId;
   });
 
   interface MergedTx {
@@ -58,7 +63,7 @@ export default function AnggotaRiwayatTransaksiPage() {
   }
 
   const mergedList: MergedTx[] = [
-    ...memberSavings.map((s) => ({
+    ...anggotaSimpanan.map((s) => ({
       id: s.id,
       ref: s.referenceNumber,
       date: s.transactionDate,
@@ -72,7 +77,7 @@ export default function AnggotaRiwayatTransaksiPage() {
       author: s.recordedBy,
     })),
 
-    ...memberCash.map((c) => ({
+    ...anggotaCash.map((c) => ({
       id: c.id,
       ref: c.referenceNumber,
       date: c.date,
@@ -142,7 +147,7 @@ export default function AnggotaRiwayatTransaksiPage() {
               placeholder="Cari transaksi / bukti..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full sm:w-56 pl-8 pr-3 py-2 text-xs bg-[#F8FAF7] border border-[#DCE3DE] rounded-xl focus:outline-none focus:border-[#0B6B4F]"
+              className="w-full sm:w-56 pl-8 pr-3 py-2 text-xs bg-[#F8FAF7] border border-[#DCE3DE] rounded-xl focus:outline-none focus:border-[#09A46E]"
             />
 
             <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[#7A857F]">
@@ -194,7 +199,7 @@ export default function AnggotaRiwayatTransaksiPage() {
       <div className="bg-white rounded-2xl p-6 border border-[#DCE3DE] shadow-xs space-y-4">
         {filteredList.length === 0 ? (
           <EmptyState
-            icon={<IconTransactions size={28} />}
+            icon={<IconTransaksi size={28} />}
             title="Tidak Ada Riwayat Transaksi"
             description={
               searchQuery
@@ -243,7 +248,7 @@ export default function AnggotaRiwayatTransaksiPage() {
                           {tx.date}
                         </td>
 
-                        <td className="py-3 font-mono text-xs text-[#0B6B4F] font-semibold whitespace-nowrap">
+                        <td className="py-3 font-mono text-xs text-[#09A46E] font-semibold whitespace-nowrap">
                           {tx.ref}
                         </td>
 
@@ -313,7 +318,7 @@ export default function AnggotaRiwayatTransaksiPage() {
                   >
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
-                        <span className="font-mono text-xs font-bold text-[#0B6B4F]">
+                        <span className="font-mono text-xs font-bold text-[#09A46E]">
                           {tx.ref}
                         </span>
 

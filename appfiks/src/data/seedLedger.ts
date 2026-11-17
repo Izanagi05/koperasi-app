@@ -7,12 +7,12 @@
  *   Andi -> MEM-001 Budi Santoso | Budi -> MEM-002 Siti Rahmawati | Citra -> MEM-003 Hendra Setiawan | Deni -> MEM-006
  */
 import type {
-  AccountingAccount,
-  AccountingPeriod,
-  AssetDepreciation,
+  AkuntansiAccount,
+  AkuntansiPeriod,
+  PenyusutanAset,
   CashBankAccount,
-  FinanceTransaction,
-  FixedAsset,
+  KeuanganTransaksi,
+  AsetTetap,
   GeneralJournal,
   JournalLine,
   MerchandiseCategory,
@@ -21,9 +21,9 @@ import type {
   MerchandisePurchase,
   MerchandiseSale,
   OperatingExpense,
-  StockMovement,
+  PersediaanMovement,
 } from '../types/cooperative-modules'
-import type { FinanceCategory } from '../types/cooperative-extra'
+import type { KeuanganCategory } from '../types/cooperative-extra'
 
 export const PERIOD_2026 = 'PER-2026'
 export const PERIOD_2025 = 'PER-2025'
@@ -31,13 +31,13 @@ export const PERIOD_2025 = 'PER-2025'
 const acc = (
   code: string,
   name: string,
-  type: AccountingAccount['type'],
+  type: AkuntansiAccount['type'],
   group: string,
   normalBalance: 'DEBIT' | 'CREDIT',
-  reportPosition: AccountingAccount['reportPosition'],
-): AccountingAccount => ({ id: code, code, name, type, group, normalBalance, reportPosition, isActive: true })
+  reportPosition: AkuntansiAccount['reportPosition'],
+): AkuntansiAccount => ({ id: code, code, name, type, group, normalBalance, reportPosition, isActive: true })
 
-export const SEED_ACCOUNTS: AccountingAccount[] = [
+export const SEED_ACCOUNTS: AkuntansiAccount[] = [
   acc('1101', 'Kas Tunai', 'ASSET', 'Kas & Bank', 'DEBIT', 'BALANCE_SHEET'),
   acc('1102', 'Bank', 'ASSET', 'Kas & Bank', 'DEBIT', 'BALANCE_SHEET'),
   acc('1201', 'Piutang Pinjaman Anggota', 'ASSET', 'Piutang', 'DEBIT', 'BALANCE_SHEET'),
@@ -68,7 +68,7 @@ export const SEED_ACCOUNTS: AccountingAccount[] = [
   acc('7101', 'Pajak Penghasilan', 'EXPENSE', 'Pajak', 'DEBIT', 'PHU'),
 ]
 
-export const SEED_PERIODS: AccountingPeriod[] = [
+export const SEED_PERIODS: AkuntansiPeriod[] = [
   { id: PERIOD_2025, name: 'Tahun Buku 2025', startDate: '2025-01-01', endDate: '2025-12-31', status: 'CLOSED', closedBy: 'Hj. Nurul Hidayati, S.E.', closedAt: '2026-01-05' },
   { id: PERIOD_2026, name: 'Tahun Buku 2026', startDate: '2026-01-01', endDate: '2026-12-31', status: 'OPEN' },
 ]
@@ -78,8 +78,8 @@ export const SEED_CASH_ACCOUNTS: CashBankAccount[] = [
   { id: 'CB-BANK', name: 'Rekening Bank Koperasi', type: 'BANK', bankName: 'Bank Rakyat Indonesia', accountNumber: '0123-01-004567-50-1', accountOwner: 'KSP Berkah Bersama', accountingAccountId: '1102', isActive: true },
 ]
 
-const cat = (id: string, code: string, name: string, direction: FinanceCategory['direction'], accountingAccountId?: string): FinanceCategory => ({ id, code, name, direction, accountingAccountId, isActive: true })
-export const SEED_FINANCE_CATEGORIES: FinanceCategory[] = [
+const cat = (id: string, code: string, name: string, direction: KeuanganCategory['direction'], akuntansiAccountId?: string): KeuanganCategory => ({ id, code, name, direction, reportGroup: direction === 'INCOME' ? 'Pendapatan' : direction === 'EXPENSE' ? 'Beban' : 'Transfer', requiresVerification: false, accountingAccountId: akuntansiAccountId, isActive: true })
+export const SEED_FINANCE_CATEGORIES: KeuanganCategory[] = [
   cat('CAT-SP', 'IN-SP', 'Setoran Simpanan Pokok', 'INCOME', '3101'),
   cat('CAT-SW', 'IN-SW', 'Setoran Simpanan Wajib', 'INCOME', '3102'),
   cat('CAT-ANG', 'IN-ANG', 'Pengembalian Pokok Pinjaman', 'INCOME', '1201'),
@@ -183,9 +183,9 @@ const sum = (ls: MerchandiseDocumentLine[], k: 'subtotal' | 'subtotalCostOfGoods
 
 // ───────────────────────── Pembangun jurnal & transaksi ─────────────────────────
 const journals: GeneralJournal[] = []
-const finance: FinanceTransaction[] = []
+const keuangan: KeuanganTransaksi[] = []
 const expenses: OperatingExpense[] = []
-const movements: StockMovement[] = []
+const movements: PersediaanMovement[] = []
 let jn = 0
 let ftn = 0
 let mvn = 0
@@ -203,7 +203,7 @@ function addJournal(
   type: GeneralJournal['type'],
   description: string,
   ls: JournalLine[],
-  financeTransactionId?: string,
+  keuanganTransaksiId?: string,
 ): string {
   jn += 1
   const id = `JRN-${pad(jn)}`
@@ -214,7 +214,7 @@ function addJournal(
     date,
     type,
     description,
-    financeTransactionId,
+    financeTransactionId: keuanganTransaksiId,
     status: 'POSTED',
     createdBy: USER_BEND,
     postedBy: USER_BEND,
@@ -246,7 +246,7 @@ function cashEvent(opts: {
       ? [L(cashCode, opts.amount, 0), ...opts.counter.map(([a, n]) => L(a, 0, n))]
       : [...opts.counter.map(([a, n]) => L(a, n, 0)), L(cashCode, 0, opts.amount)]
   const journalId = addJournal(opts.date, 'TRANSACTION', opts.desc, jls, ftId)
-  finance.push({
+  keuangan.push({
     id: ftId,
     referenceNumber: `KAS-2026-${pad(ftn)}`,
     date: opts.date,
@@ -344,7 +344,7 @@ export const SEED_SALES: MerchandiseSale[] = SALE_QTY.map((q, d) => {
   const total = sum(ls, 'subtotal')
   const cogs = sum(ls, 'subtotalCostOfGoods')
   const id = `SAL-${pad(d + 1)}`
-  const [date, memberId, buyerName] = SALE_META[d]
+  const [date, anggotaId, buyerName] = SALE_META[d]
   const { ftId } = cashEvent({
     date, desc: `Penjualan barang kepada ${buyerName}`, direction: 'INCOME', amount: total,
     categoryId: 'CAT-JUAL', cashAccount: 'CB-KAS', counter: [['4101', total]], sourceModule: 'PERSEDIAAN', sourceId: id,
@@ -358,7 +358,7 @@ export const SEED_SALES: MerchandiseSale[] = SALE_QTY.map((q, d) => {
       sourceModule: 'SALE', sourceId: id, createdBy: USER_BEND,
     })
   })
-  return { id, number: `PJ-2026-${pad(d + 1)}`, date, memberId, buyerName, lines: ls, total, status: 'POSTED', financeTransactionId: ftId, recordedBy: USER_BEND }
+  return { id, number: `PJ-2026-${pad(d + 1)}`, date, memberId: anggotaId, buyerName, lines: ls, total, status: 'POSTED', financeTransactionId: ftId, recordedBy: USER_BEND }
 })
 
 // Beban operasional tunai (Rp1.500.000)
@@ -385,16 +385,16 @@ const depJournalId = addJournal('2026-12-31', 'DEPRECIATION', 'Penyusutan invent
 cashEvent({ date: '2026-12-31', desc: 'Pajak penghasilan tahun 2026 (angka contoh simulasi)', direction: 'EXPENSE', amount: 200_000, categoryId: 'CAT-PJK', cashAccount: 'CB-KAS', counter: [['7101', 200_000]] })
 
 // ───────────────────────── Ekspor ─────────────────────────
-const stockNow = (itemId: string) =>
+const persediaanNow = (itemId: string) =>
   movements.filter((m) => m.itemId === itemId).reduce((a, m) => a + m.quantityIn - m.quantityOut, 0)
 
-export const SEED_MERCH_ITEMS: MerchandiseItem[] = SEED_MERCH_ITEMS_BASE.map((it) => ({ ...it, currentStock: stockNow(it.id) }))
-export const SEED_MOVEMENTS: StockMovement[] = movements
+export const SEED_MERCH_ITEMS: MerchandiseItem[] = SEED_MERCH_ITEMS_BASE.map((it) => ({ ...it, currentStock: persediaanNow(it.id) }))
+export const SEED_MOVEMENTS: PersediaanMovement[] = movements
 export const SEED_JOURNALS: GeneralJournal[] = journals.slice().sort((a, b) => a.date.localeCompare(b.date) || a.number.localeCompare(b.number))
-export const SEED_FINANCE_TX: FinanceTransaction[] = finance.slice().sort((a, b) => b.date.localeCompare(a.date))
+export const SEED_FINANCE_TX: KeuanganTransaksi[] = keuangan.slice().sort((a, b) => b.date.localeCompare(a.date))
 export const SEED_EXPENSES: OperatingExpense[] = expenses.slice().reverse()
 
-export const SEED_ASSETS: FixedAsset[] = [
+export const SEED_ASET_TETAP: AsetTetap[] = [
   {
     id: 'AST-001', code: 'INV-001', name: 'Komputer Kantor (PC)', purchaseDate: '2024-01-15', quantity: 1,
     unitPrice: 1_200_000, acquisitionCost: 1_200_000, residualValue: 0, usefulLifeMonths: 72,
@@ -403,7 +403,7 @@ export const SEED_ASSETS: FixedAsset[] = [
     openingAccumulatedDepreciation: 400_000, location: 'Sekretariat', responsiblePerson: 'Ahmad Fauzi, S.Kom.',
   },
 ]
-export const SEED_DEPRECIATIONS: AssetDepreciation[] = [
+export const SEED_PENYUSUTAN_ASET: PenyusutanAset[] = [
   {
     id: 'DEP-2026-001', assetId: 'AST-001', accountingPeriodId: PERIOD_2026, calculationDate: '2026-12-31',
     acquisitionCostSnapshot: 1_200_000, openingAccumulatedDepreciation: 400_000, periodDepreciation: 200_000,

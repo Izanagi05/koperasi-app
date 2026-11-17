@@ -1,9 +1,9 @@
 // Demo fixtures for the frontend-only preview. Replace with API hydration in production.
-import type { AuditLog, CashTransaction, Loan, Member, SavingsTransaction, User, UserRole } from '../types'
-import { generateInstallments, generateLoanPeriods } from '../services/loanCalculator'
+import type { LogAuditLog, CashTransaksi, Pinjaman, Anggota, SimpananTransaksi, Pengguna, PenggunaRole } from '../types'
+import { generateInstallments, generatePinjamanPeriods } from '../services/loanCalculator'
 
 // --- INITIAL MOCK DATA ---
-export const INITIAL_USERS: Record<UserRole, User> = {
+export const INITIAL_USERS: Record<PenggunaRole, Pengguna> = {
   ketua: {
     id: 'USR-KETUA-01',
     name: 'Drs. H. Bambang Soedirman, M.M.',
@@ -56,7 +56,7 @@ export const INITIAL_USERS: Record<UserRole, User> = {
   },
 }
 
-export const INITIAL_MEMBERS: Member[] = [
+export const INITIAL_MEMBERS: Anggota[] = [
   {
     id: 'MEM-001',
     memberNumber: 'AGT-2024-001',
@@ -156,7 +156,7 @@ export const INITIAL_MEMBERS: Member[] = [
   },
 ]
 
-export const INITIAL_SAVINGS: SavingsTransaction[] = [
+export const INITIAL_SAVINGS: SimpananTransaksi[] = [
   // Simpanan Pokok Rp1.000.000
   {
     id: 'SAV-001',
@@ -240,7 +240,7 @@ export const INITIAL_SAVINGS: SavingsTransaction[] = [
   })),
 ]
 
-export const INITIAL_LOANS: Loan[] = [
+export const INITIAL_LOANS: Pinjaman[] = [
   // Pinjaman Aktif Budi Santoso (Rp6.000.000, Tenor 6 bulan, 2 Periode 3 bulanan)
   {
     id: 'LOAN-001',
@@ -454,12 +454,12 @@ export const INITIAL_LOANS: Loan[] = [
     remainingBalance: 10_000_000,
     paidBalance: 0,
     applicationDate: '2026-09-26',
-    periods: generateLoanPeriods('2026-10-01', 6),
+    periods: generatePinjamanPeriods('2026-10-01', 6),
     installments: generateInstallments('2026-10-01', 10_000_000, 6),
   },
 ]
 
-export const INITIAL_CASH: CashTransaction[] = [
+export const INITIAL_CASH: CashTransaksi[] = [
   {
     id: 'CASH-001',
     referenceNumber: 'CSH-IN-001',
@@ -546,7 +546,7 @@ export const INITIAL_CASH: CashTransaction[] = [
   },
 ]
 
-export const INITIAL_AUDIT_LOGS: AuditLog[] = [
+export const INITIAL_AUDIT_LOGS: LogAuditLog[] = [
   {
     id: 'AUD-001',
     timestamp: '2026-09-27 10:15:20',

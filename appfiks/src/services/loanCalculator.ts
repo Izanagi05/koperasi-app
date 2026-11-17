@@ -3,7 +3,7 @@
 // - Loan Admin Fee: Rp30.000 per 3-month period
 // - ZERO PENALTY: No fines / denda whatsoever. If unpaid after period, period is extended.
 
-import type { InstallmentSchedule, Loan, LoanPeriod } from "@/types"
+import type { InstallmentSchedule, Pinjaman, PinjamanPeriod } from "@/types"
 import { COOPERATIVE_RULES } from "../config/constants/rules"
 // import { Loan, LoanPeriod },  from '../types/index'
 
@@ -34,14 +34,14 @@ export function calculateTotalPeriods(tenorMonths: number): number {
  * Format angka ke format mata uang Rupiah Indonesia
  */
 export function formatCurrency(amount: number): string {
-  return `Rp ${amount.toLocaleString('id-ID')}`
+  return `Rp ${amount?.toLocaleString('id-ID')}`
 }
 
 /**
  * Membuat jadwal periode 3 bulanan untuk pinjaman
  */
-export function generateLoanPeriods(startDateStr: string, tenorMonths: number): LoanPeriod[] {
-  const periods: LoanPeriod[] = []
+export function generatePinjamanPeriods(startDateStr: string, tenorMonths: number): PinjamanPeriod[] {
+  const periods: PinjamanPeriod[] = []
   const numberOfPeriods = Math.max(1, Math.ceil(tenorMonths / COOPERATIVE_RULES.LOAN_PERIOD_MONTHS))
 
   let currentStart = new Date(startDateStr)
@@ -105,19 +105,19 @@ export function generateInstallments(
  * Sesuai aturan: Tidak ada denda keterlambatan.
  * Menambahkan periode baru 3 bulan dengan biaya administrasi Rp30.000.
  */
-export function executeLoanPeriodExtension(loan: Loan, actorName: string): {
-  updatedLoan: Loan
+export function executePinjamanPeriodExtension(pinjaman: Pinjaman, actorName: string): {
+  updatedLoan: Pinjaman
   newAdminFeeAmount: number
   auditDescription: string
 } {
-  const nextPeriodNumber = loan.periods.length + 1
-  const lastPeriod = loan.periods[loan.periods.length - 1]
+  const nextPeriodNumber = pinjaman.periods.length + 1
+  const lastPeriod = pinjaman.periods[pinjaman.periods.length - 1]
 
   const newStartDate = lastPeriod ? new Date(lastPeriod.endDate) : new Date()
   const newEndDate = new Date(newStartDate)
   newEndDate.setMonth(newEndDate.getMonth() + COOPERATIVE_RULES.LOAN_PERIOD_MONTHS)
 
-  const newPeriod: LoanPeriod = {
+  const newPeriod: PinjamanPeriod = {
     id: `PER-${Date.now()}-${nextPeriodNumber}`,
     periodNumber: nextPeriodNumber,
     startDate: newStartDate.toISOString().split('T')[0],
@@ -129,24 +129,24 @@ export function executeLoanPeriodExtension(loan: Loan, actorName: string): {
     notes: `Perpanjangan Periode ${nextPeriodNumber} (Bulan ${(nextPeriodNumber - 1) * 3 + 1} - ${nextPeriodNumber * 3}). Biaya Admin Rp30.000 dicatat (Nihil Denda).`,
   }
 
-  const updatedPeriods = loan.periods.map((p, idx) =>
-    idx === loan.periods.length - 1 ? { ...p, status: 'EXTENDED' as const } : p
+  const updatedPeriods = pinjaman.periods.map((p, idx) =>
+    idx === pinjaman.periods.length - 1 ? { ...p, status: 'EXTENDED' as const } : p
   )
   updatedPeriods.push(newPeriod)
 
-  const updatedLoan: Loan = {
-    ...loan,
+  const updatedPinjaman: Pinjaman = {
+    ...pinjaman,
     status: 'EXTENDED',
-    totalAdminFees: loan.totalAdminFees + COOPERATIVE_RULES.LOAN_ADMIN_FEE,
-    totalRepayment: loan.totalRepayment + COOPERATIVE_RULES.LOAN_ADMIN_FEE,
+    totalAdminFees: pinjaman.totalAdminFees + COOPERATIVE_RULES.LOAN_ADMIN_FEE,
+    totalRepayment: pinjaman.totalRepayment + COOPERATIVE_RULES.LOAN_ADMIN_FEE,
     periods: updatedPeriods,
   }
 
-  const auditDescription = `Perpanjangan periode pinjaman ${loan.loanNumber} ke Periode ${nextPeriodNumber} oleh ${actorName}. Biaya administrasi Rp30.000 dicatat (tanpa denda/penalty). Sisa pokok: Rp${loan.remainingBalance.toLocaleString('id-ID')}`
+  const logAuditDescription = `Perpanjangan periode pinjaman ${pinjaman.loanNumber} ke Periode ${nextPeriodNumber} oleh ${actorName}. Biaya administrasi Rp30.000 dicatat (tanpa denda/penalty). Sisa pokok: Rp${pinjaman.remainingBalance.toLocaleString('id-ID')}`
 
   return {
-    updatedLoan,
+    updatedLoan: updatedPinjaman,
     newAdminFeeAmount: COOPERATIVE_RULES.LOAN_ADMIN_FEE,
-    auditDescription,
+    auditDescription: logAuditDescription,
   }
 }

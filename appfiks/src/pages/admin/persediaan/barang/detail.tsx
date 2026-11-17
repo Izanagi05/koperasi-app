@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ROUTES } from "@/config/routes";
 import { useModules } from "@/context/ModulesContext";
@@ -6,22 +7,40 @@ import { StatCard } from "@/components/ui/StatCard";
 import PageHeader, { Card } from "@/components/common/PageHeader";
 import DataTable, { type Column } from "@/components/common/DataTable";
 import { fmtDate, rp } from "@/utils/format";
-import type { StockMovement } from "@/types/cooperative-modules";
+import type { PersediaanMovement } from "@/types/cooperative-modules";
+import { useAppDispatch } from "@/store/hooks";
+import { fetchPersediaanCategories, fetchPersediaanItems, fetchPersediaanMovements } from "@/store/slices/persediaanSlice";
 
 const TYPE: Record<string, string> = { OPENING_STOCK: "Stok Awal", PURCHASE_IN: "Pembelian", SALE_OUT: "Penjualan", ADJUSTMENT: "Penyesuaian", RETURN_IN: "Retur Masuk", RETURN_OUT: "Retur Keluar" };
 
 export default function AdminPersediaanBarangDetailPage() {
   const { id } = useParams();
-  const { stock } = useModules();
-  const item = stock.items.find((i) => i.id === id);
-  if (!item) return <EmptyState title="Barang Tidak Ditemukan" action={<Link to={ROUTES.admin.persediaan.barang.root} className="text-[#0B6B4F] font-semibold text-sm">← Daftar barang</Link>} />;
+  const dispatch = useAppDispatch();
+  const { persediaan } = useModules();
 
-  const mv = stock.movements.filter((m) => m.itemId === item.id).slice().sort((a, b) => a.date.localeCompare(b.date));
+  useEffect(() => {
+    void dispatch(fetchPersediaanCategories());
+    void dispatch(fetchPersediaanItems());
+    void dispatch(fetchPersediaanMovements());
+  }, [dispatch]);
+
+  const item = persediaan.items.find((i) => i.id === id);
+  if (!item) {
+    if (persediaan.loadingItems || (!persediaan.itemsLoaded && !persediaan.error)) {
+      return <div className="py-10 text-center text-sm text-gray-500">Memuat data barang...</div>;
+    }
+    return <EmptyState title="Barang Tidak Ditemukan" action={<Link to={ROUTES.admin.persediaan.barang.root} className="text-[#09A46E] font-semibold text-sm">← Daftar barang</Link>} />;
+  }
+
+  const safeMovements = Array.isArray(persediaan.movements) ? persediaan.movements : [];
+  const safeCategories = Array.isArray(persediaan.categories) ? persediaan.categories : [];
+
+  const mv = safeMovements.filter((m) => String(m.itemId) === String(item.id)).slice().sort((a, b) => (a.date ?? "").localeCompare(b.date ?? ""));
   let run = 0;
-  const rows = mv.map((m) => { run += m.quantityIn - m.quantityOut; return { m, bal: run }; }).reverse();
-  const cat = stock.categories.find((c) => c.id === item.categoryId)?.name ?? "-";
+  const rows = mv.map((m) => { run += (m.quantityIn ?? 0) - (m.quantityOut ?? 0); return { m, bal: run }; }).reverse();
+  const cat = safeCategories.find((c) => String(c.id) === String(item.categoryId))?.name ?? "-";
 
-  const columns: Column<{ m: StockMovement; bal: number }>[] = [
+  const columns: Column<{ m: PersediaanMovement; bal: number }>[] = [
     { key: "d", header: "Tanggal", render: ({ m }) => fmtDate(m.date) },
     { key: "t", header: "Jenis", render: ({ m }) => TYPE[m.type] ?? m.type },
     { key: "i", header: "Masuk", align: "right", render: ({ m }) => (m.quantityIn ? <span className="tabular-nums text-emerald-700 font-semibold">{m.quantityIn}</span> : "") },

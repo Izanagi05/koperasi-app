@@ -1,161 +1,151 @@
-
-import { useState, type FormEvent } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import React, { useState } from 'react'
+import type { FormEvent } from 'react'
 import {
   Eye,
   EyeOff,
   ShieldCheck,
   ArrowRight,
   ArrowLeft,
-} from "lucide-react";
+} from 'lucide-react'
+import { useAppDispatch } from '@/store/hooks'
+import { useLoading } from '@/context/LoadingContext'
+import { loginWithCredentials } from '../store/slices/autentikasiSlice'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { getAuthorizedReturnPath, HOME_BY_ROLE } from '@/config/access'
+import { ROUTES } from '@/config/routes'
 
-import { ROUTES } from "@/config/routes";
-import { HOME_BY_ROLE, canAccess } from "@/config/access";
-import { useAuth } from "@/context/AuthContext";
-import { demoUser } from "@/services/authService";
-import type { Role } from "@/types/auth";
 import {
   TestimonialCard,
   GlassInputWrapper,
-  type Testimonial,
-} from "@/components/ui/sign-in";
-
-type DemoAccount = {
-  role: Role;
-  name: string;
-  title: string;
-  category: "member" | "admin";
-};
-
-const DEMO_ACCOUNTS: DemoAccount[] = [
-  {
-    role: "anggota",
-    name: "Budi Santoso",
-    title: "Anggota Aktif",
-    category: "member",
-  },
-  {
-    role: "calon_anggota",
-    name: "Hendra Wicaksono",
-    title: "Calon Anggota",
-    category: "member",
-  },
-  {
-    role: "bendahara",
-    name: "Hj. Nurul Hidayati, S.E.",
-    title: "Bendahara",
-    category: "admin",
-  },
-  {
-    role: "sekretaris",
-    name: "Ahmad Fauzi, S.Kom.",
-    title: "Sekretaris",
-    category: "admin",
-  },
-  {
-    role: "ketua",
-    name: "Drs. H. Bambang Soedirman",
-    title: "Ketua Koperasi",
-    category: "admin",
-  },
-  {
-    role: "pengawas",
-    name: "Prof. Ir. Suyanto, Ph.D.",
-    title: "Badan Pengawas",
-    category: "admin",
-  },
-];
+} from '../components/ui/sign-in'
+import type { Testimonial } from '../components/ui/sign-in'
 
 const LOGIN_TESTIMONIALS: Testimonial[] = [
   {
     avatarSrc:
-      "https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=120&h=120&fit=crop&crop=face",
-    name: "Ibu Siti Rahmawati",
-    handle: "Anggota Sejak 2021",
-    text: "Sistem keuangan sangat transparan. Pinjaman usaha warung saya bebas dari praktik rente dan denda harian.",
+      'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=120&h=120&fit=crop&crop=face',
+    name: 'Ibu Siti Rahmawati',
+    handle: 'Anggota Sejak 2021',
+    text: 'Sistem keuangan sangat transparan. Pinjaman usaha warung saya bebas dari praktik rente dan denda harian.',
   },
   {
     avatarSrc:
-      "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=120&h=120&fit=crop&crop=face",
-    name: "Budi Santoso",
-    handle: "Anggota Aktif #001",
-    text: "Buku kas dan pembagian SHU dapat dipantau langsung dari dashboard anggota secara berkala.",
+      'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=120&h=120&fit=crop&crop=face',
+    name: 'Budi Santoso',
+    handle: 'Anggota Aktif #001',
+    text: 'Buku kas dan pembagian SHU dapat dipantau langsung dari dashboard anggota secara berkala.',
   },
-];
+]
 
-export default function LoginPage() {
-  const navigate = useNavigate();
-  const location = useLocation();
-  const { login, loginAs } = useAuth();
+export default function LoginPage(): React.JSX.Element {
+  const dispatch = useAppDispatch()
+  const navigate = useNavigate()
+  const location = useLocation()
+  const { withActionLoading } = useLoading()
 
-  // Tujuan setelah login: halaman yang tadi diminta (jika perannya berhak), selain itu beranda sesuai peran.
-  const goAfterLogin = (role: Role) => {
-    const from = (location.state as { from?: string } | null)?.from;
-    navigate(from && canAccess(from, role) && !from.startsWith("/login") ? from : HOME_BY_ROLE[role], {
-      replace: true,
-    });
-  };
+  const [showPassword, setShowPassword] = useState<boolean>(false)
 
-  const [showPassword, setShowPassword] = useState(false);
-  const [form, setForm] = useState({
-    identifier: "budi_santoso",
-    password: "password123",
-  });
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [selectedRole, setSelectedRole] = useState<Role | null>(null);
+  const [form, setForm] = useState<{
+    identifier: string
+    password: string
+  }>({
+    identifier: 'ketua@koperasi.test',
+    password: 'Password123!',
+  })
 
-  const handleQuickLogin = (role: Role) => {
-    if (loading) return;
+  const [error, setError] = useState<string>('')
+  const [loading, setLoading] = useState<boolean>(false)
 
-    setSelectedRole(role);
-    setLoading(true);
+  // ==========================================
+  // LOGIN MELALUI REDUX THUNK
+  // ==========================================
 
-    window.setTimeout(() => {
-      const session = loginAs(demoUser(role));
-      goAfterLogin(session.role);
-    }, 300);
-  };
+  const handleSubmit = async (
+    event: FormEvent<HTMLFormElement>
+  ): Promise<void> => {
+    event.preventDefault()
 
-  const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    setError("");
+    if (loading) return
 
-    if (!form.identifier.trim() || !form.password) {
-      setError("Mohon lengkapi username/email dan password Anda.");
-      return;
+    setError('')
+
+    const identifier = form.identifier.trim()
+    const password = form.password
+
+    // Validasi input sebelum request API.
+    if (!identifier || !password) {
+      setError(
+        'Mohon lengkapi username/email dan password Anda.'
+      )
+      return
     }
 
-    if (loading) return;
+    setLoading(true)
 
-    setLoading(true);
+    try {
+      await withActionLoading(
+        async () => {
+          const result = await dispatch(
+            loginWithCredentials({
+              identifier,
+              password,
+            })
+          ).unwrap()
 
-    window.setTimeout(() => {
-      const result = login(form.identifier, form.password);
-      if (!result.ok) {
-        setError(result.message);
-        setLoading(false);
-        return;
-      }
-      goAfterLogin(result.user.role);
-    }, 350);
-  };
+          // Role dan identitas berasal dari /auth/me. Return target hanya dipakai
+          // bila merupakan route internal yang benar-benar diizinkan untuk role ini.
+          const stateFrom = (location.state as { from?: unknown } | null)?.from
+          const queryReturnTo = new URLSearchParams(location.search).get('returnTo')
+          const requestedPath =
+            queryReturnTo ?? (typeof stateFrom === 'string' ? stateFrom : null)
+          const destination =
+            getAuthorizedReturnPath(requestedPath, result.role) ??
+            HOME_BY_ROLE[result.role]
+          navigate(destination, { replace: true })
+        },
+        {
+          title: 'Memverifikasi Kredensial',
+          description: 'Memeriksa hak akses dan mengautentikasi sesi akun Anda...',
+          icon: 'check',
+          minDuration: 500,
+        }
+      )
+    } catch (err: unknown) {
+      const message =
+        typeof err === 'string'
+          ? err
+          : err instanceof Error
+            ? err.message
+            : 'Login gagal. Silakan periksa kembali kredensial Anda.'
+
+      setError(message)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  // ==========================================
+  // RENDER
+  // ==========================================
 
   return (
     <div className="h-[100dvh] flex flex-col md:flex-row font-sans w-[100dvw] overflow-y-auto bg-[#F7F8F5] text-[#17211C]">
-      {/* Left column: sign-in form */}
+      {/* LEFT COLUMN: LOGIN FORM */}
+
       <section className="flex-1 flex items-center justify-center p-6 sm:p-10 lg:p-12 overflow-y-auto">
         <div className="w-full max-w-md py-4">
           {/* Back button */}
+
           <div className="animate-element animate-delay-100 flex items-center justify-between mb-6">
             <button
               type="button"
               onClick={() => navigate(ROUTES.home)}
-              className="inline-flex items-center gap-2 text-xs font-semibold text-[#526158] hover:text-[#0B6B4F] transition-colors cursor-pointer group"
+              className="inline-flex items-center gap-2 text-xs font-semibold text-[#526158] hover:text-[#09A46E] transition-colors cursor-pointer group"
             >
-              <div className="w-7 h-7 rounded-xl border border-[#DCE3DE] bg-white flex items-center justify-center group-hover:border-[#0B6B4F] group-hover:bg-emerald-50/50 transition-colors shadow-2xs">
-                <ArrowLeft className="w-3.5 h-3.5 transition-transform group-hover:-translate-x-0.5 text-[#526158] group-hover:text-[#0B6B4F]" />
+              <div className="w-7 h-7 rounded-xl border border-[#DCE3DE] bg-white flex items-center justify-center group-hover:border-[#09A46E] group-hover:bg-emerald-50/50 transition-colors shadow-2xs">
+                <ArrowLeft className="w-3.5 h-3.5 transition-transform group-hover:-translate-x-0.5 text-[#526158] group-hover:text-[#09A46E]" />
               </div>
+
               <span>Kembali ke Beranda</span>
             </button>
 
@@ -165,10 +155,12 @@ export default function LoginPage() {
           </div>
 
           <div className="flex flex-col gap-5">
-            {/* Title */}
+            {/* Title and description */}
+
             <div>
               <div className="animate-element animate-delay-100 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-semibold mb-2.5">
                 <ShieldCheck className="w-3.5 h-3.5 text-emerald-700" />
+
                 <span>Koperasi Berkah Bersama</span>
               </div>
 
@@ -177,91 +169,95 @@ export default function LoginPage() {
               </h1>
 
               <p className="animate-element animate-delay-200 text-xs sm:text-sm text-[#526158] mt-1.5 leading-relaxed">
-                Akses terpadu untuk anggota dan pengurus koperasi simpan pinjam gotong royong.
+                Akses terpadu untuk anggota dan pengurus
+                koperasi simpan pinjam gotong royong.
               </p>
             </div>
 
-            {/* Quick Demo Logins */}
-            <div className="animate-element animate-delay-300 p-3.5 rounded-2xl bg-white border border-[#DCE3DE] shadow-xs space-y-2">
-              <div className="flex items-center justify-between pb-2 border-b border-[#F0F3EF]">
-                <span className="text-[11px] font-bold text-[#17211C]">
-                  Pilih Akun Demo:
-                </span>
+            {/* Divider */}
 
-                <span className="text-[10px] font-mono text-[#0B6B4F] bg-emerald-50 px-2 py-0.5 rounded-full font-semibold border border-emerald-200">
-                  1-Klik Masuk
-                </span>
-              </div>
-
-              <div className="grid grid-cols-2 gap-1.5">
-                {DEMO_ACCOUNTS.map((acc) => (
-                  <button
-                    key={acc.role}
-                    type="button"
-                    disabled={loading}
-                    onClick={() => handleQuickLogin(acc.role)}
-                    className={`p-2 rounded-xl text-left border transition-all duration-200 cursor-pointer text-xs flex flex-col justify-between ${
-                      selectedRole === acc.role && loading
-                        ? "bg-emerald-50 border-[#0B6B4F] ring-2 ring-[#0B6B4F]/20"
-                        : "bg-[#F7F8F5]/80 hover:bg-white border-[#DCE3DE] hover:border-[#0B6B4F]"
-                    }`}
-                  >
-                    <span className="font-bold text-[11px] text-[#17211C] truncate">
-                      {acc.title}
-                    </span>
-
-                    <span className="text-[10px] text-[#526158] truncate">
-                      {acc.name}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="animate-element animate-delay-400 relative flex items-center justify-center my-1">
+            <div className="animate-element animate-delay-300 relative flex items-center justify-center my-1">
               <span className="w-full border-t border-[#DCE3DE]" />
-              <span className="px-3 text-xs text-[#7A857F] bg-[#F7F8F5] absolute font-medium">
-                atau dengan kredensial
+
+              <span className="px-3 text-xs text-[#7A857F] bg-[#F7F8F5] absolute font-medium whitespace-nowrap">
+                Masuk dengan akun Anda
               </span>
             </div>
 
-            {/* Form */}
-            <form className="space-y-4" onSubmit={handleSubmit}>
+            {/* Login form */}
+
+            <form
+              className="space-y-4"
+              onSubmit={handleSubmit}
+              noValidate
+            >
               {error && (
-                <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs font-medium">
+                <div
+                  role="alert"
+                  aria-live="polite"
+                  className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs font-medium"
+                >
                   {error}
                 </div>
               )}
 
+              {/* Username or email */}
+
               <div className="animate-element animate-delay-400">
-                <label className="text-xs font-bold text-[#17211C] block mb-1.5">
+                <label
+                  htmlFor="login-identifier"
+                  className="text-xs font-bold text-[#17211C] block mb-1.5"
+                >
                   Username atau Email
                 </label>
 
                 <GlassInputWrapper>
                   <input
+                    id="login-identifier"
                     name="identifier"
                     type="text"
+                    autoComplete="username" 
                     value={form.identifier}
-                    onChange={(e) =>
-                      setForm({ ...form, identifier: e.target.value })
-                    }
-                    placeholder="contoh: budi_santoso atau ketua"
-                    className="w-full bg-white text-xs sm:text-sm p-3.5 rounded-2xl focus:outline-none text-[#17211C] placeholder:text-[#7A857F]"
+                    onChange={(
+                      event: React.ChangeEvent<HTMLInputElement>
+                    ) => {
+                      setForm((previous) => ({
+                        ...previous,
+                        identifier: event.target.value,
+                      }))
+
+                      if (error) {
+                        setError('')
+                      }
+                    }}
+                    placeholder="Masukkan username atau email"
+                    disabled={loading}
+                    required
+                    autoFocus
+                    className="w-full bg-white text-xs sm:text-sm p-3.5 rounded-2xl focus:outline-none text-[#17211C] placeholder:text-[#7A857F] disabled:opacity-60"
                   />
                 </GlassInputWrapper>
               </div>
 
+              {/* Password */}
+
               <div className="animate-element animate-delay-500">
                 <div className="flex items-center justify-between mb-1.5">
-                  <label className="text-xs font-bold text-[#17211C]">
+                  <label
+                    htmlFor="login-password"
+                    className="text-xs font-bold text-[#17211C]"
+                  >
                     Password
                   </label>
 
                   <button
                     type="button"
-                    onClick={() => navigate(ROUTES.auth.lupaPassword)}
-                    className="text-[11px] font-semibold text-[#0B6B4F] hover:underline cursor-pointer"
+                    onClick={() => {
+                      window.alert(
+                        'Untuk bantuan reset password, silakan hubungi pengurus atau administrator koperasi.'
+                      )
+                    }}
+                    className="text-[11px] font-semibold text-[#09A46E] hover:underline cursor-pointer"
                   >
                     Lupa password?
                   </button>
@@ -270,25 +266,41 @@ export default function LoginPage() {
                 <GlassInputWrapper>
                   <div className="relative">
                     <input
+                      id="login-password"
                       name="password"
-                      type={showPassword ? "text" : "password"}
+                      type={showPassword ? 'text' : 'password'}
+                      autoComplete="current-password"
                       value={form.password}
-                      onChange={(e) =>
-                        setForm({ ...form, password: e.target.value })
-                      }
+                      onChange={(
+                        event: React.ChangeEvent<HTMLInputElement>
+                      ) => {
+                        setForm((previous) => ({
+                          ...previous,
+                          password: event.target.value,
+                        }))
+
+                        if (error) {
+                          setError('')
+                        }
+                      }}
                       placeholder="Masukkan password Anda"
-                      className="w-full bg-white text-xs sm:text-sm p-3.5 pr-11 rounded-2xl focus:outline-none text-[#17211C] placeholder:text-[#7A857F]"
+                      disabled={loading}
+                      required
+                      className="w-full bg-white text-xs sm:text-sm p-3.5 pr-11 rounded-2xl focus:outline-none text-[#17211C] placeholder:text-[#7A857F] disabled:opacity-60"
                     />
 
                     <button
                       type="button"
-                      onClick={() => setShowPassword(!showPassword)}
-                      className="absolute inset-y-0 right-3 flex items-center cursor-pointer text-[#7A857F] hover:text-[#17211C] p-1"
                       aria-label={
                         showPassword
-                          ? "Sembunyikan password"
-                          : "Tampilkan password"
+                          ? 'Sembunyikan password'
+                          : 'Tampilkan password'
                       }
+                      aria-pressed={showPassword}
+                      onClick={() => {
+                        setShowPassword((previous) => !previous)
+                      }}
+                      className="absolute inset-y-0 right-3 flex items-center cursor-pointer text-[#7A857F] hover:text-[#17211C] p-1"
                     >
                       {showPassword ? (
                         <EyeOff className="w-4 h-4" />
@@ -300,28 +312,39 @@ export default function LoginPage() {
                 </GlassInputWrapper>
               </div>
 
+              {/* Submit button */}
+
               <button
+                id="btn-login-submit"
                 type="submit"
                 disabled={loading}
-                className="animate-element animate-delay-600 w-full rounded-2xl bg-[#0B6B4F] hover:bg-[#064E3B] py-3.5 font-bold text-xs sm:text-sm text-white transition-all cursor-pointer shadow-md shadow-[#0B6B4F]/20 active:scale-[0.99] flex items-center justify-center gap-2 disabled:opacity-70 mt-1"
+                className="animate-element animate-delay-600 w-full min-h-[46px] rounded-2xl bg-[#09A46E] hover:bg-[#078559] py-3.5 font-bold text-xs sm:text-sm text-white transition-all cursor-pointer shadow-md shadow-[#09A46E]/20 active:scale-[0.99] flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed mt-1"
               >
                 {loading ? (
-                  <span>Memproses Masuk...</span>
+                  <>
+                    <span className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" />
+
+                    <span>Memproses Masuk...</span>
+                  </>
                 ) : (
                   <>
                     <span>Masuk ke Akun Portal</span>
+
                     <ArrowRight className="w-4 h-4" />
                   </>
                 )}
               </button>
             </form>
 
+            {/* Registration */}
+
             <p className="animate-element animate-delay-700 text-center text-xs text-[#526158]">
-              Belum terdaftar sebagai anggota?{" "}
+              Belum terdaftar sebagai anggota?{' '}
+
               <button
                 type="button"
                 onClick={() => navigate(ROUTES.auth.register)}
-                className="text-[#0B6B4F] font-bold hover:underline cursor-pointer"
+                className="text-[#09A46E] font-bold hover:underline cursor-pointer"
               >
                 Daftar Calon Anggota Baru &rarr;
               </button>
@@ -330,7 +353,8 @@ export default function LoginPage() {
         </div>
       </section>
 
-      {/* Right column: hero image + testimonials */}
+      {/* RIGHT COLUMN: HERO IMAGE AND TESTIMONIALS */}
+
       <section className="hidden lg:block flex-1 relative p-4 xl:p-6">
         <div
           className="animate-slide-right animate-delay-300 absolute inset-4 xl:inset-6 rounded-3xl bg-cover bg-center overflow-hidden shadow-2xl border border-stone-800"
@@ -339,13 +363,16 @@ export default function LoginPage() {
               "url('https://images.unsplash.com/photo-1600880292089-90a7e086ee0c?w=1200&h=900&fit=crop&auto=format')",
           }}
         >
-          {/* Gradient overlay */}
+          {/* Dark gradient overlay */}
+
           <div className="absolute inset-0 bg-gradient-to-t from-[#091510] via-[#091510]/60 to-black/40" />
 
-          {/* Top badge */}
+          {/* Top floating badge */}
+
           <div className="absolute top-8 left-8 right-8 flex items-center justify-between text-white/90">
             <div className="flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-white/10 backdrop-blur-md border border-white/15 text-xs font-semibold">
               <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+
               <span>Sistem Koperasi Berbadan Hukum RI</span>
             </div>
 
@@ -355,6 +382,7 @@ export default function LoginPage() {
           </div>
 
           {/* Testimonials */}
+
           <div className="absolute bottom-8 left-1/2 -translate-x-1/2 flex gap-4 px-8 w-full justify-center">
             <TestimonialCard
               testimonial={LOGIN_TESTIMONIALS[0]}
@@ -371,5 +399,5 @@ export default function LoginPage() {
         </div>
       </section>
     </div>
-  );
+  )
 }

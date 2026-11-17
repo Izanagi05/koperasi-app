@@ -11,8 +11,8 @@
   --font-body: 'Plus Jakarta Sans', system-ui, sans-serif;
 
   /* Brand Colors — Design.md §8-9 */
-  --color-k-primary: #0B6B4F;
-  --color-k-primary-hover: #064E3B;
+  --color-k-primary: #09A46E;
+  --color-k-primary-hover: #078559;
   --color-k-primary-light: #0FA36B;
   --color-k-accent: #087F5B;
 
@@ -47,7 +47,7 @@
   --color-foreground: #17211C;
   --color-muted-foreground: #526158;
   --color-border: #DCE3DE;
-  --color-primary: #0B6B4F;
+  --color-primary: #09A46E;
   --color-primary-foreground: #FFFFFF;
   --color-secondary: #F0F3EF;
   --color-secondary-foreground: #17211C;
@@ -65,6 +65,8 @@
 html {
   scroll-behavior: smooth;
   -webkit-text-size-adjust: 100%;
+  scrollbar-gutter: stable;
+  overflow-y: scroll;
 }
 
 /* When Lenis is active, disable native smooth scrolling */
@@ -118,11 +120,66 @@ body {
   font-feature-settings: 'tnum' on;
 }
 
+
+/* ============================
+   Marquee Animation
+   ============================ */
+@keyframes marquee {
+  0% { transform: translateX(0%); }
+  100% { transform: translateX(-50%); }
+}
+
+.animate-marquee {
+  display: flex;
+  width: max-content;
+  animation: marquee 20s linear infinite;
+}
+
+.animate-marquee:hover {
+  animation-play-state: paused;
+}
+
+/* ============================
+   Shared Shimmer Utilities
+   ============================ */
+@keyframes skeleton-shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+.animate-shimmer {
+  background: linear-gradient(90deg, #F2F8F5 0%, #FFFFFF 35%, #EFFBF6 50%, #FFFFFF 65%, #F2F8F5 100%);
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.75s ease-in-out infinite;
+}
+
+.animate-shimmer-emerald {
+  background: linear-gradient(90deg, #CCEFE1 0%, #EFFBF6 40%, #FFFFFF 50%, #EFFBF6 60%, #CCEFE1 100%);
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.75s ease-in-out infinite;
+}
+
+.animate-shimmer-dark {
+  background: linear-gradient(90deg, #067A51 0%, #09A46E 40%, #31B285 50%, #09A46E 60%, #067A51 100%);
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.75s ease-in-out infinite;
+}
+
+@keyframes progressIndeterminate {
+  0% { transform: translateX(-100%); }
+  50% { transform: translateX(35%); }
+  100% { transform: translateX(110%); }
+}
+
+.animate-progress-indeterminate {
+  animation: progressIndeterminate 1.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
 /* ============================
    Focus Styles
    ============================ */
 :focus-visible {
-  outline: 2px solid #0B6B4F;
+  outline: 2px solid #09A46E;
   outline-offset: 2px;
   border-radius: 4px;
 }
@@ -286,13 +343,70 @@ body {
 .animate-delay-1400 { animation-delay: 1400ms; }
 
 /* Cetak laporan (PHU, neraca, arus kas, dll): sembunyikan sidebar/header, tampilkan isi saja. */
+
 @media print {
+  @page {
+    size: A4 portrait;
+    margin: 10mm 12mm 14mm 12mm;
+  }
+
+  html, body {
+    background: #ffffff !important;
+    background-color: #ffffff !important;
+    color: #0f172a !important;
+    font-size: 10.5pt;
+    line-height: 1.35;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .no-print,
+  .print\:hidden,
+  nav,
   aside,
   header,
-  nav {
+  footer,
+  #role-switcher-container,
+  button:not(.print-keep),
+  [role="tooltip"] {
     display: none !important;
+    visibility: hidden !important;
+    height: 0 !important;
+    width: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    opacity: 0 !important;
   }
-  body {
-    background: #fff !important;
+
+  main {
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: 100% !important;
+    width: 100% !important;
   }
+
+  .print-document-sheet {
+    background: #ffffff !important;
+    border: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    width: 100% !important;
+  }
+
+  table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+  }
+
+  thead { display: table-header-group; }
+
+  tr {
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  th, td { border-color: #94a3b8 !important; }
 }
+

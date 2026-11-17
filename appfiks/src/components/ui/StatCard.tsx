@@ -24,24 +24,24 @@ export const StatCard: React.FC<StatCardProps> = ({
 
   return (
     <div
-      className={`rounded-2xl p-5 border transition-all duration-200 hover:shadow-md ${
+      className={`h-full flex flex-col justify-between rounded-2xl p-5 border transition-all duration-200 hover:shadow-md ${
         isHighlight
-          ? 'bg-[#064E3B] text-white border-[#064E3B] shadow-xs'
-          : 'bg-white text-[#17211C] border-[#DCE3DE] shadow-xs hover:border-[#0B6B4F]/40'
+          ? 'bg-gradient-to-br from-[#09A46E] to-[#31B285] text-white border-[#09A46E] shadow-sm shadow-[#09A46E]/20'
+          : 'bg-white text-[#111827] border-[#DCE3DE] shadow-xs hover:border-[#09A46E]/40'
       }`}
     >
       <div className="flex items-center justify-between mb-3">
         <span
-          className={`text-xs font-semibold tracking-wide uppercase ${
-            isHighlight ? 'text-emerald-200' : 'text-[#7A857F]'
+          className={`text-xs font-bold tracking-wider uppercase ${
+            isHighlight ? 'text-white/85' : 'text-[#6B7280]'
           }`}
         >
           {label}
         </span>
         {icon && (
           <div
-            className={`p-2.5 rounded-xl text-lg ${
-              isHighlight ? 'bg-emerald-800/80 text-emerald-200' : 'bg-[#F0F3EF] text-[#0B6B4F]'
+            className={`p-2 rounded-xl text-base shrink-0 ${
+              isHighlight ? 'bg-white/20 text-white' : 'bg-[#E8F7F1] text-[#09A46E]'
             }`}
           >
             {icon}
@@ -51,16 +51,16 @@ export const StatCard: React.FC<StatCardProps> = ({
 
       <div className="space-y-1">
         <div
-          className={`text-2xl sm:text-3xl font-extrabold tracking-tight font-mono tabular-nums ${
-            isHighlight ? 'text-white' : 'text-[#17211C]'
+          className={`text-2xl font-extrabold tracking-tight font-mono tabular-nums ${
+            isHighlight ? 'text-white' : 'text-[#111827]'
           }`}
         >
           {value}
         </div>
         {subValue && (
           <div
-            className={`text-xs ${
-              isHighlight ? 'text-emerald-200/90' : 'text-[#526158]'
+            className={`text-xs leading-snug ${
+              isHighlight ? 'text-white/80' : 'text-[#6B7280]'
             }`}
           >
             {subValue}
@@ -69,19 +69,19 @@ export const StatCard: React.FC<StatCardProps> = ({
       </div>
 
       {trend && (
-        <div className="mt-3 pt-3 border-t border-inherit/20 flex items-center gap-1.5 text-xs">
+        <div className={`mt-3 pt-3 border-t flex items-center gap-1.5 text-xs ${isHighlight ? 'border-white/20' : 'border-[#F2F6F4]'}`}>
           <span
             className={`font-semibold ${
               trend.isPositive
                 ? isHighlight
-                  ? 'text-emerald-300'
+                  ? 'text-white'
                   : 'text-emerald-600'
                 : 'text-amber-500'
             }`}
           >
             {trend.isPositive ? '↑' : '↓'}
           </span>
-          <span className={isHighlight ? 'text-emerald-100' : 'text-[#7A857F]'}>
+          <span className={isHighlight ? 'text-white/90' : 'text-[#6B7280]'}>
             {trend.text}
           </span>
         </div>

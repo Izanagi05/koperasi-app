@@ -10,50 +10,67 @@ import ConfirmModal from "@/components/common/ConfirmModal";
 import { Field, FormError, TextInput } from "@/components/common/Field";
 import { useNotice } from "@/hooks/useNotice";
 import { fmtDate } from "@/utils/format";
-import type { AccountingPeriod } from "@/types/cooperative-modules";
+import type { AkuntansiPeriod } from "@/types/cooperative-modules";
+import { useAppDispatch } from "@/store/hooks";
+import { closeAkuntansiPeriod, createAkuntansiPeriod, reopenAkuntansiPeriod, updateAkuntansiPeriod } from "@/store/slices/akuntansiSlice";
 
-type Action = { kind: "close" | "lock" | "reopen"; period: AccountingPeriod };
+type Action = { kind: "close" | "lock" | "reopen"; period: AkuntansiPeriod };
 
 export default function AdminAkuntansiPeriodePage() {
-  const { accounting, ops, can } = useModules();
+  const { akuntansi, can } = useModules();
+  const dispatch = useAppDispatch();
   const canEdit = can("accounting.manage");
   const [notice, notify] = useNotice();
   const [form, setForm] = useState<{ id?: string; name: string; startDate: string; endDate: string } | null>(null);
   const [error, setError] = useState("");
   const [action, setAction] = useState<Action | null>(null);
 
-  const rows = accounting.periods.slice().sort((a, b) => b.startDate.localeCompare(a.startDate));
-  const count = (id: string) => accounting.journals.filter((j) => j.accountingPeriodId === id && j.status === "POSTED").length;
+  const safePeriods = Array.isArray(akuntansi.periods) ? akuntansi.periods : [];
+  const safeJournals = Array.isArray(akuntansi.journals) ? akuntansi.journals : [];
 
-  const columns: Column<AccountingPeriod>[] = [
+  const rows = safePeriods.slice().sort((a, b) => (b.startDate ?? "").localeCompare(a.startDate ?? ""));
+  const count = (id: string) => safeJournals.filter((j) => String(j.accountingPeriodId) === String(id) && j.status === "POSTED").length;
+
+  const columns: Column<AkuntansiPeriod>[] = [
     { key: "n", header: "Periode", render: (p) => <span className="font-semibold text-[#17211C]">{p.name}</span> },
     { key: "r", header: "Rentang", render: (p) => `${fmtDate(p.startDate)} – ${fmtDate(p.endDate)}` },
     { key: "j", header: "Jurnal Diposting", align: "right", render: (p) => count(p.id) },
     { key: "s", header: "Status", render: (p) => <StatusBadge status={p.status} /> },
     { key: "c", header: "Ditutup Oleh", render: (p) => (p.closedBy ? `${p.closedBy} (${fmtDate(p.closedAt)})` : "-") },
-    ...(canEdit ? [{ key: "a", header: "Aksi", align: "right" as const, render: (p: AccountingPeriod) => (
+    ...(canEdit ? [{ key: "a", header: "Aksi", align: "right" as const, render: (p: AkuntansiPeriod) => (
       <div className="flex justify-end gap-3 font-semibold">
-        {p.status === "OPEN" && <button type="button" className="text-[#0B6B4F] hover:underline cursor-pointer" onClick={() => { setError(""); setForm({ id: p.id, name: p.name, startDate: p.startDate, endDate: p.endDate }); }}>Ubah</button>}
+        {p.status === "OPEN" && <button type="button" className="text-[#09A46E] hover:underline cursor-pointer" onClick={() => { setError(""); setForm({ id: p.id, name: p.name, startDate: p.startDate, endDate: p.endDate }); }}>Ubah</button>}
         {p.status === "OPEN" && <button type="button" className="text-amber-700 hover:underline cursor-pointer" onClick={() => setAction({ kind: "close", period: p })}>Tutup</button>}
-        {p.status === "CLOSED" && <button type="button" className="text-[#0B6B4F] hover:underline cursor-pointer" onClick={() => setAction({ kind: "reopen", period: p })}>Buka Kembali</button>}
+        {p.status === "CLOSED" && <button type="button" className="text-[#09A46E] hover:underline cursor-pointer" onClick={() => setAction({ kind: "reopen", period: p })}>Buka Kembali</button>}
         {p.status === "CLOSED" && <button type="button" className="text-rose-700 hover:underline cursor-pointer" onClick={() => setAction({ kind: "lock", period: p })}>Kunci</button>}
       </div>
     ) }] : []),
   ];
 
-  const save = () => {
+  const save = async () => {
     if (!form) return;
-    const r = ops.accounting.savePeriod(form);
-    if (!r.ok) return setError(r.message);
-    notify(`Periode ${r.data.name} disimpan.`);
-    setForm(null);
+    setError("");
+    try {
+      const { id, ...data } = form;
+      const period = id
+        ? await dispatch(updateAkuntansiPeriod({ id, data })).unwrap()
+        : await dispatch(createAkuntansiPeriod(data)).unwrap();
+      notify(`Periode ${period.name} disimpan.`);
+      setForm(null);
+    } catch (error) {
+      setError(typeof error === "string" ? error : "Gagal menyimpan periode.");
+    }
   };
 
-  const confirm = () => {
+  const confirm = async () => {
     if (!action) return;
-    const r = action.kind === "reopen" ? ops.accounting.reopenPeriod(action.period.id) : ops.accounting.closePeriod(action.period.id, action.kind === "lock");
-    if (!r.ok) return r.message;
-    notify(`Periode ${action.period.name} diperbarui.`);
+    try {
+      if (action.kind === "reopen") await dispatch(reopenAkuntansiPeriod(action.period.id)).unwrap();
+      else await dispatch(closeAkuntansiPeriod({ id: action.period.id, lock: action.kind === "lock" })).unwrap();
+      notify(`Periode ${action.period.name} diperbarui.`);
+    } catch (error) {
+      return typeof error === "string" ? error : "Gagal memperbarui periode.";
+    }
   };
 
   return (

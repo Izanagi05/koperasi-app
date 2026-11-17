@@ -6,38 +6,38 @@
  * pure and leaves orchestration to components/service callers.
  */
 import type {
-  AuditLog,
-  CashTransaction,
-  Loan,
-  Member,
-  SavingsTransaction,
-  User,
-  UserRole,
+  LogAuditLog,
+  CashTransaksi,
+  Pinjaman,
+  Anggota,
+  SimpananTransaksi,
+  Pengguna,
+  PenggunaRole,
 } from '../types'
 import { COOPERATIVE_RULES } from '../config/constants/rules'
 import {
   calculateMonthlyInstallment,
   calculateTotalAdminFees,
-  executeLoanPeriodExtension,
+  executePinjamanPeriodExtension,
   generateInstallments,
-  generateLoanPeriods,
+  generatePinjamanPeriods,
 } from './loanCalculator'
 
 const dateOnly = (): string => new Date().toISOString().slice(0, 10)
 const uniqueId = (prefix: string): string => `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
 
-export function createAuditLog(
-  user: User,
-  role: UserRole,
-  action: AuditLog['action'],
-  module: AuditLog['module'],
+export function createLogAuditLog(
+  pengguna: Pengguna,
+  role: PenggunaRole,
+  action: LogAuditLog['action'],
+  module: LogAuditLog['module'],
   entityId: string,
   description: string,
-): AuditLog {
+): LogAuditLog {
   return {
     id: uniqueId('AUD'),
     timestamp: new Date().toISOString().replace('T', ' ').slice(0, 19),
-    userName: user.name,
+    userName: pengguna.name,
     userRole: role,
     action,
     module,
@@ -46,15 +46,15 @@ export function createAuditLog(
   }
 }
 
-export function createMemberRegistration(
-  data: Omit<Member, 'id' | 'memberNumber' | 'status' | 'registrationDate' | 'simpananPokokPaid'>,
-  memberCount: number,
-  user: User,
-  role: UserRole,
+export function createAnggotaRegistration(
+  data: Omit<Anggota, 'id' | 'memberNumber' | 'status' | 'registrationDate' | 'simpananPokokPaid'>,
+  anggotaCount: number,
+  pengguna: Pengguna,
+  role: PenggunaRole,
 ) {
-  const sequence = memberCount + 1
+  const sequence = anggotaCount + 1
   const id = `MEM-${String(sequence).padStart(3, '0')}`
-  const member: Member = {
+  const anggota: Anggota = {
     ...data,
     id,
     memberNumber: `CALON-${new Date().getFullYear()}-${String(sequence).padStart(3, '0')}`,
@@ -63,82 +63,82 @@ export function createMemberRegistration(
     simpananPokokPaid: false,
   }
   return {
-    member,
-    audit: createAuditLog(user, role, 'CREATE', 'ANGGOTA', id, `Calon anggota baru terdaftar online: ${data.fullName}`),
+    member: anggota,
+    audit: createLogAuditLog(pengguna, role, 'CREATE', 'ANGGOTA', id, `Calon anggota baru terdaftar online: ${data.fullName}`),
   }
 }
 
-export function createMemberVerification(member: Member, user: User, role: UserRole) {
+export function createAnggotaVerification(anggota: Anggota, pengguna: Pengguna, role: PenggunaRole) {
   const verifiedAt = dateOnly()
   return {
-    memberId: member.id,
+    memberId: anggota.id,
     verifiedAt,
-    verifiedBy: user.name,
-    audit: createAuditLog(
-      user,
+    verifiedBy: pengguna.name,
+    audit: createLogAuditLog(
+      pengguna,
       role,
       'VERIFY',
       'ANGGOTA',
-      member.id,
-      `Verifikasi dokumen fisik calon anggota ${member.fullName} berhasil. Menunggu setoran Simpanan Pokok.`,
+      anggota.id,
+      `Verifikasi dokumen fisik calon anggota ${anggota.fullName} berhasil. Menunggu setoran Simpanan Pokok.`,
     ),
   }
 }
 
-export function createBasicSavingsPayment(member: Member, user: User, role: UserRole) {
-  if (member.status !== 'PAYMENT_PENDING' || member.simpananPokokPaid) return null
+export function createBasicSimpananPayment(anggota: Anggota, pengguna: Pengguna, role: PenggunaRole) {
+  if (anggota.status !== 'PAYMENT_PENDING' || anggota.simpananPokokPaid) return null
 
   const date = dateOnly()
   const receiptNumber = `SP-${Date.now().toString().slice(-6)}`
   const amount = COOPERATIVE_RULES.BASIC_SAVINGS
-  const savings: SavingsTransaction = {
+  const simpanan: SimpananTransaksi = {
     id: uniqueId('SAV'),
     referenceNumber: receiptNumber,
-    memberId: member.id,
-    memberName: member.fullName,
+    memberId: anggota.id,
+    memberName: anggota.fullName ?? anggota.nama_lengkap ?? anggota.name ?? '',
     type: 'POKOK',
     amount,
     transactionDate: date,
-    recordedBy: user.name,
+    recordedBy: pengguna.name,
     notes: 'Pembayaran Simpanan Pokok Aktivasi Anggota',
   }
-  const cash: CashTransaction = {
+  const cash: CashTransaksi = {
     id: uniqueId('CSH'),
     referenceNumber: `CSH-IN-${receiptNumber}`,
     type: 'INCOME',
     category: 'SIMPANAN_POKOK',
     amount,
     date,
-    description: `Setoran Simpanan Pokok Anggota ${member.fullName}`,
-    relatedId: member.id,
-    recordedBy: user.name,
+    description: `Setoran Simpanan Pokok Anggota ${anggota.fullName}`,
+    relatedId: anggota.id,
+    recordedBy: pengguna.name,
   }
   return {
-    memberId: member.id,
+    memberId: anggota.id,
     receiptNumber,
     date,
-    memberNumber: `AGT-${new Date().getFullYear()}-${member.id.replace('MEM-', '')}`,
-    savings,
+    memberNumber: `AGT-${new Date().getFullYear()}-${anggota.id.replace('MEM-', '')}`,
+    savings: simpanan,
     cash,
-    audit: createAuditLog(
-      user,
+    audit: createLogAuditLog(
+      pengguna,
       role,
       'UPDATE',
       'ANGGOTA',
-      member.id,
-      `Simpanan Pokok Rp${amount.toLocaleString('id-ID')} dibayar. Akun ${member.fullName} resmi AKTIF.`,
+      anggota.id,
+      `Simpanan Pokok Rp${amount.toLocaleString('id-ID')} dibayar. Akun ${anggota.fullName} resmi AKTIF.`,
     ),
   }
 }
 
-export function createMandatorySavingsDeposit(
-  member: Member,
+export function createMandatorySimpananDeposit(
+  anggota: Anggota,
   amount: number,
-  user: User,
-  role: UserRole,
+  pengguna: Pengguna,
+  role: PenggunaRole,
 ) {
   if (
-    member.status !== 'ACTIVE' ||
+    anggota.status !== 'ACTIVE' ||
     !Number.isFinite(amount) ||
     amount <= 0 ||
     amount % COOPERATIVE_RULES.MONTHLY_SAVINGS !== 0
@@ -146,50 +146,50 @@ export function createMandatorySavingsDeposit(
 
   const date = dateOnly()
   const receiptNumber = `SW-${Date.now().toString().slice(-6)}`
-  const savings: SavingsTransaction = {
+  const simpanan: SimpananTransaksi = {
     id: uniqueId('SAV'),
     referenceNumber: receiptNumber,
-    memberId: member.id,
-    memberName: member.fullName,
+    memberId: anggota.id,
+    memberName: anggota.fullName ?? anggota.nama_lengkap ?? anggota.name ?? '',
     type: 'WAJIB',
     amount,
     transactionDate: date,
-    recordedBy: user.name,
+    recordedBy: pengguna.name,
     notes: `Setoran Simpanan Wajib Rp${amount.toLocaleString('id-ID')}`,
   }
-  const cash: CashTransaction = {
+  const cash: CashTransaksi = {
     id: uniqueId('CSH'),
     referenceNumber: `CSH-IN-${receiptNumber}`,
     type: 'INCOME',
     category: 'SIMPANAN_WAJIB',
     amount,
     date,
-    description: `Setoran Simpanan Wajib ${member.fullName}`,
-    relatedId: member.id,
-    recordedBy: user.name,
+    description: `Setoran Simpanan Wajib ${anggota.fullName}`,
+    relatedId: anggota.id,
+    recordedBy: pengguna.name,
   }
   return {
-    savings,
+    savings: simpanan,
     cash,
-    audit: createAuditLog(
-      user,
+    audit: createLogAuditLog(
+      pengguna,
       role,
       'CREATE',
       'SIMPANAN',
-      member.id,
-      `Setoran Simpanan Wajib Rp${amount.toLocaleString('id-ID')} untuk ${member.fullName}.`,
+      anggota.id,
+      `Setoran Simpanan Wajib Rp${amount.toLocaleString('id-ID')} untuk ${anggota.fullName}.`,
     ),
   }
 }
 
-export function createLoanApplication(
-  loanData: { principalAmount: number; tenorMonths: number; purpose: string },
-  loans: Loan[],
-  members: Member[],
-  user: User,
-  role: UserRole,
+export function createPinjamanApplication(
+  pinjamanData: { principalAmount: number; tenorMonths: number; purpose: string },
+  existingPinjaman: Pinjaman[],
+  anggota: Anggota[],
+  pengguna: Pengguna,
+  role: PenggunaRole,
 ) {
-  const { principalAmount, tenorMonths, purpose } = loanData
+  const { principalAmount, tenorMonths, purpose } = pinjamanData
   if (
     !Number.isFinite(principalAmount) ||
     principalAmount < COOPERATIVE_RULES.MIN_LOAN_AMOUNT ||
@@ -198,20 +198,20 @@ export function createLoanApplication(
     !purpose.trim()
   ) return null
 
-  const loanNumber = `PJM-${new Date().getFullYear()}-${String(loans.length + 1).padStart(3, '0')}`
+  const pinjamanNumber = `PJM-${new Date().getFullYear()}-${String(existingPinjaman.length + 1).padStart(3, '0')}`
   const date = dateOnly()
   const monthlyInstallment = calculateMonthlyInstallment(principalAmount, tenorMonths)
   const totalAdminFees = calculateTotalAdminFees(tenorMonths)
-  const memberProfile = members.find(
-    (member) => member.id === user.memberId || member.userId === user.id,
+  const anggotaProfile = anggota.find(
+    (anggota) => anggota.id === pengguna.memberId || anggota.userId === pengguna.id,
   )
 
-  const loan: Loan = {
+  const pinjamanBaru: Pinjaman = {
     id: uniqueId('LOAN'),
-    loanNumber,
-    memberId: user.memberId || 'MEM-001',
-    memberName: user.name,
-    memberNumber: memberProfile?.memberNumber ?? 'AGT-2024-001',
+    loanNumber: pinjamanNumber,
+    memberId: pengguna.memberId || 'MEM-001',
+    memberName: pengguna.name,
+    memberNumber: anggotaProfile?.memberNumber ?? 'AGT-2024-001',
     principalAmount,
     tenorMonths,
     purpose: purpose.trim(),
@@ -222,155 +222,155 @@ export function createLoanApplication(
     remainingBalance: principalAmount,
     paidBalance: 0,
     applicationDate: date,
-    periods: generateLoanPeriods(date, tenorMonths),
+    periods: generatePinjamanPeriods(date, tenorMonths),
     installments: generateInstallments(date, principalAmount, tenorMonths),
   }
   return {
-    loan,
-    audit: createAuditLog(
-      user,
+    loan: pinjamanBaru,
+    audit: createLogAuditLog(
+      pengguna,
       role,
       'CREATE',
       'PINJAMAN',
-      loan.id,
-      `Pengajuan pinjaman baru ${loanNumber} sebesar Rp${principalAmount.toLocaleString('id-ID')} diajukan oleh ${user.name}.`,
+      pinjamanBaru.id,
+      `Pengajuan pinjaman baru ${pinjamanNumber} sebesar Rp${principalAmount.toLocaleString('id-ID')} diajukan oleh ${pengguna.name}.`,
     ),
   }
 }
 
-export function createLoanReview(loan: Loan, user: User, role: UserRole) {
-  if (!['SUBMITTED', 'UNDER_REVIEW'].includes(loan.status)) return null
+export function createPinjamanReview(pinjaman: Pinjaman, pengguna: Pengguna, role: PenggunaRole) {
+  if (!['SUBMITTED', 'UNDER_REVIEW'].includes(pinjaman.status)) return null
   const date = dateOnly()
   return {
-    loanId: loan.id,
+    loanId: pinjaman.id,
     date,
-    actor: user.name,
-    audit: createAuditLog(user, role, 'UPDATE', 'PINJAMAN', loan.id, `Pemeriksaan kelayakan administrasi pinjaman ${loan.id} oleh ${user.name}.`),
+    actor: pengguna.name,
+    audit: createLogAuditLog(pengguna, role, 'UPDATE', 'PINJAMAN', pinjaman.id, `Pemeriksaan kelayakan administrasi pinjaman ${pinjaman.id} oleh ${pengguna.name}.`),
   }
 }
 
-export function createLoanApproval(loan: Loan, user: User, role: UserRole) {
-  if (!['SUBMITTED', 'UNDER_REVIEW'].includes(loan.status)) return null
+export function createPinjamanApproval(pinjaman: Pinjaman, pengguna: Pengguna, role: PenggunaRole) {
+  if (!['SUBMITTED', 'UNDER_REVIEW'].includes(pinjaman.status)) return null
   const date = dateOnly()
   return {
-    loanId: loan.id,
+    loanId: pinjaman.id,
     date,
-    actor: user.name,
-    audit: createAuditLog(user, role, 'APPROVE', 'PINJAMAN', loan.id, `Pinjaman ${loan.id} disetujui oleh ${user.name}. Siap dicairkan oleh Bendahara.`),
+    actor: pengguna.name,
+    audit: createLogAuditLog(pengguna, role, 'APPROVE', 'PINJAMAN', pinjaman.id, `Pinjaman ${pinjaman.id} disetujui oleh ${pengguna.name}. Siap dicairkan oleh Bendahara.`),
   }
 }
 
-export function createLoanDisbursement(loan: Loan, user: User, role: UserRole) {
-  if (loan.status !== 'APPROVED') return null
+export function createPinjamanDisbursement(pinjaman: Pinjaman, pengguna: Pengguna, role: PenggunaRole) {
+  if (pinjaman.status !== 'APPROVED') return null
   const date = dateOnly()
-  const cashOut: CashTransaction = {
+  const cashOut: CashTransaksi = {
     id: uniqueId('CSH'),
-    referenceNumber: `CSH-OUT-${loan.loanNumber}`,
+    referenceNumber: `CSH-OUT-${pinjaman.loanNumber}`,
     type: 'EXPENSE',
     category: 'PENCAIRAN_PINJAMAN',
-    amount: loan.principalAmount,
+    amount: pinjaman.principalAmount,
     date,
-    description: `Pencairan dana pinjaman ${loan.loanNumber} kepada ${loan.memberName}`,
-    relatedId: loan.id,
-    recordedBy: user.name,
+    description: `Pencairan dana pinjaman ${pinjaman.loanNumber} kepada ${pinjaman.memberName}`,
+    relatedId: pinjaman.id,
+    recordedBy: pengguna.name,
   }
-  const cashInAdmin: CashTransaction = {
+  const cashInAdmin: CashTransaksi = {
     id: uniqueId('CSH'),
-    referenceNumber: `CSH-ADM-${loan.loanNumber}-P1`,
+    referenceNumber: `CSH-ADM-${pinjaman.loanNumber}-P1`,
     type: 'INCOME',
     category: 'BIAYA_ADMIN_PINJAMAN',
     amount: COOPERATIVE_RULES.LOAN_ADMIN_FEE,
     date,
-    description: `Biaya Administrasi Periode 1 Pinjaman ${loan.loanNumber} (${loan.memberName})`,
-    relatedId: loan.id,
-    recordedBy: user.name,
+    description: `Biaya Administrasi Periode 1 Pinjaman ${pinjaman.loanNumber} (${pinjaman.memberName})`,
+    relatedId: pinjaman.id,
+    recordedBy: pengguna.name,
   }
   return {
-    loanId: loan.id,
+    loanId: pinjaman.id,
     date,
-    actor: user.name,
+    actor: pengguna.name,
     cashEntries: [cashInAdmin, cashOut],
-    audit: createAuditLog(user, role, 'DISBURSE', 'PINJAMAN', loan.id, `Pencairan pinjaman ${loan.loanNumber} sebesar Rp${loan.principalAmount.toLocaleString('id-ID')} selesai. Kas diperbarui.`),
+    audit: createLogAuditLog(pengguna, role, 'DISBURSE', 'PINJAMAN', pinjaman.id, `Pencairan pinjaman ${pinjaman.loanNumber} sebesar Rp${pinjaman.principalAmount.toLocaleString('id-ID')} selesai. Kas diperbarui.`),
   }
 }
 
-export function createInstallmentPayment(loan: Loan, installmentId: string, user: User, role: UserRole) {
-  if (!['ACTIVE', 'EXTENDED'].includes(loan.status) || loan.remainingBalance <= 0) return null
-  const currentInstallment = loan.installments.find((item) => item.id === installmentId)
+export function createInstallmentPayment(pinjaman: Pinjaman, installmentId: string, pengguna: Pengguna, role: PenggunaRole) {
+  if (!['ACTIVE', 'EXTENDED'].includes(pinjaman.status) || pinjaman.remainingBalance <= 0) return null
+  const currentInstallment = pinjaman.installments.find((item) => item.id === installmentId)
   if (!currentInstallment || currentInstallment.status === 'PAID') return null
 
   const date = dateOnly()
-  const paidAmount = Math.min(currentInstallment.amount, loan.remainingBalance)
-  const installments = loan.installments.map((item) =>
+  const paidAmount = Math.min(currentInstallment.amount, pinjaman.remainingBalance)
+  const installments = pinjaman.installments.map((item) =>
     item.id === installmentId
       ? { ...item, paidAmount, paidAt: date, status: 'PAID' as const }
       : item,
   )
-  const remainingBalance = Math.max(0, loan.remainingBalance - paidAmount)
-  const paidBalance = loan.paidBalance + paidAmount
+  const remainingBalance = Math.max(0, pinjaman.remainingBalance - paidAmount)
+  const paidBalance = pinjaman.paidBalance + paidAmount
   const paidOff = remainingBalance === 0
-  const updatedLoan: Loan = {
-    ...loan,
+  const updatedPinjaman: Pinjaman = {
+    ...pinjaman,
     remainingBalance,
     paidBalance,
-    status: paidOff ? 'PAID_OFF' : loan.status,
+    status: paidOff ? 'PAID_OFF' : pinjaman.status,
     completedAt: paidOff ? date : undefined,
     installments,
   }
-  const cash: CashTransaction = {
+  const cash: CashTransaksi = {
     id: uniqueId('CSH'),
     referenceNumber: `CSH-INS-${Date.now().toString().slice(-6)}`,
     type: 'INCOME',
     category: 'PEMBAYARAN_CICILAN',
     amount: paidAmount,
     date,
-    description: `Pembayaran cicilan angsuran pinjaman ${loan.loanNumber} (${loan.memberName})`,
-    relatedId: loan.id,
-    recordedBy: user.name,
+    description: `Pembayaran cicilan angsuran pinjaman ${pinjaman.loanNumber} (${pinjaman.memberName})`,
+    relatedId: pinjaman.id,
+    recordedBy: pengguna.name,
   }
   return {
-    updatedLoan,
+    updatedLoan: updatedPinjaman,
     cash,
-    audit: createAuditLog(user, role, 'UPDATE', 'PINJAMAN', loan.id, `Pembayaran cicilan Rp${paidAmount.toLocaleString('id-ID')} untuk pinjaman ${loan.loanNumber}. Sisa saldo: Rp${remainingBalance.toLocaleString('id-ID')}`),
+    audit: createLogAuditLog(pengguna, role, 'UPDATE', 'PINJAMAN', pinjaman.id, `Pembayaran cicilan Rp${paidAmount.toLocaleString('id-ID')} untuk pinjaman ${pinjaman.loanNumber}. Sisa saldo: Rp${remainingBalance.toLocaleString('id-ID')}`),
   }
 }
 
-export function createLoanExtension(loan: Loan, user: User, role: UserRole) {
-  if (!['ACTIVE', 'EXTENDED'].includes(loan.status) || loan.remainingBalance <= 0) return null
-  const { updatedLoan, newAdminFeeAmount, auditDescription } = executeLoanPeriodExtension(loan, user.name)
+export function createPinjamanExtension(pinjaman: Pinjaman, pengguna: Pengguna, role: PenggunaRole) {
+  if (!['ACTIVE', 'EXTENDED'].includes(pinjaman.status) || pinjaman.remainingBalance <= 0) return null
+  const { updatedLoan, newAdminFeeAmount, auditDescription } = executePinjamanPeriodExtension(pinjaman, pengguna.name)
   const date = dateOnly()
-  const cash: CashTransaction = {
+  const cash: CashTransaksi = {
     id: uniqueId('CSH'),
-    referenceNumber: `CSH-EXT-${loan.loanNumber}-P${updatedLoan.periods.length}`,
+    referenceNumber: `CSH-EXT-${pinjaman.loanNumber}-P${updatedLoan.periods.length}`,
     type: 'INCOME',
     category: 'BIAYA_ADMIN_PINJAMAN',
     amount: newAdminFeeAmount,
     date,
-    description: `Biaya Administrasi Perpanjangan Periode ${updatedLoan.periods.length} Pinjaman ${loan.loanNumber} (Nihil Denda)`,
-    relatedId: loan.id,
-    recordedBy: user.name,
+    description: `Biaya Administrasi Perpanjangan Periode ${updatedLoan.periods.length} Pinjaman ${pinjaman.loanNumber} (Nihil Denda)`,
+    relatedId: pinjaman.id,
+    recordedBy: pengguna.name,
   }
   return {
     updatedLoan,
     cash,
-    audit: createAuditLog(user, role, 'EXTEND', 'PINJAMAN', loan.id, auditDescription),
+    audit: createLogAuditLog(pengguna, role, 'EXTEND', 'PINJAMAN', pinjaman.id, auditDescription),
   }
 }
 
-export function createManualCashTransaction(
-  data: Omit<CashTransaction, 'id' | 'referenceNumber' | 'recordedBy'>,
-  user: User,
-  role: UserRole,
+export function createManualCashTransaksi(
+  data: Omit<CashTransaksi, 'id' | 'referenceNumber' | 'recordedBy'>,
+  pengguna: Pengguna,
+  role: PenggunaRole,
 ) {
   if (!Number.isFinite(data.amount) || data.amount <= 0 || !data.description.trim()) return null
-  const transaction: CashTransaction = {
+  const transaksi: CashTransaksi = {
     ...data,
     id: uniqueId('CSH'),
     referenceNumber: `CSH-${Date.now().toString().slice(-6)}`,
-    recordedBy: user.name,
+    recordedBy: pengguna.name,
   }
   return {
-    transaction,
-    audit: createAuditLog(user, role, 'CREATE', 'KAS', transaction.id, `Pencatatan kas ${data.type}: Rp${data.amount.toLocaleString('id-ID')} (${data.description})`),
+    transaction: transaksi,
+    audit: createLogAuditLog(pengguna, role, 'CREATE', 'KAS', transaksi.id, `Pencatatan kas ${data.type}: Rp${data.amount.toLocaleString('id-ID')} (${data.description})`),
   }
 }

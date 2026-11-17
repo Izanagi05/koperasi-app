@@ -1,27 +1,37 @@
 import { configureStore } from '@reduxjs/toolkit'
-import authReducer from './slices/authSlice'
-import cooperativeReducer from './slices/cooperativeSlice'
-import inventoryReducer from './slices/inventorySlice'
-import stockReducer from './slices/stockSlice'
-import accountingReducer from './slices/accountingSlice'
+import autentikasiReducer from './slices/autentikasiSlice'
+import koperasiReducer from './slices/koperasiSlice'
+import inventarisReducer from './slices/inventarisSlice'
+import persediaanReducer from './slices/persediaanSlice'
+import akuntansiReducer from './slices/akuntansiSlice'
 import shuReducer from './slices/shuSlice'
-import financeReducer from './slices/financeSlice'
+import keuanganReducer from './slices/keuanganSlice' 
+import logAuditReducer from './slices/logAuditSlice'
+import referensiReducer from './slices/referensiSlice'
+import anggotaReducer from './slices/anggotaSlice'
+import simpananReducer from './slices/simpananSlice'
+import pinjamanReducer from './slices/pinjamanSlice'
+import penggunaReducer from './slices/penggunaSlice'
+import kontenReducer from './slices/kontenSlice'
 import cmsReducer from './slices/cmsSlice'
-import auditReducer from './slices/auditSlice'
-import masterReducer from './slices/masterSlice'
 
 export const store = configureStore({
   reducer: {
-    auth: authReducer,
-    cooperative: cooperativeReducer,
-    inventory: inventoryReducer,
-    stock: stockReducer,
-    accounting: accountingReducer,
+    autentikasi: autentikasiReducer,
+    koperasi: koperasiReducer,
+    aset: inventarisReducer,
+    persediaan: persediaanReducer,
+    akuntansi: akuntansiReducer,
     shu: shuReducer,
-    finance: financeReducer,
+    keuangan: keuanganReducer,
+    konten: kontenReducer,
+    logAudit: logAuditReducer,
+    referensi: referensiReducer,
+    anggota: anggotaReducer,
+    simpanan: simpananReducer,
+    pinjaman: pinjamanReducer,
+    pengguna: penggunaReducer,
     cms: cmsReducer,
-    auditTrail: auditReducer,
-    master: masterReducer,
   },
   devTools: import.meta.env.DEV,
 })

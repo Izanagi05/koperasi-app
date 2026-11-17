@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useAppDispatch } from "@/store/hooks";
+import { fetchGeneralJournals, fetchAkuntansiPeriods } from "@/store/slices/akuntansiSlice";
 import { ROUTES } from "@/config/routes";
 import { useModules } from "@/context/ModulesContext";
 import { Button } from "@/components/ui/Button";
@@ -19,20 +21,24 @@ const TYPE_LABEL: Record<GeneralJournal["type"], string> = {
 };
 
 export default function AdminAkuntansiJurnalIndexPage() {
-  const { accounting, can } = useModules();
+  const { akuntansi, can } = useModules();
+  const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const [notice, notify] = useNotice();
   const [status, setStatus] = useState<"ALL" | GeneralJournal["status"]>("ALL");
   const [periodId, setPeriodId] = useState("ALL");
   const [open, setOpen] = useState(false);
 
-  const rows = accounting.journals
-    .filter((j) => (status === "ALL" || j.status === status) && (periodId === "ALL" || j.accountingPeriodId === periodId))
+  const safeJournals = Array.isArray(akuntansi.journals) ? akuntansi.journals : [];
+  const safePeriods = Array.isArray(akuntansi.periods) ? akuntansi.periods : [];
+
+  const rows = safeJournals
+    .filter((j) => (status === "ALL" || j.status === status) && (periodId === "ALL" || String(j.accountingPeriodId) === String(periodId)))
     .slice()
-    .sort((a, b) => b.date.localeCompare(a.date) || b.number.localeCompare(a.number));
+    .sort((a, b) => (b.date ?? "").localeCompare(a.date ?? "") || (b.number ?? "").localeCompare(a.number ?? ""));
 
   const columns: Column<GeneralJournal>[] = [
-    { key: "no", header: "No. Jurnal", render: (j) => <span className="font-mono font-semibold text-[#0B6B4F]">{j.number}</span> },
+    { key: "no", header: "No. Jurnal", render: (j) => <span className="font-mono font-semibold text-[#09A46E]">{j.number}</span> },
     { key: "d", header: "Tanggal", render: (j) => fmtDate(j.date) },
     { key: "t", header: "Jenis", render: (j) => TYPE_LABEL[j.type] },
     { key: "u", header: "Uraian", render: (j) => <span className="text-[#17211C]">{j.description}</span> },
@@ -48,12 +54,26 @@ export default function AdminAkuntansiJurnalIndexPage() {
       <Card actions={
         <div className="flex flex-wrap items-center gap-2">
           <SelectInput value={periodId} onChange={(e) => setPeriodId(e.target.value)} className="!w-auto !py-1.5 text-xs">
-            <option value="ALL">Semua periode</option>{accounting.periods.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            <option value="ALL">Semua periode</option>{safePeriods.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </SelectInput>
           <Tabs value={status} onChange={setStatus} tabs={[{ id: "ALL", label: "Semua" }, { id: "DRAFT", label: "Draf" }, { id: "POSTED", label: "Diposting" }, { id: "CANCELLED", label: "Batal" }]} />
         </div>}>
-        <DataTable rows={rows} columns={columns} rowKey={(j) => j.id} searchText={(j) => `${j.number} ${j.description}`} searchPlaceholder="Cari no. / uraian jurnal..."
-          onRowClick={(j) => navigate(ROUTES.admin.akuntansi.jurnal.detail.replace(":id", j.id))} emptyTitle="Belum Ada Jurnal" />
+        <DataTable
+          rows={rows}
+          columns={columns}
+          rowKey={(j) => j.id}
+          searchText={(j) => `${j.number} ${j.description}`}
+          searchPlaceholder="Cari no. / uraian jurnal..."
+          onRefresh={async () => {
+            await Promise.all([
+              dispatch(fetchGeneralJournals()),
+              dispatch(fetchAkuntansiPeriods()),
+            ]);
+          }}
+          loading={akuntansi.loadingJournals}
+          onRowClick={(j) => navigate(ROUTES.admin.akuntansi.jurnal.detail.replace(":id", j.id))}
+          emptyTitle="Belum Ada Jurnal"
+        />
       </Card>
       <JournalFormModal isOpen={open} onClose={() => setOpen(false)} onSaved={(j) => { notify(`Draf ${j.number} tersimpan. Buka detailnya untuk memposting.`); }} />
     </div>

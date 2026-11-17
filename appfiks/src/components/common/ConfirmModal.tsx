@@ -24,15 +24,39 @@ export default function ConfirmModal({
   confirmLabel?: string;
   danger?: boolean;
   askReason?: boolean;
-  onConfirm: (reason: string) => string | undefined | void;
+  onConfirm: (
+    reason: string,
+  ) => string | undefined | void | Promise<string | undefined | void>;
 }) {
   const [reason, setReason] = useState("");
   const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
   const close = () => {
     setReason("");
     setError("");
     onClose();
+  };
+
+  const confirm = async () => {
+    setSubmitting(true);
+    setError("");
+    try {
+      const result = await onConfirm(reason);
+      if (result) {
+        setError(result);
+        return;
+      }
+      close();
+    } catch (caught: unknown) {
+      setError(
+        caught instanceof Error
+          ? caught.message
+          : "Permintaan gagal diproses. Silakan coba kembali.",
+      );
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -46,17 +70,15 @@ export default function ConfirmModal({
         )}
         <FormError message={error} />
         <div className="flex justify-end gap-2 pt-1">
-          <Button variant="secondary" size="sm" onClick={close}>
+          <Button variant="secondary" size="sm" onClick={close} disabled={submitting}>
             Batal
           </Button>
           <Button
             variant={danger ? "danger" : "primary"}
             size="sm"
-            onClick={() => {
-              const err = onConfirm(reason);
-              if (err) setError(err);
-              else close();
-            }}
+            loading={submitting}
+            loadingText="Memproses..."
+            onClick={() => void confirm()}
           >
             {confirmLabel}
           </Button>

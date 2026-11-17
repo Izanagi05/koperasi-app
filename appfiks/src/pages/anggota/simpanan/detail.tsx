@@ -5,16 +5,16 @@ import { useMe } from "@/hooks/useMe";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import PageHeader from "@/components/common/PageHeader";
-import NoMemberProfile from "@/components/common/NoMemberProfile";
+import NoAnggotaProfile from "@/components/common/NoMemberProfile";
 import { fmtDate, rp } from "@/utils/format";
 
 // Bukti setoran yang dapat dicetak (halaman karena dicetak penuh).
 export default function AnggotaSimpananDetailPage() {
   const { id } = useParams();
-  const { me, mySavings } = useMe();
-  if (!me) return <NoMemberProfile />;
-  const tx = mySavings.find((s) => s.id === id);
-  if (!tx) return <EmptyState title="Transaksi Tidak Ditemukan" action={<Link to={ROUTES.anggota.simpanan.transaksi.root} className="text-[#0B6B4F] font-semibold text-sm">← Riwayat simpanan</Link>} />;
+  const { me, mySimpanan } = useMe();
+  if (!me) return <NoAnggotaProfile />;
+  const tx = mySimpanan.find((s) => s.id === id);
+  if (!tx) return <EmptyState title="Transaksi Tidak Ditemukan" action={<Link to={ROUTES.anggota.simpanan.transaksi.root} className="text-[#09A46E] font-semibold text-sm">← Riwayat simpanan</Link>} />;
   const rows: Array<[string, string]> = [["No. Referensi", tx.referenceNumber], ["Tanggal", fmtDate(tx.transactionDate)], ["Anggota", `${tx.memberName} (${me.memberNumber})`], ["Jenis", tx.type === "POKOK" ? "Simpanan Pokok" : "Simpanan Wajib"], ["Nominal", rp(tx.amount)], ["Dicatat oleh", tx.recordedBy]];
   return (
     <div className="space-y-6 max-w-xl">

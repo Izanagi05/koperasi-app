@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ROUTES } from "@/config/routes";
 import { useModules } from "@/context/ModulesContext";
@@ -12,33 +12,58 @@ import { Field, FormError, SelectInput, TextInput } from "@/components/common/Fi
 import { useNotice } from "@/hooks/useNotice";
 import { validateScheme } from "@/services/shuEngine";
 import type { ShuSchemeComponent } from "@/types/cooperative-modules";
+import { useAppDispatch } from "@/store/hooks";
+import { approveShuScheme, deleteShuSchemeComponent, fetchShuSchemeComponents, saveShuSchemeComponent } from "@/store/slices/shuSlice";
 
 type Form = { id?: string; code: string; name: string; parentComponentId: string; percentage: number; percentageBasis: "TOTAL_SHU" | "PARENT_ALLOCATION"; distributionMethod: ShuSchemeComponent["distributionMethod"]; recipientType: ShuSchemeComponent["recipientType"]; displayOrder: number; isActive: boolean };
 
 export default function AdminShuSkemaDetailPage() {
   const { id } = useParams();
-  const { shu, ops, can } = useModules();
+  const { shu, can } = useModules();
+  const dispatch = useAppDispatch();
   const canEdit = can("shu.manage");
   const [notice, notify] = useNotice();
   const [form, setForm] = useState<Form | null>(null);
   const [error, setError] = useState("");
   const [dialog, setDialog] = useState<"approve" | { del: ShuSchemeComponent } | null>(null);
 
-  const scheme = shu.schemes.find((s) => s.id === id);
-  if (!scheme) return <EmptyState title="Skema Tidak Ditemukan" action={<Link to={ROUTES.admin.shu.skema.root} className="text-[#0B6B4F] font-semibold text-sm">← Daftar skema</Link>} />;
+  useEffect(() => {
+    if (id && shu.schemeComponentsSchemeId !== id) {
+      void dispatch(fetchShuSchemeComponents(id));
+    }
+  }, [dispatch, id, shu.schemeComponentsSchemeId]);
 
-  const comps = shu.components.filter((c) => c.schemeId === scheme.id).sort((a, b) => a.displayOrder - b.displayOrder);
+  const safeSchemes = Array.isArray(shu.schemes) ? shu.schemes : [];
+  const safeComponents = Array.isArray(shu.schemeComponents) ? shu.schemeComponents : [];
+
+  const scheme = safeSchemes.find((s) => String(s.id) === String(id));
+  if (!scheme) return <EmptyState title="Skema Tidak Ditemukan" action={<Link to={ROUTES.admin.shu.skema.root} className="text-[#09A46E] font-semibold text-sm">← Daftar skema</Link>} />;
+
+  const comps = safeComponents.filter((c) => String(c.schemeId) === String(scheme.id)).sort((a, b) => a.displayOrder - b.displayOrder);
   const v = validateScheme(comps);
   const editable = canEdit && scheme.status !== "APPROVED";
   const depth = (c: ShuSchemeComponent): number => (c.parentComponentId ? 1 + depth(comps.find((x) => x.id === c.parentComponentId) ?? { ...c, parentComponentId: undefined }) : 0);
   const blank = (parent = ""): Form => ({ code: "", name: "", parentComponentId: parent, percentage: 0, percentageBasis: parent ? "PARENT_ALLOCATION" : "TOTAL_SHU", distributionMethod: "FIXED", recipientType: parent ? "MANAGEMENT" : "FUND", displayOrder: comps.length + 1, isActive: true });
 
-  const save = () => {
+  const save = async () => {
     if (!form) return;
-    const r = ops.shu.saveComponent({ schemeId: scheme.id, ...form, parentComponentId: form.parentComponentId || undefined, calculationBasisCode: form.percentageBasis });
-    if (!r.ok) return setError(r.message);
-    notify(`Komponen ${r.data.name} disimpan.`);
-    setForm(null);
+    setError("");
+    try {
+      const parent = comps.find((component) => component.id === form.parentComponentId);
+      const component = await dispatch(saveShuSchemeComponent({
+        schemeId: scheme.id,
+        ...form,
+        parentComponentId: form.parentComponentId || undefined,
+        hierarchyLevel: parent ? parent.hierarchyLevel + 1 : 1,
+        calculationBasisCode: form.distributionMethod === "FIXED"
+          ? parent ? "PARENT" : "TOTAL_SHU"
+          : form.distributionMethod,
+      })).unwrap();
+      notify(`Komponen ${component.name} disimpan.`);
+      setForm(null);
+    } catch (error) {
+      setError(typeof error === "string" ? error : "Gagal menyimpan komponen.");
+    }
   };
 
   return (
@@ -55,12 +80,12 @@ export default function AdminShuSkemaDetailPage() {
             <tbody className="divide-y divide-[#F0F3EF]">
               {comps.map((c) => (
                 <tr key={c.id} className={c.isActive ? "" : "opacity-50"}>
-                  <td className="py-2.5" style={{ paddingLeft: depth(c) * 20 }}><span className="font-mono text-[#0B6B4F] font-semibold mr-2">{c.code}</span><span className="font-semibold text-[#17211C]">{c.name}</span></td>
+                  <td className="py-2.5" style={{ paddingLeft: depth(c) * 20 }}><span className="font-mono text-[#09A46E] font-semibold mr-2">{c.code}</span><span className="font-semibold text-[#17211C]">{c.name}</span></td>
                   <td className="text-right tabular-nums font-bold">{c.percentage}%</td>
                   <td className="pl-4">{c.percentageBasis === "TOTAL_SHU" ? "Total SHU" : "Alokasi induk"}</td>
                   <td>{({ FIXED: "Tetap", SAVINGS: "Simpanan", LOAN_SERVICE: "Jasa pinjaman", PURCHASES: "Pembelian", TRAINING: "Pelatihan" } as Record<string, string>)[c.distributionMethod] ?? c.distributionMethod}</td>
                   <td>{c.recipientType}</td>
-                  <td className="text-right whitespace-nowrap">{editable && (<span className="flex justify-end gap-3 font-semibold"><button type="button" className="text-[#0B6B4F] hover:underline cursor-pointer" onClick={() => { setError(""); setForm(blank(c.id)); }}>+ Sub</button><button type="button" className="text-[#0B6B4F] hover:underline cursor-pointer" onClick={() => { setError(""); setForm({ id: c.id, code: c.code, name: c.name, parentComponentId: c.parentComponentId ?? "", percentage: c.percentage, percentageBasis: c.percentageBasis, distributionMethod: c.distributionMethod, recipientType: c.recipientType, displayOrder: c.displayOrder, isActive: c.isActive }); }}>Ubah</button><button type="button" className="text-rose-700 hover:underline cursor-pointer" onClick={() => setDialog({ del: c })}>Hapus</button></span>)}</td>
+                  <td className="text-right whitespace-nowrap">{editable && (<span className="flex justify-end gap-3 font-semibold"><button type="button" className="text-[#09A46E] hover:underline cursor-pointer" onClick={() => { setError(""); setForm(blank(c.id)); }}>+ Sub</button><button type="button" className="text-[#09A46E] hover:underline cursor-pointer" onClick={() => { setError(""); setForm({ id: c.id, code: c.code, name: c.name, parentComponentId: c.parentComponentId ?? "", percentage: c.percentage, percentageBasis: c.percentageBasis, distributionMethod: c.distributionMethod, recipientType: c.recipientType, displayOrder: c.displayOrder, isActive: c.isActive }); }}>Ubah</button><button type="button" className="text-rose-700 hover:underline cursor-pointer" onClick={() => setDialog({ del: c })}>Hapus</button></span>)}</td>
                 </tr>
               ))}
             </tbody>
@@ -85,8 +110,8 @@ export default function AdminShuSkemaDetailPage() {
           <div className="flex justify-end gap-2"><Button variant="secondary" size="sm" onClick={() => setForm(null)}>Batal</Button><Button size="sm" onClick={save}>Simpan</Button></div>
         </div>)}
       </Modal>
-      <ConfirmModal isOpen={dialog === "approve"} onClose={() => setDialog(null)} title="Tetapkan Skema" message="Skema yang ditetapkan tidak dapat diubah dan menggantikan skema lain pada tahun buku yang sama." confirmLabel="Tetapkan" onConfirm={() => { const r = ops.shu.approveScheme(scheme.id); if (!r.ok) return r.message; notify("Skema ditetapkan."); }} />
-      <ConfirmModal isOpen={!!dialog && typeof dialog === "object"} onClose={() => setDialog(null)} danger title="Hapus Komponen" message={typeof dialog === "object" && dialog ? `Hapus ${dialog.del.name} beserta sub-komponennya?` : ""} confirmLabel="Hapus" onConfirm={() => { if (typeof dialog !== "object" || !dialog) return; const r = ops.shu.removeComponent(dialog.del.id); if (!r.ok) return r.message; notify("Komponen dihapus."); }} />
+      <ConfirmModal isOpen={dialog === "approve"} onClose={() => setDialog(null)} title="Tetapkan Skema" message="Skema yang ditetapkan tidak dapat diubah dan menggantikan skema lain pada tahun buku yang sama." confirmLabel="Tetapkan" onConfirm={async () => { try { await dispatch(approveShuScheme(scheme.id)).unwrap(); notify("Skema ditetapkan."); } catch (error) { return typeof error === "string" ? error : "Gagal menetapkan skema."; } }} />
+      <ConfirmModal isOpen={!!dialog && typeof dialog === "object"} onClose={() => setDialog(null)} danger title="Hapus Komponen" message={typeof dialog === "object" && dialog ? `Hapus ${dialog.del.name} beserta sub-komponennya?` : ""} confirmLabel="Hapus" onConfirm={async () => { if (typeof dialog !== "object" || !dialog) return; try { await dispatch(deleteShuSchemeComponent(dialog.del.id)).unwrap(); notify("Komponen dihapus."); } catch (error) { return typeof error === "string" ? error : "Gagal menghapus komponen."; } }} />
     </div>
   );
 }

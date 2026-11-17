@@ -1,9 +1,9 @@
 // Role-Based Access Control (RBAC) Architecture
 // Matrix definition as specified in PRD.md & architecture.md
 
-import type { UserRole, Permission } from '../types/index'
+import type { PenggunaRole, Permission } from '../types/index'
 
-export const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
+export const ROLE_PERMISSIONS: Record<PenggunaRole, Permission[]> = {
   ketua: [
     'members.view',
     'members.create',
@@ -83,11 +83,11 @@ export const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
   ],
 }
 
-export function hasPermission(role: UserRole, permission: Permission): boolean {
+export function hasPermission(role: PenggunaRole, permission: Permission): boolean {
   return ROLE_PERMISSIONS[role]?.includes(permission) ?? false
 }
 
-export function getRoleBadgeLabel(role: UserRole): { label: string; color: string; desc: string } {
+export function getRoleBadgeLabel(role: PenggunaRole): { label: string; color: string; desc: string } {
   switch (role) {
     case 'ketua':
       return {

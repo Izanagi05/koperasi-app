@@ -4,20 +4,20 @@
  * not thunks and not middleware.
  */
 import type { AppDispatch } from '../store'
-import { inventoryActions } from '../store/slices/inventorySlice'
-import { stockActions } from '../store/slices/stockSlice'
-import { accountingActions } from '../store/slices/accountingSlice'
-import { shuActions } from '../store/slices/shuSlice'
-import { financeActions } from '../store/slices/financeSlice'
-import { cmsActions } from '../store/slices/cmsSlice'
-import { auditActions } from '../store/slices/auditSlice'
-import { inventoryApi } from './api/inventoryApi'
-import { stockApi } from './api/stockApi'
-import { accountingApi } from './api/accountingApi'
-import { shuApi } from './api/shuApi'
-import { financeApi } from './api/financeApi'
-import { cmsApi } from './api/cmsApi'
-import { auditApi } from './api/auditApi'
+import { ambilDataInventaris as ambilDataInventarisThunk } from '../store/slices/inventarisSlice'
+import { fetchPersediaanItems as fetchPersediaanItemsThunk } from '../store/slices/persediaanSlice'
+import {
+  fetchAkuntansiAccounts as fetchAkuntansiAccountsThunk,
+  fetchAkuntansiPeriods as fetchAkuntansiPeriodsThunk,
+  fetchGeneralJournals as fetchGeneralJournalsThunk,
+} from '../store/slices/akuntansiSlice'
+import {
+  fetchAnggotaShuDistribution as fetchAnggotaShuDistributionThunk,
+  fetchShuSchemes as fetchShuSchemesThunk,
+} from '../store/slices/shuSlice'
+import { fetchKeuanganTransaksi as fetchKeuanganTransaksiThunk } from '../store/slices/keuanganSlice'
+import { ambilKontenCmsAdmin as fetchCmsAdminContentThunk } from '../store/slices/cmsSlice'
+import { fetchLogAuditLogs as fetchLogAuditLogsThunk } from '../store/slices/logAuditSlice'
 
 type DispatchableAction = { type: string; payload?: unknown }
 interface RequestLifecycle<T> {
@@ -46,72 +46,32 @@ export async function requestAndStore<T>(
   }
 }
 
-export const fetchInventoryAssets = (dispatch: AppDispatch, query?: Parameters<typeof inventoryApi.listAssets>[0]) =>
-  requestAndStore(dispatch, () => inventoryApi.listAssets(query), {
-    setLoading: inventoryActions.setLoading,
-    setError: inventoryActions.setError,
-    onSuccess: inventoryActions.assetsLoaded,
-  })
+export const ambilInventarisMelaluiAlurApi = (dispatch: AppDispatch, kueri?: Parameters<typeof ambilDataInventarisThunk>[0]) =>
+  dispatch(ambilDataInventarisThunk(kueri)).unwrap()
 
-export const fetchStockItems = (dispatch: AppDispatch, query?: Parameters<typeof stockApi.listItems>[0]) =>
-  requestAndStore(dispatch, () => stockApi.listItems(query), {
-    setLoading: stockActions.setLoading,
-    setError: stockActions.setError,
-    onSuccess: stockActions.itemsLoaded,
-  })
+export const fetchPersediaanItems = (dispatch: AppDispatch, query?: Parameters<typeof fetchPersediaanItemsThunk>[0]) =>
+  dispatch(fetchPersediaanItemsThunk(query)).unwrap()
 
-export const fetchAccountingPeriods = (dispatch: AppDispatch) =>
-  requestAndStore(dispatch, () => accountingApi.periods(), {
-    setLoading: accountingActions.setLoading,
-    setError: accountingActions.setError,
-    onSuccess: accountingActions.periodsLoaded,
-  })
+export const fetchAkuntansiPeriods = (dispatch: AppDispatch) =>
+  dispatch(fetchAkuntansiPeriodsThunk()).unwrap()
 
-export const fetchAccountingAccounts = (dispatch: AppDispatch, query?: Parameters<typeof accountingApi.accounts>[0]) =>
-  requestAndStore(dispatch, () => accountingApi.accounts(query), {
-    setLoading: accountingActions.setLoading,
-    setError: accountingActions.setError,
-    onSuccess: accountingActions.accountsLoaded,
-  })
+export const fetchAkuntansiAccounts = (dispatch: AppDispatch, query?: Parameters<typeof fetchAkuntansiAccountsThunk>[0]) =>
+  dispatch(fetchAkuntansiAccountsThunk(query)).unwrap()
 
-export const fetchJournals = (dispatch: AppDispatch, query?: Parameters<typeof accountingApi.journals>[0]) =>
-  requestAndStore(dispatch, () => accountingApi.journals(query), {
-    setLoading: accountingActions.setLoading,
-    setError: accountingActions.setError,
-    onSuccess: accountingActions.journalsLoaded,
-  })
+export const fetchJournals = (dispatch: AppDispatch, query?: Parameters<typeof fetchGeneralJournalsThunk>[0]) =>
+  dispatch(fetchGeneralJournalsThunk(query)).unwrap()
 
 export const fetchShuSchemes = (dispatch: AppDispatch, year?: number) =>
-  requestAndStore(dispatch, () => shuApi.schemes(year), {
-    setLoading: shuActions.setLoading,
-    setError: shuActions.setError,
-    onSuccess: shuActions.schemesLoaded,
-  })
+  dispatch(fetchShuSchemesThunk(year)).unwrap()
 
-export const fetchMemberShuRows = (dispatch: AppDispatch, year: number) =>
-  requestAndStore(dispatch, () => shuApi.memberDistribution(year), {
-    setLoading: shuActions.setLoading,
-    setError: shuActions.setError,
-    onSuccess: shuActions.memberRowsLoaded,
-  })
+export const fetchAnggotaShuRows = (dispatch: AppDispatch, year: number) =>
+  dispatch(fetchAnggotaShuDistributionThunk(year)).unwrap()
 
-export const fetchFinanceTransactions = (dispatch: AppDispatch, query?: Parameters<typeof financeApi.transactions>[0]) =>
-  requestAndStore(dispatch, () => financeApi.transactions(query), {
-    setLoading: financeActions.setLoading,
-    setError: financeActions.setError,
-    onSuccess: financeActions.transactionsLoaded,
-  })
+export const fetchKeuanganTransaksi = (dispatch: AppDispatch, query?: Parameters<typeof fetchKeuanganTransaksiThunk>[0]) =>
+  dispatch(fetchKeuanganTransaksiThunk(query)).unwrap()
 
-export const fetchCmsPages = (dispatch: AppDispatch) =>
-  requestAndStore(dispatch, () => cmsApi.pages(), {
-    setLoading: cmsActions.setLoading,
-    setError: cmsActions.setError,
-    onSuccess: cmsActions.pagesLoaded,
-  })
+export const fetchCmsAdminContent = (dispatch: AppDispatch) =>
+  dispatch(fetchCmsAdminContentThunk()).unwrap()
 
-export const fetchAuditRecords = (dispatch: AppDispatch, query?: Parameters<typeof auditApi.list>[0]) =>
-  requestAndStore(dispatch, () => auditApi.list(query), {
-    setLoading: auditActions.setLoading,
-    setError: auditActions.setError,
-    onSuccess: auditActions.recordsLoaded,
-  })
+export const fetchLogAuditRecords = (dispatch: AppDispatch, query?: Parameters<typeof fetchLogAuditLogsThunk>[0]) =>
+  dispatch(fetchLogAuditLogsThunk(query)).unwrap()

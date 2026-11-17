@@ -10,20 +10,27 @@ import ConfirmModal from "@/components/common/ConfirmModal";
 import JournalFormModal from "@/components/accounting/JournalFormModal";
 import { useNotice } from "@/hooks/useNotice";
 import { fmtDate, rp } from "@/utils/format";
+import { useAppDispatch } from "@/store/hooks";
+import { cancelGeneralJournal, postGeneralJournal } from "@/store/slices/akuntansiSlice";
 
 export default function AdminAkuntansiJurnalDetailPage() {
   const { id } = useParams();
-  const { accounting, ops, can } = useModules();
+  const { akuntansi, can } = useModules();
+  const dispatch = useAppDispatch();
   const [notice, notify] = useNotice();
   const [edit, setEdit] = useState(false);
   const [dialog, setDialog] = useState<"post" | "cancel" | null>(null);
 
-  const j = accounting.journals.find((x) => x.id === id);
-  if (!j) return <EmptyState title="Jurnal Tidak Ditemukan" description="Jurnal mungkin sudah dihapus atau ID salah." action={<Link to={ROUTES.admin.akuntansi.jurnal.root} className="text-[#0B6B4F] font-semibold text-sm">← Kembali ke daftar jurnal</Link>} />;
+  const safeJournals = Array.isArray(akuntansi.journals) ? akuntansi.journals : [];
+  const safePeriods = Array.isArray(akuntansi.periods) ? akuntansi.periods : [];
+  const safeAccounts = Array.isArray(akuntansi.accounts) ? akuntansi.accounts : [];
+
+  const j = safeJournals.find((x) => String(x.id) === String(id));
+  if (!j) return <EmptyState title="Jurnal Tidak Ditemukan" description="Jurnal mungkin sudah dihapus atau ID salah." action={<Link to={ROUTES.admin.akuntansi.jurnal.root} className="text-[#09A46E] font-semibold text-sm">← Kembali ke daftar jurnal</Link>} />;
 
   const canEdit = can("accounting.manage");
-  const period = accounting.periods.find((p) => p.id === j.accountingPeriodId);
-  const nameOf = (aid: string) => accounting.accounts.find((a) => a.id === aid);
+  const period = safePeriods.find((p) => String(p.id) === String(j.accountingPeriodId));
+  const nameOf = (aid: string) => safeAccounts.find((a) => String(a.id) === String(aid));
 
   return (
     <div className="space-y-6">
@@ -53,7 +60,7 @@ export default function AdminAkuntansiJurnalDetailPage() {
             <tbody className="divide-y divide-[#F0F3EF]">
               {j.lines.map((l, i) => (
                 <tr key={l.id ?? i}>
-                  <td className="py-2.5"><span className="font-mono text-[#0B6B4F] font-semibold">{nameOf(l.accountingAccountId)?.code}</span> <span className={`font-medium ${l.credit > 0 ? "pl-6" : ""}`}>{nameOf(l.accountingAccountId)?.name ?? l.accountingAccountId}</span></td>
+                  <td className="py-2.5"><span className="font-mono text-[#09A46E] font-semibold">{nameOf(l.accountingAccountId)?.code}</span> <span className={`font-medium ${l.credit > 0 ? "pl-6" : ""}`}>{nameOf(l.accountingAccountId)?.name ?? l.accountingAccountId}</span></td>
                   <td className="text-[#526158]">{l.description ?? ""}</td>
                   <td className="text-right tabular-nums">{l.debit ? rp(l.debit) : ""}</td>
                   <td className="text-right tabular-nums">{l.credit ? rp(l.credit) : ""}</td>
@@ -67,9 +74,9 @@ export default function AdminAkuntansiJurnalDetailPage() {
 
       <JournalFormModal isOpen={edit} onClose={() => setEdit(false)} journal={j} onSaved={() => notify("Draf diperbarui.")} />
       <ConfirmModal isOpen={dialog === "post"} onClose={() => setDialog(null)} title="Posting Jurnal" message="Jurnal yang diposting tidak dapat diubah, hanya dapat dibatalkan dengan alasan. Lanjutkan?" confirmLabel="Posting"
-        onConfirm={() => { const r = ops.accounting.postJournal(j.id); if (!r.ok) return r.message; notify("Jurnal diposting."); }} />
+        onConfirm={async () => { try { await dispatch(postGeneralJournal(j.id)).unwrap(); notify("Jurnal diposting."); } catch (error) { return typeof error === "string" ? error : "Gagal memposting jurnal."; } }} />
       <ConfirmModal isOpen={dialog === "cancel"} onClose={() => setDialog(null)} title="Batalkan Jurnal" danger askReason message="Pembatalan dicatat pada audit log. Jurnal tidak dihapus." confirmLabel="Batalkan Jurnal"
-        onConfirm={(reason) => { const r = ops.accounting.cancelJournal(j.id, reason); if (!r.ok) return r.message; notify("Jurnal dibatalkan."); }} />
+        onConfirm={async (reason) => { try { await dispatch(cancelGeneralJournal({ id: j.id, reason })).unwrap(); notify("Jurnal dibatalkan."); } catch (error) { return typeof error === "string" ? error : "Gagal membatalkan jurnal."; } }} />
     </div>
   );
 }

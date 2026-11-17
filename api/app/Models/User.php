@@ -2,12 +2,14 @@
 
 namespace App\Models;
 
+// use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
+use Tymon\JWTAuth\Contracts\JWTSubject;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
 
-class User extends Authenticatable
+class User extends Authenticatable implements JWTSubject
 {
     use HasApiTokens, HasFactory, Notifiable;
 
@@ -18,15 +20,10 @@ class User extends Authenticatable
      */
     protected $fillable = [
         'name',
-        'username',
         'email',
-        'phone',
+        'id_peran',
         'password',
-        'role',
-        'avatar_url',
-        'is_active',
-        'must_change_password',
-        'initial_password_hint',
+        'status'
     ];
 
     /**
@@ -45,33 +42,36 @@ class User extends Authenticatable
      * @var array<string, string>
      */
     protected $casts = [
+        'email_verified_at' => 'datetime',
         'password' => 'hashed',
-        'is_active' => 'boolean',
-        'must_change_password' => 'boolean',
     ];
+      // Rest omitted for brevity
 
-    public function officer()
+    /**
+     * Get the identifier that will be stored in the subject claim of the JWT.
+     *
+     * @return mixed
+     */
+    public function getJWTIdentifier()
     {
-        return $this->hasOne(Officer::class);
+        return $this->getKey();
     }
 
-    public function member()
+    /**
+     * Return a key value array, containing any custom claims to be added to the JWT.
+     *
+     * @return array
+     */
+    public function getJWTCustomClaims()
     {
-        return $this->hasOne(Member::class);
+        return [];
     }
-
-    public function socialAccounts()
+    public function anggota()
     {
-        return $this->hasMany(UserSocialAccount::class);
+        return $this->hasOne(\App\Models\Keanggotaan\Anggota::class, 'id_pengguna', 'id');
     }
-
-    public function isOfficer(): bool
+    public function peran()
     {
-        return in_array($this->role, ['ketua', 'sekretaris', 'bendahara', 'pengawas']);
-    }
-
-    public function isKetua(): bool
-    {
-        return $this->role === 'ketua';
+        return $this->hasOne(\App\Models\Sistem\Peran::class, 'id_peran', 'id_peran');
     }
 }

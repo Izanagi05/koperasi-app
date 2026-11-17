@@ -1,87 +1,192 @@
-import { useState } from "react";
-import { useModules } from "@/context/ModulesContext";
-import { Button } from "@/components/ui/Button";
-import { Modal } from "@/components/ui/Modal";
-import { Badge } from "@/components/ui/Badge";
-import { StatCard } from "@/components/ui/StatCard";
-import { IconPlus } from "@/components/ui/Icons";
+import { useEffect, useState } from "react";
+import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import PageHeader, { Card } from "@/components/common/PageHeader";
+import { StatCard } from "@/components/ui/StatCard";
 import DataTable, { type Column } from "@/components/common/DataTable";
-import { Field, FormError, SelectInput, TextInput } from "@/components/common/Field";
+import { FormError } from "@/components/common/Field";
 import { useNotice } from "@/hooks/useNotice";
+import ModalAkunKasBank, {
+  type FormulirAkunKasBank,
+} from "@/components/keuangan/ModalAkunKasBank";
+import AkunKasBankTable from "@/components/keuangan/AkunKasBankTable";
 import { cashBalance } from "@/services/ops/financeOps";
 import { fmtDate, rp } from "@/utils/format";
-import type { CashBankAccount, FinanceTransaction } from "@/types/cooperative-modules";
+import type { KeuanganTransaksi } from "@/types/cooperative-modules";
+import {
+  saveCashBankAccount,
+  fetchCashBankAccounts,
+  fetchCashTransaksi,
+} from "@/store/slices/keuanganSlice";
 
-const blank = (): Omit<CashBankAccount, "id"> & { id?: string } => ({ name: "", type: "CASH", accountingAccountId: "1101", isActive: true });
+const blank = (): FormulirAkunKasBank => ({
+  code: "",
+  name: "",
+  type: "CASH",
+  openingBalance: 0,
+  openingBalanceDate: new Date().toISOString().slice(0, 10),
+  isActive: true,
+});
 
 export default function AdminKeuanganKasBankPage() {
-  const { finance, accounting, ops, can } = useModules();
-  const canEdit = can("accounting.manage");
+  const dispatch = useAppDispatch();
+  const { cashBankAccounts, transactions, error } = useAppSelector(
+    (state) => state.keuangan,
+  );
+
   const [notice, notify] = useNotice();
-  const [form, setForm] = useState<ReturnType<typeof blank> | null>(null);
-  const [error, setError] = useState("");
-  const [selected, setSelected] = useState<string>(finance.accounts[0]?.id ?? "");
+  const [form, setForm] = useState<FormulirAkunKasBank | null>(null);
+  const [formError, setFormError] = useState("");
+  const [isSaving, setIsSaving] = useState(false);
+  const [selected, setSelected] = useState<string>(
+    cashBankAccounts[0]?.id ?? "",
+  );
 
-  const total = finance.accounts.reduce((s, a) => s + cashBalance(finance.transactions, a.id), 0);
-  const recent = finance.transactions.filter((t) => t.cashBankAccountId === selected && t.status === "POSTED").slice(0, 25);
+  useEffect(() => {
+    dispatch(fetchCashBankAccounts());
+    dispatch(fetchCashTransaksi());
+  }, [dispatch]);
 
-  const columns: Column<CashBankAccount>[] = [
-    { key: "n", header: "Akun", render: (a) => <div><div className="font-semibold text-[#17211C]">{a.name}</div>{a.accountNumber && <div className="text-[10px] text-[#7A857F]">{a.bankName} • {a.accountNumber}</div>}</div> },
-    { key: "t", header: "Jenis", render: (a) => <Badge variant={a.type === "BANK" ? "info" : "neutral"} size="sm">{a.type === "BANK" ? "Bank" : "Kas Tunai"}</Badge> },
-    { key: "c", header: "Akun Akuntansi", render: (a) => { const x = accounting.accounts.find((y) => y.id === a.accountingAccountId); return x ? `${x.code} ${x.name}` : "-"; } },
-    { key: "b", header: "Saldo", align: "right", render: (a) => <span className="tabular-nums font-bold">{rp(cashBalance(finance.transactions, a.id))}</span> },
-    { key: "s", header: "Status", render: (a) => <Badge variant={a.isActive ? "success" : "neutral"} size="sm">{a.isActive ? "Aktif" : "Nonaktif"}</Badge> },
-    { key: "x", header: "", align: "right", render: (a) => (<div className="flex justify-end gap-3 font-semibold"><button type="button" className="text-[#0B6B4F] hover:underline cursor-pointer" onClick={() => setSelected(a.id)}>Mutasi</button>{canEdit && <button type="button" className="text-[#0B6B4F] hover:underline cursor-pointer" onClick={() => { setError(""); setForm({ ...a }); }}>Ubah</button>}</div>) },
-  ];
+  useEffect(() => {
+    if (!selected && cashBankAccounts.length > 0) {
+      setSelected(cashBankAccounts[0].id);
+    }
+  }, [cashBankAccounts, selected]);
 
-  const txCols: Column<FinanceTransaction>[] = [
+  const balance = (accountId: string, opening: number = 0, date?: string) =>
+    cashBalance(transactions, accountId, opening, date);
+
+  const total = cashBankAccounts.reduce(
+    (s, a) => s + balance(a.id, a.openingBalance, a.openingBalanceDate),
+    0,
+  );
+
+  const recent = transactions
+    .filter(
+      (t) =>
+        t.status === "POSTED" &&
+        (t.cashBankAccountId === selected ||
+          t.sourceCashBankAccountId === selected ||
+          t.targetCashBankAccountId === selected),
+    )
+    .slice(0, 25);
+
+  const selectedAccountName =
+    cashBankAccounts.find((a) => a.id === selected)?.name ?? "";
+
+  const txCols: Column<KeuanganTransaksi>[] = [
     { key: "d", header: "Tanggal", render: (t) => fmtDate(t.date) },
     { key: "u", header: "Uraian", render: (t) => t.description },
-    { key: "m", header: "Masuk", align: "right", render: (t) => (t.direction === "INCOME" ? <span className="tabular-nums text-emerald-700 font-semibold">{rp(t.amount)}</span> : "") },
-    { key: "k", header: "Keluar", align: "right", render: (t) => (t.direction === "EXPENSE" ? <span className="tabular-nums text-rose-700 font-semibold">{rp(t.amount)}</span> : "") },
+    {
+      key: "m",
+      header: "Masuk",
+      align: "right",
+      render: (t) =>
+        t.direction === "INCOME" ||
+        (t.direction === "TRANSFER" && t.targetCashBankAccountId === selected) ? (
+          <span className="tabular-nums text-emerald-700 font-semibold">
+            {rp(t.amount)}
+          </span>
+        ) : (
+          ""
+        ),
+    },
+    {
+      key: "k",
+      header: "Keluar",
+      align: "right",
+      render: (t) =>
+        t.direction === "EXPENSE" ||
+        (t.direction === "TRANSFER" && t.sourceCashBankAccountId === selected) ? (
+          <span className="tabular-nums text-rose-700 font-semibold">
+            {rp(t.amount)}
+          </span>
+        ) : (
+          ""
+        ),
+    },
   ];
 
-  const save = () => {
+  const save = async () => {
     if (!form) return;
-    const r = ops.finance.saveCashBankAccount(form);
-    if (!r.ok) return setError(r.message);
-    notify(`Akun ${r.data.name} disimpan.`);
-    setForm(null);
+    setFormError("");
+    setIsSaving(true);
+    try {
+      const account = await dispatch(saveCashBankAccount(form)).unwrap();
+      notify(`Akun ${account.name} berhasil disimpan.`);
+      setForm(null);
+      dispatch(fetchCashBankAccounts());
+    } catch (err: any) {
+      setFormError(err.message || "Gagal menyimpan akun kas/bank.");
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Kas & Bank" description="Saldo dihitung dari transaksi yang sudah diposting." actions={canEdit && <Button size="sm" onClick={() => { setError(""); setForm(blank()); }} className="flex items-center gap-1.5"><IconPlus size={16} />Tambah Akun</Button>} />
-      {notice}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <StatCard label="Total Kas & Bank" value={rp(total)} variant="highlight" />
-        {finance.accounts.slice(0, 2).map((a) => <StatCard key={a.id} label={a.name} value={rp(cashBalance(finance.transactions, a.id))} />)}
-      </div>
-      <Card title="Daftar Akun"><DataTable rows={finance.accounts} columns={columns} rowKey={(a) => a.id} /></Card>
-      <Card title={`Mutasi Terakhir — ${finance.accounts.find((a) => a.id === selected)?.name ?? ""}`}><DataTable rows={recent} columns={txCols} rowKey={(t) => t.id} pageSize={10} emptyTitle="Belum Ada Mutasi" /></Card>
+      <PageHeader
+        title="Kas & Bank"
+        description="Saldo awal ditambah pemasukan, dikurangi pengeluaran, serta mutasi yang sudah dibukukan."
+      />
 
-      <Modal isOpen={!!form} onClose={() => setForm(null)} title={form?.id ? "Ubah Akun Kas/Bank" : "Tambah Akun Kas/Bank"} maxWidth="md">
-        {form && (
-          <div className="space-y-3 text-xs">
-            <Field label="Nama"><TextInput value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
-            <div className="grid grid-cols-2 gap-3">
-              <Field label="Jenis"><SelectInput value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value as "CASH" | "BANK", accountingAccountId: e.target.value === "BANK" ? "1102" : "1101" })}><option value="CASH">Kas Tunai</option><option value="BANK">Bank</option></SelectInput></Field>
-              <Field label="Akun Akuntansi"><SelectInput value={form.accountingAccountId} onChange={(e) => setForm({ ...form, accountingAccountId: e.target.value })}>{accounting.accounts.filter((a) => a.group === "Kas & Bank").map((a) => <option key={a.id} value={a.id}>{a.code} - {a.name}</option>)}</SelectInput></Field>
-            </div>
-            {form.type === "BANK" && (<>
-              <div className="grid grid-cols-2 gap-3">
-                <Field label="Nama Bank"><TextInput value={form.bankName ?? ""} onChange={(e) => setForm({ ...form, bankName: e.target.value })} /></Field>
-                <Field label="No. Rekening"><TextInput value={form.accountNumber ?? ""} onChange={(e) => setForm({ ...form, accountNumber: e.target.value })} /></Field>
-              </div>
-              <Field label="Atas Nama"><TextInput value={form.accountOwner ?? ""} onChange={(e) => setForm({ ...form, accountOwner: e.target.value })} /></Field>
-            </>)}
-            <label className="flex items-center gap-2 font-medium cursor-pointer"><input type="checkbox" checked={form.isActive} onChange={(e) => setForm({ ...form, isActive: e.target.checked })} /> Aktif</label>
-            <FormError message={error} />
-            <div className="flex justify-end gap-2"><Button variant="secondary" size="sm" onClick={() => setForm(null)}>Batal</Button><Button size="sm" onClick={save}>Simpan</Button></div>
-          </div>
-        )}
-      </Modal>
+      {notice}
+      <FormError message={error ?? ""} />
+
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <StatCard
+          label="Total Kas & Bank"
+          value={rp(total)}
+          variant="highlight"
+        />
+        {cashBankAccounts.slice(0, 2).map((a) => (
+          <StatCard
+            key={a.id}
+            label={a.name}
+            value={rp(balance(a.id, a.openingBalance, a.openingBalanceDate))}
+          />
+        ))}
+      </div>
+
+      <AkunKasBankTable
+        accounts={cashBankAccounts}
+        transactions={transactions}
+        selectedAccountId={selected}
+        canEdit={true}
+        onSelectAccount={(id) => setSelected(id)}
+        onEditAccount={(acc) => {
+          setFormError("");
+          setForm({ ...acc });
+        }}
+        onAddAccount={() => {
+          setFormError("");
+          setForm(blank());
+        }}
+      />
+
+      <Card title={`Mutasi Terakhir — ${selectedAccountName}`}>
+        <DataTable
+          rows={recent}
+          columns={txCols}
+          rowKey={(t) => t.id}
+          pageSize={10}
+          onRefresh={async () => {
+            await Promise.all([
+              dispatch(fetchCashBankAccounts()),
+              dispatch(fetchCashTransaksi()),
+            ]);
+          }}
+          emptyTitle="Belum Ada Mutasi pada Akun Ini"
+        />
+      </Card>
+
+      <ModalAkunKasBank
+        value={form}
+        error={formError}
+        saving={isSaving}
+        onChange={setForm}
+        onClose={() => setForm(null)}
+        onSave={() => void save()}
+      />
     </div>
   );
 }

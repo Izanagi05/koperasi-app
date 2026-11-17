@@ -7,10 +7,11 @@
     "types": ["vite/client"],
     "allowArbitraryExtensions": true,
     "skipLibCheck": true,
+    "ignoreDeprecations": "6.0",
 
     "baseUrl": ".",
     "paths": {
-      "@/*": ["src3/*"]
+      "@/*": ["src/*"]
     },
 
     /* Bundler mode */
@@ -27,5 +28,5 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["src3"]
+  "include": ["src"]
 }

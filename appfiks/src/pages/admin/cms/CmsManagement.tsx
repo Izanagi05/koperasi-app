@@ -347,10 +347,9 @@ export default function CmsManagement() {
       clearDraftFromStorage();
       setHasRestoredDraft(false);
 
-      const freshAdmin = await dispatch(
-        ambilKontenCmsAdmin({ paksa: true })
-      ).unwrap();
-      await dispatch(ambilKontenCmsPublik({ paksa: true })).unwrap();
+      const freshAdmin = await cmsApi.ambilKontenAdmin();
+      dispatch(ambilKontenCmsAdmin({ paksa: true }));
+      dispatch(ambilKontenCmsPublik({ paksa: true }));
 
       const freshServerState = mergeAdminContentToCmsState(freshAdmin);
       setDraft(JSON.parse(JSON.stringify(freshServerState)));
@@ -512,7 +511,7 @@ export default function CmsManagement() {
       {isLoadingInitial ? (
         <CmsManagementSkeleton />
       ) : (
-        <form onSubmit={handleSaveAll} className="space-y-6">
+        <div className="space-y-6">
           {activeTab === "branding" && (
             <CmsTabBranding
               branding={draft.branding}
@@ -602,7 +601,8 @@ export default function CmsManagement() {
 
             <Button
               variant="primary"
-              type="submit"
+              type="button"
+              onClick={() => handleSaveAll()}
               disabled={isSaving}
               className={`min-w-[190px] ${
                 isAnyTabModified ? "ring-2 ring-emerald-500/50 shadow-md" : ""
@@ -625,7 +625,7 @@ export default function CmsManagement() {
               )}
             </Button>
           </div>
-        </form>
+        </div>
       )}
     </div>
   );

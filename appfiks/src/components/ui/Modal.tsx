@@ -61,6 +61,7 @@ export const Modal: React.FC<ModalProps> = ({
       aria-modal="true"
       aria-labelledby="modal-title"
       data-lenis-prevent
+      onSubmit={(e) => e.stopPropagation()}
     >
       {/* Backdrop */}
       <div

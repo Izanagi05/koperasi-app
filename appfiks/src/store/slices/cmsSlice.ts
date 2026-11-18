@@ -147,14 +147,13 @@ export const ambilKontenCmsPublik = createAsyncThunk<
   },
   {
     condition: (arg, { getState }) => {
+      if (paksaAmbilUlang(arg)) return true;
+
       const state = ambilStatusCms(getState);
 
       if (state.memuatKontenPublik) return false;
 
-      return (
-        paksaAmbilUlang(arg) ||
-        !state.kontenPublikSudahDimuat
-      );
+      return !state.kontenPublikSudahDimuat;
     },
   },
 );
@@ -174,14 +173,13 @@ export const ambilKontenCmsAdmin = createAsyncThunk<
   },
   {
     condition: (arg, { getState }) => {
+      if (paksaAmbilUlang(arg)) return true;
+
       const state = ambilStatusCms(getState);
 
       if (state.memuatKontenAdmin) return false;
 
-      return (
-        paksaAmbilUlang(arg) ||
-        !state.kontenAdminSudahDimuat
-      );
+      return !state.kontenAdminSudahDimuat;
     },
   },
 );

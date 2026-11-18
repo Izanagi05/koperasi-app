@@ -99,6 +99,7 @@ export const CmsTabOfficers: React.FC<CmsTabOfficersProps> = ({
 
   const handleSaveModal = async (e: React.FormEvent) => {
     e.preventDefault();
+    e.stopPropagation();
     if (!form.fullName.trim() || !form.positionTitle.trim()) {
       showToast("Nama lengkap dan jabatan pengurus wajib diisi", "error");
       return;

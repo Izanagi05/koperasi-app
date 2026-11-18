@@ -1207,11 +1207,14 @@ class CmsAdminController extends Controller
         ]);
 
         $gallery[] = $item;
+        $newIndex = count($gallery) - 1;
 
-        $this->saveSectionPayload(
+        $content = $this->saveSectionPayload(
             'gallery',
             $gallery
         );
+
+        $savedItem = $content->content_payload[$newIndex] ?? $item;
 
         $this->writeAuditLog(
             $request,
@@ -1225,7 +1228,7 @@ class CmsAdminController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Galeri berhasil ditambahkan.',
-            'data' => $this->formatImageUrls($item),
+            'data' => $this->formatImageUrls($savedItem),
         ]);
     }
 
@@ -1282,15 +1285,18 @@ class CmsAdminController extends Controller
             ?? ($oldItem['is_active'] ?? true);
 
         $gallery[$index] = $item;
+        $gallery = array_values($gallery);
 
-        $this->saveSectionPayload(
+        $content = $this->saveSectionPayload(
             'gallery',
-            array_values($gallery)
+            $gallery
         );
+
+        $savedItem = $content->content_payload[$index] ?? $item;
 
         $this->cleanupReplacedImages(
             $oldPayload,
-            $gallery
+            $content->content_payload
         );
 
         $this->writeAuditLog(
@@ -1305,7 +1311,7 @@ class CmsAdminController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Galeri berhasil diperbarui.',
-            'data' => $this->formatImageUrls($item),
+            'data' => $this->formatImageUrls($savedItem),
         ]);
     }
 
@@ -1749,7 +1755,7 @@ class CmsAdminController extends Controller
     public function storeOfficer(Request $request)
     {
         $validated = $request->validate([
-            'userId' => 'nullable|integer|exists:users,id',
+            'userId' => 'nullable',
             'fullName' => 'required|string|max:255',
             'positionTitle' => 'required|string|max:100',
             'role' => 'required|string|in:ketua,sekretaris,bendahara,pengawas,pengurus',
@@ -1791,11 +1797,14 @@ class CmsAdminController extends Controller
         ];
 
         $officers[] = $officer;
+        $newIndex = count($officers) - 1;
 
-        $this->saveSectionPayload(
+        $content = $this->saveSectionPayload(
             'officers',
             $officers
         );
+
+        $savedOfficer = $content->content_payload[$newIndex] ?? $officer;
 
         $this->writeAuditLog(
             $request,
@@ -1810,7 +1819,7 @@ class CmsAdminController extends Controller
             'success' => true,
             'message' => 'Pengurus berhasil ditambahkan ke struktur CMS.',
             'data' => $this->formatImageUrls(
-                $this->formatOfficer($officer)
+                $this->formatOfficer($savedOfficer)
             ),
         ]);
     }
@@ -1818,7 +1827,7 @@ class CmsAdminController extends Controller
     public function updateOfficer(Request $request, $id)
     {
         $validated = $request->validate([
-            'userId' => 'sometimes|nullable|integer|exists:users,id',
+            'userId' => 'sometimes|nullable',
             'fullName' => 'sometimes|required|string|max:255',
             'positionTitle' => 'sometimes|required|string|max:100',
             'role' => 'sometimes|required|string|in:ketua,sekretaris,bendahara,pengawas,pengurus',
@@ -1829,9 +1838,9 @@ class CmsAdminController extends Controller
             'termStartYear' => 'sometimes|nullable|integer|min:2000|max:2100',
             'termEndYear' => 'sometimes|nullable|integer|min:2000|max:2100',
             'badgeColor' => 'sometimes|nullable|string|max:100',
-            'displayOrder' => 'sometimes|integer|min:0',
-            'isPublicDisplayed' => 'sometimes|boolean',
-            'status' => 'sometimes|string|in:ACTIVE,INACTIVE',
+            'displayOrder' => 'sometimes|nullable|integer|min:0',
+            'isPublicDisplayed' => 'sometimes|nullable|boolean',
+            'status' => 'sometimes|nullable|string|in:ACTIVE,INACTIVE',
         ]);
 
         $oldPayload = $this->getSectionPayload('officers');
@@ -1881,15 +1890,18 @@ class CmsAdminController extends Controller
         }
 
         $officers[$index] = $officer;
+        $officers = array_values($officers);
 
-        $this->saveSectionPayload(
+        $content = $this->saveSectionPayload(
             'officers',
-            array_values($officers)
+            $officers
         );
+
+        $savedOfficer = $content->content_payload[$index] ?? $officer;
 
         $this->cleanupReplacedImages(
             $oldPayload,
-            $officers
+            $content->content_payload
         );
 
         $this->writeAuditLog(
@@ -1905,7 +1917,7 @@ class CmsAdminController extends Controller
             'success' => true,
             'message' => 'Data pengurus berhasil diperbarui.',
             'data' => $this->formatImageUrls(
-                $this->formatOfficer($officer)
+                $this->formatOfficer($savedOfficer)
             ),
         ]);
     }

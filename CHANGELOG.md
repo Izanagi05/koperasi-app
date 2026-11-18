@@ -7,6 +7,15 @@ Rujukan requirement memakai ID di `PRD.md` v2.0 (REQ-*, AC-*).
 
 ## [Unreleased]
 
+### Diperbaiki (Perbaikan Event Bubbling Submit Modal Pengurus CMS & Race Condition `ConditionError` Bulk Save CMS)
+
+- **Eliminasi Event Bubbling React Portal pada Modal CMS & Race Condition `ConditionError` Redux (`appfiks/src/pages/admin/cms/CmsManagement.tsx`, `appfiks/src/pages/admin/cms/components/CmsTabOfficers.tsx`, `appfiks/src/components/ui/Modal.tsx`, `appfiks/src/store/slices/cmsSlice.ts`, `api/app/Http/Controllers/Cms/CmsAdminController.php`):**
+  - **Akar Masalah (`CmsManagement.tsx:344 Bulk save CMS error: Object` saat update data pengurus):** Dalam sistem synthetic event React 18/19, event `onSubmit` dari `<form onSubmit={handleSaveModal}>` di dalam `<Modal>` tetap *bubble* melalui pohon komponen React (meskipun di-portal ke `document.body`) ke `<form onSubmit={handleSaveAll}>` milik `CmsManagement.tsx`. Akibatnya, saat tombol **"Simpan Data Pengurus"** diklik di modal, `handleSaveModal` (`cmsApi.ubahPengurus` + `onRefresh()`) dan `handleSaveAll` (`cmsApi.bulkUpdate` + `dispatch(ambilKontenCmsAdmin({ paksa: true })).unwrap()`) tereksekusi secara bersamaan. Pemanggilan kedua `ambilKontenCmsAdmin` dibatalkan oleh callback `condition` Redux (`if (state.memuatKontenAdmin) return false;`) dan melempar objek `ConditionError` (`Object`) yang ditangkap sebagai `Bulk save CMS error`.
+  - Mengubah pembungkus luar di `CmsManagement.tsx` dari `<form onSubmit={handleSaveAll}>` menjadi `<div className="space-y-6">` dengan tombol eksplisit `type="button" onClick={() => handleSaveAll()}`, serta menambahkan `onSubmit={(e) => e.stopPropagation()}` pada `Modal.tsx` dan `e.stopPropagation()` pada `CmsTabOfficers.tsx`.
+  - Memperbaiki `condition` pada `ambilKontenCmsAdmin` dan `ambilKontenCmsPublik` di `cmsSlice.ts` agar segera mengembalikan `true` jika `paksa: true` diberikan (`if (paksaAmbilUlang(arg)) return true;`).
+  - Memperbarui `CmsAdminController::storeOfficer`, `updateOfficer`, `storeGallery`, dan `updateGallery` agar melonggarkan validasi `userId` dan selalu mengembalikan item dari `$content->content_payload` yang telah dikonversi URL gambarnya dari Base64 ke `/storage/...webp`.
+  - **Verifikasi Terminal:** `php -l api/app/Http/Controllers/Cms/CmsAdminController.php` lulus (0 error) dan `npm --prefix appfiks run build` lulus (`built in 2.24s`).
+
 ### Diperbaiki & Ditambahkan (Perbaikan Fitur Kelola Pengguna `/admin/pengguna` & Manajemen Peran `/admin/peran`)
 
 - **Perbaikan Crash White-Screen & Sinkronisasi Envelope API pada Fitur Pengguna & Peran (`appfiks/src/services/api/usersApi.ts`, `appfiks/src/services/rbac.ts`, `appfiks/src/store/slices/penggunaSlice.ts`, `appfiks/src/components/users/UsersView.tsx`, `appfiks/src/pages/admin/peran.tsx`, `api/app/Http/Controllers/Sistem/PenggunaController.php`, `api/routes/api.php`) [REQ-AUTH-01, AC-01, AC-02]:**

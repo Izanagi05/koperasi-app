@@ -15,6 +15,10 @@ export default function Footer({ onNavigate }: FooterProps) {
 
   const logoUrl = resolveImageUrl(cmsContent?.logoUrl, "/assets/logo.png");
   const siteTitle = cmsContent?.siteTitle || COOPERATIVE_INFO.NAME;
+  const legalNumber =
+    cmsContent?.about?.legalNumber || COOPERATIVE_INFO.LEGAL_NUMBER;
+  const jurisdiction =
+    cmsContent?.about?.jurisdiction || COOPERATIVE_INFO.VILLAGE_LOCATION;
 
   const contactData = cmsContent?.contact;
 
@@ -37,9 +41,7 @@ export default function Footer({ onNavigate }: FooterProps) {
             </div>
 
             <p className="text-xs sm:text-sm text-stone-500 leading-relaxed max-w-sm mb-4">
-              {COOPERATIVE_INFO.NAME}. Berdiri berdasarkan{" "}
-              {COOPERATIVE_INFO.LEGAL_NUMBER} di{" "}
-              {COOPERATIVE_INFO.VILLAGE_LOCATION}.
+              {siteTitle}. Berdiri berdasarkan {legalNumber} di {jurisdiction}.
             </p>
 
             <p className="text-xs text-stone-500 leading-relaxed mb-6">
@@ -48,7 +50,7 @@ export default function Footer({ onNavigate }: FooterProps) {
 
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" />
-              <span>Akta Pendirian No. 29/2023 Terverifikasi</span>
+              <span>{legalNumber} Terverifikasi</span>
             </div>
           </div>
 
@@ -144,7 +146,7 @@ export default function Footer({ onNavigate }: FooterProps) {
         {/* Bottom bar */}
         <div className="pt-8 flex flex-col sm:flex-row gap-4 items-center justify-between text-xs text-stone-400">
           <p>
-            © {new Date().getFullYear()} {COOPERATIVE_INFO.NAME}. Seluruh
+            © {new Date().getFullYear()} {siteTitle}. Seluruh
             hak cipta dilindungi.
           </p>
 

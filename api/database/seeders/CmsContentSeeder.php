@@ -258,7 +258,12 @@ class CmsContentSeeder extends Seeder
                 'whatsapp' => '+62 813-2385-0043',
                 'email' => 'Indramayu@migrantcare.net',
                 'operating_hours' => 'Senin – Jumat: 08:30 – 16:00 WIB | Sabtu: 08:30 – 12:00 WIB',
-                'google_maps_url' => 'https://maps.google.com/?q=Karangampel+Indramayu',
+                'google_maps_url' => 'https://maps.google.com/?q=-6.4633,108.4527',
+                'map_title' => 'Kantor Koperasi Peduli Buruh Migran',
+                'map_address' => 'Perumahan Wijaya kusuma, Jalan Melati II Blok C1 Nomor 44, Karangampel - Indramayu',
+                'latitude' => -6.4633,
+                'longitude' => 108.4527,
+                'zoom' => 16,
                 'is_active' => true,
             ];
 
@@ -295,83 +300,86 @@ class CmsContentSeeder extends Seeder
                 ],
             ];
 
-            // officer
-            
-$officersData = [
-    [
-        'id' => 'officer-ketua',
-        'user_id' => 1,
-        'full_name' =>'mibomboo',
-        'position_title' => 'Ketua Pengurus',
-        'role' => 'ketua',
-        'role_tag' => 'Pimpinan Eksekutif Tertinggi',
-        'avatar_url' => 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=200&h=200&fit=crop&crop=face',
-        'duty' => 'Penanggung jawab umum arah kebijakan strategis, legalitas operasional, dan representasi resmi koperasi.',
-        'sk_number' => 'SK-01/KOP-PMI/V/2023',
-        'term_start_year' => 2023,
-        'term_end_year' => 2028,
-        'badge_color' => 'emerald',
-        'display_order' => 1,
-        'is_public_displayed' => true,
-        'status' => 'ACTIVE',
-    ],
-    [
-        'id' => 'officer-pengawas',
-        'user_id' => 2,
-        'full_name' => 'wowok',
-        'position_title' => 'Ketua Badan Pengawas',
-        'role' => 'pengawas',
-        'role_tag' => 'Pengawas Independen',
-        'avatar_url' => 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=200&h=200&fit=crop&crop=face',
-        'duty' => 'Pengawasan independen kepatuhan anggaran dasar, transparansi tata kelola keuangan, dan persiapan audit RAT.',
-        'sk_number' => 'SK-04/KOP-PMI/V/2023',
-        'term_start_year' => 2023,
-        'term_end_year' => 2028,
-        'badge_color' => 'purple',
-        'display_order' => 2,
-        'is_public_displayed' => true,
-        'status' => 'ACTIVE',
-    ],
-    [
-        'id' => 'officer-sekretaris',
-        'user_id' =>3,
-        'full_name' => 'owi',
-        'position_title' => 'Sekretaris Umum',
-        'role' => 'sekretaris',
-        'role_tag' => 'Administrasi & Keanggotaan',
-        'avatar_url' => 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&h=200&fit=crop&crop=face',
-        'duty' => 'Pengelolaan tata usaha organisasi, verifikasi dokumen fisik pendaftaran anggota, dan inventaris aset kantor.',
-        'sk_number' => 'SK-03/KOP-PMI/V/2023',
-        'term_start_year' => 2023,
-        'term_end_year' => 2028,
-        'badge_color' => 'blue',
-        'display_order' => 3,
-        'is_public_displayed' => true,
-        'status' => 'ACTIVE',
-    ],
-    [
-        'id' => 'officer-bendahara',
-        'user_id' =>4,
-        'full_name' => 'mulyono',
-        'position_title' => 'Bendahara Kas & Perbankan',
-        'role' => 'bendahara',
-        'role_tag' => 'Pengelola Arus Kas & Bank',
-        'avatar_url' => 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=200&h=200&fit=crop&crop=face',
-        'duty' => 'Pengelolaan buku kas dan bank, pencatatan simpanan pokok/wajib anggota, dan verifikasi pencairan pinjaman.',
-        'sk_number' => 'SK-02/KOP-PMI/V/2023',
-        'term_start_year' => 2023,
-        'term_end_year' => 2028,
-        'badge_color' => 'amber',
-        'display_order' => 4,
-        'is_public_displayed' => true,
-        'status' => 'ACTIVE',
-    ],
-];
+            /*
+            |--------------------------------------------------------------------------
+            | 8. CMS Officers (Struktur Pengurus & Dewan Pengawas)
+            |--------------------------------------------------------------------------
+            */
 
+            $officersData = [
+                [
+                    'id' => 'officer-ketua',
+                    'user_id' => 2,
+                    'full_name' => 'Drs. H. Bambang Soedirman, M.M.',
+                    'position_title' => 'Ketua Pengurus',
+                    'role' => 'ketua',
+                    'role_tag' => 'Pimpinan Eksekutif Tertinggi',
+                    'avatar_url' => 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=200&h=200&fit=crop&crop=face',
+                    'duty' => 'Penanggung jawab umum arah kebijakan strategis, legalitas operasional, dan representasi resmi koperasi.',
+                    'sk_number' => 'SK-01/KOP-PMI/V/2023',
+                    'term_start_year' => 2023,
+                    'term_end_year' => 2028,
+                    'badge_color' => 'emerald',
+                    'display_order' => 1,
+                    'is_public_displayed' => true,
+                    'status' => 'ACTIVE',
+                ],
+                [
+                    'id' => 'officer-pengawas',
+                    'user_id' => 5,
+                    'full_name' => 'Prof. Ir. Suyanto, Ph.D.',
+                    'position_title' => 'Ketua Badan Pengawas',
+                    'role' => 'pengawas',
+                    'role_tag' => 'Pengawas Independen',
+                    'avatar_url' => 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=200&h=200&fit=crop&crop=face',
+                    'duty' => 'Pengawasan independen kepatuhan anggaran dasar, transparansi tata kelola keuangan, dan persiapan audit RAT.',
+                    'sk_number' => 'SK-04/KOP-PMI/V/2023',
+                    'term_start_year' => 2023,
+                    'term_end_year' => 2028,
+                    'badge_color' => 'purple',
+                    'display_order' => 2,
+                    'is_public_displayed' => true,
+                    'status' => 'ACTIVE',
+                ],
+                [
+                    'id' => 'officer-sekretaris',
+                    'user_id' => 4,
+                    'full_name' => 'Ahmad Fauzi, S.Kom.',
+                    'position_title' => 'Sekretaris Umum',
+                    'role' => 'sekretaris',
+                    'role_tag' => 'Administrasi & Keanggotaan',
+                    'avatar_url' => 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&h=200&fit=crop&crop=face',
+                    'duty' => 'Pengelolaan tata usaha organisasi, verifikasi dokumen fisik pendaftaran anggota, dan inventaris aset kantor.',
+                    'sk_number' => 'SK-03/KOP-PMI/V/2023',
+                    'term_start_year' => 2023,
+                    'term_end_year' => 2028,
+                    'badge_color' => 'blue',
+                    'display_order' => 3,
+                    'is_public_displayed' => true,
+                    'status' => 'ACTIVE',
+                ],
+                [
+                    'id' => 'officer-bendahara',
+                    'user_id' => 3,
+                    'full_name' => 'Hj. Nurul Hidayati, S.E.',
+                    'position_title' => 'Bendahara Kas & Perbankan',
+                    'role' => 'bendahara',
+                    'role_tag' => 'Pengelola Arus Kas & Bank',
+                    'avatar_url' => 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=200&h=200&fit=crop&crop=face',
+                    'duty' => 'Pengelolaan buku kas dan bank, pencatatan simpanan pokok/wajib anggota, dan verifikasi pencairan pinjaman.',
+                    'sk_number' => 'SK-02/KOP-PMI/V/2023',
+                    'term_start_year' => 2023,
+                    'term_end_year' => 2028,
+                    'badge_color' => 'amber',
+                    'display_order' => 4,
+                    'is_public_displayed' => true,
+                    'status' => 'ACTIVE',
+                ],
+            ];
 
             /*
             |--------------------------------------------------------------------------
-            | 8. Simpan Seluruh CMS ke Satu Tabel
+            | 9. Simpan Seluruh CMS ke Satu Tabel
             |--------------------------------------------------------------------------
             */
 
@@ -379,6 +387,7 @@ $officersData = [
                 'branding' => $brandingData,
                 'hero' => $heroData,
                 'about' => $aboutData,
+                'officers' => $officersData,
                 'services' => $servicesData,
                 'gallery' => $galleryData,
                 'contact' => $contactData,
@@ -395,6 +404,8 @@ $officersData = [
                     ]
                 );
             }
+
+            \App\Http\Controllers\Cms\CmsPublicController::clearCache();
         });
     }
 }

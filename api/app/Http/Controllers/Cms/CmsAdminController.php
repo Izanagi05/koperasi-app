@@ -4,7 +4,7 @@ namespace App\Http\Controllers\Cms;
 
 use App\Http\Controllers\Controller;
 use App\Models\CmsContent;
-use App\Models\AuditLog;
+use App\Models\LogAudit;
 use App\Models\User;
 use App\Services\ImageCompressionService;
 use Illuminate\Http\Request;
@@ -447,18 +447,23 @@ class CmsAdminController extends Controller
             return;
         }
 
-        AuditLog::create([
-            'user_id' => $user->id,
-            'user_name' => $user->name,
-            'user_role' => $user->role,
-            'action' => $action,
-            'module' => 'CMS',
-            'entity_id' => $entityId,
-            'description' => $description,
-            'ip_address' => $request->ip(),
-            'user_agent' => $request->userAgent(),
-            'created_at' => now(),
-        ]);
+        try {
+            LogAudit::create([
+                'id_pengguna' => $user->id,
+                'id_peran' => $user->id_peran ?? 1,
+                'aksi' => $action,
+                'modul' => 'cms',
+                'nama_tabel' => 'c_m_s_contents',
+                'id_data' => $entityId,
+                'deskripsi' => $description,
+                'data_sebelumnya' => null,
+                'data_sesudahnya' => ['action' => $action, 'entity_id' => $entityId],
+                'alamat_ip' => $request->ip(),
+                'agen_pengguna' => $request->userAgent(),
+            ]);
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('CMS audit log warning: ' . $e->getMessage());
+        }
     }
 
     public function refreshPublicCache(): void
@@ -473,6 +478,7 @@ class CmsAdminController extends Controller
             'hero' => 'sometimes|array',
             'about' => 'sometimes|array',
             'about.missions' => 'sometimes|array',
+            'officers' => 'sometimes|array',
             'contact' => 'sometimes|array',
             'services' => 'sometimes|array',
             'gallery' => 'sometimes|array',
@@ -547,6 +553,37 @@ class CmsAdminController extends Controller
 
                     $saveTrackedSection('about', $payload);
                     $savedSections[] = 'Tentang, Legalitas & Misi';
+                }
+
+                if ($request->exists('officers')) {
+                    $rawOfficers = $request->input('officers', []);
+                    $officers = [];
+                    foreach ($rawOfficers as $idx => $off) {
+                        if (!is_array($off)) {
+                            continue;
+                        }
+                        $officers[] = [
+                            'id' => !empty($off['id']) && !str_starts_with((string) $off['id'], 'off-temp-')
+                                ? (string) $off['id']
+                                : (string) Str::uuid(),
+                            'user_id' => $off['user_id'] ?? $off['userId'] ?? null,
+                            'full_name' => $off['full_name'] ?? $off['fullName'] ?? '',
+                            'position_title' => $off['position_title'] ?? $off['positionTitle'] ?? '',
+                            'role' => $off['role'] ?? 'pengurus',
+                            'role_tag' => $off['role_tag'] ?? $off['roleTag'] ?? 'Pengurus Operasional',
+                            'avatar_url' => $off['avatar_url'] ?? $off['avatarUrl'] ?? null,
+                            'duty' => $off['duty'] ?? '',
+                            'sk_number' => $off['sk_number'] ?? $off['skNumber'] ?? '',
+                            'term_start_year' => $off['term_start_year'] ?? $off['termStartYear'] ?? 2023,
+                            'term_end_year' => $off['term_end_year'] ?? $off['termEndYear'] ?? 2028,
+                            'badge_color' => $off['badge_color'] ?? $off['badgeColor'] ?? 'emerald',
+                            'display_order' => $off['display_order'] ?? $off['displayOrder'] ?? ($idx + 1),
+                            'is_public_displayed' => $off['is_public_displayed'] ?? $off['isPublicDisplayed'] ?? true,
+                            'status' => $off['status'] ?? 'ACTIVE',
+                        ];
+                    }
+                    $saveTrackedSection('officers', $this->normalizeItems('officers', $officers));
+                    $savedSections[] = 'Pengurus';
                 }
 
                 if ($request->exists('contact')) {

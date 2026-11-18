@@ -61,14 +61,20 @@ export const CmsTabServices: React.FC<CmsTabServicesProps> = ({
 
     try {
       if (editingId && !editingId.startsWith("srv-temp-")) {
-        await cmsApi.ubahLayanan(editingId, form);
+        const res = await cmsApi.ubahLayanan(editingId, form);
+        const saved = res?.data || { ...form, id: editingId };
+        onChange(
+          services.map((item) => (item.id === editingId ? saved : item))
+        );
       } else {
-        await cmsApi.tambahLayanan(form);
+        const res = await cmsApi.tambahLayanan(form);
+        const saved = res?.data || { ...form, id: form.code };
+        onChange([...services, saved]);
       }
       showToast(
         editingId
-          ? "Layanan berhasil diperbarui!"
-          : "Layanan baru berhasil ditambahkan!",
+          ? "Layanan berhasil diperbarui dan dipublikasikan!"
+          : "Layanan baru berhasil ditambahkan dan dipublikasikan!",
         "success"
       );
       onRefresh();
@@ -244,6 +250,27 @@ export const CmsTabServices: React.FC<CmsTabServicesProps> = ({
                   setForm({ ...form, description: e.target.value })
                 }
                 placeholder="Penjelasan manfaat produk atau layanan..."
+                className="w-full p-2.5 rounded-xl border border-stone-300 text-xs focus:ring-2 focus:ring-emerald-500 focus:outline-none resize-none"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-stone-700 mb-1">
+                Poin-Poin Keunggulan Layanan (1 baris = 1 poin)
+              </label>
+              <textarea
+                rows={3}
+                value={(form.points || []).join("\n")}
+                onChange={(e) =>
+                  setForm({
+                    ...form,
+                    points: e.target.value
+                      .split("\n")
+                      .map((p) => p.trim())
+                      .filter(Boolean),
+                  })
+                }
+                placeholder={"Poin keunggulan 1\nPoin keunggulan 2\nPoin keunggulan 3"}
                 className="w-full p-2.5 rounded-xl border border-stone-300 text-xs focus:ring-2 focus:ring-emerald-500 focus:outline-none resize-none"
               />
             </div>

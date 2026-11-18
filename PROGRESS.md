@@ -15,7 +15,7 @@
 | Fase 4 — Wiring Frontend Keanggotaan & Simpanan (P0/P1) | 16 | 0 |
 | Fase 5 — Hardening Pinjaman (P1) | 6 | 0 |
 | Fase 6 — Unit Usaha, Aset, Keuangan/Jurnal & SHU (P1/P2) | 9 | 1 |
-| Fase 7 — CMS & Sinkronisasi Kontrak FE–BE (P2) | 5 | 1 |
+| Fase 7 — CMS & Sinkronisasi Kontrak FE–BE (P2) | 6 | 1 |
 | Penyelarasan UI/UX Koperasi Premium & Centralized Loading System | 1 | 0 |
 | Fase 8 — Pengujian Otomatis Acceptance Criteria (AC-01..AC-11) | 0 | 5 |
 | Modular Database Seeders | 1 | 0 |
@@ -281,6 +281,11 @@
   - Mengimplementasikan editor peta interaktif berbasis Leaflet pada CMS Kontak (`/admin/konten/kontak`) persis seperti referensi Satria: admin dapat mengedit alamat, patokan lokasi, link Google Maps, serta menggeser (drag & drop) marker pin atau mencari lokasi via kotak pencarian untuk mengisi latitude/longitude/zoom otomatis.
   - Menyatukan seluruh pengelolaan CMS (Branding, Hero, Tentang, Pengurus, Layanan, Galeri, Kontak, FAQ) ke dalam arsitektur modular terpadu (`CmsManagement.tsx` + `cmsTypes.ts` + `components/CmsTab*.tsx`): draf perubahan tersimpan otomatis di `localStorage` (`simk_cms_draft_v1`) serta rute CMS menggunakan *nested route* di `admin.routes.ts` sehingga tidak mengalami *loading/unmount* saat berpindah section dan draf tidak hilang meskipun web di-*refresh*, dilengkapi deteksi modifikasi (`modifiedTabs`), tombol **Reset Draf**, dan tombol **Simpan Semua Perubahan** (`cmsApi.bulkUpdate`).
   - Menyelaraskan backend API (`CmsAdminController.php` & `CmsPublicController.php`) agar menyimpan dan mengekspos properti koordinat peta ke publik sehingga landing page (`ContactOfficeSection.tsx`) langsung menampilkan titik peta hasil editan admin secara dinamis.
+- [x] **Iterasi 7.7 — Audit Menyeluruh 8 Seksi CMS (Teks & Gambar) serta Perbaikan Pengurus, Galeri, Maps & Sinkronisasi Landing Page** (`CmsAdminController.php`, `CmsContentSeeder.php`, `Modal.tsx`, `CmsImageUploader.tsx`, `LeafletMap.tsx`, `CmsManagement.tsx`, `cmsTypes.ts`, `CmsTab*.tsx`, `About.tsx`, `ContactOfficeSection.tsx`, `Footer.tsx`, `landing-page.tsx`)
+  - Memperbaiki crash HTTP 500 pada seluruh aksi simpan CMS (`Class "App\Models\AuditLog" not found`) dengan menggantinya ke model kanonik `App\Models\LogAudit` di `CmsAdminController.php` serta menambahkan dukungan `officers` pada `bulkUpdate()`.
+  - Memperbaiki bug nested `<form>` di modal Pengurus, Galeri, Layanan, dan Misi dengan merender `Modal.tsx` melalui `createPortal(..., document.body)`.
+  - Menambahkan seksi `'officers'` dan koordinat peta (`latitude`, `longitude`, `zoom`, `map_title`, `map_address`) ke `CmsContentSeeder.php`.
+  - Melengkapi seluruh input teks dan gambar di `CmsTabOfficers`, `CmsTabGallery`, `CmsTabContact`, `CmsTabAbout`, `CmsTabServices`, `CmsTabFaqs`, dan `CmsImageUploader`, serta menyambungkannya 1:1 ke komponen Landing Page (`About.tsx`, `ContactOfficeSection.tsx`, `Footer.tsx`, `landing-page.tsx`).
 - [x] **Iterasi 7.3 — Sinkronisasi 13 Endpoint Kontrak Frontend–Backend** (PRD §13.4, `keanggotaan-simpanan.md` §5)
   - Sediakan route dan handler untuk `/anggota/{id}/documents|verifications|status-history`, `/savings/rules`, `/loan-rules`, `/persetujuan-pinjaman`, `/stock/movements`, `/stock/reports/monthly-recap`, `/reports/inventory-register`, `/shu/deduction-rules`, `/reports/shu/distribution-rules`, dan `/reports/shu/members` berbasis tabel eksisting tanpa menambah tabel baru.
 - [ ] **Iterasi 7.4 — Pembersihan Dokumen Referensi (`docs/*`)** (`GEMINI.md` §10)

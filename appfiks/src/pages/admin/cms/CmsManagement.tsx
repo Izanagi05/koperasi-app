@@ -216,6 +216,9 @@ export default function CmsManagement() {
     if (modifiedTabs.branding) list.push("Logo & Navbar");
     if (modifiedTabs.hero) list.push("Hero Banner");
     if (modifiedTabs.about) list.push("Tentang & Misi");
+    if (modifiedTabs.officers) list.push("Pengurus");
+    if (modifiedTabs.services) list.push("Layanan");
+    if (modifiedTabs.gallery) list.push("Galeri");
     if (modifiedTabs.contact) list.push("Kontak & Peta");
     if (modifiedTabs.faqs) list.push("FAQ");
     return list;
@@ -315,6 +318,9 @@ export default function CmsManagement() {
           longitude: draft.contact.longitude ?? 108.4527,
           zoom: draft.contact.zoom ?? 16,
         },
+        officers: draft.officers || [],
+        services: draft.services || [],
+        gallery: draft.gallery || [],
         faqs: draft.faqs || [],
       };
 

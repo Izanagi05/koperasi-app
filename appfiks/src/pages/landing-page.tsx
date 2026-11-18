@@ -30,10 +30,9 @@ export default function LandingPage() {
     location.pathname || "/",
   );
 
-  // Ambil konten CMS publik.
-  // Cache dan pencegahan request berulang ditangani oleh cmsSlice.
+  // Ambil konten CMS publik terbaru setiap kali halaman landing page dibuka.
   useEffect(() => {
-    void dispatch(ambilKontenCmsPublik());
+    void dispatch(ambilKontenCmsPublik({ paksa: true }));
   }, [dispatch]);
 
   // Sinkronisasi pathname dari React Router.

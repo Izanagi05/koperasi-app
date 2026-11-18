@@ -284,7 +284,10 @@ export default function ContactOfficeSection() {
 
                 <div className="flex items-center gap-2 shrink-0">
                   <a
-                    href={`https://www.google.com/maps/dir/?api=1&destination=${contactData?.latitude || -6.4633},${contactData?.longitude || 108.4527}`}
+                    href={
+                      contactData?.googleMapsUrl ||
+                      `https://www.google.com/maps/dir/?api=1&destination=${Number(contactData?.latitude ?? -6.4633)},${Number(contactData?.longitude ?? 108.4527)}`
+                    }
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#09A46E] hover:bg-[#078559] text-white text-xs font-bold transition-all shadow-xs active:scale-95"
@@ -296,9 +299,9 @@ export default function ContactOfficeSection() {
 
               {/* Leaflet Map Canvas */}
               <LeafletMap
-                latitude={contactData?.latitude || -6.4633}
-                longitude={contactData?.longitude || 108.4527}
-                zoom={contactData?.zoom || 16}
+                latitude={Number(contactData?.latitude ?? -6.4633)}
+                longitude={Number(contactData?.longitude ?? 108.4527)}
+                zoom={Number(contactData?.zoom ?? 16)}
                 title={contactData?.mapTitle || "Kantor Koperasi Peduli Buruh Migran"}
                 address={contactData?.mapAddress || address}
                 operatingHours={operatingHours}

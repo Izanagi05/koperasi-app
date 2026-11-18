@@ -7,6 +7,22 @@ Rujukan requirement memakai ID di `PRD.md` v2.0 (REQ-*, AC-*).
 
 ## [Unreleased]
 
+### Diperbaiki & Ditambahkan (Audit & Perbaikan Menyeluruh 8 Seksi CMS: Pengurus, Galeri, Peta Maps, Teks & Gambar serta Sinkronisasi 1:1 Landing Page)
+
+- **Perbaikan Crash 500 Backend CMS & Dukungan Bulk Update 8 Seksi (`api/app/Http/Controllers/Cms/CmsAdminController.php`, `api/database/seeders/CmsContentSeeder.php`):**
+  - Mengatasi akar penyebab seluruh aksi tulis CMS gagal (HTTP 500 `Class "App\Models\AuditLog" not found`): mengganti pemanggilan `AuditLog::create(...)` pada `CmsAdminController::writeAuditLog()` menjadi model kanonik `App\Models\LogAudit` dengan kolom tabel `log_audit` yang valid.
+  - Menambahkan dukungan penyimpanan seksi `officers` (Pengurus) pada `CmsAdminController::bulkUpdate()` sehingga seluruh 8 seksi CMS (`branding`, `hero`, `about`, `officers`, `services`, `gallery`, `contact`, `faqs`) dapat disimpan sekaligus maupun per item.
+  - Menambahkan `'officers' => $officersData` (4 profil pengurus resmi) dan koordinat peta (`latitude: -6.4633`, `longitude: 108.4527`, `zoom: 16`, `map_title`, `map_address`) ke dalam `$cmsSections` di `CmsContentSeeder.php`.
+- **Perbaikan Bug Nested `<form>` pada Modal CMS & Validasi Input Gambar (`appfiks/src/components/ui/Modal.tsx`, `appfiks/src/pages/admin/cms/components/CmsImageUploader.tsx`):**
+  - Memperbaiki masalah tombol simpan modal pada tab **Pengurus**, **Galeri**, **Layanan**, dan **Misi** yang tidak berfungsi akibat `<form>` di dalam `Modal` bersarang di dalam `<form onSubmit={handleSaveAll}>` milik `CmsManagement.tsx`: merender `Modal.tsx` menggunakan `createPortal(..., document.body)` agar DOM modal berada di luar form utama.
+  - Mengubah input URL gambar pada `CmsImageUploader.tsx` dari `type="url"` menjadi `type="text"` agar path relatif (`/assets/logo.png`, `/storage/cms/...`) tidak diblokir oleh validasi URL HTML5 browser, serta membungkus preview gambar dengan `resolveImageUrl()`.
+- **Kelengkapan Input CMS Pengurus, Galeri, Peta Kontak, Tentang, Layanan & FAQ serta Koneksi 1:1 ke Landing Page (`appfiks/src/pages/admin/cms/*`, `appfiks/src/components/ui/LeafletMap.tsx`, `appfiks/src/components/landing/*`, `appfiks/src/pages/landing-page.tsx`):**
+  - **Pengurus (`CmsTabOfficers.tsx` & `About.tsx`):** Menambahkan input `roleTag` (Label Peran), `skNumber` (Nomor SK), `duty` (Tugas & Tanggung Jawab), dan `badgeColor` (Warna Badge), memperbaiki preview foto avatar dengan `resolveImageUrl()`, serta memetakan kode warna badge (`emerald`, `purple`, `blue`, `amber`, `stone`) di `About.tsx`.
+  - **Galeri (`CmsTabGallery.tsx`):** Menambahkan input `location` (Lokasi Kegiatan) dan checkbox `is_featured` (Tandai sebagai Foto Dokumentasi Unggulan ★) yang langsung tampil pada bento grid `ActivityGallery.tsx`.
+  - **Kontak & Peta (`CmsTabContact.tsx`, `LeafletMap.tsx`, `ContactOfficeSection.tsx`):** Menghapus guard `if (!interactive)` pada sinkronisasi koordinat `LeafletMap.tsx` agar perubahan manual Latitude/Longitude langsung menggeser pin peta di CMS, menambahkan ekstraksi otomatis koordinat (`@lat,lng`, `?q=lat,lng`, `!3dlat!4dlng`) saat menempelkan tautan Google Maps, dan menghubungkan tombol **"Buka Rute di Google Maps ↗"** di `ContactOfficeSection.tsx` ke `contactData.googleMapsUrl`.
+  - **Tentang, Layanan, FAQ & Footer (`CmsTabAbout.tsx`, `CmsTabServices.tsx`, `CmsTabFaqs.tsx`, `Footer.tsx`, `landing-page.tsx`):** Menambahkan input `legal_date`, `foundation_principle`, dan `image_caption` pada Tentang; input `points` (poin keunggulan layanan) pada Layanan; fitur **Edit FAQ** (`cmsApi.ubahFaq`) pada FAQ; menghubungkan `siteTitle`, `legalNumber`, dan `jurisdiction` CMS ke `Footer.tsx`; serta memuat konten CMS terbaru (`ambilKontenCmsPublik({ paksa: true })`) saat Landing Page dibuka.
+  - **Verifikasi Terminal (`GEMINI.md` §12 & §13):** `php -l` lulus (0 error), pengujian end-to-end seluruh endpoint CRUD & bulk-update 8 seksi CMS lulus 100%, `php api/artisan db:seed --class=CmsContentSeeder --force` sukses, dan `npm --prefix appfiks run build` lulus (`built in 1.94s`).
+
 ### Ditambahkan & Diubah (Suntikan Data 47 Anggota Resmi DESBUMI & Buku Keuangan s/d Juli 2025)
 
 - **Suntikan 47 Akun Anggota Resmi DESBUMI & 136 Transaksi Mutasi Simpanan Riil (`api/database/seeders/UserSeeder.php`, `api/database/seeders/AnggotaSeeder.php`, `api/database/seeders/SimpananSeeder.php`, `api/app/Http/Controllers/AuthController.php`, `appfiks/src/pages/login.tsx`, `data_acc.md`) [REQ-KEA-01, REQ-SMP-01]:**

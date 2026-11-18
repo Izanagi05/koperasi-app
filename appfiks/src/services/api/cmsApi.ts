@@ -250,6 +250,7 @@ export interface DataBulkUpdateCms {
   hero?: Partial<CmsHeroPayload>;
   about?: Partial<CmsAboutPayload>;
   contact?: Partial<CmsContactPayload>;
+  officers?: CmsOfficerPayload[];
   services?: CmsServicePayload[];
   gallery?: CmsGalleryPayload[];
   faqs?: CmsFaqPayload[];

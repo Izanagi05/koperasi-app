@@ -1,6 +1,7 @@
 import React, { useRef, useState } from "react";
 import { Link as LinkIcon, Loader2, Trash2, Upload } from "lucide-react";
 import { cmsApi } from "@/services/api/cmsApi";
+import { resolveImageUrl } from "@/utils/imageUrl";
 
 const compressImageClient = (
   file: File,
@@ -256,7 +257,7 @@ export const CmsImageUploader: React.FC<CmsImageUploaderProps> = ({
       ) : (
         <div className="space-y-1">
           <input
-            type="url"
+            type="text"
             value={value}
             onChange={(e) => onChange(e.target.value)}
             placeholder={placeholder}
@@ -274,7 +275,7 @@ export const CmsImageUploader: React.FC<CmsImageUploaderProps> = ({
             className={`${aspectClass} rounded-lg overflow-hidden border border-stone-300 bg-white shrink-0 flex items-center justify-center shadow-2xs`}
           >
             <img
-              src={value}
+              src={resolveImageUrl(value)}
               alt="Preview"
               className="w-full h-full object-cover"
               onError={(e) => {

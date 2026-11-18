@@ -84,14 +84,23 @@ export const LeafletMap: React.FC<LeafletMapProps> = ({
 
   // Coordinate & Popup sync when props change from CMS / DB
   useEffect(() => {
-    setCurrentCoords({ lat: latitude, lng: longitude })
+    const numLat = Number(latitude)
+    const numLng = Number(longitude)
+    const validLat = !isNaN(numLat) && numLat !== 0 ? numLat : -6.4633
+    const validLng = !isNaN(numLng) && numLng !== 0 ? numLng : 108.4527
 
-    const validLat = !isNaN(latitude) && latitude !== 0 ? latitude : -6.4633
-    const validLng = !isNaN(longitude) && longitude !== 0 ? longitude : 108.4527
+    setCurrentCoords({ lat: validLat, lng: validLng })
 
     if (markerRef.current) {
-      if (!interactive) {
+      const curPos = markerRef.current.getLatLng()
+      if (
+        Math.abs(curPos.lat - validLat) > 0.00001 ||
+        Math.abs(curPos.lng - validLng) > 0.00001
+      ) {
         markerRef.current.setLatLng([validLat, validLng])
+        if (mapInstanceRef.current) {
+          mapInstanceRef.current.setView([validLat, validLng], zoom)
+        }
       }
 
       const googleDirUrl = `https://www.google.com/maps/dir/?api=1&destination=${validLat},${validLng}`
@@ -115,9 +124,7 @@ export const LeafletMap: React.FC<LeafletMapProps> = ({
         </div>
       `
       markerRef.current.setPopupContent(popupHtml)
-    }
-
-    if (mapInstanceRef.current && !interactive) {
+    } else if (mapInstanceRef.current && !interactive) {
       mapInstanceRef.current.setView([validLat, validLng], zoom)
     }
   }, [latitude, longitude, zoom, title, address, operatingHours, interactive])

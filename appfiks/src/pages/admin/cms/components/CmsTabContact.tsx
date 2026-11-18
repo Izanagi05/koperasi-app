@@ -156,12 +156,31 @@ export const CmsTabContact: React.FC<CmsTabContactProps> = ({
                 Tautan Google Maps / Rute Eksternal
               </label>
               <input
-                type="url"
+                type="text"
                 value={contact.google_maps_url || ""}
-                onChange={(e) =>
-                  onChange({ ...contact, google_maps_url: e.target.value })
-                }
-                placeholder="https://maps.google.com/..."
+                onChange={(e) => {
+                  const val = e.target.value;
+                  // Otomatis ekstrak koordinat lat/lng bila URL Google Maps mengandung koordinat (@lat,lng / ?q=lat,lng / !3dlat!4dlng)
+                  const matchAt = val.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/);
+                  const match3d = val.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/);
+                  const matchQ = val.match(/[?&](?:q|ll|destination)=(-?\d+\.\d+),\s*(-?\d+\.\d+)/);
+                  const matched = match3d || matchAt || matchQ;
+                  if (matched) {
+                    const parsedLat = parseFloat(matched[1]);
+                    const parsedLng = parseFloat(matched[2]);
+                    if (!isNaN(parsedLat) && !isNaN(parsedLng)) {
+                      onChange({
+                        ...contact,
+                        google_maps_url: val,
+                        latitude: parsedLat,
+                        longitude: parsedLng,
+                      });
+                      return;
+                    }
+                  }
+                  onChange({ ...contact, google_maps_url: val });
+                }}
+                placeholder="https://maps.google.com/?q=-6.4633,108.4527"
                 className="w-full p-2.5 rounded-xl border border-[#DCE3DE] bg-[#F7F8F5] text-xs font-medium text-[#17211C] focus:outline-none focus:border-emerald-600"
               />
             </div>
@@ -248,6 +267,7 @@ export const CmsTabContact: React.FC<CmsTabContactProps> = ({
                     latitude,
                     longitude,
                     zoom: zoom ?? contact.zoom ?? 16,
+                    google_maps_url: `https://maps.google.com/?q=${latitude},${longitude}`,
                   });
                 }}
               />

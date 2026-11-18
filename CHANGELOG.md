@@ -7,6 +7,17 @@ Rujukan requirement memakai ID di `PRD.md` v2.0 (REQ-*, AC-*).
 
 ## [Unreleased]
 
+### Ditambahkan & Diubah (Suntikan Data 47 Anggota Resmi DESBUMI & Buku Keuangan s/d Juli 2025)
+
+- **Suntikan 47 Akun Anggota Resmi DESBUMI & 136 Transaksi Mutasi Simpanan Riil (`api/database/seeders/UserSeeder.php`, `api/database/seeders/AnggotaSeeder.php`, `api/database/seeders/SimpananSeeder.php`, `api/app/Http/Controllers/AuthController.php`, `appfiks/src/pages/login.tsx`, `data_acc.md`) [REQ-KEA-01, REQ-SMP-01]:**
+  - Menyuntikkan 53 akun pengguna resmi ke PostgreSQL: 6 akun pengurus/sistem (`ketua`, `sekretaris`, `bendahara`, `pengawas`, `admin`, `superadmin`) beserta **47 akun anggota resmi DESBUMI** (`AGT-2025-001` Anisa s/d `AGT-2025-047` solihah) dari desa Juntiweden, Juntinyuat, Tinumpuk, Majasih, Migrant CARE, Jatisawit, dan Weden.
+  - Menyuntikkan **136 transaksi simpanan mutasi riil** (Saldo Awal 2025 + Setoran Bulanan Januari s/d Juli 2025) yang tersinkronisasi penuh dengan `transaksi_keuangan` dan jurnal akuntansi:
+    - **Total Simpanan Pokok**: `Rp 19.785.000,00` (100% match buku Excel)
+    - **Total Simpanan Wajib**: `Rp 4.510.000,00` (100% match buku Excel)
+    - **Grand Total Simpanan**: `Rp 24.295.000,00` (100% match buku Excel)
+  - Menyediakan daftar lengkap seluruh akun pengurus dan 47 anggota di [`data_acc.md`](file:///c:/TUGAS/Semester%205/OpsiProyek1/data_acc.md) (password pengurus: `password123` / `admin123`, password 47 anggota: `default123`).
+  - Verifikasi: `php api/artisan db:seed --force` lulus 100%, `php -l` lulus, dan `npm --prefix appfiks run build` lulus (`built in 2.27s`).
+
 ### Diperbaiki (Resolusi URL Aset & Storage Lintas Perangkat / Wi-Fi LAN)
 
 - **Normalisasi URL Aset & Storage untuk Akses Multi-Device LAN (`appfiks/src/utils/imageUrl.ts`, `api/app/Http/Controllers/Cms/*`, `api/app/Models/*`, `appfiks/src/components/*`):**

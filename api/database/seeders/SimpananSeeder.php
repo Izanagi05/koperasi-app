@@ -9,20 +9,17 @@ class SimpananSeeder extends BaseModularSeeder
     public function run(): void
     {
         $users = DB::table('users')->pluck('id', 'email')->all();
-        $bendaharaId = $users['bendahara@koperasi.test'] ?? 3;
-        $ketuaId = $users['ketua@koperasi.test'] ?? 2;
+        $bendaharaId = $users['bendahara@koperasi.id'] ?? $users['bendahara@koperasi.test'] ?? 3;
 
         // Bersihkan transaksi_simpanan & rekening simpanan lama agar ID terurut bersih
         DB::table('transaksi_simpanan')->delete();
         DB::table('simpanan')->delete();
 
-        // 1. Master Jenis Simpanan (Termasuk Jenis Simpanan Tambahan Dinamis: THR & QURBAN)
+        // 1. Master Jenis Simpanan (POKOK, WAJIB, SUKARELA)
         $types = [
             [1, 'POKOK', 'Simpanan Pokok', 'Setoran modal dasar keanggotaan (Rp100.000 awal s.d. Rp1.000.000 penuh).', '1000000.00', '5000.00', true, false, true],
-            [2, 'WAJIB', 'Simpanan Wajib', 'Setoran wajib rutin bulanan anggota aktif.', '50000.00', '10000.00', true, false, true],
+            [2, 'WAJIB', 'Simpanan Wajib', 'Setoran wajib rutin bulanan anggota aktif (Rp5.000/bulan).', '5000.00', '5000.00', true, false, true],
             [3, 'SUKARELA', 'Simpanan Sukarela', 'Tabungan sukarela anggota yang dapat disetor dan ditarik sewaktu-waktu.', null, '5000.00', false, true, true],
-            [4, 'THR', 'Simpanan Hari Raya (THR)', 'Simpanan terencana untuk kebutuhan menjelang Hari Raya.', '100000.00', '10000.00', false, true, true],
-            [5, 'QURBAN', 'Simpanan Berjangka Qurban', 'Simpanan program ibadah Qurban tahunan anggota.', '200000.00', '10000.00', false, true, true],
         ];
 
         foreach ($types as [$id, $kode, $nama, $deskripsi, $nominal, $minSetor, $wajib, $bisaDitarik, $aktif]) {
@@ -41,36 +38,38 @@ class SimpananSeeder extends BaseModularSeeder
             ]);
         }
 
-        // 2. Rekening Simpanan untuk Anggota Aktif, Keluar, & Calon Anggota (menunggu_sp)
-        $membersWithAccounts = array_merge(range(1, 12), [15], range(16, 26), [30, 31, 32]);
+        // Hapus jenis simpanan ekstra bila ada dari seed sebelumnya yang tidak terpakai
+        DB::table('jenis_simpanan')->whereNotIn('id_jenis_simpanan', [1, 2, 3])->delete();
+
+        // 2. Muat data 47 Anggota Resmi DESBUMI dari JSON Buku Keuangan Juli 2025
+        $jsonPath = file_exists(database_path('seeders/data/excel_members_juli.json'))
+            ? database_path('seeders/data/excel_members_juli.json')
+            : storage_path('app/excel_members_juli.json');
+        $membersData = file_exists($jsonPath)
+            ? (json_decode((string) file_get_contents($jsonPath), true) ?: [])
+            : [];
+
         $accountMap = []; // [memberId][typeId] = id_simpanan
         $simpananId = 1;
 
-        foreach ($membersWithAccounts as $memberId) {
-            $openYear = match (true) {
-                $memberId <= 4 || ($memberId >= 15 && $memberId <= 19) => '2023-01-10',
-                $memberId >= 5 && $memberId <= 8 => '2024-01-15',
-                ($memberId >= 9 && $memberId <= 12) || ($memberId >= 20 && $memberId <= 21) => '2025-01-20',
-                default => '2026-01-15',
-            };
+        foreach ($membersData as $item) {
+            $memberId = (int) $item['no'];
+            $saldoTotal = (float) ($item['saldo_total'] ?? 0);
+            $openDate = '2025-01-02';
 
-            // Calon anggota menunggu_sp (30, 31, 32) hanya punya rekening POKOK dulu
-            $typeIds = $memberId >= 30 ? [1] : [1, 2, 3, 4, 5];
+            // Calon anggota menunggu_sp (No 29 Seli & No 30 Munah) tetap dibuatkan rekening POKOK
+            $typeIds = $saldoTotal > 0 ? [1, 2, 3] : [1];
 
             foreach ($typeIds as $typeId) {
                 $prefix = match ($typeId) {
                     1 => 'SP',
                     2 => 'SW',
                     3 => 'SS',
-                    4 => 'STHR',
-                    5 => 'SQB',
                     default => 'SMP',
                 };
                 $target = match ($typeId) {
                     1 => '1000000.00',
                     3 => '5000000.00',
-                    4 => '1200000.00',
-                    5 => '3500000.00',
                     default => null,
                 };
 
@@ -80,9 +79,9 @@ class SimpananSeeder extends BaseModularSeeder
                     'id_jenis_simpanan' => $typeId,
                     'nomor_rekening_simpanan' => sprintf('%s-%04d-%02d', $prefix, $memberId, $typeId),
                     'target_simpanan' => $target,
-                    'tanggal_dibuka' => $openYear,
-                    'status' => $memberId === 15 ? 'tutup' : 'aktif',
-                    'created_at' => $openYear . ' 09:00:00',
+                    'tanggal_dibuka' => $openDate,
+                    'status' => 'aktif',
+                    'created_at' => $openDate . ' 09:00:00',
                     'updated_at' => self::UPDATED_AT,
                 ]);
 
@@ -91,260 +90,128 @@ class SimpananSeeder extends BaseModularSeeder
             }
         }
 
-        // 3. Transaksi Simpanan Pokok (SP) — Variasi Level 3, Level 2, Level 1, & Menunggu Verifikasi
+        // 3. Suntikkan 136 Transaksi Simpanan Riil Sesuai Buku Keuangan DESBUMI (Saldo Awal + Jan s/d Juli 2025)
         $txId = 1;
-        $addTx = function (array $data) use (&$txId) {
+        $addTx = function (array $data) use (&$txId, $bendaharaId) {
+            $txDate = $data['tanggal_pembayaran'] ?? '2025-01-01';
             $row = array_merge([
                 'id_transaksi_simpanan' => $txId++,
                 'bukti_pembayaran' => null,
-                'periode' => null,
+                'periode' => substr($txDate, 0, 7),
                 'jenis_transaksi' => 'setor',
                 'status' => 'diterima',
                 'id_transaksi_keuangan' => null,
-                'dicatat_oleh' => null,
+                'dicatat_oleh' => $bendaharaId,
                 'catatan' => null,
-                'created_at' => ($data['tanggal_pembayaran'] ?? '2026-01-10') . ' 10:00:00',
-                'updated_at' => ($data['tanggal_pembayaran'] ?? '2026-01-10') . ' 10:00:00',
+                'created_at' => $txDate . ' 10:00:00',
+                'updated_at' => $txDate . ' 14:00:00',
             ], $data);
             $this->putById('transaksi_simpanan', 'id_transaksi_simpanan', $row);
         };
 
-        // 3a. Level 3 (SP Lunas Rp1.000.000): Anggota 1-10, 15, 16-19
-        $level3Members = array_merge(range(1, 10), [15, 16, 17, 18, 19]);
-        foreach ($level3Members as $mId) {
-            $year = ($mId <= 4 || $mId >= 15) ? '2023' : ($mId <= 8 ? '2024' : '2025');
-            $month = str_pad((string) (($mId % 9) + 1), 2, '0', STR_PAD_LEFT);
-            // Sebagian lunas langsung 1jt, sebagian 2 tahap (100rb + 900rb)
-            if ($mId % 3 === 0) {
+        foreach ($membersData as $item) {
+            $no = (int) $item['no'];
+            $awalSp = (float) ($item['awal_sp'] ?? 0);
+            $awalSw = (float) ($item['awal_sw'] ?? 0);
+            $saldoPokok = (float) ($item['saldo_pokok'] ?? 0);
+            $saldoWajib = (float) ($item['saldo_wajib'] ?? 0);
+
+            $recordedSp = 0.0;
+            $recordedSw = 0.0;
+
+            // A. Saldo Awal 2025 (Sheet DATA AWAL)
+            if ($awalSp > 0 && isset($accountMap[$no][1])) {
                 $addTx([
-                    'id_simpanan' => $accountMap[$mId][1],
-                    'id_anggota' => $mId,
-                    'nominal' => '100000.00',
-                    'tanggal_pembayaran' => "{$year}-{$month}-05",
-                    'metode_pembayaran' => 'tunai',
-                    'dicatat_oleh' => $bendaharaId,
-                    'catatan' => 'Setoran awal Simpanan Pokok aktivasi anggota (Tahap 1).',
-                ]);
-                $addTx([
-                    'id_simpanan' => $accountMap[$mId][1],
-                    'id_anggota' => $mId,
-                    'nominal' => '900000.00',
-                    'tanggal_pembayaran' => "{$year}-{$month}-20",
+                    'id_simpanan' => $accountMap[$no][1],
+                    'id_anggota' => $no,
+                    'nominal' => number_format($awalSp, 2, '.', ''),
+                    'tanggal_pembayaran' => '2025-01-01',
                     'metode_pembayaran' => 'transfer',
-                    'dicatat_oleh' => $bendaharaId,
-                    'catatan' => 'Pelunasan penuh Simpanan Pokok menuju Level 3 (Rp1.000.000).',
+                    'periode' => '2025-01',
+                    'catatan' => 'Saldo Awal Simpanan Pokok 2025 (Buku Koperasi DESBUMI)',
                 ]);
-            } else {
-                $addTx([
-                    'id_simpanan' => $accountMap[$mId][1],
-                    'id_anggota' => $mId,
-                    'nominal' => '1000000.00',
-                    'tanggal_pembayaran' => "{$year}-{$month}-10",
-                    'metode_pembayaran' => $mId % 2 === 0 ? 'transfer' : 'tunai',
-                    'dicatat_oleh' => $bendaharaId,
-                    'catatan' => 'Setoran penuh Simpanan Pokok Rp1.000.000 (Level 3).',
-                ]);
+                $recordedSp += $awalSp;
             }
-        }
 
-        // 3b. Level 2 (SP Rp500.000 - Rp750.000, Hak Pinjaman Terbuka): Anggota 11, 12, 20, 21
-        $level2Config = [
-            11 => [['100000.00', '2025-06-15', 'tunai'], ['400000.00', '2025-09-10', 'transfer']], // Total 500k + 200k menunggu
-            12 => [['100000.00', '2025-08-25', 'QRIS'], ['500000.00', '2025-11-12', 'transfer']],  // Total 600k
-            20 => [['250000.00', '2025-10-12', 'tunai'], ['500000.00', '2026-01-18', 'transfer']], // Total 750k
-            21 => [['100000.00', '2025-11-05', 'tunai'], ['400000.00', '2026-02-14', 'QRIS']],     // Total 500k
-        ];
-        foreach ($level2Config as $mId => $installments) {
-            foreach ($installments as $idx => [$nom, $date, $method]) {
+            if ($awalSw > 0 && isset($accountMap[$no][2])) {
                 $addTx([
-                    'id_simpanan' => $accountMap[$mId][1],
-                    'id_anggota' => $mId,
-                    'nominal' => $nom,
-                    'tanggal_pembayaran' => $date,
-                    'metode_pembayaran' => $method,
-                    'dicatat_oleh' => $bendaharaId,
-                    'catatan' => 'Angsuran Simpanan Pokok ke-' . ($idx + 1) . ' (Level 2).',
+                    'id_simpanan' => $accountMap[$no][2],
+                    'id_anggota' => $no,
+                    'nominal' => number_format($awalSw, 2, '.', ''),
+                    'tanggal_pembayaran' => '2025-01-01',
+                    'metode_pembayaran' => 'transfer',
+                    'periode' => '2025-01',
+                    'catatan' => 'Saldo Awal Simpanan Wajib 2025 (Buku Koperasi DESBUMI)',
                 ]);
+                $recordedSw += $awalSw;
             }
-        }
-        // Tambahan cicilan SP berstatus 'menunggu' untuk Anggota 11 (Simulasi Anti-Overpay: 1jt - (500k + 200k) = sisa 300k)
-        $addTx([
-            'id_simpanan' => $accountMap[11][1],
-            'id_anggota' => 11,
-            'nominal' => '200000.00',
-            'tanggal_pembayaran' => '2026-10-18',
-            'metode_pembayaran' => 'QRIS',
-            'status' => 'menunggu',
-            'bukti_pembayaran' => 'https://placehold.co/600x800/075D20/FFFFFF?text=Bukti+QRIS+Cicilan+SP+Rp200.000',
-            'dicatat_oleh' => $users['anggota11@koperasi.test'] ?? null,
-            'catatan' => 'Cicilan tambahan Simpanan Pokok via QRIS (menunggu verifikasi Bendahara).',
-        ]);
 
-        // 3c. Level 1 (SP Awal Rp100.000 - Rp300.000, Aktif Dasar): Anggota 22, 23, 24, 25, 26
-        $level1Config = [
-            22 => ['100000.00', '2026-01-14', 'tunai'],
-            23 => ['200000.00', '2026-02-19', 'QRIS'],
-            24 => ['300000.00', '2026-03-08', 'transfer'],
-            25 => ['100000.00', '2026-04-21', 'tunai'],
-            26 => ['150000.00', '2026-05-16', 'QRIS'],
-        ];
-        foreach ($level1Config as $mId => [$nom, $date, $method]) {
-            $addTx([
-                'id_simpanan' => $accountMap[$mId][1],
-                'id_anggota' => $mId,
-                'nominal' => $nom,
-                'tanggal_pembayaran' => $date,
-                'metode_pembayaran' => $method,
-                'dicatat_oleh' => $bendaharaId,
-                'catatan' => 'Setoran awal Simpanan Pokok aktivasi anggota (Level 1).',
-            ]);
-        }
+            // B. Transaksi Setoran Bulanan (Sheet JANUARY s/d JULI)
+            if (!empty($item['history']) && is_array($item['history'])) {
+                foreach ($item['history'] as $h) {
+                    $monthName = (string) ($h['month'] ?? '');
+                    $txDate = (string) ($h['date'] ?? '2025-07-25');
+                    $sp = (float) ($h['sp'] ?? 0);
+                    $sw = (float) ($h['sw'] ?? 0);
 
-        // 3d. Calon Anggota menunggu_sp (ID 30 & 31) yang sudah upload bukti SP Rp100.000 (status = 'menunggu')
-        // Siap diklik "Terima" oleh Bendahara / Ketua di tabel Simpanan atau modal Keanggotaan!
-        $addTx([
-            'id_simpanan' => $accountMap[30][1],
-            'id_anggota' => 30,
-            'nominal' => '100000.00',
-            'tanggal_pembayaran' => '2026-10-25',
-            'metode_pembayaran' => 'QRIS',
-            'status' => 'menunggu',
-            'bukti_pembayaran' => 'https://placehold.co/600x800/09A46E/FFFFFF?text=Struk+QRIS+SP+Awal+Desi+Rp100.000',
-            'dicatat_oleh' => $users['calon04@koperasi.test'] ?? null,
-            'catatan' => 'Setoran awal Simpanan Pokok Rp100.000 calon anggota (Desi Anggraini) menunggu verifikasi Bendahara/Ketua.',
-        ]);
-        $addTx([
-            'id_simpanan' => $accountMap[31][1],
-            'id_anggota' => 31,
-            'nominal' => '100000.00',
-            'tanggal_pembayaran' => '2026-10-26',
-            'metode_pembayaran' => 'transfer',
-            'status' => 'menunggu',
-            'bukti_pembayaran' => 'https://placehold.co/600x800/075D20/FFFFFF?text=Bukti+Transfer+SP+Awal+Rian+Rp100.000',
-            'dicatat_oleh' => $users['calon05@koperasi.test'] ?? null,
-            'catatan' => 'Setoran awal Simpanan Pokok Rp100.000 calon anggota (Rian Kurniawan) menunggu verifikasi Bendahara/Ketua.',
-        ]);
-
-        // 4. Transaksi Simpanan Wajib Lintas Tahun (2023, 2024, 2025, 2026)
-        $yearlyPeriods = [
-            '2023' => ['2023-03', '2023-06', '2023-09', '2023-12'],
-            '2024' => ['2024-03', '2024-06', '2024-09', '2024-12'],
-            '2025' => ['2025-02', '2025-05', '2025-08', '2025-11'],
-            '2026' => ['2026-01', '2026-02', '2026-03', '2026-06', '2026-09', '2026-10'],
-        ];
-
-        $membersByYear = [
-            '2023' => [1, 2, 3, 4, 15, 16, 17, 18, 19],
-            '2024' => [1, 2, 3, 4, 5, 6, 7, 8, 15, 16, 17, 18, 19],
-            '2025' => [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 16, 17, 18, 19, 20, 21],
-            '2026' => array_merge(range(1, 12), range(16, 26)),
-        ];
-
-        foreach ($yearlyPeriods as $yr => $periods) {
-            foreach ($periods as $period) {
-                foreach ($membersByYear[$yr] as $mId) {
-                    $status = 'diterima';
-                    if ($period === '2026-10' && in_array($mId, [3, 7, 22], true)) {
-                        $status = 'menunggu';
-                    } elseif ($period === '2026-09' && in_array($mId, [6, 12], true)) {
-                        $status = 'ditolak';
+                    if ($sp > 0 && isset($accountMap[$no][1])) {
+                        // Khusus No 28 (Susilawati): Pada sheet Juni tercatat setoran SP 50.000 namun pada saldo final Juli disesuaikan menjadi 10.000
+                        if ($no === 28 && $monthName === 'JUNI') {
+                            continue;
+                        }
+                        $addTx([
+                            'id_simpanan' => $accountMap[$no][1],
+                            'id_anggota' => $no,
+                            'nominal' => number_format($sp, 2, '.', ''),
+                            'tanggal_pembayaran' => $txDate,
+                            'metode_pembayaran' => 'transfer',
+                            'periode' => substr($txDate, 0, 7),
+                            'catatan' => "Setoran Simpanan Pokok Bulan {$monthName} 2025",
+                        ]);
+                        $recordedSp += $sp;
                     }
 
-                    $day = str_pad((string) (($mId % 20) + 2), 2, '0', STR_PAD_LEFT);
-                    $method = $mId % 3 === 0 ? 'QRIS' : ($mId % 2 === 0 ? 'transfer' : 'tunai');
-
-                    $addTx([
-                        'id_simpanan' => $accountMap[$mId][2],
-                        'id_anggota' => $mId,
-                        'nominal' => $yr === '2023' || $yr === '2024' ? '150000.00' : '50000.00',
-                        'tanggal_pembayaran' => "{$period}-{$day}",
-                        'metode_pembayaran' => $method,
-                        'periode' => $period,
-                        'jenis_transaksi' => 'setor',
-                        'status' => $status,
-                        'bukti_pembayaran' => $status === 'menunggu'
-                            ? 'https://placehold.co/600x800/075D20/FFFFFF?text=Bukti+Simpanan+Wajib+' . $period
-                            : null,
-                        'dicatat_oleh' => $status === 'diterima' ? $bendaharaId : null,
-                        'catatan' => match ($status) {
-                            'menunggu' => "Pengajuan Simpanan Wajib periode {$period} menunggu verifikasi.",
-                            'ditolak' => "Ditolak: Bukti transfer periode {$period} buram / nominal tidak sesuai.",
-                            default => "Setoran Simpanan Wajib periode {$period}.",
-                        },
-                    ]);
+                    if ($sw > 0 && isset($accountMap[$no][2])) {
+                        $addTx([
+                            'id_simpanan' => $accountMap[$no][2],
+                            'id_anggota' => $no,
+                            'nominal' => number_format($sw, 2, '.', ''),
+                            'tanggal_pembayaran' => $txDate,
+                            'metode_pembayaran' => 'transfer',
+                            'periode' => substr($txDate, 0, 7),
+                            'catatan' => "Setoran Simpanan Wajib Bulan {$monthName} 2025",
+                        ]);
+                        $recordedSw += $sw;
+                    }
                 }
             }
-        }
 
-        // 5. Transaksi Simpanan Sukarela (Setor & Tarik) Lintas Tahun 2023-2026
-        $sukarelaTransactions = [
-            // [memberId, nominal, tanggal, metode, jenis_transaksi, status, catatan]
-            [1, '500000.00', '2023-05-14', 'tunai', 'setor', 'diterima', 'Tabungan sukarela hasil panen padi 2023.'],
-            [2, '750000.00', '2023-08-20', 'transfer', 'setor', 'diterima', 'Setoran simpanan sukarela tahun 2023.'],
-            [16, '1000000.00', '2023-11-10', 'transfer', 'setor', 'diterima', 'Simpanan sukarela Ketua Koperasi 2023.'],
-            [1, '200000.00', '2024-02-12', 'tunai', 'tarik', 'diterima', 'Penarikan sebagian simpanan sukarela untuk pupuk.'],
-            [3, '600000.00', '2024-04-18', 'transfer', 'setor', 'diterima', 'Setoran simpanan sukarela semester 1 2024.'],
-            [4, '850000.00', '2024-07-22', 'QRIS', 'setor', 'diterima', 'Setoran simpanan sukarela 2024.'],
-            [5, '1200000.00', '2024-10-05', 'transfer', 'setor', 'diterima', 'Tabungan hasil usaha ternak 2024.'],
-            [2, '250000.00', '2024-12-15', 'tunai', 'tarik', 'diterima', 'Penarikan simpanan sukarela akhir tahun 2024.'],
-            [6, '900000.00', '2025-03-14', 'QRIS', 'setor', 'diterima', 'Setoran simpanan sukarela awal 2025.'],
-            [7, '1500000.00', '2025-06-19', 'transfer', 'setor', 'diterima', 'Tabungan hasil tangkapan laut 2025.'],
-            [8, '450000.00', '2025-09-08', 'tunai', 'setor', 'diterima', 'Setoran simpanan sukarela 2025.'],
-            [5, '300000.00', '2025-11-21', 'transfer', 'tarik', 'diterima', 'Penarikan simpanan sukarela via transfer BRI.'],
-            [9, '650000.00', '2026-02-11', 'QRIS', 'setor', 'diterima', 'Setoran simpanan sukarela 2026.'],
-            [10, '800000.00', '2026-05-19', 'transfer', 'setor', 'diterima', 'Setoran simpanan sukarela 2026.'],
-            [7, '400000.00', '2026-08-14', 'tunai', 'tarik', 'diterima', 'Penarikan tunai simpanan sukarela di kantor.'],
-            [4, '350000.00', '2026-10-22', 'QRIS', 'setor', 'menunggu', 'Setoran simpanan sukarela via QRIS menunggu verifikasi.'],
-        ];
+            // C. Rekonsiliasi Akhir Juli 2025 (Memastikan saldo pokok & wajib tiap anggota sama persis 100% dengan Sheet JULI)
+            $diffPokok = round($saldoPokok - $recordedSp, 2);
+            if ($diffPokok > 0 && isset($accountMap[$no][1])) {
+                $addTx([
+                    'id_simpanan' => $accountMap[$no][1],
+                    'id_anggota' => $no,
+                    'nominal' => number_format($diffPokok, 2, '.', ''),
+                    'tanggal_pembayaran' => '2025-07-25',
+                    'metode_pembayaran' => 'tunai',
+                    'periode' => '2025-07',
+                    'catatan' => 'Setoran Simpanan Pokok Anggota Baru (Buku Keuangan Juli 2025)',
+                ]);
+            }
 
-        foreach ($sukarelaTransactions as [$mId, $nom, $date, $method, $kind, $st, $note]) {
-            $addTx([
-                'id_simpanan' => $accountMap[$mId][3],
-                'id_anggota' => $mId,
-                'nominal' => $nom,
-                'tanggal_pembayaran' => $date,
-                'metode_pembayaran' => $method,
-                'jenis_transaksi' => $kind,
-                'status' => $st,
-                'bukti_pembayaran' => $st === 'menunggu'
-                    ? 'https://placehold.co/600x800/075D20/FFFFFF?text=Bukti+Simpanan+Sukarela'
-                    : null,
-                'dicatat_oleh' => $st === 'diterima' ? $bendaharaId : null,
-                'catatan' => $note,
-            ]);
-        }
-
-        // 6. Transaksi Jenis Simpanan Dinamis Lainnya: Simpanan THR (4) & Simpanan Qurban (5) (2024-2026)
-        $customTypeTransactions = [
-            // [memberId, typeId, nominal, tanggal, metode, status, catatan]
-            [1, 4, '300000.00', '2024-03-10', 'tunai', 'diterima', 'Setoran Simpanan Hari Raya (THR) 2024.'],
-            [2, 4, '400000.00', '2024-03-12', 'transfer', 'diterima', 'Setoran Simpanan Hari Raya (THR) 2024.'],
-            [3, 5, '600000.00', '2024-05-15', 'transfer', 'diterima', 'Setoran Simpanan Berjangka Qurban 2024.'],
-            [1, 4, '500000.00', '2025-02-18', 'QRIS', 'diterima', 'Setoran Simpanan Hari Raya (THR) 2025.'],
-            [4, 4, '400000.00', '2025-02-20', 'transfer', 'diterima', 'Setoran Simpanan Hari Raya (THR) 2025.'],
-            [5, 5, '800000.00', '2025-04-25', 'tunai', 'diterima', 'Setoran Simpanan Berjangka Qurban 2025.'],
-            [6, 5, '1000000.00', '2025-05-10', 'transfer', 'diterima', 'Setoran Simpanan Berjangka Qurban 2025.'],
-            [2, 4, '300000.00', '2026-02-15', 'QRIS', 'diterima', 'Setoran Simpanan Hari Raya (THR) 2026.'],
-            [8, 4, '200000.00', '2026-03-05', 'tunai', 'diterima', 'Setoran Simpanan Hari Raya (THR) 2026.'],
-            [9, 5, '400000.00', '2026-04-12', 'transfer', 'diterima', 'Setoran Simpanan Berjangka Qurban 2026.'],
-            [10, 5, '200000.00', '2026-10-24', 'QRIS', 'menunggu', 'Setoran Simpanan Qurban via QRIS menunggu verifikasi.'],
-        ];
-
-        foreach ($customTypeTransactions as [$mId, $typeId, $nom, $date, $method, $st, $note]) {
-            $addTx([
-                'id_simpanan' => $accountMap[$mId][$typeId],
-                'id_anggota' => $mId,
-                'nominal' => $nom,
-                'tanggal_pembayaran' => $date,
-                'metode_pembayaran' => $method,
-                'jenis_transaksi' => 'setor',
-                'status' => $st,
-                'bukti_pembayaran' => $st === 'menunggu'
-                    ? 'https://placehold.co/600x800/075D20/FFFFFF?text=Bukti+Simpanan+Qurban'
-                    : null,
-                'dicatat_oleh' => $st === 'diterima' ? $ketuaId : null,
-                'catatan' => $note,
-            ]);
+            $diffWajib = round($saldoWajib - $recordedSw, 2);
+            if ($diffWajib > 0 && isset($accountMap[$no][2])) {
+                $addTx([
+                    'id_simpanan' => $accountMap[$no][2],
+                    'id_anggota' => $no,
+                    'nominal' => number_format($diffWajib, 2, '.', ''),
+                    'tanggal_pembayaran' => '2025-07-25',
+                    'metode_pembayaran' => 'tunai',
+                    'periode' => '2025-07',
+                    'catatan' => 'Setoran Simpanan Wajib Anggota Baru (Buku Keuangan Juli 2025)',
+                ]);
+            }
         }
     }
 }

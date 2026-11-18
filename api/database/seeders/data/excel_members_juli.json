@@ -1,0 +1,968 @@
+[
+  {
+    "no": 1,
+    "nama": "Anisa",
+    "desbumi": "Juntiweden",
+    "awal_sp": 300000,
+    "awal_sw": 170000,
+    "saldo_pokok": 400000,
+    "saldo_wajib": 190000,
+    "saldo_total": 590000,
+    "keterangan": "",
+    "history": [
+      {
+        "month": "FEBRUARI",
+        "date": "2025-02-25",
+        "sp": 100000,
+        "sw": 20000
+      }
+    ]
+  },
+  {
+    "no": 2,
+    "nama": "Ashen Kuraesin",
+    "desbumi": "Juntiweden",
+    "awal_sp": 1000000,
+    "awal_sw": 175000,
+    "saldo_pokok": 1000000,
+    "saldo_wajib": 225000,
+    "saldo_total": 1225000,
+    "keterangan": "",
+    "history": [
+      {
+        "month": "FEBRUARI",
+        "date": "2025-02-25",
+        "sp": 0,
+        "sw": 50000
+      }
+    ]
+  },
+  {
+    "no": 3,
+    "nama": "Eha",
+    "desbumi": "Juntiweden",
+    "awal_sp": 1000000,
+    "awal_sw": 175000,
+    "saldo_pokok": 1000000,
+    "saldo_wajib": 175000,
+    "saldo_total": 1175000,
+    "keterangan": "PMI Aktif Singapura",
+    "history": []
+  },
+  {
+    "no": 4,
+    "nama": "Eko Maryono",
+    "desbumi": "Juntiweden",
+    "awal_sp": 400000,
+    "awal_sw": 175000,
+    "saldo_pokok": 400000,
+    "saldo_wajib": 175000,
+    "saldo_total": 575000,
+    "keterangan": "",
+    "history": []
+  },
+  {
+    "no": 5,
+    "nama": "Indrawati",
+    "desbumi": "Juntiweden",
+    "awal_sp": 400000,
+    "awal_sw": 175000,
+    "saldo_pokok": 500000,
+    "saldo_wajib": 185000,
+    "saldo_total": 685000,
+    "keterangan": "",
+    "history": [
+      {
+        "month": "JANUARY",
+        "date": "2025-01-25",
+        "sp": 0,
+        "sw": 5000
+      },
+      {
+        "month": "FEBRUARI",
+        "date": "2025-02-25",
+        "sp": 100000,
+        "sw": 5000
+      }
+    ]
+  },
+  {
+    "no": 6,
+    "nama": "Sulastirih",
+    "desbumi": "Juntiweden",
+    "awal_sp": 500000,
+    "awal_sw": 175000,
+    "saldo_pokok": 500000,
+    "saldo_wajib": 200000,
+    "saldo_total": 700000,
+    "keterangan": "",
+    "history": [
+      {
+        "month": "JANUARY",
+        "date": "2025-01-25",
+        "sp": 0,
+        "sw": 5000
+      },
+      {
+        "month": "FEBRUARI",
+        "date": "2025-02-25",
+        "sp": 0,
+        "sw": 5000
+      },
+      {
+        "month": "MARET",
+        "date": "2025-03-25",
+        "sp": 0,
+        "sw": 15000
+      }
+    ]
+  },
+  {
+    "no": 7,
+    "nama": "Jumroh",
+    "desbumi": "Juntiweden",
+    "awal_sp": 700000,
+    "awal_sw": 175000,
+    "saldo_pokok": 1000000,
+    "saldo_wajib": 175000,
+    "saldo_total": 1175000,
+    "keterangan": "",
+    "history": [
+      {
+        "month": "FEBRUARI",
+        "date": "2025-02-25",
+        "sp": 300000,
+        "sw": 0
+      }
+    ]
+  },
+  {
+    "no": 8,
+    "nama": "Kusnaeti",
+    "desbumi": "Juntiweden",
+    "awal_sp": 700000,
+    "awal_sw": 125000,
+    "saldo_pokok": 800000,
+    "saldo_wajib": 135000,
+    "saldo_total": 935000,
+    "keterangan": "",
+    "history": [
+      {
+        "month": "FEBRUARI",
+        "date": "2025-02-25",
+        "sp": 100000,
+        "sw": 0
+      },
+      {
+        "month": "MARET",
+        "date": "2025-03-25",
+        "sp": 0,
+        "sw": 5000
+      },
+      {
+        "month": "APRIL",
+        "date": "2025-04-25",
+        "sp": 0,
+        "sw": 5000
+      }
+    ]
+  },
+  {
+    "no": 9,
+    "nama": "Nurirawati",
+    "desbumi": "Juntiweden",
+    "awal_sp": 1000000,
+    "awal_sw": 175000,
+    "saldo_pokok": 1000000,
+    "saldo_wajib": 235000,
+    "saldo_total": 1235000,
+    "keterangan": "",
+    "history": [
+      {
+        "month": "FEBRUARI",
+        "date": "2025-02-25",
+        "sp": 0,
+        "sw": 60000
+      }
+    ]
+  },
+  {
+    "no": 10,
+    "nama": "Wiwin C",
+    "desbumi": "Juntiweden",
+    "awal_sp": 300000,
+    "awal_sw": 25000,
+    "saldo_pokok": 1000000,
+    "saldo_wajib": 225000,
+    "saldo_total": 1225000,
+    "keterangan": "masuk bulan Februari 2025",
+    "history": [
+      {
+        "month": "FEBRUARI",
+        "date": "2025-02-25",
+        "sp": 100000,
+        "sw": 0
+      },
+      {
+        "month": "JUNI",
+        "date": "2025-06-25",
+        "sp": 500000,
+        "sw": 0
+      },
+      {
+        "month": "JULI",
+        "date": "2025-07-25",
+        "sp": 100000,
+        "sw": 200000
+      }
+    ]
+  },
+  {
+    "no": 11,
+    "nama": "Astuti",
+    "desbumi": "Juntiweden",
+    "awal_sp": 100000,
+    "awal_sw": 20000,
+    "saldo_pokok": 500000,
+    "saldo_wajib": 40000,
+    "saldo_total": 540000,
+    "keterangan": "masuk bulan Desember 2025",
+    "history": [
+      {
+        "month": "JANUARY",
+        "date": "2025-01-25",
+        "sp": 50000,
+        "sw": 0
+      },
+      {
+        "month": "MEI",
+        "date": "2025-05-25",
+        "sp": 350000,
+        "sw": 20000
+      }
+    ]
+  },
+  {
+    "no": 12,
+    "nama": "Kuwu Sri",
+    "desbumi": "Juntiweden",
+    "awal_sp": 0,
+    "awal_sw": 0,
+    "saldo_pokok": 200000,
+    "saldo_wajib": 25000,
+    "saldo_total": 225000,
+    "keterangan": "Masuk tahun 2026",
+    "history": [
+      {
+        "month": "MARET",
+        "date": "2025-03-25",
+        "sp": 150000,
+        "sw": 15000
+      },
+      {
+        "month": "MEI",
+        "date": "2025-05-25",
+        "sp": 50000,
+        "sw": 10000
+      }
+    ]
+  },
+  {
+    "no": 13,
+    "nama": "Caswati",
+    "desbumi": "Juntinyuat",
+    "awal_sp": 1000000,
+    "awal_sw": 175000,
+    "saldo_pokok": 1000000,
+    "saldo_wajib": 175000,
+    "saldo_total": 1175000,
+    "keterangan": "",
+    "history": []
+  },
+  {
+    "no": 14,
+    "nama": "Nuraeni",
+    "desbumi": "Juntinyuat",
+    "awal_sp": 500000,
+    "awal_sw": 175000,
+    "saldo_pokok": 500000,
+    "saldo_wajib": 175000,
+    "saldo_total": 675000,
+    "keterangan": "",
+    "history": []
+  },
+  {
+    "no": 15,
+    "nama": "Rusnati",
+    "desbumi": "Juntinyuat",
+    "awal_sp": 750000,
+    "awal_sw": 175000,
+    "saldo_pokok": 750000,
+    "saldo_wajib": 175000,
+    "saldo_total": 925000,
+    "keterangan": "",
+    "history": []
+  },
+  {
+    "no": 16,
+    "nama": "Raniti",
+    "desbumi": "Juntinyuat",
+    "awal_sp": 1000000,
+    "awal_sw": 175000,
+    "saldo_pokok": 1000000,
+    "saldo_wajib": 235000,
+    "saldo_total": 1235000,
+    "keterangan": "",
+    "history": [
+      {
+        "month": "APRIL",
+        "date": "2025-04-25",
+        "sp": 0,
+        "sw": 60000
+      }
+    ]
+  },
+  {
+    "no": 17,
+    "nama": "Kuwu Satiah",
+    "desbumi": "Juntinyuat",
+    "awal_sp": 1000000,
+    "awal_sw": 175000,
+    "saldo_pokok": 1000000,
+    "saldo_wajib": 275000,
+    "saldo_total": 1275000,
+    "keterangan": "",
+    "history": [
+      {
+        "month": "MARET",
+        "date": "2025-03-25",
+        "sp": 0,
+        "sw": 100000
+      }
+    ]
+  },
+  {
+    "no": 18,
+    "nama": "Siti Inah hayati",
+    "desbumi": "Juntinyuat",
+    "awal_sp": 1000000,
+    "awal_sw": 175000,
+    "saldo_pokok": 1000000,
+    "saldo_wajib": 200000,
+    "saldo_total": 1200000,
+    "keterangan": "",
+    "history": [
+      {
+        "month": "JANUARY",
+        "date": "2025-01-25",
+        "sp": 0,
+        "sw": 5000
+      },
+      {
+        "month": "FEBRUARI",
+        "date": "2025-02-25",
+        "sp": 0,
+        "sw": 5000
+      },
+      {
+        "month": "MARET",
+        "date": "2025-03-25",
+        "sp": 0,
+        "sw": 15000
+      }
+    ]
+  },
+  {
+    "no": 19,
+    "nama": "Baidoh",
+    "desbumi": "Tinumpuk",
+    "awal_sp": 1000000,
+    "awal_sw": 175000,
+    "saldo_pokok": 1000000,
+    "saldo_wajib": 175000,
+    "saldo_total": 1175000,
+    "keterangan": "",
+    "history": []
+  },
+  {
+    "no": 20,
+    "nama": "Nursinih",
+    "desbumi": "Tinumpuk",
+    "awal_sp": 500000,
+    "awal_sw": 115000,
+    "saldo_pokok": 500000,
+    "saldo_wajib": 115000,
+    "saldo_total": 615000,
+    "keterangan": "",
+    "history": []
+  },
+  {
+    "no": 21,
+    "nama": "Nurliawati",
+    "desbumi": "Tinumpuk",
+    "awal_sp": 1000000,
+    "awal_sw": 175000,
+    "saldo_pokok": 1000000,
+    "saldo_wajib": 215000,
+    "saldo_total": 1215000,
+    "keterangan": "",
+    "history": [
+      {
+        "month": "JANUARY",
+        "date": "2025-01-25",
+        "sp": 0,
+        "sw": 5000
+      },
+      {
+        "month": "FEBRUARI",
+        "date": "2025-02-25",
+        "sp": 0,
+        "sw": 5000
+      },
+      {
+        "month": "JUNI",
+        "date": "2025-06-25",
+        "sp": 0,
+        "sw": 30000
+      }
+    ]
+  },
+  {
+    "no": 22,
+    "nama": "Patonah",
+    "desbumi": "Tinumpuk",
+    "awal_sp": 300000,
+    "awal_sw": 100000,
+    "saldo_pokok": 300000,
+    "saldo_wajib": 100000,
+    "saldo_total": 400000,
+    "keterangan": "",
+    "history": []
+  },
+  {
+    "no": 23,
+    "nama": "Saminih",
+    "desbumi": "Tinumpuk",
+    "awal_sp": 1000000,
+    "awal_sw": 115000,
+    "saldo_pokok": 1000000,
+    "saldo_wajib": 145000,
+    "saldo_total": 1145000,
+    "keterangan": "",
+    "history": [
+      {
+        "month": "JUNI",
+        "date": "2025-06-25",
+        "sp": 0,
+        "sw": 30000
+      }
+    ]
+  },
+  {
+    "no": 24,
+    "nama": "Wiji Rahayu",
+    "desbumi": "Tinumpuk",
+    "awal_sp": 300000,
+    "awal_sw": 115000,
+    "saldo_pokok": 400000,
+    "saldo_wajib": 185000,
+    "saldo_total": 585000,
+    "keterangan": "",
+    "history": [
+      {
+        "month": "APRIL",
+        "date": "2025-04-25",
+        "sp": 100000,
+        "sw": 50000
+      },
+      {
+        "month": "JUNI",
+        "date": "2025-06-25",
+        "sp": 0,
+        "sw": 20000
+      }
+    ]
+  },
+  {
+    "no": 25,
+    "nama": "Halimatussa'diyah",
+    "desbumi": "Tinumpuk",
+    "awal_sp": 350000,
+    "awal_sw": 115000,
+    "saldo_pokok": 350000,
+    "saldo_wajib": 115000,
+    "saldo_total": 465000,
+    "keterangan": "",
+    "history": []
+  },
+  {
+    "no": 26,
+    "nama": "Herlin",
+    "desbumi": "Majasih",
+    "awal_sp": 0,
+    "awal_sw": 0,
+    "saldo_pokok": 200000,
+    "saldo_wajib": 10000,
+    "saldo_total": 210000,
+    "keterangan": "Anggota Baru",
+    "history": [
+      {
+        "month": "JANUARY",
+        "date": "2025-01-25",
+        "sp": 100000,
+        "sw": 5000
+      },
+      {
+        "month": "MEI",
+        "date": "2025-05-25",
+        "sp": 50000,
+        "sw": 5000
+      },
+      {
+        "month": "JUNI",
+        "date": "2025-06-25",
+        "sp": 50000,
+        "sw": 0
+      }
+    ]
+  },
+  {
+    "no": 27,
+    "nama": "Sukenah",
+    "desbumi": "Majasih",
+    "awal_sp": 0,
+    "awal_sw": 0,
+    "saldo_pokok": 10000,
+    "saldo_wajib": 5000,
+    "saldo_total": 15000,
+    "keterangan": "Anggota Baru",
+    "history": [
+      {
+        "month": "JANUARY",
+        "date": "2025-01-25",
+        "sp": 10000,
+        "sw": 5000
+      }
+    ]
+  },
+  {
+    "no": 28,
+    "nama": "Susilawati",
+    "desbumi": "Majasih",
+    "awal_sp": 0,
+    "awal_sw": 0,
+    "saldo_pokok": 10000,
+    "saldo_wajib": 25000,
+    "saldo_total": 35000,
+    "keterangan": "Anggota Baru",
+    "history": [
+      {
+        "month": "JANUARY",
+        "date": "2025-01-25",
+        "sp": 10000,
+        "sw": 5000
+      },
+      {
+        "month": "MEI",
+        "date": "2025-05-25",
+        "sp": 0,
+        "sw": 20000
+      },
+      {
+        "month": "JUNI",
+        "date": "2025-06-25",
+        "sp": 50000,
+        "sw": 0
+      }
+    ]
+  },
+  {
+    "no": 29,
+    "nama": "Seli",
+    "desbumi": "Majasih",
+    "awal_sp": 0,
+    "awal_sw": 0,
+    "saldo_pokok": 0,
+    "saldo_wajib": 0,
+    "saldo_total": 0,
+    "keterangan": "Anggota Baru",
+    "history": []
+  },
+  {
+    "no": 30,
+    "nama": "Munah",
+    "desbumi": "Majasih",
+    "awal_sp": 0,
+    "awal_sw": 0,
+    "saldo_pokok": 0,
+    "saldo_wajib": 0,
+    "saldo_total": 0,
+    "keterangan": "Anggota Baru",
+    "history": []
+  },
+  {
+    "no": 31,
+    "nama": "Dasrinih",
+    "desbumi": "Majasih",
+    "awal_sp": 0,
+    "awal_sw": 0,
+    "saldo_pokok": 10000,
+    "saldo_wajib": 5000,
+    "saldo_total": 15000,
+    "keterangan": "Anggota Baru",
+    "history": [
+      {
+        "month": "JANUARY",
+        "date": "2025-01-25",
+        "sp": 10000,
+        "sw": 5000
+      }
+    ]
+  },
+  {
+    "no": 32,
+    "nama": "Laeliyah",
+    "desbumi": "Migrant CARE",
+    "awal_sp": 0,
+    "awal_sw": 0,
+    "saldo_pokok": 500000,
+    "saldo_wajib": 35000,
+    "saldo_total": 535000,
+    "keterangan": "Anggota Baru",
+    "history": [
+      {
+        "month": "JANUARY",
+        "date": "2025-01-25",
+        "sp": 0,
+        "sw": 15000
+      },
+      {
+        "month": "FEBRUARI",
+        "date": "2025-02-25",
+        "sp": 200000,
+        "sw": 0
+      },
+      {
+        "month": "APRIL",
+        "date": "2025-04-25",
+        "sp": 300000,
+        "sw": 20000
+      }
+    ]
+  },
+  {
+    "no": 33,
+    "nama": "Winda Meylani",
+    "desbumi": "Migrant CARE",
+    "awal_sp": 0,
+    "awal_sw": 0,
+    "saldo_pokok": 130000,
+    "saldo_wajib": 25000,
+    "saldo_total": 155000,
+    "keterangan": "Anggota Baru",
+    "history": [
+      {
+        "month": "APRIL",
+        "date": "2025-04-25",
+        "sp": 30000,
+        "sw": 5000
+      },
+      {
+        "month": "JUNI",
+        "date": "2025-06-25",
+        "sp": 100000,
+        "sw": 20000
+      }
+    ]
+  },
+  {
+    "no": 34,
+    "nama": "Laely Khiyaroh",
+    "desbumi": "Migrant CARE",
+    "awal_sp": 0,
+    "awal_sw": 0,
+    "saldo_pokok": 130000,
+    "saldo_wajib": 20000,
+    "saldo_total": 150000,
+    "keterangan": "Anggota Baru",
+    "history": [
+      {
+        "month": "APRIL",
+        "date": "2025-04-25",
+        "sp": 130000,
+        "sw": 20000
+      }
+    ]
+  },
+  {
+    "no": 35,
+    "nama": "Wanidi",
+    "desbumi": "Migrant CARE",
+    "awal_sp": 0,
+    "awal_sw": 0,
+    "saldo_pokok": 180000,
+    "saldo_wajib": 40000,
+    "saldo_total": 220000,
+    "keterangan": "Anggota Baru",
+    "history": [
+      {
+        "month": "APRIL",
+        "date": "2025-04-25",
+        "sp": 30000,
+        "sw": 20000
+      },
+      {
+        "month": "MEI",
+        "date": "2025-05-25",
+        "sp": 50000,
+        "sw": 20000
+      },
+      {
+        "month": "JUNI",
+        "date": "2025-06-25",
+        "sp": 100000,
+        "sw": 0
+      }
+    ]
+  },
+  {
+    "no": 36,
+    "nama": "Turniah",
+    "desbumi": "Majasih",
+    "awal_sp": 0,
+    "awal_sw": 0,
+    "saldo_pokok": 100000,
+    "saldo_wajib": 5000,
+    "saldo_total": 105000,
+    "keterangan": "Anggota Baru",
+    "history": [
+      {
+        "month": "MEI",
+        "date": "2025-05-25",
+        "sp": 0,
+        "sw": 5000
+      },
+      {
+        "month": "JUNI",
+        "date": "2025-06-25",
+        "sp": 50000,
+        "sw": 0
+      },
+      {
+        "month": "JULI",
+        "date": "2025-07-25",
+        "sp": 50000,
+        "sw": 0
+      }
+    ]
+  },
+  {
+    "no": 37,
+    "nama": "Kusmini",
+    "desbumi": "Jatisawit",
+    "awal_sp": 0,
+    "awal_sw": 0,
+    "saldo_pokok": 20000,
+    "saldo_wajib": 5000,
+    "saldo_total": 25000,
+    "keterangan": "Anggota Baru",
+    "history": [
+      {
+        "month": "JULI",
+        "date": "2025-07-25",
+        "sp": 20000,
+        "sw": 5000
+      }
+    ]
+  },
+  {
+    "no": 38,
+    "nama": "Solihah",
+    "desbumi": "Jatisawit",
+    "awal_sp": 0,
+    "awal_sw": 0,
+    "saldo_pokok": 0,
+    "saldo_wajib": 5000,
+    "saldo_total": 5000,
+    "keterangan": "Anggota Baru",
+    "history": [
+      {
+        "month": "JULI",
+        "date": "2025-07-25",
+        "sp": 0,
+        "sw": 5000
+      }
+    ]
+  },
+  {
+    "no": 39,
+    "nama": "Istiayah",
+    "desbumi": "Jatisawit",
+    "awal_sp": 0,
+    "awal_sw": 0,
+    "saldo_pokok": 50000,
+    "saldo_wajib": 5000,
+    "saldo_total": 55000,
+    "keterangan": "Anggota Baru",
+    "history": [
+      {
+        "month": "JULI",
+        "date": "2025-07-25",
+        "sp": 50000,
+        "sw": 5000
+      }
+    ]
+  },
+  {
+    "no": 40,
+    "nama": "Uswatuh H",
+    "desbumi": "Jatisawit",
+    "awal_sp": 0,
+    "awal_sw": 0,
+    "saldo_pokok": 50000,
+    "saldo_wajib": 5000,
+    "saldo_total": 55000,
+    "keterangan": "Anggota Baru",
+    "history": [
+      {
+        "month": "JULI",
+        "date": "2025-07-25",
+        "sp": 50000,
+        "sw": 5000
+      }
+    ]
+  },
+  {
+    "no": 41,
+    "nama": "Laelatus Sobah",
+    "desbumi": "Jatisawit",
+    "awal_sp": 0,
+    "awal_sw": 0,
+    "saldo_pokok": 50000,
+    "saldo_wajib": 5000,
+    "saldo_total": 55000,
+    "keterangan": "Anggota Baru",
+    "history": [
+      {
+        "month": "JULI",
+        "date": "2025-07-25",
+        "sp": 50000,
+        "sw": 5000
+      }
+    ]
+  },
+  {
+    "no": 42,
+    "nama": "Fuadah",
+    "desbumi": "Jatisawit",
+    "awal_sp": 0,
+    "awal_sw": 0,
+    "saldo_pokok": 50000,
+    "saldo_wajib": 5000,
+    "saldo_total": 55000,
+    "keterangan": "Anggota Baru",
+    "history": [
+      {
+        "month": "JULI",
+        "date": "2025-07-25",
+        "sp": 50000,
+        "sw": 5000
+      }
+    ]
+  },
+  {
+    "no": 43,
+    "nama": "Kusmiyati",
+    "desbumi": "Jatisawit",
+    "awal_sp": 0,
+    "awal_sw": 0,
+    "saldo_pokok": 50000,
+    "saldo_wajib": 5000,
+    "saldo_total": 55000,
+    "keterangan": "Anggota Baru",
+    "history": [
+      {
+        "month": "JULI",
+        "date": "2025-07-25",
+        "sp": 50000,
+        "sw": 5000
+      }
+    ]
+  },
+  {
+    "no": 44,
+    "nama": "Masturoh",
+    "desbumi": "Jatisawit",
+    "awal_sp": 0,
+    "awal_sw": 0,
+    "saldo_pokok": 25000,
+    "saldo_wajib": 5000,
+    "saldo_total": 30000,
+    "keterangan": "Anggota Baru",
+    "history": [
+      {
+        "month": "JULI",
+        "date": "2025-07-25",
+        "sp": 25000,
+        "sw": 5000
+      }
+    ]
+  },
+  {
+    "no": 45,
+    "nama": "Karniah",
+    "desbumi": "Jatisawit",
+    "awal_sp": 0,
+    "awal_sw": 0,
+    "saldo_pokok": 20000,
+    "saldo_wajib": 5000,
+    "saldo_total": 25000,
+    "keterangan": "Anggota Baru",
+    "history": [
+      {
+        "month": "JULI",
+        "date": "2025-07-25",
+        "sp": 20000,
+        "sw": 5000
+      }
+    ]
+  },
+  {
+    "no": 46,
+    "nama": "Marinih",
+    "desbumi": "Weden",
+    "awal_sp": 0,
+    "awal_sw": 0,
+    "saldo_pokok": 50000,
+    "saldo_wajib": 20000,
+    "saldo_total": 70000,
+    "keterangan": "Anggota Baru",
+    "history": [
+      {
+        "month": "JULI",
+        "date": "2025-07-25",
+        "sp": 50000,
+        "sw": 20000
+      }
+    ]
+  },
+  {
+    "no": 47,
+    "nama": "solihah",
+    "desbumi": "Jatisawit",
+    "awal_sp": 0,
+    "awal_sw": 0,
+    "saldo_pokok": 50000,
+    "saldo_wajib": 5000,
+    "saldo_total": 55000,
+    "keterangan": "Anggota Baru",
+    "history": [
+      {
+        "month": "JULI",
+        "date": "2025-07-25",
+        "sp": 50000,
+        "sw": 5000
+      }
+    ]
+  }
+]

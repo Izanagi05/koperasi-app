@@ -385,3 +385,4 @@
 - [x] Accounting Core: CRUD periode (`OPEN`/`CLOSED`), bagan akun, jurnal umum, validasi debit = kredit saat posting, pembatalan jurnal dengan jurnal pembalik (`reversal_of_id`), serta laporan Trial Balance, PHU, Neraca, dan Buku Besar (`AccountingController`)
 - [x] Penyusutan aset tahunan garis lurus (`PenyusutanAsetController::hitungTahunan`)
 - [x] CMS publik ber-cache (`CmsPublicController`) & CRUD section/koleksi admin + kompresi gambar WebP/JPEG (`CmsAdminController`, `ImageCompressionService`)
+- [x] Suntikan Data 47 Anggota Resmi DESBUMI & 136 Transaksi Mutasi Simpanan s/d Juli 2025 (`UserSeeder.php`, `AnggotaSeeder.php`, `SimpananSeeder.php`, `AuthController.php`, `data_acc.md`): Menyuntikkan 47 anggota riil DESBUMI (`AGT-2025-001` Anisa s/d `AGT-2025-047` solihah) dengan Total Simpanan Pokok Rp 19.785.000, Total Simpanan Wajib Rp 4.510.000, dan Grand Total Simpanan Rp 24.295.000 beserta dokumentasi kredensial lengkap `data_acc.md`.

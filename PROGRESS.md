@@ -8,7 +8,7 @@
 
 | Kelompok | Selesai (`[x]`) | Belum (`[ ]`) |
 |---|---:|---:|
-| Baseline yang sudah berjalan sesuai spesifikasi | 53 | — |
+| Baseline yang sudah berjalan sesuai spesifikasi | 54 | — |
 | Fase 1 — Fondasi PostgreSQL, Otorisasi Server & Keamanan CORS (P0) | 10 | 0 |
 | Fase 2 — Keanggotaan Estafet Dua Pintu (P0/P1) | 9 | 0 |
 | Fase 3 — Simpanan Pokok 100k–1jt, Anti-Overpay & Leveling (P0/P1) | 10 | 0 |
@@ -309,6 +309,11 @@
 
 ## B. Fitur Baseline yang Sudah Selesai (`[x]`)
 
+- [x] **Perbaikan Fitur Kelola Pengguna (`/admin/pengguna`) & Manajemen Peran (`/admin/peran`) (`usersApi.ts`, `rbac.ts`, `penggunaSlice.ts`, `UsersView.tsx`, `peran.tsx`, `PenggunaController.php`, `api/routes/api.php`) [REQ-AUTH-01]:**
+  - Memperbaiki crash `TypeError: pengguna.filter is not a function` akibat `usersApi.ts` belum mengekstrak `.data` dari envelope `{ message, status, data }`.
+  - Memperbaiki crash `TypeError: Cannot read properties of undefined (reading 'label')` pada `getRoleBadgeLabel(role)` di `rbac.ts` untuk akun dengan peran `admin`.
+  - Menambahkan endpoint `PATCH /api/admin/users/{id}/role` (`PenggunaController::updateRole`) dengan `Peran::idByName()` & `AuditLogService::record()`, dropdown ubah peran di modal `UsersView.tsx`, serta modal daftar akun per peran di `peran.tsx`.
+  - Verifikasi mandiri: `php -l` lulus, `php api/artisan route:list --path=api/admin/users` lulus, dan `npm --prefix appfiks run build` lulus (`built in 1.69s`).
 - [x] **Penyelarasan Desain & Palet Warna Footer Pengurus Bergaya Bento Card (`AdminLayout.tsx`):**
   - Merombak footer dashboard pengurus dari blok datar full-width menjadi Floating Bento Footer Card (`rounded-2xl border-[#E4EDE8] bg-white`) sejajar dengan kartu-kartu konten di atas latar `#F2F6F4`, memakai palet aksen `#09A46E` / `#E8F7F1`, nama koperasi dinamis dari CMS (`siteTitle`), badge `UU No. 25/1992`, dan pintasan cepat (*Audit Log*, *Pengaturan*, *Portal Publik*) sesuai otorisasi role.
   - Verifikasi mandiri: `npm --prefix appfiks run build` sukses 0 galat.

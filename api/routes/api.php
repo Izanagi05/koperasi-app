@@ -158,6 +158,7 @@ Route::delete('pengaturan-sistem/{id_pengaturan}', [PengaturanSistemController::
 // MANAJEMEN PENGGUNA (ADMIN, KETUA, SEKRETARIS)
 Route::get('admin/users', [PenggunaController::class, 'index'])->middleware('role:admin,ketua,sekretaris');
 Route::patch('admin/users/{id}/status', [PenggunaController::class, 'updateStatus'])->middleware('role:admin,ketua');
+Route::patch('admin/users/{id}/role', [PenggunaController::class, 'updateRole'])->middleware('role:admin,ketua');
 
 // KEANGGOTAAN
 

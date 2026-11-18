@@ -190,25 +190,25 @@ export default function AdminPinjamanIndexPage() {
               ),
               minimal: Number(
                 item.minimal_pinjaman ??
-                  item.minimumAmount ??
-                  item.minAmount ??
-                  0,
+                item.minimumAmount ??
+                item.minAmount ??
+                0,
               ),
               maksimal: Number(
                 item.maksimal_pinjaman ??
-                  item.maximumAmount ??
-                  item.maxAmount ??
-                  0,
+                item.maximumAmount ??
+                item.maxAmount ??
+                0,
               ),
               biayaAdministrasi: Number(
                 item.biaya_administrasi ??
-                  item.administrationFee ??
-                  0,
+                item.administrationFee ??
+                0,
               ),
               periodeBiaya: Number(
                 item.periode_biaya_bulan ??
-                  item.feePeriodMonths ??
-                  1,
+                item.feePeriodMonths ??
+                1,
               ),
               minimalTenor: Number(item.minimal_tenor ?? 1),
               maksimalTenor: Number(item.maksimal_tenor ?? 12),
@@ -407,65 +407,65 @@ export default function AdminPinjamanIndexPage() {
       }),
     ).unwrap();
 
- const disbursePinjaman = async (pinjamanId: string) => {
-  const loan = pinjaman.find(
-    (item) =>
-      String(item.id_pinjaman) === pinjamanId,
-  );
-
-  if (!loan) {
-    notify("Data pinjaman tidak ditemukan.", "error");
-    return;
-  }
-
-  const nominal = Number(loan.jumlah_pokok_disetujui);
-
-  if (!Number.isFinite(nominal) || nominal <= 0) {
-    notify(
-      "Nominal pinjaman yang disetujui tidak valid.",
-      "error",
-    );
-    return;
-  }
-
-  try {
-    await withActionLoading(
-      async () => {
-        await dispatch(
-          disbursePinjamanThunk({
-            loanId: pinjamanId,
-            nominal,
-            tanggal_pencairan: new Date().toLocaleDateString("en-CA"),
-            metode_pembayaran: "tunai",
-            nomor_referensi: null,
-            catatan: null,
-          }),
-        ).unwrap();
-
-        setIsDetailOpen(false);
-        setSelectedPinjaman(null);
-        return true;
-      },
-      {
-        title: "Mencairkan Dana Pinjaman",
-        description: "Membukukan pengeluaran kas dan mengaktifkan status pinjaman anggota...",
-        icon: "cash",
-        successMessage: "Pinjaman berhasil dicairkan!",
-      }
+  const disbursePinjaman = async (pinjamanId: string) => {
+    const loan = pinjaman.find(
+      (item) =>
+        String(item.id_pinjaman) === pinjamanId,
     );
 
-    notify("Pinjaman berhasil dicairkan.");
-  } catch (error: unknown) {
-    notify(
-      typeof error === "string"
-        ? error
-        : error instanceof Error
-          ? error.message
-          : "Gagal mencairkan pinjaman.",
-      "error",
-    );
-  }
-};
+    if (!loan) {
+      notify("Data pinjaman tidak ditemukan.", "error");
+      return;
+    }
+
+    const nominal = Number(loan.jumlah_pokok_disetujui);
+
+    if (!Number.isFinite(nominal) || nominal <= 0) {
+      notify(
+        "Nominal pinjaman yang disetujui tidak valid.",
+        "error",
+      );
+      return;
+    }
+
+    try {
+      await withActionLoading(
+        async () => {
+          await dispatch(
+            disbursePinjamanThunk({
+              loanId: pinjamanId,
+              nominal,
+              tanggal_pencairan: new Date().toLocaleDateString("en-CA"),
+              metode_pembayaran: "tunai",
+              nomor_referensi: null,
+              catatan: null,
+            }),
+          ).unwrap();
+
+          setIsDetailOpen(false);
+          setSelectedPinjaman(null);
+          return true;
+        },
+        {
+          title: "Mencairkan Dana Pinjaman",
+          description: "Membukukan pengeluaran kas dan mengaktifkan status pinjaman anggota...",
+          icon: "cash",
+          successMessage: "Pinjaman berhasil dicairkan!",
+        }
+      );
+
+      notify("Pinjaman berhasil dicairkan.");
+    } catch (error: unknown) {
+      notify(
+        typeof error === "string"
+          ? error
+          : error instanceof Error
+            ? error.message
+            : "Gagal mencairkan pinjaman.",
+        "error",
+      );
+    }
+  };
 
   const extendPinjaman = async (pinjamanId: string) => {
     const result = await dispatch(
@@ -637,9 +637,9 @@ export default function AdminPinjamanIndexPage() {
             "Pengajuan pinjaman berhasil dibatalkan.",
           )
         }
-       onDisburse={(loan) =>
-  void disbursePinjaman(String(loan.id_pinjaman))
-}
+        onDisburse={(loan) =>
+          void disbursePinjaman(String(loan.id_pinjaman))
+        }
         onExtend={(loan) =>
           void runPinjamanAction(
             extendPinjaman,
@@ -673,9 +673,9 @@ export default function AdminPinjamanIndexPage() {
             "Pinjaman berhasil disetujui.",
           )
         }
-onDisburse={() =>
-  void disbursePinjaman(selectedPinjamanId)
-}
+        onDisburse={() =>
+          void disbursePinjaman(selectedPinjamanId)
+        }
         onExtend={() =>
           void runPinjamanAction(
             extendPinjaman,

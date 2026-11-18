@@ -110,9 +110,9 @@ class PembayaranPinjamanController extends Controller
             $item = DB::transaction(function () use ($validated, $user) {
                 $pinjaman = Pinjaman::query()->lockForUpdate()->findOrFail($validated['id_pinjaman']);
 
-                if (!in_array($pinjaman->status, ['aktif', 'disetujui'], true)) {
+                if ($pinjaman->status !== 'aktif') {
                     throw ValidationException::withMessages([
-                        'id_pinjaman' => ["Pembayaran tidak dapat diproses karena pinjaman berstatus '{$pinjaman->status}'."],
+                        'id_pinjaman' => ["Pembayaran tidak dapat diproses karena pinjaman berstatus '{$pinjaman->status}'. Hanya pinjaman aktif yang dapat menerima pembayaran."],
                     ]);
                 }
 
@@ -161,27 +161,6 @@ class PembayaranPinjamanController extends Controller
                     $sisaAlokasi -= $bayarPorsiIni;
                 }
 
-                // 2. Kurangi sisa_pinjaman dan tandai lunas jika sudah 0 (BUG-003)
-                $pinjaman->sisa_pinjaman = max(0, (float) $pinjaman->sisa_pinjaman - $nominalBayar);
-                if ($pinjaman->sisa_pinjaman <= 0) {
-                    $pinjaman->status = 'lunas';
-                    $pinjaman->dilunasi_pada = now();
-                }
-                $pinjaman->diubah_oleh = $user ? $user->id : $pinjaman->diubah_oleh;
-                $pinjaman->save();
-
-                // 3. Simpan baris pembayaran_pinjaman
-                try {
-                    $pembayaran = PembayaranPinjaman::query()->create($validated);
-                } catch (\Illuminate\Database\QueryException $e) {
-                    if ($e->getCode() === '23505' && str_contains($e->getMessage(), 'pembayaran_pinjaman_pkey')) {
-                        \App\Services\NomorUnikService::syncSequence('pembayaran_pinjaman', 'id_pembayaran_pinjaman');
-                        $pembayaran = PembayaranPinjaman::query()->create($validated);
-                    } else {
-                        throw $e;
-                    }
-                }
-
                 // 3b. Buat rincian komponen detail_pembayaran_pinjaman (pokok, jasa/administrasi) secara otomatis
                 $pinjaman->loadMissing('jenisPinjaman');
                 $persenJasa = (float) ($pinjaman->jenisPinjaman->persentase_jasa ?? 0);
@@ -202,6 +181,27 @@ class PembayaranPinjamanController extends Controller
                     $porsiAdmin = min($adminPerAngsuran, max(0.0, $nominalBayar - $porsiJasa));
                 }
                 $porsiPokok = max(0.0, round($nominalBayar - $porsiJasa - $porsiAdmin, 2));
+
+                // 2. Kurangi sisa_pinjaman HANYA sebesar porsi pokok (bukan seluruh nominal bayar)
+                $pinjaman->sisa_pinjaman = max(0, (float) $pinjaman->sisa_pinjaman - $porsiPokok);
+                if ($pinjaman->sisa_pinjaman <= 0) {
+                    $pinjaman->status = 'lunas';
+                    $pinjaman->dilunasi_pada = now();
+                }
+                $pinjaman->diubah_oleh = $user ? $user->id : $pinjaman->diubah_oleh;
+                $pinjaman->save();
+
+                // 3. Simpan baris pembayaran_pinjaman
+                try {
+                    $pembayaran = PembayaranPinjaman::query()->create($validated);
+                } catch (\Illuminate\Database\QueryException $e) {
+                    if ($e->getCode() === '23505' && str_contains($e->getMessage(), 'pembayaran_pinjaman_pkey')) {
+                        \App\Services\NomorUnikService::syncSequence('pembayaran_pinjaman', 'id_pembayaran_pinjaman');
+                        $pembayaran = PembayaranPinjaman::query()->create($validated);
+                    } else {
+                        throw $e;
+                    }
+                }
 
                 $komponenRows = [];
                 if ($porsiPokok > 0) {

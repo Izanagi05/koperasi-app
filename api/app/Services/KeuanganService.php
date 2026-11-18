@@ -186,12 +186,88 @@ class KeuanganService
             ->first();
 
         if (!$periode) {
+            \Illuminate\Support\Facades\Log::warning(
+                sprintf(
+                    '[AutoJournal] Lewati pembuatan jurnal untuk transaksi ID %s (%s, tgl: %s) karena tidak ada periode akuntansi OPEN yang mencakup tanggal transaksi.',
+                    $trx->id_transaksi_keuangan,
+                    $trx->nomor_transaksi ?? '-',
+                    $tgl
+                )
+            );
             return null;
         }
 
         $kategori = $kategori ?? ($trx->id_kategori_transaksi ? KategoriTransaksiKeuangan::find($trx->id_kategori_transaksi) : null);
         $kodeKat = strtoupper((string) ($kategori?->kode ?? ''));
         $arah = strtolower((string) ($kategori?->arah_transaksi ?? 'masuk'));
+
+        // Handle Mutasi Kas / Transfer Antar Kas
+        if ($kodeKat === 'TRANSFER_ANTAR_KAS' || $arah === 'mutasi') {
+            $akunAsal = $trx->id_akun_kas_asal ? AkunKasBank::find($trx->id_akun_kas_asal) : null;
+            $akunTujuan = $trx->id_akun_kas_tujuan ? AkunKasBank::find($trx->id_akun_kas_tujuan) : null;
+            $kodeCoaAsal = ($akunAsal && strtolower((string) $akunAsal->jenis) === 'bank') ? '1102' : '1101';
+            $kodeCoaTujuan = ($akunTujuan && strtolower((string) $akunTujuan->jenis) === 'bank') ? '1102' : '1101';
+
+            $coaTujuan = AkunAkuntansi::where('kode', $kodeCoaTujuan)->first();
+            $coaAsal = AkunAkuntansi::where('kode', $kodeCoaAsal)->first();
+
+            if (!$coaTujuan || !$coaAsal) {
+                \Illuminate\Support\Facades\Log::warning(
+                    sprintf(
+                        '[AutoJournal] COA Kas Asal/Tujuan mutasi tidak ditemukan untuk transaksi ID %s (%s). Asal: %s, Tujuan: %s.',
+                        $trx->id_transaksi_keuangan,
+                        $trx->nomor_transaksi ?? '-',
+                        $kodeCoaAsal,
+                        $kodeCoaTujuan
+                    )
+                );
+                return null;
+            }
+
+            try {
+                $jurnal = JurnalUmum::create([
+                    'nomor' => 'JRN-AUTO-' . $trx->id_transaksi_keuangan . '-' . strtoupper(Str::random(4)),
+                    'id_periode_akuntansi' => $periode->id,
+                    'tanggal' => $tgl,
+                    'jenis' => 'TRANSACTION',
+                    'keterangan' => $trx->deskripsi ?: ('Jurnal mutasi kas ' . $trx->nomor_transaksi),
+                    'id_transaksi_keuangan' => $trx->id_transaksi_keuangan,
+                    'status' => 'POSTED',
+                    'dibuat_oleh' => (int) ($trx->dicatat_oleh ?: 1),
+                    'diposting_oleh' => (int) ($trx->dicatat_oleh ?: 1),
+                    'diposting_pada' => now(),
+                ]);
+
+                $jurnal->detail()->createMany([
+                    [
+                        'id_akun_akuntansi' => $coaTujuan->id,
+                        'keterangan' => $trx->deskripsi ?: 'Kas Masuk Mutasi',
+                        'debit' => $nominal,
+                        'kredit' => 0,
+                    ],
+                    [
+                        'id_akun_akuntansi' => $coaAsal->id,
+                        'keterangan' => $trx->deskripsi ?: 'Kas Keluar Mutasi',
+                        'debit' => 0,
+                        'kredit' => $nominal,
+                    ],
+                ]);
+
+                return $jurnal;
+            } catch (Throwable $e) {
+                NomorUnikService::syncSequence('jurnal_umum', 'id');
+                NomorUnikService::syncSequence('detail_jurnal_umum', 'id');
+                \Illuminate\Support\Facades\Log::warning(
+                    sprintf(
+                        '[AutoJournal] Gagal membuat jurnal mutasi kas ID %s (%s): %s',
+                        $trx->id_transaksi_keuangan,
+                        $trx->nomor_transaksi ?? '-',
+                        $e->getMessage()
+                    )
+                );
+                return null;
+            }
+        }
 
         // Tentukan akun kas/bank (1101 Kas Tunai atau 1102 Bank)
         $idAkunKasBank = $arah === 'masuk' ? $trx->id_akun_kas_tujuan : $trx->id_akun_kas_asal;
@@ -201,17 +277,40 @@ class KeuanganService
         $kodeLawan = match ($kodeKat) {
             'SIMPANAN_POKOK' => '3101',
             'SIMPANAN_WAJIB' => '3102',
-            'SIMPANAN_SUKARELA', 'PENARIKAN_SIMPANAN' => '2103',
+            'SIMPANAN_SUKARELA', 'PENARIKAN_SIMPANAN', 'SIMPANAN_THR', 'SIMPANAN_QURBAN' => '2103',
             'PENCAIRAN_PINJAMAN', 'PEMBAYARAN_ANGSURAN' => '1201',
             'PEMBELIAN_BARANG' => '1301',
             'PENJUALAN_BARANG' => '4101',
             'PEMBAYARAN_SHU' => '2101',
-            default => ($arah === 'masuk' ? '4202' : '6101'),
+            default => null,
         };
+
+        if (!$kodeLawan) {
+            \Illuminate\Support\Facades\Log::warning(
+                sprintf(
+                    '[AutoJournal] Kategori transaksi tidak dikenal/tidak dimapping (%s, arah: %s) pada transaksi ID %s. Melewati auto-jurnal.',
+                    $kodeKat,
+                    $arah,
+                    $trx->id_transaksi_keuangan
+                )
+            );
+            return null;
+        }
 
         $coaKas = AkunAkuntansi::where('kode', $kodeKasCoa)->first();
         $coaLawan = AkunAkuntansi::where('kode', $kodeLawan)->first();
         if (!$coaKas || !$coaLawan) {
+            \Illuminate\Support\Facades\Log::warning(
+                sprintf(
+                    '[AutoJournal] Akun COA tidak ditemukan untuk transaksi ID %s (%s). COA Kas: %s (%s), COA Lawan: %s (%s).',
+                    $trx->id_transaksi_keuangan,
+                    $trx->nomor_transaksi ?? '-',
+                    $kodeKasCoa,
+                    $coaKas ? 'ada' : 'tidak ada',
+                    $kodeLawan,
+                    $coaLawan ? 'ada' : 'tidak ada'
+                )
+            );
             return null;
         }
 
@@ -252,6 +351,14 @@ class KeuanganService
         } catch (Throwable $e) {
             NomorUnikService::syncSequence('jurnal_umum', 'id');
             NomorUnikService::syncSequence('detail_jurnal_umum', 'id');
+            \Illuminate\Support\Facades\Log::warning(
+                sprintf(
+                    '[AutoJournal] Gagal membuat jurnal otomatis untuk transaksi ID %s (%s): %s',
+                    $trx->id_transaksi_keuangan,
+                    $trx->nomor_transaksi ?? '-',
+                    $e->getMessage()
+                )
+            );
             return null;
         }
     }
@@ -429,7 +536,129 @@ class KeuanganService
 
         $pembayaran->update(['id_transaksi_keuangan' => $keuangan->id_transaksi_keuangan]);
 
+        // Jurnal pembayaran pinjaman majemuk: Dr Kas / Cr 1201 (pokok) / Cr 4201 (jasa & admin)
+        self::generateJournalForPembayaranPinjaman($pembayaran, $keuangan);
+
         return $keuangan;
+    }
+
+    /**
+     * Buat Jurnal Pembayaran Pinjaman (Dr Kas/Bank, Cr 1201 Piutang Pokok, Cr 4201 Jasa/Admin).
+     */
+    public static function generateJournalForPembayaranPinjaman(PembayaranPinjaman $pembayaran, TransaksiKeuangan $trx): ?JurnalUmum
+    {
+        if (JurnalUmum::where('id_transaksi_keuangan', $trx->id_transaksi_keuangan)->exists()) {
+            return null;
+        }
+
+        $nominalTotal = (float) $trx->nominal;
+        if ($nominalTotal <= 0) {
+            return null;
+        }
+
+        $tgl = $trx->tanggal_transaksi ? Carbon::parse($trx->tanggal_transaksi)->toDateString() : now()->toDateString();
+        $periode = PeriodeAkuntansi::where('status', 'OPEN')
+            ->whereDate('tanggal_mulai', '<=', $tgl)
+            ->whereDate('tanggal_selesai', '>=', $tgl)
+            ->first();
+
+        if (!$periode) {
+            \Illuminate\Support\Facades\Log::warning(
+                sprintf('[AutoJournal Pinjaman] Periode OPEN tidak ditemukan untuk pembayaran ID %s (tgl: %s).', $pembayaran->id_pembayaran_pinjaman, $tgl)
+            );
+            return null;
+        }
+
+        // Tentukan akun kas
+        $idAkunKasBank = $trx->id_akun_kas_tujuan;
+        $akunKasModel = $idAkunKasBank ? AkunKasBank::find($idAkunKasBank) : null;
+        $kodeKasCoa = ($akunKasModel && strtolower((string) $akunKasModel->jenis) === 'bank') ? '1102' : '1101';
+
+        $coaKas = AkunAkuntansi::where('kode', $kodeKasCoa)->first();
+        $coaPiutang = AkunAkuntansi::where('kode', '1201')->first();
+        $coaJasa = AkunAkuntansi::where('kode', '4201')->first();
+
+        if (!$coaKas || !$coaPiutang || !$coaJasa) {
+            \Illuminate\Support\Facades\Log::warning('[AutoJournal Pinjaman] Akun COA 1101/1102, 1201, atau 4201 tidak lengkap.');
+            return null;
+        }
+
+        // Ambil rincian pokok vs jasa vs administrasi
+        $details = DB::table('detail_pembayaran_pinjaman')
+            ->where('id_pembayaran_pinjaman', $pembayaran->id_pembayaran_pinjaman)
+            ->get();
+
+        $pokok = 0.0;
+        $jasaDanAdmin = 0.0;
+
+        foreach ($details as $d) {
+            $nominalKomponen = (float) $d->nominal;
+            if ($d->jenis_komponen === 'pokok') {
+                $pokok += $nominalKomponen;
+            } else {
+                $jasaDanAdmin += $nominalKomponen;
+            }
+        }
+
+        // Jika rincian detail tidak ada, fallback seluruhnya ke pokok
+        if ($pokok <= 0 && $jasaDanAdmin <= 0) {
+            $pokok = $nominalTotal;
+        }
+
+        $actorId = (int) ($trx->dicatat_oleh ?: 1);
+
+        try {
+            $jurnal = JurnalUmum::create([
+                'nomor' => 'JRN-AUTO-' . $trx->id_transaksi_keuangan . '-' . strtoupper(Str::random(4)),
+                'id_periode_akuntansi' => $periode->id,
+                'tanggal' => $tgl,
+                'jenis' => 'TRANSACTION',
+                'keterangan' => $trx->deskripsi ?: ('Pembayaran Pinjaman ' . $pembayaran->nomor_kwitansi),
+                'id_transaksi_keuangan' => $trx->id_transaksi_keuangan,
+                'status' => 'POSTED',
+                'dibuat_oleh' => $actorId,
+                'diposting_oleh' => $actorId,
+                'diposting_pada' => now(),
+            ]);
+
+            $lines = [
+                [
+                    'id_akun_akuntansi' => $coaKas->id,
+                    'keterangan' => 'Penerimaan Kas Pembayaran Pinjaman',
+                    'debit' => $nominalTotal,
+                    'kredit' => 0,
+                ],
+            ];
+
+            if ($pokok > 0) {
+                $lines[] = [
+                    'id_akun_akuntansi' => $coaPiutang->id,
+                    'keterangan' => 'Pelunasan Pokok Pinjaman',
+                    'debit' => 0,
+                    'kredit' => $pokok,
+                ];
+            }
+
+            if ($jasaDanAdmin > 0) {
+                $lines[] = [
+                    'id_akun_akuntansi' => $coaJasa->id,
+                    'keterangan' => 'Pendapatan Jasa & Administrasi Pinjaman',
+                    'debit' => 0,
+                    'kredit' => $jasaDanAdmin,
+                ];
+            }
+
+            $jurnal->detail()->createMany($lines);
+
+            return $jurnal;
+        } catch (Throwable $e) {
+            NomorUnikService::syncSequence('jurnal_umum', 'id');
+            NomorUnikService::syncSequence('detail_jurnal_umum', 'id');
+            \Illuminate\Support\Facades\Log::warning(
+                sprintf('[AutoJournal Pinjaman] Gagal membuat jurnal pembayaran pinjaman ID %s: %s', $pembayaran->id_pembayaran_pinjaman, $e->getMessage())
+            );
+            return null;
+        }
     }
 
     /**
@@ -512,7 +741,99 @@ class KeuanganService
 
         $penjualan->update(['id_transaksi_keuangan' => $keuangan->id_transaksi_keuangan]);
 
+        // Auto-jurnal HPP Penjualan (Dr 5101 / Cr 1301)
+        self::generateHppJournalForPenjualan($penjualan, $catatUser);
+
         return $keuangan;
+    }
+
+    /**
+     * Otomatis buat Jurnal HPP Penjualan Barang (Dr 5101 / Cr 1301).
+     * Idempotent berdasarkan penanda #PJ-{id_penjualan_barang}.
+     * id_transaksi_keuangan diset NULL karena skema database memiliki UNIQUE constraint pada id_transaksi_keuangan.
+     */
+    public static function generateHppJournalForPenjualan(PenjualanBarang $penjualan, ?int $userId = null): ?JurnalUmum
+    {
+        $idPenjualan = $penjualan->id_penjualan_barang;
+        $tag = '#PJ-' . $idPenjualan;
+
+        // Idempotensi: periksa apakah jurnal HPP untuk penjualan ini sudah pernah dibuat
+        if (JurnalUmum::where('jenis', 'HPP')->where('keterangan', 'like', '%' . $tag . '%')->exists()) {
+            return null;
+        }
+
+        $penjualan->loadMissing('detail');
+        $totalHpp = (float) $penjualan->detail->sum(function ($d) {
+            return (float) ($d->subtotal_hpp ?? ($d->jumlah * ($d->harga_pokok ?? 0)));
+        });
+
+        if ($totalHpp <= 0) {
+            return null;
+        }
+
+        $tgl = $penjualan->tanggal_penjualan ? Carbon::parse($penjualan->tanggal_penjualan)->toDateString() : now()->toDateString();
+        $periode = PeriodeAkuntansi::where('status', 'OPEN')
+            ->whereDate('tanggal_mulai', '<=', $tgl)
+            ->whereDate('tanggal_selesai', '>=', $tgl)
+            ->first();
+
+        if (!$periode) {
+            \Illuminate\Support\Facades\Log::warning(
+                sprintf('[AutoJournal HPP] Periode OPEN tidak ditemukan untuk penjualan ID %s (tgl: %s).', $idPenjualan, $tgl)
+            );
+            return null;
+        }
+
+        $coaHpp = AkunAkuntansi::where('kode', '5101')->first();
+        $coaPersediaan = AkunAkuntansi::where('kode', '1301')->first();
+
+        if (!$coaHpp || !$coaPersediaan) {
+            \Illuminate\Support\Facades\Log::warning(
+                sprintf('[AutoJournal HPP] Akun COA 5101 atau 1301 tidak ditemukan untuk penjualan ID %s.', $idPenjualan)
+            );
+            return null;
+        }
+
+        $actorId = (int) ($userId ?: $penjualan->dicatat_oleh ?: 1);
+
+        try {
+            $jurnal = JurnalUmum::create([
+                'nomor' => 'JRN-HPP-' . $idPenjualan . '-' . strtoupper(Str::random(4)),
+                'id_periode_akuntansi' => $periode->id,
+                'tanggal' => $tgl,
+                'jenis' => 'HPP',
+                'keterangan' => 'Harga Pokok Penjualan ' . ($penjualan->nomor_penjualan ?? '') . ' ' . $tag,
+                'id_transaksi_keuangan' => null, // Wajib NULL karena UNIQUE constraint pada id_transaksi_keuangan
+                'status' => 'POSTED',
+                'dibuat_oleh' => $actorId,
+                'diposting_oleh' => $actorId,
+                'diposting_pada' => now(),
+            ]);
+
+            $jurnal->detail()->createMany([
+                [
+                    'id_akun_akuntansi' => $coaHpp->id,
+                    'keterangan' => 'HPP Penjualan ' . ($penjualan->nomor_penjualan ?? '') . ' ' . $tag,
+                    'debit' => $totalHpp,
+                    'kredit' => 0,
+                ],
+                [
+                    'id_akun_akuntansi' => $coaPersediaan->id,
+                    'keterangan' => 'Pengurangan Persediaan Penjualan ' . ($penjualan->nomor_penjualan ?? '') . ' ' . $tag,
+                    'debit' => 0,
+                    'kredit' => $totalHpp,
+                ],
+            ]);
+
+            return $jurnal;
+        } catch (Throwable $e) {
+            NomorUnikService::syncSequence('jurnal_umum', 'id');
+            NomorUnikService::syncSequence('detail_jurnal_umum', 'id');
+            \Illuminate\Support\Facades\Log::warning(
+                sprintf('[AutoJournal HPP] Gagal membuat jurnal HPP untuk penjualan ID %s: %s', $idPenjualan, $e->getMessage())
+            );
+            return null;
+        }
     }
 
     /**
@@ -868,7 +1189,10 @@ class KeuanganService
                 })->all();
             }
 
-            $taxRatePersen = (float) (PengaturanSistem::where('kunci', 'pajak_shu_anggota_persen')->value('nilai') ?? 10.0);
+            $taxSetting = PengaturanSistem::where('kunci_pengaturan', 'shu.persentase_pajak_anggota')
+                ->orWhere('kunci_pengaturan', 'pajak_shu_anggota_persen')
+                ->value('nilai_pengaturan');
+            $taxRatePersen = $taxSetting !== null ? (float) $taxSetting : 10.0;
             $taxMultiplier = max(0.0, $taxRatePersen / 100.0);
 
             if (!empty($membersData)) {

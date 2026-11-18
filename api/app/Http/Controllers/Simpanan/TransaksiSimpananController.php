@@ -565,13 +565,20 @@ class TransaksiSimpananController extends Controller
             $idAkunKasBank = isset($validated['id_akun_kas_bank']) ? (int) $validated['id_akun_kas_bank'] : null;
             unset($validated['id_akun_kas_bank']);
 
-            // Validasi kekebalan data finansial jika sudah dibukukan ke kas (BUG-005)
+            if (isset($validated['nominal'])) {
+                $validated['nominal'] = round((float) $validated['nominal'] / 500) * 500;
+                if ($validated['nominal'] < 500) {
+                    return $this->failure('Nominal transaksi simpanan minimal adalah Rp 500 dengan kelipatan Rp 500.', null, 422);
+                }
+            }
+
+            // Hanya id_anggota dan id_simpanan yang tidak boleh dipindah pemilik jika sudah dibukukan ke kas;
+            // Bendahara/Ketua/Admin diizinkan mengoreksi nominal, tanggal, metode, atau catatan (dengan sinkronisasi otomatis ke kas & jurnal).
             if ($item->id_transaksi_keuangan && $item->status === 'diterima') {
-                $financialFields = ['nominal', 'id_anggota', 'id_simpanan', 'jenis_transaksi'];
-                foreach ($financialFields as $field) {
+                foreach (['id_anggota', 'id_simpanan'] as $field) {
                     if (array_key_exists($field, $validated) && (string) $validated[$field] !== (string) $item->{$field}) {
                         return $this->failure(
-                            "Field '{$field}' tidak dapat diubah pada transaksi simpanan yang sudah diterima dan dibukukan ke kas.",
+                            "Field '{$field}' tidak dapat dipindahkan ke anggota/rekening lain pada transaksi simpanan yang sudah dibukukan.",
                             null,
                             422
                         );
@@ -581,8 +588,30 @@ class TransaksiSimpananController extends Controller
 
             DB::transaction(function () use ($item, $validated, $currentUser, $idAkunKasBank, $request, $id_transaksi_simpanan) {
                 // Lock baris transaksi simpanan untuk idempotensi concurrency (BUG-016)
-                $lockedItem = TransaksiSimpanan::query()->lockForUpdate()->findOrFail($id_transaksi_simpanan);
+                $lockedItem = TransaksiSimpanan::query()->with('simpanan.jenisSimpanan')->lockForUpdate()->findOrFail($id_transaksi_simpanan);
                 $statusSebelumnya = $lockedItem->status;
+                $nominalSebelumnya = (float) $lockedItem->nominal;
+
+                // Validasi Anti-Overpay SP jika nominal diubah pada Simpanan Pokok
+                $kodeJenis = strtoupper(trim($lockedItem->simpanan?->jenisSimpanan?->kode ?? ''));
+                $jenisTrxTarget = strtolower(trim((string) ($validated['jenis_transaksi'] ?? $lockedItem->jenis_transaksi ?? 'setor')));
+                if ($kodeJenis === 'POKOK' && $jenisTrxTarget === 'setor' && isset($validated['nominal'])) {
+                    $targetSp = (float) ($lockedItem->simpanan?->target_simpanan ?: ($lockedItem->simpanan?->jenisSimpanan?->nominal_standar ?: 1000000.0));
+                    if ($targetSp <= 0) {
+                        $targetSp = 1000000.0;
+                    }
+                    $spLainnya = (float) TransaksiSimpanan::where('id_simpanan', $lockedItem->id_simpanan)
+                        ->where('id_transaksi_simpanan', '!=', $lockedItem->id_transaksi_simpanan)
+                        ->whereIn('status', ['diterima', 'menunggu'])
+                        ->selectRaw("COALESCE(SUM(CASE WHEN jenis_transaksi = 'setor' THEN nominal ELSE -nominal END), 0) as total")
+                        ->value('total');
+                    $batasSisa = max(0.0, $targetSp - $spLainnya);
+                    if ((float) $validated['nominal'] > $batasSisa) {
+                        throw ValidationException::withMessages([
+                            'nominal' => ['Nominal perubahan Simpanan Pokok melebihi batas maksimal sisa Rp' . number_format($batasSisa, 0, ',', '.')],
+                        ]);
+                    }
+                }
 
                 $statusDiterima = isset($validated['status']) && strtolower($validated['status']) === 'diterima';
                 $statusDitolak = isset($validated['status']) && strtolower($validated['status']) === 'ditolak';
@@ -663,6 +692,43 @@ class TransaksiSimpananController extends Controller
                 $lockedItem->fill($validated);
                 $lockedItem->save();
                 $lockedItem->load('simpanan.jenisSimpanan');
+
+                // Sinkronkan perubahan nominal/tanggal ke transaksi_keuangan & jurnal_umum bila sudah pernah dibukukan
+                if (
+                    $lockedItem->id_transaksi_keuangan &&
+                    $lockedItem->status === 'diterima' &&
+                    !$statusDitolak &&
+                    ((float) $lockedItem->nominal !== $nominalSebelumnya || isset($validated['tanggal_pembayaran']) || isset($validated['metode_pembayaran']))
+                ) {
+                    \App\Models\Keuangan\TransaksiKeuangan::where('id_transaksi_keuangan', $lockedItem->id_transaksi_keuangan)
+                        ->update([
+                            'nominal' => $lockedItem->nominal,
+                            'tanggal_transaksi' => $lockedItem->tanggal_pembayaran,
+                            'metode_pembayaran' => $lockedItem->metode_pembayaran,
+                        ]);
+
+                    $jurnalIds = \App\Models\Akuntansi\JurnalUmum::where('id_transaksi_keuangan', $lockedItem->id_transaksi_keuangan)->pluck('id');
+                    if ($jurnalIds->isNotEmpty()) {
+                        \App\Models\Akuntansi\DetailJurnalUmum::whereIn('id_jurnal_umum', $jurnalIds)
+                            ->where('debit', '>', 0)
+                            ->update(['debit' => $lockedItem->nominal]);
+                        \App\Models\Akuntansi\DetailJurnalUmum::whereIn('id_jurnal_umum', $jurnalIds)
+                            ->where('kredit', '>', 0)
+                            ->update(['kredit' => $lockedItem->nominal]);
+                    }
+
+                    AuditLogService::record(
+                        'UBAH_TRANSAKSI_SIMPANAN',
+                        'simpanan',
+                        'transaksi_simpanan',
+                        $lockedItem->id_transaksi_simpanan,
+                        "Bendahara/Pengurus menyesuaikan transaksi simpanan #{$lockedItem->id_transaksi_simpanan} dari Rp " . number_format($nominalSebelumnya, 0, ',', '.') . " menjadi Rp " . number_format((float) $lockedItem->nominal, 0, ',', '.'),
+                        ['nominal' => $nominalSebelumnya],
+                        ['nominal' => (float) $lockedItem->nominal, 'catatan' => $lockedItem->catatan],
+                        $currentUser,
+                        $request
+                    );
+                }
 
                 if ($statusDiterima && !$lockedItem->id_transaksi_keuangan) {
                     KeuanganService::recordSimpanan(

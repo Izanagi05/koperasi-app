@@ -286,7 +286,7 @@ submitDeposit: async (data: {
   //   }
   // },
 
-verifyDeposit: async (
+  verifyDeposit: async (
   id: string | number,
   isApproved: boolean,
   rejectionReason?: string,
@@ -322,6 +322,40 @@ verifyDeposit: async (
     );
   }
 },
+
+  update: async (
+    id: string | number,
+    data: {
+      nominal?: number;
+      tanggal_pembayaran?: string;
+      metode_pembayaran?: string;
+      periode?: string | null;
+      catatan?: string | null;
+      status?: "menunggu" | "diterima" | "ditolak";
+    },
+  ): Promise<SimpananTransaksi> => {
+    try {
+      const response = await apiRequest<any>(
+        `/transaksi-simpanan/${encodeURIComponent(id)}`,
+        {
+          method: "PUT",
+          body: data,
+        },
+      );
+      const transaksi = response?.data?.data ?? response?.data ?? response;
+      if (!transaksi || typeof transaksi !== "object") {
+        throw new Error(
+          "Respons pembaruan transaksi simpanan dari server tidak valid.",
+        );
+      }
+      return transaksi;
+    } catch (error) {
+      handleServiceError(
+        error,
+        "Gagal memperbarui transaksi simpanan.",
+      );
+    }
+  },
 
 
   getMemberSummary: async (

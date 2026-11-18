@@ -468,7 +468,7 @@ export function ExecutiveBentoDashboard({
             {/* ── Col 2: Pertumbuhan Kas & Aset / Anggota Pill Bar Chart (7 cols) ── */}
             <div
               id="dashboard-analytics-chart"
-              className="md:col-span-7 bg-white rounded-2xl p-5 sm:p-6 border border-[#DCE3DE] shadow-xs flex flex-col justify-between"
+              className="scroll-mt-[92px] md:col-span-7 bg-white rounded-2xl p-5 sm:p-6 border border-[#DCE3DE] shadow-xs flex flex-col justify-between"
             >
               <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
                 <div className="flex items-center gap-2.5">
@@ -628,7 +628,7 @@ export function ExecutiveBentoDashboard({
           {/* ── Bottom Wide Card: Riwayat Transaksi Terbaru ── */}
           <div
             id="dashboard-history-table"
-            className="bg-white rounded-2xl p-5 sm:p-6 border border-[#DCE3DE] shadow-xs flex flex-col"
+            className="scroll-mt-[92px] bg-white rounded-2xl p-5 sm:p-6 border border-[#DCE3DE] shadow-xs flex flex-col"
           >
             <div className="flex items-start justify-between mb-3">
               <div>
@@ -850,7 +850,7 @@ export function ExecutiveBentoDashboard({
 
             <div
               id="dashboard-queues-section"
-              className="bg-[#F8FBF9] rounded-xl p-4 border border-[#E4EDE8] space-y-3"
+              className="scroll-mt-[92px] bg-[#F8FBF9] rounded-xl p-4 border border-[#E4EDE8] space-y-3"
             >
               <div className="flex items-start justify-between">
                 <div>

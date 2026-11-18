@@ -48,6 +48,7 @@ interface MemberManagementTablesProps {
   canManageMembers: boolean;
 
   onOpenAnggota: (anggotaId: string) => void;
+  onDeleteAnggota?: (anggota: Anggota) => void;
   onOpenActionModal: () => void;
   onRefresh?: () => void | Promise<void>;
   loading?: boolean;
@@ -121,6 +122,7 @@ export default function MemberManagementTables({
   canManageMembers,
 
   onOpenAnggota,
+  onDeleteAnggota,
   onOpenActionModal,
   onRefresh,
   loading = false,
@@ -395,21 +397,33 @@ export default function MemberManagementTables({
 
       align: "right",
 
-      className: "min-w-[140px]",
+      className: "min-w-[200px]",
 
       render: (anggota) => (
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() =>
-            onOpenAnggota(
-              String(anggota.id_anggota),
-            )
-          }
-          className="text-xs font-bold whitespace-nowrap"
-        >
-          Lihat Profil
-        </Button>
+        <div className="flex items-center justify-end gap-1.5">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() =>
+              onOpenAnggota(
+                String(anggota.id_anggota),
+              )
+            }
+            className="text-xs font-bold whitespace-nowrap"
+          >
+            Lihat Profil
+          </Button>
+          {canManageMembers && onDeleteAnggota && (
+            <Button
+              variant="danger"
+              size="sm"
+              onClick={() => onDeleteAnggota(anggota)}
+              className="text-xs font-bold whitespace-nowrap"
+            >
+              Keluarkan / Hapus
+            </Button>
+          )}
+        </div>
       ),
     },
   ];

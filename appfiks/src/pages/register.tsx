@@ -51,8 +51,12 @@ export default function RegisterPage() {
   };
 
   const next = () => {
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email)) {
-      return setError("Format email tidak valid.");
+    if (!/^[0-9+\-\s]{8,30}$/.test(f.phone.trim())) {
+      return setError("Nomor telepon / HP aktif wajib diisi dengan benar (minimal 8 digit).");
+    }
+
+    if (f.email.trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email.trim())) {
+      return setError("Format email tidak valid (kosongkan jika tidak menggunakan email).");
     }
 
     if (f.password.length < 8) {
@@ -276,9 +280,27 @@ export default function RegisterPage() {
       >
         {step === 1 ? (
           <>
-            <Field label="Email">
+            <Field
+              label="Nomor Telepon / WhatsApp"
+              hint="Wajib diisi — dapat digunakan langsung untuk Login"
+            >
+              <TextInput
+                type="tel"
+                placeholder="Contoh: 081234567890"
+                value={f.phone}
+                onChange={(e) => set("phone", e.target.value)}
+                autoComplete="tel"
+                disabled={isLoading}
+              />
+            </Field>
+
+            <Field
+              label="Email (Opsional)"
+              hint="Boleh dikosongkan apabila mendaftar menggunakan Nomor HP"
+            >
               <TextInput
                 type="email"
+                placeholder="Kosongkan jika tidak memiliki email"
                 value={f.email}
                 onChange={(e) => set("email", e.target.value)}
                 autoComplete="email"
@@ -339,7 +361,7 @@ export default function RegisterPage() {
               />
             </Field>
 
-            <Field label="Nomor Telepon">
+            <Field label="Nomor Telepon / WhatsApp">
               <TextInput
                 value={f.phone}
                 onChange={(e) => set("phone", e.target.value)}
@@ -378,10 +400,9 @@ export default function RegisterPage() {
             </Field>
 
             <div className="rounded-xl border border-amber-200 bg-amber-50 p-2.5 text-xs leading-relaxed text-amber-900">
-              Setelah mendaftar, status keanggotaan Anda adalah{" "}
-              <b>pending</b>. Anda perlu melanjutkan pembayaran Simpanan
-              Pokok sebesar <b>Rp1.000.000</b> dan menunggu verifikasi
-              pengurus agar keanggotaan menjadi aktif.
+              Setelah verifikasi KTP oleh Sekretaris, keanggotaan diaktifkan mulai setoran awal Simpanan Pokok{" "}
+              <b>Rp100.000</b> (membuka Simpanan Wajib), <b>Rp500.000</b> (membuka akses Pinjaman), dan{" "}
+              <b>Rp1.000.000</b> (membuka seluruh fitur koperasi).
             </div>
 
             <FormError message={error} />

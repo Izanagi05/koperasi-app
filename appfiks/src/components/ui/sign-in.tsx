@@ -76,7 +76,7 @@ export const SignInPage: React.FC<SignInPageProps> = ({
   const [showPassword, setShowPassword] = useState(false);
 
   return (
-    <div className="h-[100dvh] flex flex-col md:flex-row font-sans w-[100dvw] overflow-y-auto">
+    <div className="min-h-[100dvh] h-[100dvh] flex flex-col md:flex-row font-sans w-full max-w-full overflow-x-hidden overflow-y-auto">
       {/* Left column: sign-in form */}
       <section className="flex-1 flex items-center justify-center p-6 sm:p-8">
         <div className="w-full max-w-md">

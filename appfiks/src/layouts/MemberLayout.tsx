@@ -355,14 +355,6 @@ export default function AnggotaLayout({
                 </span>
               </button>
 
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="hidden sm:inline-flex text-xs font-bold px-3.5 py-2 rounded-full text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition-all active:scale-95 cursor-pointer items-center"
-              >
-                Keluar
-              </button>
-
               {/* Mobile Menu Toggle */}
               <button
                 type="button"

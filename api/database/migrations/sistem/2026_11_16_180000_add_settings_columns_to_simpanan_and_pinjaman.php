@@ -86,7 +86,7 @@ return new class extends Migration
         // 3. Tambahkan default kunci pengaturan_sistem yang belum ada
         $now = now();
         $adminUser = DB::table('users')->orderBy('id')->first();
-        $adminId = $adminUser ? $adminUser->id : 1;
+        $adminId = $adminUser ? $adminUser->id : null;
 
         $defaultLeveling = json_encode([
             [

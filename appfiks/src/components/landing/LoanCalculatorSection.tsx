@@ -189,8 +189,15 @@ export default function LoanCalculatorSection({
                 </div>
 
                 <div className="flex justify-between items-center text-stone-300">
-                  <span>Biaya Admin (Rp30.000 × {totalPeriods}):</span>
+                  <span>Biaya Admin Awal (Masuk SHU):</span>
                   <span className="font-mono font-bold text-white">
+                    {formatCurrency(COOPERATIVE_RULES.LOAN_ADMIN_FEE)}
+                  </span>
+                </div>
+
+                <div className="flex justify-between items-center text-stone-300">
+                  <span>Proyeksi Admin Jika Lanjut {totalPeriods} Siklus:</span>
+                  <span className="font-mono font-bold text-emerald-400">
                     {formatCurrency(totalAdminFee)}
                   </span>
                 </div>
@@ -206,12 +213,13 @@ export default function LoanCalculatorSection({
               {/* Notice */}
               <div className="mt-6 p-4 rounded-2xl bg-stone-900 border border-stone-800 text-[11px] leading-relaxed text-stone-300">
                 <div className="font-bold text-emerald-400 mb-0.5 flex items-center gap-1.5">
-                  <span>💡</span> Kebijakan Koperasi Tanpa Denda:
+                  <span>💡</span> Aturan Admin Rollover 3 Bulan &amp; SHU:
                 </div>
 
-                Tidak dikenakan denda harian atau bunga bergulung. Jika
-                belum lunas pada akhir periode 3 bulan, pinjaman masuk
-                periode perpanjangan dengan biaya administrasi Rp30.000.
+                Tidak dikenakan denda harian atau bunga bergulung. Saat pencairan
+                awal dikenakan biaya admin Rp30.000; jika belum lunas melewati 3
+                bulan (masuk bulan 4–6 dst.), otomatis bertambah Rp30.000 tiap
+                siklus 3 bulan. Seluruh biaya admin masuk ke SHU anggota!
               </div>
             </div>
 

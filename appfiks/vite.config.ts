@@ -16,6 +16,8 @@ import path from 'node:path'
 //   }
 // }
 
+const backendTarget = process.env.VITE_BACKEND_URL || 'http://127.0.0.1:8000'
+
 // https://vite.dev/config/
 export default defineConfig({
   resolve: {
@@ -37,12 +39,12 @@ export default defineConfig({
     ],
     proxy: {
       '/api': {
-        target: 'http://127.0.0.1:4080',
+        target: backendTarget,
         changeOrigin: true,
         secure: false,
       },
       '/storage': {
-        target: 'http://127.0.0.1:4080',
+        target: backendTarget,
         changeOrigin: true,
         secure: false,
       },
@@ -59,12 +61,12 @@ export default defineConfig({
     ],
     proxy: {
       '/api': {
-        target: 'http://127.0.0.1:4080',
+        target: backendTarget,
         changeOrigin: true,
         secure: false,
       },
       '/storage': {
-        target: 'http://127.0.0.1:4080',
+        target: backendTarget,
         changeOrigin: true,
         secure: false,
       },

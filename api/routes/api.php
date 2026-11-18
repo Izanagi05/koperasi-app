@@ -182,7 +182,7 @@ Route::post('anggota/{id_anggota}/terima-dan-aktifkan', [AnggotaController::clas
 Route::put('anggota/update', [AnggotaController::class, 'update'])->middleware('role:admin,ketua,sekretaris');
 Route::patch('anggota/verifikasiAnggota', [AnggotaController::class, 'verifikasiOlehSekretaris'])->middleware('role:admin,sekretaris,ketua');
 Route::patch('anggota/update', [AnggotaController::class, 'update'])->middleware('role:admin,ketua,sekretaris');
-Route::delete('anggota/{id_anggota}', [AnggotaController::class, 'destroy'])->middleware('role:admin,ketua');
+Route::delete('anggota/{id_anggota}', [AnggotaController::class, 'destroy'])->middleware('role:admin,ketua,bendahara,sekretaris');
 
 // KEUANGAN
 

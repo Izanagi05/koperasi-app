@@ -8,9 +8,12 @@ import {
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import {
   activateAnggotaAfterBasicSimpanan,
+  deleteAnggota,
   fetchAnggota,
   verifyAnggota,
 } from "@/store/slices/anggotaSlice";
+import { Modal } from "@/components/ui/Modal";
+import { Button } from "@/components/ui/Button";
 import {
   createSimpananTransaksi,
   fetchJenisSimpanan,
@@ -213,6 +216,9 @@ export default function AdminKeanggotaanIndexPage() {
     Record<string, string>
   >({});
   const [isActionModalOpen, setIsActionModalOpen] = useState(false);
+  const [deleteTargetAnggota, setDeleteTargetAnggota] = useState<Anggota | null>(null);
+  const [deleteReason, setDeleteReason] = useState("Pengunduran diri sukarela & pencairan penuh simpanan anggota");
+  const [deletePaymentMethod, setDeletePaymentMethod] = useState<"tunai" | "transfer">("tunai");
   const [notice, notify] = useNotice();
 
   /* =====================================================
@@ -635,6 +641,60 @@ export default function AdminKeanggotaanIndexPage() {
     setIsActionModalOpen(false);
   };
 
+  const handleConfirmDeleteAnggota = async () => {
+    if (!deleteTargetAnggota) return;
+    if (!canManageMembers) {
+      notify("Hanya Ketua, Bendahara, Sekretaris, atau Admin yang dapat mengeluarkan/menghapus anggota.", "error");
+      return;
+    }
+
+    const memberId = String(deleteTargetAnggota.id_anggota ?? deleteTargetAnggota.id);
+    const memberName = deleteTargetAnggota.nama_lengkap || deleteTargetAnggota.fullName || "Anggota";
+
+    try {
+      await withActionLoading(
+        async () => {
+          const res = await dispatch(
+            deleteAnggota({
+              memberId,
+              alasan: deleteReason.trim() || "Pengunduran diri anggota",
+              metode_pembayaran: deletePaymentMethod,
+            }),
+          ).unwrap();
+
+          await Promise.all([
+            dispatch(fetchAnggota({ force: true })),
+            dispatch(fetchSimpanan({ force: true })),
+            dispatch(fetchCashTransaksi()),
+            dispatch(fetchKeuanganOverview()),
+          ]);
+
+          setDeleteTargetAnggota(null);
+          notify(
+            res.message ||
+              `Anggota ${memberName} berhasil dikeluarkan dan dana simpanan telah dikembalikan.`,
+          );
+          return true;
+        },
+        {
+          title: "Mengeluarkan Anggota & Mengembalikan Simpanan",
+          description: "Memproses penarikan penuh Simpanan Pokok & Wajib serta mencatat kas keluar...",
+          icon: "trash",
+          successMessage: `Anggota ${memberName} berhasil dikeluarkan dan saldo simpanan telah disesuaikan.`,
+        },
+      );
+    } catch (error: unknown) {
+      notify(
+        typeof error === "string"
+          ? error
+          : error instanceof Error
+            ? error.message
+            : "Gagal mengeluarkan/menghapus anggota.",
+        "error",
+      );
+    }
+  };
+
   /* =====================================================
      MEMBER LISTS
   ===================================================== */
@@ -695,10 +755,103 @@ export default function AdminKeanggotaanIndexPage() {
         getSavingsSummary={getSavingsSummary}
         canManageMembers={canManageMembers}
         onOpenAnggota={openAnggotaModal}
+        onDeleteAnggota={(target) => setDeleteTargetAnggota(target)}
         onOpenActionModal={openActionModal}
         onRefresh={handleRefresh}
         loading={anggotaLoading}
       />
+
+      {/* Modal Konfirmasi Keluarkan / Hapus Anggota & Pengembalian Simpanan */}
+      <Modal
+        isOpen={!!deleteTargetAnggota}
+        onClose={() => setDeleteTargetAnggota(null)}
+        title="Keluarkan / Hapus Anggota & Kembalikan Simpanan"
+        subtitle={
+          deleteTargetAnggota
+            ? `${deleteTargetAnggota.nama_lengkap} (${deleteTargetAnggota.nomor_anggota || "-"})`
+            : undefined
+        }
+        maxWidth="md"
+      >
+        {deleteTargetAnggota && (() => {
+          const sum = getSavingsSummary(String(deleteTargetAnggota.id_anggota ?? deleteTargetAnggota.id));
+          const grandTotal = Number(deleteTargetAnggota.grand_total_simpanan ?? sum.total ?? 0);
+          return (
+            <div className="space-y-4 text-xs">
+              <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-amber-900 leading-relaxed">
+                <strong>Perhatian Pengurus ({currentRole.toUpperCase()}):</strong> Mengeluarkan anggota akan menonaktifkan status keanggotaan menjadi <b>Keluar</b> dan secara otomatis <b>mengembalikan seluruh saldo simpanan</b> anggota, sehingga saldo Simpanan Pokok, Simpanan Wajib, dan Kas/Bank berkurang sesuai nominal di bawah ini.
+              </div>
+
+              <div className="rounded-xl border border-[#DCE3DE] bg-[#F8FAF7] p-3.5 space-y-2">
+                <div className="flex justify-between">
+                  <span className="text-[#526158]">Simpanan Pokok Dikembalikan:</span>
+                  <span className="font-mono font-bold text-[#17211C]">
+                    Rp{Number(sum.pokok || 0).toLocaleString("id-ID")}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-[#526158]">Simpanan Wajib Dikembalikan:</span>
+                  <span className="font-mono font-bold text-[#17211C]">
+                    Rp{Number(sum.wajib || 0).toLocaleString("id-ID")}
+                  </span>
+                </div>
+                <div className="flex justify-between pt-2 border-t border-[#DCE3DE] text-sm font-bold">
+                  <span className="text-[#17211C]">Total Pengembalian Dana (Kas Keluar):</span>
+                  <span className="font-mono text-rose-700">
+                    Rp{grandTotal.toLocaleString("id-ID")}
+                  </span>
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-bold text-[#17211C] mb-1">
+                  Metode Pengembalian Dana
+                </label>
+                <select
+                  value={deletePaymentMethod}
+                  onChange={(e) => setDeletePaymentMethod(e.target.value as "tunai" | "transfer")}
+                  className="w-full rounded-xl border border-[#DCE3DE] bg-white px-3 py-2 text-xs font-semibold text-[#17211C]"
+                >
+                  <option value="tunai">Kas Tunai</option>
+                  <option value="transfer">Transfer Rekening Bank</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block font-bold text-[#17211C] mb-1">
+                  Alasan Keluar / Penghapusan
+                </label>
+                <input
+                  type="text"
+                  value={deleteReason}
+                  onChange={(e) => setDeleteReason(e.target.value)}
+                  placeholder="Contoh: Mengundurkan diri & pencairan penuh simpanan"
+                  className="w-full rounded-xl border border-[#DCE3DE] bg-white px-3 py-2 text-xs text-[#17211C]"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-3 border-t border-[#DCE3DE]">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setDeleteTargetAnggota(null)}
+                >
+                  Batal
+                </Button>
+                <Button
+                  type="button"
+                  variant="danger"
+                  size="sm"
+                  onClick={handleConfirmDeleteAnggota}
+                >
+                  Konfirmasi Keluarkan & Kembalikan Dana
+                </Button>
+              </div>
+            </div>
+          );
+        })()}
+      </Modal>
 
       <AnggotaVerificationModal
         isOpen={!!selectedAnggota}

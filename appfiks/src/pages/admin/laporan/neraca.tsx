@@ -24,10 +24,51 @@ export default function AdminLaporanNeracaPage() {
   const { years, year, setYear } = useReportYear();
   const { balanceSheet: b } = useFinancialStatements(year, COOPERATIVE_INFO.NAME);
 
+  const liquidRows = b.assets.rows.filter(
+    (r) =>
+      r.code.startsWith("11") ||
+      r.name.toLowerCase().includes("kas") ||
+      r.name.toLowerCase().includes("bank"),
+  );
+  const inventarisRows = b.assets.rows.filter(
+    (r) =>
+      r.code.startsWith("13") ||
+      r.code.startsWith("14") ||
+      r.name.toLowerCase().includes("aset") ||
+      r.name.toLowerCase().includes("inventaris") ||
+      r.name.toLowerCase().includes("penyusutan"),
+  );
+  const totalKasBank = liquidRows.reduce((s, r) => s + r.current, 0);
+  const totalInventaris = inventarisRows.reduce((s, r) => s + r.current, 0);
+
   const csv = () => downloadCsv(`neraca-${year}.csv`, [["Bagian", "Akun", "Tahun Ini", "Awal Tahun"], ...[b.assets, b.liabilities, b.equity].flatMap((s) => s.rows.map((r) => [s.title, r.name, r.current, r.previous])), ["", "Total Aktiva", b.assets.total, b.assets.previousTotal], ["", "Total Kewajiban & Ekuitas", b.totalLiabilitiesAndEquity, b.previousTotalLiabilitiesAndEquity]]);
 
   return (
-    <ReportShell title="Neraca" subtitle={`Per ${fmtDate(b.asOfDate)}`} years={years} year={year} onYear={setYear} onCsv={csv}>
+    <ReportShell title="Neraca (Pemisahan Kas/Bank vs Aset Inventaris)" subtitle={`Per ${fmtDate(b.asOfDate)}`} years={years} year={year} onYear={setYear} onCsv={csv}>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6 print:hidden">
+        <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200">
+          <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-800">
+            Kas &amp; Bank (Dana Likuid Simpok &amp; Simwa)
+          </div>
+          <div className="text-xl font-black font-mono text-emerald-950 mt-1">
+            {rp(totalKasBank)}
+          </div>
+          <div className="text-[11px] text-emerald-700 mt-0.5">
+            Mencakup dana likuid Simpanan Pokok, Wajib &amp; Sukarela
+          </div>
+        </div>
+        <div className="p-4 rounded-2xl bg-stone-100 border border-stone-200">
+          <div className="text-[11px] font-bold uppercase tracking-wider text-stone-700">
+            Aset Tetap &amp; Inventaris (Non-Likuid — Terpisah)
+          </div>
+          <div className="text-xl font-black font-mono text-stone-900 mt-1">
+            {rp(totalInventaris)}
+          </div>
+          <div className="text-[11px] text-stone-600 mt-0.5">
+            Nilai buku aset &amp; inventaris kantor (dipisahkan dari Kas/Bank)
+          </div>
+        </div>
+      </div>
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
         <Section s={b.assets} />
         <div className="space-y-6"><Section s={b.liabilities} /><Section s={b.equity} /></div>

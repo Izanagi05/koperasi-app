@@ -87,6 +87,27 @@ export const createSimpananTransaksi = createAsyncThunk<
   }
 });
 
+// UPDATE SAVINGS TRANSACTION (OLEH BENDAHARA / KETUA / ADMIN)
+export const updateSimpananTransaksi = createAsyncThunk<
+  SimpananTransaksi,
+  {
+    id: string | number;
+    nominal?: number;
+    tanggal_pembayaran?: string;
+    metode_pembayaran?: string;
+    periode?: string | null;
+    catatan?: string | null;
+    status?: "menunggu" | "diterima" | "ditolak";
+  },
+  SimpananThunkConfig
+>("simpanan/updateSavingsTransaction", async ({ id, ...data }, { rejectWithValue }) => {
+  try {
+    return await simpananApi.update(id, data);
+  } catch (error) {
+    return rejectWithValue(getErrorMessage(error));
+  }
+});
+
 // SUBMIT MEMBER SAVINGS DEPOSIT (QRIS / TUNAI)
 // export const submitSavingsDeposit = createAsyncThunk<
 //   { transaction: SimpananTransaksi; message: string },
@@ -476,6 +497,26 @@ const simpananSlice = createSlice({
           action.payload ??
           action.error.message ??
           "Gagal membuat transaksi simpanan.";
+      })
+
+      // UPDATE SAVINGS TRANSACTION
+      .addCase(updateSimpananTransaksi.fulfilled, (state, action) => {
+        const updatedId = String(
+          (action.payload as any)?.id_transaksi_simpanan ??
+            (action.payload as any)?.id ??
+            action.meta.arg.id,
+        );
+        const idx = state.allItems.findIndex(
+          (item) =>
+            String(item.id_transaksi_simpanan ?? item.id) === updatedId,
+        );
+        if (idx !== -1) {
+          state.allItems[idx] = {
+            ...state.allItems[idx],
+            ...action.payload,
+          };
+        }
+        state.lastFetchedSavings = null;
       })
 
       // SUBMIT SAVINGS DEPOSIT (MEMBER)

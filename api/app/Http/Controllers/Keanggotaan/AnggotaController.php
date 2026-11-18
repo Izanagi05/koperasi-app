@@ -1073,13 +1073,13 @@ public function tambahAnggotaLama(Request $request): JsonResponse
         return $currentPath;
     }
 
-    public function destroy(int $id_anggota): JsonResponse
+    public function destroy(Request $request, int $id_anggota): JsonResponse
     {
         try {
             $currentUser = auth('api')->user();
             $roleName = strtolower(trim($currentUser?->peran?->nama ?? ''));
-            if (!in_array($roleName, ['admin', 'ketua'], true)) {
-                return $this->failure('Hanya Admin atau Ketua yang berhak menghapus data anggota.', null, 403);
+            if (!in_array($roleName, ['admin', 'ketua', 'bendahara', 'sekretaris'], true)) {
+                return $this->failure('Hanya Ketua, Bendahara, Sekretaris, atau Admin yang berhak mengeluarkan/menghapus anggota.', null, 403);
             }
 
             $item = Anggota::query()->find($id_anggota);
@@ -1087,26 +1087,147 @@ public function tambahAnggotaLama(Request $request): JsonResponse
                 return $this->failure('Data anggota tidak ditemukan.', null, 404);
             }
 
-            $hasSimpanan = \App\Models\Simpanan\TransaksiSimpanan::where('id_anggota', $id_anggota)->exists()
-                || \App\Models\Simpanan\Simpanan::where('id_anggota', $id_anggota)->exists();
-            $hasPinjaman = \App\Models\Pinjaman\Pinjaman::where('id_anggota', $id_anggota)->exists();
-            $hasPenjualan = \App\Models\UnitUsaha\PenjualanBarang::where('id_anggota', $id_anggota)->exists();
-            $hasShu = \App\Models\Shu\HasilShuPenerima::where('id_anggota', $id_anggota)->exists();
+            // Tolak jika anggota masih memiliki pinjaman aktif/berjalan yang belum lunas
+            $pinjamanAktif = \App\Models\Pinjaman\Pinjaman::where('id_anggota', $id_anggota)
+                ->whereIn('status', ['diajukan', 'disetujui', 'aktif', 'macet'])
+                ->where(function ($q) {
+                    $q->where('status', 'diajukan')
+                      ->orWhere('status', 'disetujui')
+                      ->orWhere('sisa_pinjaman', '>', 0);
+                })
+                ->first();
 
-            if ($hasSimpanan || $hasPinjaman || $hasPenjualan || $hasShu) {
+            if ($pinjamanAktif) {
                 return $this->failure(
-                    'Anggota tidak dapat dihapus permanen karena memiliki rekening/riwayat transaksi simpanan, pinjaman, unit usaha, atau SHU. Ubah status keanggotaan menjadi "keluar" untuk menonaktifkan.',
+                    'Anggota tidak dapat dikeluarkan/dihapus karena masih memiliki pengajuan atau sisa tanggungan pinjaman aktif (No. ' . ($pinjamanAktif->nomor_pengajuan ?? $pinjamanAktif->id_pinjaman) . '). Lunasi atau batalkan pinjaman terlebih dahulu.',
                     null,
                     422
                 );
             }
 
-            $item->delete();
-            return $this->success('Data anggota berhasil dihapus.', ['id_anggota' => $id_anggota]);
+            $alasan = trim((string) ($request->input('alasan') ?? $request->input('reason') ?? 'Pengunduran diri / dikeluarkan oleh pengurus koperasi'));
+            $metodePembayaran = strtolower(trim((string) ($request->input('metode_pembayaran') ?? 'tunai')));
+            $idAkunKasBank = $request->filled('id_akun_kas_bank') ? (int) $request->input('id_akun_kas_bank') : null;
+
+            $hasil = DB::transaction(function () use ($item, $id_anggota, $currentUser, $alasan, $metodePembayaran, $idAkunKasBank, $request) {
+                $lockedAnggota = Anggota::query()->lockForUpdate()->findOrFail($id_anggota);
+                $statusLama = $lockedAnggota->status_keanggotaan;
+
+                // Batalkan semua transaksi simpanan yang masih berstatus menunggu
+                \App\Models\Simpanan\TransaksiSimpanan::where('id_anggota', $id_anggota)
+                    ->where('status', 'menunggu')
+                    ->update([
+                        'status' => 'ditolak',
+                        'catatan' => 'Dibatalkan otomatis karena anggota keluar dari koperasi: ' . $alasan,
+                    ]);
+
+                // Hitung saldo bersih tiap rekening simpanan (Pokok, Wajib, Sukarela, dll.) dan catat penarikan pengembalian dana
+                $rekeningList = \App\Models\Simpanan\Simpanan::with('jenisSimpanan')
+                    ->where('id_anggota', $id_anggota)
+                    ->lockForUpdate()
+                    ->get();
+
+                $rincianPengembalian = [];
+                $totalDikembalikan = 0.0;
+
+                foreach ($rekeningList as $rekening) {
+                    $setor = (float) \App\Models\Simpanan\TransaksiSimpanan::where('id_simpanan', $rekening->id_simpanan)
+                        ->where('jenis_transaksi', 'setor')
+                        ->whereIn('status', ['diterima', 'confirmed', 'terverifikasi'])
+                        ->sum('nominal');
+
+                    $tarik = (float) \App\Models\Simpanan\TransaksiSimpanan::where('id_simpanan', $rekening->id_simpanan)
+                        ->where('jenis_transaksi', 'tarik')
+                        ->whereIn('status', ['diterima', 'confirmed', 'terverifikasi'])
+                        ->sum('nominal');
+
+                    $saldoBersih = max(0.0, round($setor - $tarik, 2));
+
+                    if ($saldoBersih > 0) {
+                        $kodeJenis = strtoupper(trim($rekening->jenisSimpanan->kode ?? 'SIMPANAN'));
+                        $namaJenis = $rekening->jenisSimpanan->nama ?? ('Simpanan ' . $kodeJenis);
+
+                        $txData = [
+                            'id_simpanan' => $rekening->id_simpanan,
+                            'id_anggota' => $id_anggota,
+                            'nominal' => $saldoBersih,
+                            'tanggal_pembayaran' => now()->toDateString(),
+                            'metode_pembayaran' => $metodePembayaran ?: 'tunai',
+                            'periode' => now()->format('Y-m'),
+                            'jenis_transaksi' => 'tarik',
+                            'status' => 'diterima',
+                            'dicatat_oleh' => $currentUser ? $currentUser->id : 1,
+                            'catatan' => "Pengembalian penuh {$namaJenis} anggota keluar ({$lockedAnggota->nama_lengkap}). Alasan: {$alasan}",
+                        ];
+
+                        try {
+                            $txTarik = \App\Models\Simpanan\TransaksiSimpanan::create($txData);
+                        } catch (\Illuminate\Database\QueryException $e) {
+                            \App\Services\NomorUnikService::syncSequence('transaksi_simpanan', 'id_transaksi_simpanan');
+                            $txTarik = \App\Models\Simpanan\TransaksiSimpanan::create($txData);
+                        }
+
+                        \App\Services\KeuanganService::recordSimpanan(
+                            $txTarik,
+                            $currentUser ? $currentUser->id : 1,
+                            $idAkunKasBank
+                        );
+
+                        $rincianPengembalian[$kodeJenis] = ($rincianPengembalian[$kodeJenis] ?? 0.0) + $saldoBersih;
+                        $totalDikembalikan += $saldoBersih;
+                    }
+
+                    $rekening->status = 'ditutup';
+                    $rekening->save();
+                }
+
+                // Ubah status anggota menjadi keluar & nonaktifkan akun pengguna (tanpa hard-delete riwayat keuangan)
+                $lockedAnggota->status_keanggotaan = 'keluar';
+                $lockedAnggota->dinonaktifkan_pada = now();
+                $lockedAnggota->save();
+
+                if ($lockedAnggota->id_pengguna) {
+                    \App\Models\User::where('id', $lockedAnggota->id_pengguna)->update([
+                        'status' => 'non-aktif',
+                    ]);
+                }
+
+                AuditLogService::record(
+                    'KELUARKAN_ANGGOTA',
+                    'keanggotaan',
+                    'anggota',
+                    $id_anggota,
+                    "Anggota {$lockedAnggota->nama_lengkap} ({$lockedAnggota->nomor_anggota}) dikeluarkan/dinonaktifkan. Total dana simpanan dikembalikan: Rp " . number_format($totalDikembalikan, 0, ',', '.') . ". Alasan: {$alasan}",
+                    ['status_keanggotaan' => $statusLama],
+                    [
+                        'status_keanggotaan' => 'keluar',
+                        'total_dikembalikan' => $totalDikembalikan,
+                        'rincian_pengembalian' => $rincianPengembalian,
+                        'alasan' => $alasan,
+                    ],
+                    $currentUser,
+                    $request
+                );
+
+                return [
+                    'id_anggota' => $id_anggota,
+                    'nama_lengkap' => $lockedAnggota->nama_lengkap,
+                    'nomor_anggota' => $lockedAnggota->nomor_anggota,
+                    'status_keanggotaan' => 'keluar',
+                    'total_dikembalikan' => $totalDikembalikan,
+                    'rincian_pengembalian' => $rincianPengembalian,
+                ];
+            });
+
+            $pesan = $hasil['total_dikembalikan'] > 0
+                ? "Anggota {$hasil['nama_lengkap']} berhasil dikeluarkan dan seluruh simpanan sebesar Rp" . number_format($hasil['total_dikembalikan'], 0, ',', '.') . " telah dikembalikan (mengurangi saldo Simpanan Pokok, Wajib & Kas)."
+                : "Data anggota {$hasil['nama_lengkap']} berhasil dikeluarkan/dihapus dari daftar aktif.";
+
+            return $this->success($pesan, $hasil);
         } catch (ValidationException $e) {
             return $this->failure('Validasi gagal.', $e->errors(), 422);
         } catch (Throwable $e) {
-            return $this->exceptionResponse('Gagal menghapus data anggota.', $e);
+            return $this->exceptionResponse('Gagal mengeluarkan/menghapus data anggota.', $e);
         }
     }
 

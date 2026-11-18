@@ -1,5 +1,9 @@
 import { Suspense, useEffect, useRef, useState } from "react";
-import { Outlet, useLocation, useNavigation } from "react-router-dom";
+import { Link, Outlet, useLocation, useNavigation } from "react-router-dom";
+import { FileText, Globe, Settings, ShieldCheck } from "lucide-react";
+
+import { canAccess } from "@/config/access";
+import { ROUTES } from "@/config/routes";
 
 import SectionNav from "@/components/navigation/SectionNav";
 import AdminSidebar from "@/components/navigation/AdminSidebar";
@@ -96,9 +100,12 @@ export default function AdminLayout() {
   const authStatus = useAppSelector(
     (state) => state.autentikasi.status,
   );
+  const cmsKonten = useAppSelector((state) => state.cms.kontenPublik);
   const cmsPublikSudahDimuat = useAppSelector(
     (state) => state.cms.kontenPublikSudahDimuat,
   );
+  const siteTitle =
+    cmsKonten?.siteTitle?.trim() || "Koperasi Peduli Buruh Migran";
   const hasRequestedMe = useRef(false);
 
   useEffect(() => {
@@ -366,7 +373,7 @@ export default function AdminLayout() {
   // ==========================================================================
 
   return (
-    <div className="min-h-screen w-full overflow-x-hidden bg-[#F2F6F4] font-sans antialiased text-[#17211C] selection:bg-[#09A46E]/15 selection:text-[#09A46E]">
+    <div className="min-h-screen flex flex-col w-full overflow-x-clip bg-[#F2F6F4] font-sans antialiased text-[#17211C] selection:bg-[#09A46E]/15 selection:text-[#09A46E]">
 
       {/* SIDEBAR */}
       <AdminSidebar
@@ -401,11 +408,11 @@ export default function AdminLayout() {
       <IdleSessionModal />
 
       {/* MAIN CONTENT */}
-      <div className="mx-auto flex flex-col lg:flex-row w-full max-w-[1440px] flex-1 items-start gap-4 px-4 pb-10 pt-2 sm:gap-5 sm:px-6 lg:gap-6 lg:px-8 relative">
+      <div className="mx-auto flex flex-col lg:flex-row w-full max-w-[1440px] flex-1 items-start gap-4 px-4 pb-6 pt-2 sm:gap-5 sm:px-6 lg:gap-6 lg:px-8 relative">
 
         <SectionNav onOpenProfile={() => setIsProfileModalOpen(true)} />
 
-        <main className="relative min-h-[calc(100vh-140px)] min-w-0 w-full flex-1 pt-1 sm:pt-2 print:m-0 print:max-w-none print:p-0">
+        <main className="relative flex min-h-[calc(100vh-110px)] min-w-0 w-full flex-1 flex-col pt-1 sm:pt-2 print:m-0 print:max-w-none print:p-0">
 
           {/* PENGAWAS READ-ONLY NOTICE */}
           {pengguna?.role === "pengawas" && (
@@ -438,7 +445,7 @@ export default function AdminLayout() {
           )}
 
           {/* PAGE CONTENT */}
-          <div className="w-full min-w-0">
+          <div className="w-full min-w-0 flex-1">
             {isRouteNavigating ? (
               <AdminModuleSkeleton
                 pathname={navigation.location?.pathname || location.pathname}
@@ -453,24 +460,71 @@ export default function AdminLayout() {
               </Suspense>
             )}
           </div>
+
+          {/* FOOTER PENGURUS — BENTO CARD KONSISTEN DENGAN PALET EMERALD (#F2F6F4 / #FFFFFF / #09A46E) */}
+          <footer className="mt-6 rounded-2xl border border-[#E4EDE8] bg-white px-5 py-4 shadow-[0_2px_16px_rgba(9,164,110,0.05)] print:hidden sm:px-6">
+            <div className="flex flex-col gap-3.5 md:flex-row md:items-center md:justify-between">
+              {/* Kiri: Identitas Koperasi & Status Regulasi */}
+              <div className="flex items-center gap-3">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#09A46E]/15 bg-[#E8F7F1] text-[#09A46E]">
+                  <ShieldCheck size={17} />
+                </span>
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="truncate text-xs font-extrabold tracking-tight text-[#17211C]">
+                      {siteTitle}
+                    </span>
+                    <span className="inline-flex items-center gap-1 rounded-full border border-[#09A46E]/15 bg-[#E8F7F1] px-2 py-0.5 font-mono text-[10px] font-bold text-[#09A46E]">
+                      <span className="h-1.5 w-1.5 rounded-full bg-[#09A46E]" />
+                      UU No. 25/1992
+                    </span>
+                  </div>
+                  <p className="mt-0.5 text-[11px] text-[#526158]">
+                    Panel Eksekutif &amp; Operasional Pengurus — Tata Kelola Keuangan Transparan.
+                  </p>
+                </div>
+              </div>
+
+              {/* Kanan: Navigasi Cepat & Hak Cipta */}
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#F2F6F4] pt-3 md:justify-end md:border-t-0 md:pt-0">
+                <div className="flex flex-wrap items-center gap-1 text-[11px] font-semibold text-[#526158]">
+                  {canAccess(ROUTES.admin.auditLog, pengguna.role) && (
+                    <Link
+                      to={ROUTES.admin.auditLog}
+                      className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 hover:bg-[#E8F7F1] hover:text-[#09A46E] transition-colors"
+                    >
+                      <FileText size={12} />
+                      <span>Audit Log</span>
+                    </Link>
+                  )}
+                  {canAccess(ROUTES.admin.pengaturan, pengguna.role) && (
+                    <Link
+                      to={ROUTES.admin.pengaturan}
+                      className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 hover:bg-[#E8F7F1] hover:text-[#09A46E] transition-colors"
+                    >
+                      <Settings size={12} />
+                      <span>Pengaturan</span>
+                    </Link>
+                  )}
+                  <Link
+                    to={ROUTES.home}
+                    className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 hover:bg-[#E8F7F1] hover:text-[#09A46E] transition-colors"
+                  >
+                    <Globe size={12} />
+                    <span>Portal Publik</span>
+                  </Link>
+                </div>
+
+                <span className="hidden h-3.5 w-px bg-[#DCE3DE] sm:inline-block" />
+
+                <p className="text-[11px] font-medium text-[#7A857F]">
+                  © {new Date().getFullYear()} {siteTitle}
+                </p>
+              </div>
+            </div>
+          </footer>
         </main>
       </div>
-
-      {/* FOOTER */}
-      <footer className="mt-auto border-t border-[#DCE3DE] bg-white py-6 text-center text-xs text-[#7A857F] print:hidden">
-        <div className="mx-auto max-w-[1440px] space-y-1 px-4 sm:px-6">
-
-          <p className="font-semibold text-[#526158]">
-            © {new Date().getFullYear()} Berkah Bersama — Panel Eksekutif
-            & Operasional Pengurus
-          </p>
-
-          <p className="text-[11px] text-[#7A857F]/80">
-            Sistem tata kelola keuangan berpedoman pada UU Koperasi
-            No. 25/1992 dan AD/ART Berkah Bersama.
-          </p>
-        </div>
-      </footer>
     </div>
   );
 }

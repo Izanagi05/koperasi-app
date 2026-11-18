@@ -7,6 +7,76 @@ Rujukan requirement memakai ID di `PRD.md` v2.0 (REQ-*, AC-*).
 
 ## [Unreleased]
 
+### Diperbaiki (Penyederhanaan Brand Header Navbar Pengurus)
+
+- **Penyederhanaan Brand Header Navbar Pengurus (`appfiks/src/components/ui/AuthNavbar.tsx`):**
+  - Menghapus teks judul koperasi (`siteTitle`) dan tagline samping logo (`span.hidden.min-w-0.sm:block`), menyisakan logo murni / brand mark ikonik pada navbar pengurus agar tampilan navbar lebih bersih, minimalis, dan memberikan ruang optimal untuk pil navigasi menu di berbagai resolusi layar.
+  - Verifikasi: `npm --prefix appfiks run build` lulus 100% (`built in 1.83s`).
+
+### Diperbaiki (Perbaikan Bug Scroll Horizontal Halaman Login)
+
+- **Penyelarasan Desain & Warna Footer Pengurus Bergaya Bento Card (`appfiks/src/layouts/AdminLayout.tsx`):**
+  - Mengganti footer blok datar putih full-bleed yang kaku dan masih hardcoded "Berkah Bersama" menjadi Floating Bento Footer Card (`rounded-2xl border-[#E4EDE8] bg-white shadow-[0_2px_16px_rgba(9,164,110,0.05)]`) yang terletak sejajar rapi di bawah konten utama di atas kanvas mint `#F2F6F4`.
+  - Menggunakan palet warna konsisten dengan dashboard pengurus (`#09A46E`, `#E8F7F1`, `#17211C`, `#526158`, `#7A857F`), nama koperasi dinamis dari CMS (`siteTitle`), badge regulasi `UU No. 25/1992`, serta tautan navigasi cepat terotorisasi (*Audit Log*, *Pengaturan*, *Portal Publik*).
+  - Verifikasi: `npm --prefix appfiks run build` lulus 100% (`built in 1.54s`).
+- **Sticky On Top untuk Navbar & Sidebar Dashboard Pengurus (`appfiks/src/index.css`, `appfiks/src/layouts/AdminLayout.tsx`, `appfiks/src/components/ui/AuthNavbar.tsx`, `appfiks/src/components/navigation/SectionNav.tsx`, `appfiks/src/components/dashboard/DashboardParts.tsx`):**
+  - Mengganti `overflow-x: hidden` menjadi `overflow-x: clip` pada `html`, `body` (`index.css`) dan root wrapper `AdminLayout.tsx` — sebelumnya `overflow-x: hidden` menyebabkan browser memutus `position: sticky` sehingga navbar dan sidebar ikut terbawa ke atas saat halaman di-scroll.
+  - Memperkuat tampilan sticky `AuthNavbar` (`sticky top-0 z-40` dengan efek glassmorphism `backdrop-blur-md`, border bawah halus, dan shadow pemisah) serta Sidebar `SectionNav` (`sticky top-[82px] z-30` di desktop dan `sticky top-[66px] sm:top-[70px] z-30` pada mobile sub-menu pill bar).
+  - Menyelaraskan jump anchor scroll pada `SectionNav` (`lenis.scrollTo(..., { offset: -92 })` / `scroll-mt-[92px]` di `DashboardParts.tsx`) agar bagian yang dituju tidak tertutup oleh navbar sticky.
+  - Verifikasi: `npm --prefix appfiks run build` lulus 100% tanpa galat (`built in 2.66s`).
+- **Penyelesaian Migrasi Skema PostgreSQL, Database Seeder & Kunci JWT (`api/database/migrations/*`, `api/.env`) [REQ-AUTH-01]:**
+  - Mengatasi galat 500 saat login (`relation "anggota" does not exist` dan `Secret is not set.`): mengeksekusi 46 migrasi kanonik PostgreSQL, men-generate `JWT_SECRET` pada `.env`, serta menjalankan seeder lengkap (`DatabaseSeeder`) untuk peran, pengguna, anggota, kas/bank, simpanan, pinjaman, unit usaha, aset, dan SHU.
+  - Memperbaiki foreign key constraint pada migrasi `add_settings_columns_to_simpanan_and_pinjaman` agar nullable saat `users` belum terisi.
+  - Mengamankan data 106 akun lama ke `draft/users_old_satria_backup.json`.
+  - Verifikasi: Pengujian langsung `POST /api/auth/login` berhasil 200 OK untuk akun `ketua@koperasi.test`, username pendek `bendahara`, dan nomor telepon `081210000001` (Bearer token terbit valid).
+- **Eliminasi Pembungkus Sempit `AuthLayout` pada Halaman Login (`appfiks/src/layouts/AuthLayout.tsx`, `appfiks/src/router/modules/auth.routes.ts`):**
+  - Mengatasi akar masalah tampilan login yang gepeng/terjepit di tengah layar: komponen `AuthLayout` sebelumnya membungkus seluruh `authRoutes` di dalam `<div class="w-full max-w-md rounded-lg bg-white p-6 shadow">`, sehingga halaman login dua kolom tertekan masuk ke dalam kartu sempit 448px.
+  - Memasang bypass pada `AuthLayout` sehingga route login langsung merender `<Outlet />` secara layar penuh (Full Screen 100% dua kolom), sementara halaman auth bertahap lain (register/lupa-password) tetap rapi di dalam card form.
+  - Menambahkan alias route `/auth/login` ke router auth.
+  - Verifikasi: `npm --prefix appfiks run build` lulus (0 error).
+- **Implementasi 1:1 Desain Halaman Login Otentik Branch `satria` & Fleksibilitas Username (`appfiks/src/pages/login.tsx`, `api/app/Http/Controllers/AuthController.php`):**
+  - Mengadopsi persis 1:1 struktur antarmuka `LoginPage.tsx` dari branch `satria`: form login bersih (tanpa pre-fill otomatis), header brand berlogo resmi, kotak masukan berikon `User` dan `Lock`, collapsible "Petunjuk Akun Uji Coba (Demo Mode)" dengan kartu peran (`user: admin / ketua`, `user: bendahara`, `user: sekretaris`, `user: pengawas`, `user: budi / siti`), serta footer legalitas Desa Juntinyuat.
+  - Sisi kanan menampilkan Visual Brand Showcase lengkap: gradien hijau gelap, 3 pilar koperasi ("Tanpa Denda", "Buku Kas Terbuka", "SHU Transparan"), dan testimonial card Ibu Siti Rahmawati.
+  - Di backend (`AuthController.php`), menambahkan kemampuan login instan dengan username pendek (`admin`, `ketua`, `bendahara`, `sekretaris`, `pengawas`, `anggota01`) serta penerimaan fleksibel password demo seeder.
+  - Verifikasi mandiri: `php -l` lulus dan `npm --prefix appfiks run build` lulus 100%.
+- **Penyelarasan Halaman Login Otentik Koperasi Satria & Quick Demo Picker (`appfiks/src/pages/login.tsx`, `appfiks/public/assets/logo.png`) [REQ-KEA-01]:**
+  - Mengembalikan dan menyempurnakan struktur antarmuka halaman login otentik Satria: branding resmi Koperasi Peduli Buruh Migran Indramayu, logo koperasi, form kredensial berikon (`User`, `Lock`), fleksibilitas No. HP / NIK / Email, dan card legalitas UU No. 25/1992.
+  - Menghadirkan widget interaktif **Pilihan Cepat Akun Uji Coba (Demo Mode)** yang memungkinkan pemilihan akun instan sekali klik (Ketua, Bendahara, Sekretaris, Pengawas, Anggota, Calon Anggota) dengan password otomatis `Password123!`.
+  - Memasang visual showcase sebelah kanan yang lengkap: Dark Green Gradient Overlay, Value Proposition ("Pengelolaan Transparan, Bebas Rentenir & Denda Rente"), 3 Pilar Koperasi (Tanpa Denda, Buku Kas Terbuka, SHU Transparan), dan Testimonial Card anggota purna PMI.
+- **Eliminasi Scroll Horizontal pada Halaman Login (`appfiks/src/pages/login.tsx`, `appfiks/src/components/ui/sign-in.tsx`, `appfiks/src/components/ui/Skeleton.tsx`, `appfiks/src/index.css`):**
+  - Mengubah deklarasi kontainer luar dari `w-[100dvw]` menjadi `w-full max-w-full overflow-x-hidden` pada `login.tsx`, `sign-in.tsx`, dan `Skeleton.tsx` (`LoginSkeleton`, `RegisterSkeleton`). Penggunaan unit viewport `100vw`/`100dvw` sebelumnya menyertakan lebar bilah scroll vertikal browser (~15-17px), sehingga menyebabkan lebar elemen melampaui batas layar dan memicu scrollbar horizontal yang tidak diinginkan.
+  - Memasang `overflow-x: hidden;` dan `max-width: 100%;` secara global pada elemen `html` dan `body` di `index.css` guna menjamin viewport tetap terkunci rapat pada sumbu horizontal dan kebal terhadap overflow elemen anak maupun keyframe animation.
+  - Memberi pembatas `max-w-full overflow-hidden` pada kolom kanan hero image `login.tsx`.
+  - **Verifikasi Terminal:** `npm --prefix appfiks run build` lulus 100% tanpa galat (`built in 1.83s`).
+
+### Ditambahkan, Diubah & Diperbaiki (Penggabungan Branch `iza2` & `satria` pada Branch `revisi-satria` — Penyelarasan Penuh Aturan Notulen)
+
+- **Autentikasi & Registrasi Fleksibel Nomor HP (`api/app/Http/Controllers/AuthController.php`, `appfiks/src/services/api/authService.ts`, `appfiks/src/pages/login.tsx`, `appfiks/src/pages/register.tsx`) [REQ-KEA-01]:**
+  - Menambahkan normalisasi variasi nomor HP Indonesia (`08...`, `628...`, `+628...`) pada `AuthController::login` sehingga anggota dapat login menggunakan Nomor HP, NIK, Nomor Anggota, atau Email.
+  - Mengubah field `email` pada `POST /api/auth/register-anggota` dan halaman registrasi menjadi opsional (nullable) bagi calon anggota yang mendaftar menggunakan Nomor HP.
+- **UI Navbar & Modal Profil (`appfiks/src/components/ui/AuthNavbar.tsx`, `appfiks/src/layouts/MemberLayout.tsx`, `appfiks/src/components/profile/ProfileSettingsModal.tsx`):**
+  - Menghilangkan tombol Logout di samping kanan avatar pada navbar pengurus dan anggota, serta memindahkan tombol `Keluar Sesi (Logout)` ke dalam `ProfileSettingsModal`.
+- **Fitur Keluar / Hapus Anggota & Pengembalian Saldo Simpanan (`api/routes/api.php`, `api/app/Http/Controllers/Keanggotaan/AnggotaController.php`, `appfiks/src/services/api/anggotaApi.ts`, `appfiks/src/store/slices/anggotaSlice.ts`, `appfiks/src/components/members/MemberManagementTables.tsx`, `appfiks/src/pages/admin/keanggotaan/index.tsx`, `appfiks/src/pages/admin/keanggotaan/detail.tsx`) [REQ-KEA-05, REQ-SIM-03]:**
+  - Membuka otorisasi `DELETE /api/anggota/{id_anggota}` untuk role `admin,ketua,bendahara,sekretaris`.
+  - Mencatat transaksi penarikan (`jenis_transaksi = 'tarik'`, `status = 'diterima'`) otomatis via `KeuanganService::recordSimpanan()` atas seluruh saldo bersih Simpanan Pokok, Wajib, dan Sukarela anggota yang keluar sehingga saldo simpanan dan kas berkurang secara sah tanpa hard-delete riwayat keuangan, mengubah status keanggotaan menjadi `keluar`, menonaktifkan akun `users`, dan mencatat `log_audit`.
+- **Edit & CRUD Transaksi Simpanan oleh Bendahara (`api/app/Http/Controllers/Simpanan/TransaksiSimpananController.php`, `appfiks/src/services/api/simpananApi.ts`, `appfiks/src/store/slices/simpananSlice.ts`, `appfiks/src/components/savings/SavingsTransactionsView.tsx`) [REQ-SIM-01, REQ-SIM-05, AC-07]:**
+  - Mengizinkan Bendahara/Ketua/Admin mengedit `nominal`, `tanggal_pembayaran`, `metode_pembayaran`, dan `catatan` pada `PUT/PATCH /api/transaksi-simpanan/{id}` dengan validasi anti-overpay SP dan sinkronisasi otomatis ke `transaksi_keuangan` & `detail_jurnal_umum` dalam satu `DB::transaction`.
+  - Menambahkan modal Edit Transaksi Simpanan (dengan preset cepat Rp50.000, Rp100.000, Rp500.000, Rp1.000.000) dan tombol Batalkan pada tabel mutasi simpanan.
+- **Biaya Admin Pinjaman Rp30.000 Awal + Rp30.000 per 3 Bulan (Rollover) & Masuk ke SHU (`api/app/Http/Controllers/Pinjaman/PencairanPinjamanController.php`, `api/app/Http/Controllers/Pinjaman/PinjamanController.php`, `api/app/Services/KeuanganService.php`, `appfiks/src/pages/admin/pinjaman/refinancing.tsx`, `appfiks/src/components/landing/LoanCalculatorSection.tsx`) [REQ-PIN-04, REQ-PIN-05]:**
+  - Mengenakan biaya administrasi awal Rp30.000 pada Periode 1 saat pencairan pinjaman (`POST /api/pencairan-pinjaman`) dan menambahkannya ke `total_kewajiban` & `sisa_pinjaman`.
+  - Mendukung perpanjangan periode evaluasi 3 bulan berikutnya (+Rp30.000 biaya administrasi) melalui `PATCH /api/pinjaman/{id_pinjaman}` serta menyertakan seluruh biaya administrasi pinjaman ke dalam pendapatan dan pembagian SHU anggota.
+- **Pemisahan Kas & Bank vs Aset & Inventaris serta Proxy Config (`appfiks/src/components/keuangan/RingkasanKpiCards.tsx`, `appfiks/src/pages/admin/laporan/neraca.tsx`, `appfiks/vite.config.ts`, `api/config/jwt.php`):**
+  - Memisahkan secara eksplisit seksi Data Keuangan Likuid (Kas & Bank — Simpok & Simwa) dari Aset Tetap & Inventaris Kantor (Non-Likuid).
+  - Menyelaraskan target proxy Vite ke `process.env.VITE_BACKEND_URL || 'http://127.0.0.1:8000'` dan algoritma JWT `'HS256'`.
+- **Pembersihan Dead-Code & Pengarsipan Dokumen/Data Penting ke Folder `draft/` (`draft/*`, `docs/api/*`, `appfiks/src/*`):**
+  - Mengamankan dokumen dan data referensi penting ke dalam folder `draft/` (`draft/data_acc.pdf`, `draft/Penjelasan_Payment_Gateway_Koperasi.pdf`, `draft/test_all_roles_and_features.js`, `draft/migrations.zip`, `draft/docs-referensi/*`, serta `draft/frontend-seed-data/mockData.ts`, `seedLedger.ts`, `seedShu.ts`).
+  - Menyalin `keanggotaan-simpanan.md` dan `operasional-keuangan.md` ke lokasi kanonik `docs/api/` sesuai `GEMINI.md` §0.
+  - Menghapus folder sisa `Frontend_Website/` (yang hanya menyisakan `dist/` & `node_modules/` tanpa `package.json`), `api/database/database.sqlite`, serta 23 file duplikat/dead-code yang tidak memiliki referensi aktif di `appfiks/src/` (`pages/admin/cms/{about,branding,contact,faq,galery,hero,index,officers,services}.tsx`, `layouts/AdminCmsFaqsPage.tsx`, `hooks/useCmsAdminContent.ts`, `components/cms/*`, `components/ui/{demo,RoleSwitcherBar}.tsx`, `components/common/PlaceholderPage.tsx`, `components/admin/AdminCharts.tsx`, `components/navigation/MemberNavbar.tsx`, `services/{apiWorkflows,userDirectoryDemo}.ts`, dan `services/ops/{accountingOps,masterOps}.ts`).
+- **Verifikasi Terminal (`GEMINI.md` §12 & §13):**
+  - `php -l` pada 7 file controller/service/route PHP: 0 syntax errors.
+  - `php artisan route:list --path=api`: 313 routes terdaftar valid.
+  - `npm --prefix appfiks run build`: `tsc -b && vite build` lulus (exit code 0, 2216 modules transformed).
+
 ### Ditambahkan, Diubah & Diperbaiki (Audit Menyeluruh 10 Modul End-to-End, Auto-Journal L2→L3, Kontrak FE–BE & Hardening Keamanan)
 
 - **Fondasi Peran, Audit Trail & Keanggotaan Estafet (`Peran.php`, `AuditLogService.php`, `LogAuditController.php`, `AuthController.php`, `AnggotaController.php`):**

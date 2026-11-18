@@ -926,12 +926,14 @@ class KeuanganService
         $totalPiutang = (float) Pinjaman::whereIn('status', ['aktif', 'disetujui'])
             ->sum('sisa_pinjaman');
 
-        // 4. Pendapatan Jasa & Administrasi
+        // 4. Pendapatan Jasa & Administrasi (Seluruh Biaya Admin Pinjaman Masuk ke SHU)
         $idKatJasa = KategoriTransaksiKeuangan::where('kode', 'JASA_PINJAMAN')->value('id_kategori_transaksi');
         $idKatAdmin = KategoriTransaksiKeuangan::where('kode', 'ADMIN_PINJAMAN')->value('id_kategori_transaksi');
-        $pendapatanAdmin = (float) TransaksiKeuangan::whereIn('id_kategori_transaksi', array_filter([$idKatJasa, $idKatAdmin]))
+        $pendapatanAdminKas = (float) TransaksiKeuangan::whereIn('id_kategori_transaksi', array_filter([$idKatJasa, $idKatAdmin]))
             ->whereIn('status', ['dibukukan', 'terverifikasi'])
             ->sum('nominal');
+        $biayaAdminPeriode = (float) DB::table('periode_pinjaman')->sum('biaya_administrasi');
+        $pendapatanAdmin = max($pendapatanAdminKas, $biayaAdminPeriode);
 
         // 5. Total Nilai Buku Aset Tetap
         $totalNilaiPerolehanAset = (float) InventarisAset::where('status', 'aktif')->sum('nilai_perolehan');
@@ -951,13 +953,15 @@ class KeuanganService
         $activeMembersCount = Anggota::where('status_keanggotaan', 'aktif')->count();
         $activeLoansCount = Pinjaman::where('status', 'aktif')->count();
 
-        // 9. Pendapatan & Beban Berjalan
+        // 9. Pendapatan & Beban Berjalan (Menyertakan Biaya Admin Pinjaman ke dalam SHU)
         $pendapatanKatIds = KategoriTransaksiKeuangan::where('kelompok_laporan', 'PENDAPATAN')->pluck('id_kategori_transaksi');
         $bebanKatIds = KategoriTransaksiKeuangan::where('kelompok_laporan', 'BEBAN')->pluck('id_kategori_transaksi');
 
-        $totalPendapatan = (float) TransaksiKeuangan::whereIn('id_kategori_transaksi', $pendapatanKatIds)
+        $totalPendapatanKas = (float) TransaksiKeuangan::whereIn('id_kategori_transaksi', $pendapatanKatIds)
             ->whereIn('status', ['dibukukan', 'terverifikasi'])
             ->sum('nominal');
+        $selisihAdminPinjaman = max(0.0, $biayaAdminPeriode - $pendapatanAdminKas);
+        $totalPendapatan = $totalPendapatanKas + $selisihAdminPinjaman;
         $totalBeban = (float) TransaksiKeuangan::whereIn('id_kategori_transaksi', $bebanKatIds)
             ->whereIn('status', ['dibukukan', 'terverifikasi'])
             ->sum('nominal');
@@ -1159,11 +1163,18 @@ class KeuanganService
                         ->where('ts.id_anggota', $m->id_anggota)->where('ts.status', 'diterima')
                         ->whereRaw("UPPER(js.kode) = 'WAJIB'")->whereDate('ts.tanggal_pembayaran', '<=', $endDt)
                         ->selectRaw("COALESCE(SUM(CASE WHEN ts.jenis_transaksi = 'setor' THEN ts.nominal ELSE -ts.nominal END), 0) as t")->value('t');
-                    $jasa = (float) DB::table('detail_pembayaran_pinjaman as dpp')
+                    $jasaBayar = (float) DB::table('detail_pembayaran_pinjaman as dpp')
                         ->join('pembayaran_pinjaman as pp', 'dpp.id_pembayaran_pinjaman', '=', 'pp.id_pembayaran_pinjaman')
                         ->join('pinjaman as p', 'pp.id_pinjaman', '=', 'p.id_pinjaman')
                         ->where('p.id_anggota', $m->id_anggota)->whereIn('dpp.jenis_komponen', ['jasa', 'administrasi'])
                         ->whereBetween('pp.tanggal_pembayaran', [$startDt, $endDt])->sum('dpp.nominal');
+                    $adminPeriode = (float) DB::table('periode_pinjaman as per')
+                        ->join('pinjaman as p', 'per.id_pinjaman', '=', 'p.id_pinjaman')
+                        ->where('p.id_anggota', $m->id_anggota)
+                        ->whereIn('p.status', ['aktif', 'lunas', 'macet'])
+                        ->whereBetween('per.tanggal_mulai', [$startDt, $endDt])
+                        ->sum('per.biaya_administrasi');
+                    $jasa = max($jasaBayar, $adminPeriode);
                     $beli = (float) DB::table('penjualan_barang')
                         ->where('id_anggota', $m->id_anggota)->whereIn('status', ['selesai', 'completed', 'POSTED'])
                         ->whereBetween('tanggal_penjualan', [$startDt, $endDt])->sum('total_penjualan');

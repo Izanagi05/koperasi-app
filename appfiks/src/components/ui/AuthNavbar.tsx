@@ -1,4 +1,4 @@
-import { NavLink, useLocation, useNavigate } from "react-router-dom";
+import { NavLink, useLocation } from "react-router-dom";
 import {
   BookOpen,
   Boxes,
@@ -8,7 +8,6 @@ import {
   FileSpreadsheet,
   Globe,
   LayoutGrid,
-  LogOut,
   Menu,
   Search,
   Settings,
@@ -20,8 +19,7 @@ import {
 import { ADMIN_MENU } from "@/config/navigation";
 import { canAccess } from "@/config/access";
 import { ROUTES } from "@/config/routes";
-import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { logoutPengguna } from "@/store/slices/autentikasiSlice";
+import { useAppSelector } from "@/store/hooks";
 import { resolveImageUrl } from "@/utils/imageUrl";
 
 type AuthNavbarProps = {
@@ -44,8 +42,6 @@ export default function AuthNavbar({
   const loanItems = useAppSelector((state) => state.pinjaman.allItems);
   const cashItems = useAppSelector((state) => state.keuangan.transactions);
 
-  const dispatch = useAppDispatch();
-  const navigate = useNavigate();
   const location = useLocation();
 
   const safeMembers = Array.isArray(memberItems) ? memberItems : [];
@@ -151,18 +147,11 @@ export default function AuthNavbar({
     return <Settings size={14} />;
   };
 
-  // LOGOUT
-  const handleLogout = () => {
-    void dispatch(logoutPengguna());
-    navigate(ROUTES.auth.login, { replace: true });
-  };
-
   const logoSrc = cmsKonten?.logoUrl ? resolveImageUrl(cmsKonten.logoUrl) : null;
   const siteTitle = cmsKonten?.siteTitle || "berkahbersama.";
-  const tagline = cmsKonten?.tagline || "Panel Pengurus";
 
   return (
-    <header className="sticky top-0 z-30 bg-[#F2F6F4]/90 backdrop-blur-md px-4 sm:px-6 lg:px-8 pt-3.5 pb-3 print:hidden">
+    <header className="sticky top-0 z-40 bg-[#F2F6F4]/95 backdrop-blur-md border-b border-[#DCE3DE]/70 shadow-[0_4px_20px_-8px_rgba(9,164,110,0.08)] px-4 sm:px-6 lg:px-8 pt-3 pb-2.5 print:hidden transition-shadow">
       <div className="max-w-[1440px] mx-auto flex items-center justify-between gap-2.5 xl:gap-4">
         {/* Left: Mobile Trigger & Brand Mark */}
         <div className="flex items-center gap-2 shrink-0">
@@ -210,25 +199,6 @@ export default function AuthNavbar({
                   fillOpacity="0.6"
                 />
               </svg>
-            </span>
-
-            <span className="hidden min-w-0 sm:block">
-              <span className="block whitespace-nowrap text-sm font-black leading-tight tracking-tight text-[#17211C] transition-colors group-hover:text-[#09A46E] xl:text-base">
-                {siteTitle.includes(".") ? (
-                  <>
-                    {siteTitle.slice(0, siteTitle.lastIndexOf("."))}
-                    <span className="text-[#09A46E]">.</span>
-                  </>
-                ) : (
-                  <>
-                    {siteTitle}
-                    <span className="text-[#09A46E]">.</span>
-                  </>
-                )}
-              </span>
-              <span className="mt-0.5 block whitespace-nowrap font-mono text-[9px] font-semibold uppercase tracking-wider text-[#09A46E]">
-                {tagline}
-              </span>
             </span>
           </NavLink>
         </div>
@@ -323,16 +293,6 @@ export default function AuthNavbar({
             <span className="text-[10px] text-[#6B7280] hidden sm:inline">
               ▾
             </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="w-9 h-9 xl:w-10 xl:h-10 rounded-full bg-white text-[#6B7280] border border-[#E4EDE8] hover:bg-red-50 hover:text-red-600 hover:border-red-200 flex items-center justify-center cursor-pointer transition-all shadow-2xs"
-            aria-label="Keluar dari akun"
-            title="Keluar Sesi"
-          >
-            <LogOut size={15} />
           </button>
         </div>
       </div>

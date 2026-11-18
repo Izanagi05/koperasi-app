@@ -324,6 +324,138 @@ class PinjamanController extends Controller
                     ]);
                 }
 
+                // Perpanjangan periode 3 bulan (+Rp 30.000 biaya administrasi rollover) untuk pinjaman aktif yang belum lunas
+                if ($item->status === 'aktif' && !isset($validated['status'])) {
+                    if (!in_array($role, ['admin', 'ketua', 'bendahara'], true)) {
+                        throw ValidationException::withMessages([
+                            'akses' => 'Hanya Admin, Ketua, atau Bendahara yang berhak memperpanjang periode pinjaman.',
+                        ]);
+                    }
+                    if ((float) $item->sisa_pinjaman <= 0) {
+                        throw ValidationException::withMessages([
+                            'sisa_pinjaman' => 'Pinjaman yang sudah lunas tidak dapat diperpanjang.',
+                        ]);
+                    }
+
+                    $jenisPinjaman = DB::table('jenis_pinjaman')
+                        ->where('id_jenis_pinjaman', $item->id_jenis_pinjaman)
+                        ->first();
+
+                    $biayaAdminRollover = (float) ($jenisPinjaman->biaya_administrasi ?? 0) > 0
+                        ? (float) $jenisPinjaman->biaya_administrasi
+                        : 30000.00;
+                    $durasiBulan = max(1, (int) ($jenisPinjaman->periode_biaya_bulan ?? 3));
+
+                    $periodeTerakhir = DB::table('periode_pinjaman')
+                        ->where('id_pinjaman', $item->id_pinjaman)
+                        ->orderByDesc('nomor_periode')
+                        ->first();
+
+                    if ($periodeTerakhir) {
+                        DB::table('periode_pinjaman')
+                            ->where('id_periode_pinjaman', $periodeTerakhir->id_periode_pinjaman)
+                            ->update([
+                                'status' => 'selesai',
+                                'saldo_akhir' => $item->sisa_pinjaman,
+                                'updated_at' => now(),
+                            ]);
+                    }
+
+                    $nomorPeriodeBaru = $periodeTerakhir ? ((int) $periodeTerakhir->nomor_periode + 1) : 2;
+                    $tglMulaiBaru = $periodeTerakhir && $periodeTerakhir->tanggal_selesai
+                        ? \Illuminate\Support\Carbon::parse($periodeTerakhir->tanggal_selesai)->addDay()
+                        : now();
+                    $tglSelesaiBaru = $tglMulaiBaru->copy()->addMonthsNoOverflow($durasiBulan)->endOfMonth();
+
+                    $sisaSebelum = (float) $item->sisa_pinjaman;
+                    $kewajibanBaru = bcadd((string) $item->total_kewajiban, number_format($biayaAdminRollover, 2, '.', ''), 2);
+                    $sisaBaru = bcadd((string) $item->sisa_pinjaman, number_format($biayaAdminRollover, 2, '.', ''), 2);
+
+                    $periodeBaruData = [
+                        'id_pinjaman' => $item->id_pinjaman,
+                        'nomor_periode' => $nomorPeriodeBaru,
+                        'tanggal_mulai' => $tglMulaiBaru->toDateString(),
+                        'tanggal_selesai' => $tglSelesaiBaru->toDateString(),
+                        'saldo_awal' => $sisaSebelum,
+                        'biaya_administrasi' => number_format($biayaAdminRollover, 2, '.', ''),
+                        'status_biaya' => 'ditagih',
+                        'saldo_akhir' => null,
+                        'status' => 'berjalan',
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ];
+
+                    try {
+                        $idPeriodeBaru = DB::table('periode_pinjaman')->insertGetId($periodeBaruData, 'id_periode_pinjaman');
+                    } catch (\Illuminate\Database\QueryException $e) {
+                        \App\Services\NomorUnikService::syncSequence('periode_pinjaman', 'id_periode_pinjaman');
+                        $idPeriodeBaru = DB::table('periode_pinjaman')->insertGetId($periodeBaruData, 'id_periode_pinjaman');
+                    }
+
+                    // Tambahkan baris angsuran untuk biaya admin periode perpanjangan
+                    $nomorAngsuranTerakhir = (int) DB::table('angsuran_pinjaman')
+                        ->join('periode_pinjaman', 'angsuran_pinjaman.id_periode_pinjaman', '=', 'periode_pinjaman.id_periode_pinjaman')
+                        ->where('periode_pinjaman.id_pinjaman', $item->id_pinjaman)
+                        ->max('angsuran_pinjaman.nomor_angsuran');
+
+                    try {
+                        DB::table('angsuran_pinjaman')->insert([
+                            'id_periode_pinjaman' => $idPeriodeBaru,
+                            'nomor_angsuran' => $nomorAngsuranTerakhir + 1,
+                            'tanggal_jatuh_tempo' => $tglSelesaiBaru->toDateString(),
+                            'jumlah_pokok' => '0.00',
+                            'jumlah_jasa' => '0.00',
+                            'jumlah_biaya_administrasi' => number_format($biayaAdminRollover, 2, '.', ''),
+                            'total_tagihan' => number_format($biayaAdminRollover, 2, '.', ''),
+                            'jumlah_dibayar' => '0.00',
+                            'sisa_tagihan' => number_format($biayaAdminRollover, 2, '.', ''),
+                            'status' => 'belum_bayar',
+                            'created_at' => now(),
+                            'updated_at' => now(),
+                        ]);
+                    } catch (\Illuminate\Database\QueryException $e) {
+                        \App\Services\NomorUnikService::syncSequence('angsuran_pinjaman', 'id_angsuran');
+                        DB::table('angsuran_pinjaman')->insert([
+                            'id_periode_pinjaman' => $idPeriodeBaru,
+                            'nomor_angsuran' => $nomorAngsuranTerakhir + 1,
+                            'tanggal_jatuh_tempo' => $tglSelesaiBaru->toDateString(),
+                            'jumlah_pokok' => '0.00',
+                            'jumlah_jasa' => '0.00',
+                            'jumlah_biaya_administrasi' => number_format($biayaAdminRollover, 2, '.', ''),
+                            'total_tagihan' => number_format($biayaAdminRollover, 2, '.', ''),
+                            'jumlah_dibayar' => '0.00',
+                            'sisa_tagihan' => number_format($biayaAdminRollover, 2, '.', ''),
+                            'status' => 'belum_bayar',
+                            'created_at' => now(),
+                            'updated_at' => now(),
+                        ]);
+                    }
+
+                    $item->total_kewajiban = $kewajibanBaru;
+                    $item->sisa_pinjaman = $sisaBaru;
+                    $item->tenor_bulan_disetujui = ((int) $item->tenor_bulan_disetujui) + $durasiBulan;
+                    $item->diubah_oleh = $user->getAuthIdentifier();
+                    $item->save();
+
+                    AuditLogService::record(
+                        'PERPANJANGAN_PINJAMAN',
+                        'pinjaman',
+                        'pinjaman',
+                        $item->id_pinjaman,
+                        "Pinjaman #{$item->nomor_pengajuan} diperpanjang ke Periode #{$nomorPeriodeBaru} (+{$durasiBulan} bulan) dengan tambahan biaya admin Rp " . number_format($biayaAdminRollover, 0, ',', '.'),
+                        ['sisa_pinjaman' => $sisaSebelum],
+                        ['sisa_pinjaman' => (float) $sisaBaru, 'nomor_periode' => $nomorPeriodeBaru, 'biaya_administrasi' => $biayaAdminRollover],
+                        $user,
+                        $request
+                    );
+
+                    return $item->fresh([
+                        'anggota:id_anggota,nomor_anggota,nama_lengkap,status_keanggotaan',
+                        'jenisPinjaman:id_jenis_pinjaman,nama,minimal_pinjaman,maksimal_pinjaman,biaya_administrasi,periode_biaya_bulan',
+                        'periode',
+                    ]);
+                }
+
                 $isPemilik = (int) $item->id_anggota ===
                     (int) $this->getIdAnggota($user);
 

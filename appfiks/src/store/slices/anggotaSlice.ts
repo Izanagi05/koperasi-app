@@ -158,6 +158,35 @@ export const activateAnggotaAfterBasicSimpanan = createAsyncThunk<
   },
 );
 
+// DELETE / OFFBOARD MEMBER (DENGAN PENGEMBALIAN SIMPANAN)
+export const deleteAnggota = createAsyncThunk<
+  {
+    id_anggota: number;
+    nama_lengkap: string;
+    nomor_anggota: string;
+    status_keanggotaan: string;
+    total_dikembalikan: number;
+    rincian_simpanan?: Record<string, number>;
+    message?: string;
+  },
+  {
+    memberId: string;
+    alasan?: string;
+    metode_pembayaran?: string;
+    id_akun_kas_bank?: number | string;
+  },
+  ThunkConfig
+>(
+  "anggota/deleteMember",
+  async ({ memberId, ...options }, { rejectWithValue }) => {
+    try {
+      return await anggotaApi.remove(memberId, options);
+    } catch (error) {
+      return rejectWithValue(getErrorMessage(error));
+    }
+  },
+);
+
 // GET MEMBER DOCUMENTS
 export const fetchAnggotaDocuments = createAsyncThunk<
   AnggotaDocument[],
@@ -563,6 +592,23 @@ const anggotaSlice = createSlice({
           action.payload ??
           action.error.message ??
           "Gagal mengaktifkan anggota.";
+      })
+
+      // DELETE / OFFBOARD MEMBER
+      .addCase(deleteAnggota.fulfilled, (state, action) => {
+        const deletedId = String(action.meta.arg.memberId);
+        state.allItems = state.allItems.filter(
+          (anggota) =>
+            String(anggota.id_anggota ?? anggota.id) !== deletedId,
+        );
+        if (
+          state.detailMember &&
+          String(state.detailMember.id_anggota ?? state.detailMember.id) ===
+            deletedId
+        ) {
+          state.detailMember = null;
+        }
+        state.lastFetched = null;
       })
 
       // FETCH MEMBER DOCUMENTS

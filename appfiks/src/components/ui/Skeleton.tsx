@@ -108,7 +108,7 @@ export const TableRowSkeleton: React.FC<{ cols?: number }> = ({ cols = 6 }) => (
  * Login Page Skeleton (Exact 1:1 match to LoginPage.tsx two-column layout)
  */
 export const LoginSkeleton: React.FC = () => (
-  <div className="h-[100dvh] flex flex-col md:flex-row font-sans w-[100dvw] overflow-hidden bg-[#F7F8F5] text-[#17211C] animate-in fade-in duration-200">
+  <div className="min-h-[100dvh] h-[100dvh] flex flex-col md:flex-row font-sans w-full max-w-full overflow-hidden bg-[#F7F8F5] text-[#17211C] animate-in fade-in duration-200">
     {/* Left Column: Sign-in Form */}
     <section className="flex-1 flex items-center justify-center p-6 sm:p-10 lg:p-12 overflow-y-auto">
       <div className="w-full max-w-md py-4 space-y-6">
@@ -194,7 +194,7 @@ export const LoginSkeleton: React.FC = () => (
  * Register Page Skeleton (Exact 1:1 match to RegisterPage.tsx two-column layout)
  */
 export const RegisterSkeleton: React.FC = () => (
-  <div className="h-[100dvh] flex flex-col md:flex-row font-sans w-[100dvw] overflow-hidden bg-[#F7F8F5] text-[#17211C] animate-in fade-in duration-200">
+  <div className="min-h-[100dvh] h-[100dvh] flex flex-col md:flex-row font-sans w-full max-w-full overflow-hidden bg-[#F7F8F5] text-[#17211C] animate-in fade-in duration-200">
     {/* Left Column: Multi-step Form */}
     <section className="flex-1 flex items-center justify-center p-6 sm:p-10 lg:p-12 overflow-y-auto">
       <div className="w-full max-w-md py-4 space-y-6">

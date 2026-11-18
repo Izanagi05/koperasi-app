@@ -12,6 +12,7 @@ import { fetchAkunKasBank } from "@/store/slices/akuntansiSlice";
 import { fetchCashTransaksi, fetchKeuanganOverview } from "@/store/slices/keuanganSlice";
 import { hasPermission } from "@/services/rbac";
 import { COOPERATIVE_RULES } from "@/config/constants/rules";
+import { resolveImageUrl } from "@/utils/imageUrl";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { AdminDepositModal } from "@/components/savings/AdminDepositModal";
@@ -932,7 +933,7 @@ export default function SavingsTransactionsView({
           <div className="max-h-[60vh] overflow-auto rounded-xl border border-[#DCE3DE] bg-stone-100 p-2 flex items-center justify-center">
             {previewProofModal && (
               <img
-                src={previewProofModal}
+                src={resolveImageUrl(previewProofModal)}
                 alt="Bukti Transfer Penuh"
                 className="max-w-full max-h-[50vh] object-contain rounded-lg"
               />

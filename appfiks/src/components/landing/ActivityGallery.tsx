@@ -7,6 +7,7 @@ import { useAppSelector } from "@/store/hooks";
 import type { CmsGalleryPublik } from "@/services/api/cmsApi";
 
 import { Modal } from "@/components/ui/Modal";
+import { resolveImageUrl } from "@/utils/imageUrl";
 import PolaroidLineCarousel, {
   type Slide,
 } from "@/components/ui/polaroid-line-carousel";
@@ -176,7 +177,7 @@ export default function ActivityGallery() {
 
   // Map gallery items to Polaroid Slides format
   const polaroidSlides: Slide[] = galleryItems.map((item) => ({
-    image: item.imageUrl,
+    image: resolveImageUrl(item.imageUrl),
     title: item.title,
     alt: item.title,
     date: item.date,
@@ -354,7 +355,7 @@ export default function ActivityGallery() {
                   {/* Image with zoom badge */}
                   <div className="relative aspect-[4/3] rounded-xl overflow-hidden bg-stone-900 shadow-inner">
                     <img
-                      src={activeMobileItem.imageUrl}
+                      src={resolveImageUrl(activeMobileItem.imageUrl)}
                       alt={activeMobileItem.title}
                       className="w-full h-full object-cover"
                     />
@@ -504,7 +505,7 @@ export default function ActivityGallery() {
                     {/* Photo Container */}
                     <div className="relative aspect-[16/10] overflow-hidden bg-stone-100">
                       <img
-                        src={item.imageUrl}
+                        src={resolveImageUrl(item.imageUrl)}
                         alt={item.title}
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
                       />
@@ -564,7 +565,7 @@ export default function ActivityGallery() {
             {/* Full Image */}
             <div className="rounded-2xl overflow-hidden aspect-[16/10] bg-stone-950 border border-stone-200">
               <img
-                src={selectedItem.imageUrl}
+                src={resolveImageUrl(selectedItem.imageUrl)}
                 alt={selectedItem.title}
                 className="w-full h-full object-cover"
               />

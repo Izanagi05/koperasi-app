@@ -429,6 +429,11 @@ $officers = collect($officersData)
             return $imageUrl;
         }
 
+        // Path internal statis atau storage dikembalikan relatif agar selalu kompatibel lintas device/LAN
+        if (Str::startsWith($imageUrl, ['/assets/', 'assets/', '/storage/', 'storage/'])) {
+            return '/' . ltrim($imageUrl, '/');
+        }
+
         $baseUrl = request() && request()->getHttpHost()
             ? request()->schemeAndHttpHost()
             : rtrim(config('app.url'), '/');

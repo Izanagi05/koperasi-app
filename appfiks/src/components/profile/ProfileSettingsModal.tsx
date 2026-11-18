@@ -10,6 +10,7 @@ import {
 import { authService } from "@/services/api/authService";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
+import { resolveImageUrl } from "@/utils/imageUrl";
 import {
   User,
   KeyRound,
@@ -303,7 +304,7 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
             <div className="relative shrink-0">
               {avatarUrl ? (
                 <img
-                  src={avatarUrl}
+                  src={resolveImageUrl(avatarUrl)}
                   alt={currentUser.name}
                   className="w-12 h-12 rounded-2xl object-cover border-2 border-white shadow-xs"
                 />
@@ -399,7 +400,7 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
                 <div className="relative shrink-0">
                   {avatarUrl ? (
                     <img
-                      src={avatarUrl}
+                      src={resolveImageUrl(avatarUrl)}
                       alt="Avatar"
                       className="w-16 h-16 rounded-2xl object-cover border-2 border-[#DCE3DE] shadow-xs"
                     />

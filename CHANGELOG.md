@@ -7,6 +7,15 @@ Rujukan requirement memakai ID di `PRD.md` v2.0 (REQ-*, AC-*).
 
 ## [Unreleased]
 
+### Diperbaiki (Resolusi URL Aset & Storage Lintas Perangkat / Wi-Fi LAN)
+
+- **Normalisasi URL Aset & Storage untuk Akses Multi-Device LAN (`appfiks/src/utils/imageUrl.ts`, `api/app/Http/Controllers/Cms/*`, `api/app/Models/*`, `appfiks/src/components/*`):**
+  - Mengatasi akar masalah aset gambar/storage dari database gagal dimuat (*gakonek* / `ERR_CONNECTION_REFUSED`) saat diakses dari perangkat lain (seperti MacBook via IP Wi-Fi): backend sebelumnya mengembalikan URL absolut dengan awalan host `http://127.0.0.1:8000` atau `http://localhost:8000` sehingga peramban MacBook mencoba menghubungi port 8000 pada mesin MacBook sendiri di mana server backend tidak berjalan.
+  - Memperbarui `CmsPublicController`, `CmsAdminController`, `Anggota` (`foto_ktp`), dan `TransaksiSimpanan` (`bukti_pembayaran`) agar selalu mengembalikan path relatif (`/assets/...`, `/storage/...`, `/api/anggota/.../foto-ktp`).
+  - Memperkuat utilitas `resolveImageUrl` di frontend agar mendeteksi dan men-strip awalan loopback (`localhost`, `127.0.0.1`, `0.0.0.0`) menjadi path relatif yang otomatis dialirkan melalui reverse proxy Vite (`/storage` dan `/api`) pada host perangkat pengakses.
+  - Menerapkan `resolveImageUrl` pada seluruh komponen tampilan (`Hero.tsx`, `ActivityGallery.tsx`, `Footer.tsx`, `MemberVerificationModal.tsx`, `ProfileSettingsModal.tsx`, `SavingsTransactionsView.tsx`).
+  - Verifikasi: `php -l` lulus 100% dan `npm --prefix appfiks run build` lulus 100% tanpa galat (`built in 1.79s`).
+
 ### Diubah & Diperbaiki (Penyelarasan Title, Meta SEO, Favicon & Identitas Koperasi Sesuai Branch Satria)
 
 - **Penyelarasan Identitas Title, Meta SEO, Favicon, dan Profil Koperasi dari Branch `satria` (`appfiks/index.html`, `appfiks/public/*`, `appfiks/src/config/constants/rules.ts`, `appfiks/src/layouts/MemberLayout.tsx`, `appfiks/src/components/navigation/AdminSidebar.tsx`, `appfiks/src/components/ui/AuthNavbar.tsx`, `appfiks/src/pages/register.tsx`):**

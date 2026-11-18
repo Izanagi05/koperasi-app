@@ -1,6 +1,7 @@
 import { ScrollReveal } from "./ScrollReveal";
 import { COOPERATIVE_INFO } from "@/config/constants/rules";
 import { useAppSelector } from "@/store/hooks";
+import { resolveImageUrl } from "@/utils/imageUrl";
 
 type Page = "home" | "login" | "register";
 
@@ -239,7 +240,7 @@ export default function Hero({ onNavigate }: HeroProps) {
                 {/* Main Portrait Card */}
                 <div className="relative rounded-[32px] overflow-hidden shadow-2xl border-4 border-white bg-stone-100 aspect-[3/4]">
                   <img
-                    src={heroData.imageUrl}
+                    src={resolveImageUrl(heroData.imageUrl)}
                     alt="Anggota Koperasi Sejahtera"
                     className="w-full h-full object-cover"
                   />

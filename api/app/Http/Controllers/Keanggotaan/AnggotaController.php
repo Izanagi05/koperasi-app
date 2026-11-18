@@ -24,7 +24,7 @@ class AnggotaController extends Controller
     public function index(Request $request): JsonResponse
     {
         try {
-            $perPage = min(max((int) $request->query('per_page', 15), 1), 100);
+            $perPage = min(max((int) $request->query('per_page', $request->query('limit', 200)), 1), 500);
 
             $currentUser = auth('api')->user();
             $roleName = strtolower(trim($currentUser?->peran?->nama ?? ''));

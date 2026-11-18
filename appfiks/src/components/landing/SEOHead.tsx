@@ -146,8 +146,10 @@ export function SEOHead({ currentPath }: SEOHeadProps) {
     : null;
 
   useEffect(() => {
-    // 1. Update document title
-    document.title = meta.title;
+    // 1. Update document title (gunakan siteTitle dari CMS jika ada)
+    document.title = cmsBranding.siteTitle
+      ? `${cmsBranding.siteTitle} | Portal Resmi`
+      : meta.title;
 
     // 2. Helper untuk membuat atau memperbarui meta tag
     const setMetaTag = (

@@ -24,7 +24,7 @@ class TransaksiSimpananController extends Controller
     public function index(Request $request): JsonResponse
     {
         try {
-            $perPage = min(max((int) $request->query('per_page', 50), 1), 200);
+            $perPage = min(max((int) $request->query('per_page', $request->query('limit', 300)), 1), 500);
 
             $query = TransaksiSimpanan::query()
                 ->with([

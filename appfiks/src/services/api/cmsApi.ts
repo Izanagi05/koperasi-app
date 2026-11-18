@@ -309,7 +309,10 @@ export const cmsApi = {
 
   ambilKontenPublik: async (): Promise<KontenCmsPublik> => {
     const respons = await jalankanPermintaan(
-      apiRequest<{ success: boolean; data: KontenCmsPublik }>("/cms/content"),
+      apiRequest<{ success: boolean; data: KontenCmsPublik }>("/cms/content", {
+        noCache: true,
+        skipCache: true,
+      }),
       "Gagal mengambil konten CMS publik.",
     );
 
@@ -319,20 +322,24 @@ export const cmsApi = {
 
     return respons.data;
   },
-ambilKontenAdmin: async (): Promise<KontenCmsAdmin> => {
-  const respons = await jalankanPermintaan(
-    apiRequest<{ success: boolean; data: KontenCmsAdmin }>(
-      "/cms/admin/content",
-    ),
-    "Gagal mengambil konten CMS admin.",
-  );
+  ambilKontenAdmin: async (): Promise<KontenCmsAdmin> => {
+    const respons = await jalankanPermintaan(
+      apiRequest<{ success: boolean; data: KontenCmsAdmin }>(
+        "/cms/admin/content",
+        {
+          noCache: true,
+          skipCache: true,
+        },
+      ),
+      "Gagal mengambil konten CMS admin.",
+    );
 
-  if (!respons.data) {
-    throw new Error("Respons konten CMS admin dari server tidak valid.");
-  }
+    if (!respons.data) {
+      throw new Error("Respons konten CMS admin dari server tidak valid.");
+    }
 
-  return respons.data;
-},
+    return respons.data;
+  },
   // GENERAL CMS
 
   bulkUpdate: async (

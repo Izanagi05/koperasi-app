@@ -168,9 +168,10 @@ export default function CmsManagement() {
   const [isSaving, setIsSaving] = useState(false);
   const [isSaved, setIsSaved] = useState(false);
 
-  // Fetch data admin CMS hanya sekali saat awal jika belum dimuat
+  // Fetch data admin CMS terbaru dari server saat halaman CMS dibuka
   useEffect(() => {
-    dispatch(ambilKontenCmsAdmin());
+    dispatch(ambilKontenCmsAdmin({ paksa: true }));
+    dispatch(ambilKontenCmsPublik({ paksa: true }));
   }, [dispatch]);
 
   // Sinkronisasi data dari server saat kontenAdmin tiba
@@ -183,24 +184,41 @@ export default function CmsManagement() {
     if (!isServerSynced) {
       const storedDraft = loadDraftFromStorage();
       if (storedDraft) {
-        // Pertahankan draf lokal hasil edit sebelumnya, namun perbarui list item server
-        setDraft((prev) => ({
-          ...prev,
+        setDraft({
+          ...serverState,
+          ...storedDraft,
+          branding: { ...serverState.branding, ...(storedDraft.branding || {}) },
+          hero: { ...serverState.hero, ...(storedDraft.hero || {}) },
+          about: {
+            ...serverState.about,
+            ...(storedDraft.about || {}),
+            missions:
+              storedDraft.about?.missions && storedDraft.about.missions.length > 0
+                ? storedDraft.about.missions
+                : serverState.about.missions,
+          },
+          contact: { ...serverState.contact, ...(storedDraft.contact || {}) },
           officers: serverState.officers,
           services: serverState.services,
           gallery: serverState.gallery,
-        }));
+          faqs: serverState.faqs,
+        });
       } else {
         setDraft(JSON.parse(JSON.stringify(serverState)));
       }
       setIsServerSynced(true);
     } else {
-      // Jika user sedang tidak mengedit modal list, sinkronkan list server
+      // Sinkronkan list item yang dimodifikasi lewat modal CRUD langsung ke server
       setDraft((prev) => ({
         ...prev,
+        about: {
+          ...prev.about,
+          missions: serverState.about.missions,
+        },
         officers: serverState.officers,
         services: serverState.services,
         gallery: serverState.gallery,
+        faqs: serverState.faqs,
       }));
     }
   }, [kontenAdmin, isServerSynced]);
@@ -328,10 +346,15 @@ export default function CmsManagement() {
 
       clearDraftFromStorage();
       setHasRestoredDraft(false);
-      setSavedSnapshot(JSON.parse(JSON.stringify(draft)));
 
-      await dispatch(ambilKontenCmsAdmin({ paksa: true })).unwrap();
+      const freshAdmin = await dispatch(
+        ambilKontenCmsAdmin({ paksa: true })
+      ).unwrap();
       await dispatch(ambilKontenCmsPublik({ paksa: true })).unwrap();
+
+      const freshServerState = mergeAdminContentToCmsState(freshAdmin);
+      setDraft(JSON.parse(JSON.stringify(freshServerState)));
+      setSavedSnapshot(JSON.parse(JSON.stringify(freshServerState)));
 
       setIsSaved(true);
       const savedCount = res?.saved_sections?.length || totalModified || 1;

@@ -1,5 +1,6 @@
 
 import React, { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { logoutPengguna } from "@/store/slices/autentikasiSlice";
@@ -54,10 +55,14 @@ const navLinks: NavLinkItem[] = [
 
 export default function Navbar({ onNavigate }: NavbarProps) {
   const dispatch = useAppDispatch();
+  const routerNavigate = useNavigate();
 
   // CMS dari Redux
   const logoUrl = useAppSelector(
     (state) => state.cms.kontenPublik?.logoUrl,
+  );
+  const siteTitle = useAppSelector(
+    (state) => state.cms.kontenPublik?.siteTitle,
   );
 
   // Authentication dari Redux
@@ -180,10 +185,9 @@ const isAuthenticated = useAppSelector(
 
   // Navigasi dashboard
   const handleDashboard = () => {
-    const target = isMember ? "member" : "admin";
-
-    window.location.hash = `#/${target}`;
+    const target = isMember ? "/anggota" : "/admin";
     setMobileOpen(false);
+    routerNavigate(target);
   };
 
   return (
@@ -217,7 +221,7 @@ const isAuthenticated = useAppSelector(
           >
             <img
               src={logo}
-              alt="Logo Koperasi Peduli Buruh Migran Indramayu"
+              alt={siteTitle || "Logo Koperasi Peduli Buruh Migran Indramayu"}
               className="h-9 sm:h-10 md:h-11 w-auto max-w-[200px] sm:max-w-[250px] md:max-w-[300px] object-contain group-hover:scale-105 transition-transform"
             />
           </button>

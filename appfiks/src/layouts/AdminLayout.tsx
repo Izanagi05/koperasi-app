@@ -34,6 +34,7 @@ import {
 import {
   fetchCashBankAccounts,
   fetchKeuanganCategories,
+  fetchKeuanganOverview,
   fetchKeuanganTransaksi,
 } from "@/store/slices/keuanganSlice";
 
@@ -339,6 +340,7 @@ export default function AdminLayout() {
         dispatch(fetchAnggota()),
         dispatch(fetchPinjaman()),
         dispatch(fetchSimpanan()),
+        dispatch(fetchKeuanganOverview()),
         dispatch(fetchCashBankAccounts(false)),
         dispatch(fetchKeuanganCategories()),
         dispatch(fetchKeuanganTransaksi()),
@@ -350,7 +352,7 @@ export default function AdminLayout() {
         dispatch(fetchPersediaanSales()),
         dispatch(fetchShuPeriods(year)),
       ]).then((results) => {
-        const shuResult = results[13];
+        const shuResult = results[14];
         if (
           shuResult &&
           shuResult.status === "fulfilled" &&
@@ -362,11 +364,17 @@ export default function AdminLayout() {
         }
       });
 
-      if (pengguna.role === "sekretaris") {
+      if (pengguna.role === "sekretaris" || pengguna.role === "ketua") {
         void dispatch(ambilKontenCmsAdmin());
       }
     }
-  }, [dispatch, location.pathname, pengguna.role]);
+  }, [
+    dispatch,
+    location.pathname,
+    pengguna.role,
+    sessionInitialized,
+    isAuthenticated,
+  ]);
 
   // ==========================================================================
   // RENDER

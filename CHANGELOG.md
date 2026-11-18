@@ -7,6 +7,18 @@ Rujukan requirement memakai ID di `PRD.md` v2.0 (REQ-*, AC-*).
 
 ## [Unreleased]
 
+### Diperbaiki (Sinkronisasi Real-Time CMS ke Landing Page via Link Lokal & Sinkronisasi Data Dashboard Ketua)
+
+- **Eliminasi Cache Stale 24 Jam CMS Publik & Sinkronisasi Draf CMS Lintas Perangkat/Link Lokal (`api/app/Http/Controllers/Cms/CmsPublicController.php`, `api/app/Http/Controllers/Cms/CmsAdminController.php`, `appfiks/src/services/api/cmsApi.ts`, `appfiks/src/pages/admin/cms/CmsManagement.tsx`, `appfiks/src/components/landing/*`, `appfiks/vite.config.ts`):**
+  - Menghapus `Cache::remember('cms_public_content', 86400)` di `CmsPublicController::getContent()` dan menambahkan header `Cache-Control: no-store, no-cache, must-revalidate, max-age=0` serta opsi `{ noCache: true, skipCache: true }` pada `cmsApi.ambilKontenPublik()` dan `cmsApi.ambilKontenAdmin()`, sehingga setiap perubahan di CMS langsung tampil *real-time* di Landing Page saat diakses dari link lokal (`localhost` maupun IP Wi-Fi LAN `192.168.x.x`).
+  - Memperbaiki sinkronisasi state `draft` dan `savedSnapshot` setelah `handleSaveAll()` di `CmsManagement.tsx` agar gambar Base64 yang telah dikompresi ke `/storage/...webp` serta daftar `missions`, `officers`, `services`, `gallery`, dan `faqs` langsung tersinkronisasi tanpa memicu *dirty draft loop* di `localStorage`.
+  - Mengizinkan host IP LAN (`192.168.x.x`, `10.x.x.x`, `172.16-31.x.x`, `*.local`) pada `CmsAdminController::getStorageImagePath()` dan mengaktifkan `allowedHosts: true` di `appfiks/vite.config.ts`.
+  - Memperbaiki tombol **"Dashboard Pengurus / Portal Anggota"** di `Navbar.tsx` Landing Page yang sebelumnya menggunakan `#/admin` (Hash URL) menjadi navigasi React Router `/admin` & `/anggota`, menyambungkan `siteTitle` CMS ke `document.title` (`SEOHead.tsx`), serta menampilkan tombol **"Lihat Semua Galeri"** dan caption tanggal/lokasi pada `ActivityGallery.tsx`.
+- **Sinkronisasi Penuh Data 47 Anggota & 136 Mutasi Simpanan (`Rp 24.295.000`) pada Dashboard Ketua (`api/app/Http/Controllers/Keanggotaan/AnggotaController.php`, `api/app/Http/Controllers/Simpanan/TransaksiSimpananController.php`, `api/app/Http/Controllers/Simpanan/SimpananController.php`, `api/app/Http/Controllers/Pinjaman/PinjamanController.php`, `appfiks/src/components/dashboard/DashboardParts.tsx`, `appfiks/src/pages/admin/dashboard/ketua.tsx`, `appfiks/src/layouts/AdminLayout.tsx`):**
+  - Menaikkan batas pagination default pada `AnggotaController::index` (`15` → `200`), `TransaksiSimpananController::index` (`50` → `300`), `SimpananController::index` (`50` → `300`), dan `PinjamanController::index` (`15` → `200`) sehingga Dashboard Ketua menampilkan utuh **47 Anggota (45 Aktif, 2 Calon)** dan **Total Simpanan Anggota Sah `Rp 24.295.000` (136 Mutasi)**.
+  - Mengganti teks hardcoded `"BERKAH BERSAMA"` pada kartu hijau Likuiditas Kas & Bank di `DashboardParts.tsx` menjadi nama koperasi dinamis dari CMS, memuat `fetchKeuanganOverview()` saat Dashboard dibuka di `AdminLayout.tsx`, serta memperbaiki hitungan tugas *"Pinjaman menunggu persetujuan"* di `ketua.tsx` (`d.loansSubmitted + d.loansUnderReview`).
+  - **Verifikasi Terminal:** `php -l` pada 6 controller lulus (0 error), `GET /api/anggota` mengembalikan 47/47 anggota, `GET /api/transaksi-simpanan` mengembalikan 136/136 transaksi (`Rp 24.295.000,00`), dan `npm --prefix appfiks run build` lulus (`built in 1.57s`).
+
 ### Diperbaiki & Ditambahkan (Audit & Perbaikan Menyeluruh 8 Seksi CMS: Pengurus, Galeri, Peta Maps, Teks & Gambar serta Sinkronisasi 1:1 Landing Page)
 
 - **Perbaikan Crash 500 Backend CMS & Dukungan Bulk Update 8 Seksi (`api/app/Http/Controllers/Cms/CmsAdminController.php`, `api/database/seeders/CmsContentSeeder.php`):**

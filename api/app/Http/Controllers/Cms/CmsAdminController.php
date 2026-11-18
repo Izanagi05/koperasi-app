@@ -4,7 +4,7 @@ namespace App\Http\Controllers\Cms;
 
 use App\Http\Controllers\Controller;
 use App\Models\CmsContent;
-use App\Models\LogAudit;
+use App\Models\Sistem\LogAudit;
 use App\Models\User;
 use App\Services\ImageCompressionService;
 use Illuminate\Http\Request;
@@ -216,21 +216,18 @@ class CmsAdminController extends Controller
         }
 
         if (!empty($parsedUrl['host'])) {
-            $allowedHosts = array_filter([
+            $host = strtolower($parsedUrl['host']);
+            $allowedHosts = array_map('strtolower', array_filter([
                 request()->getHost(),
                 parse_url(config('app.url'), PHP_URL_HOST),
-            ]);
+                'localhost',
+                '127.0.0.1',
+                '0.0.0.0',
+            ]));
 
-            $allowedHosts = array_map(
-                'strtolower',
-                $allowedHosts
-            );
+            $isLanHost = (bool) preg_match('/^(192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[0-1])\.\d+\.\d+|.+\.local)$/', $host);
 
-            if (!in_array(
-                strtolower($parsedUrl['host']),
-                $allowedHosts,
-                true
-            )) {
+            if (!in_array($host, $allowedHosts, true) && !$isLanHost) {
                 return null;
             }
         }

@@ -29,12 +29,7 @@ export default defineConfig({
   ],
   server: {
     host: '0.0.0.0',
-    allowedHosts: [
-      'noncrenated-addisyn-leptophyllous.ngrok-free.dev',
-      '.ngrok-free.dev',
-      'localhost',
-      '127.0.0.1'
-    ],
+    allowedHosts: true,
     proxy: {
       '/api': {
         target: backendTarget,
@@ -51,12 +46,7 @@ export default defineConfig({
   preview: {
     host: '0.0.0.0',
     port: 4173,
-    allowedHosts: [
-      'noncrenated-addisyn-leptophyllous.ngrok-free.dev',
-      '.ngrok-free.dev',
-      'localhost',
-      '127.0.0.1'
-    ],
+    allowedHosts: true,
     proxy: {
       '/api': {
         target: backendTarget,

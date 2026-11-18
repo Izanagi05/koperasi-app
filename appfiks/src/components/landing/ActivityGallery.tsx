@@ -179,6 +179,7 @@ export default function ActivityGallery() {
   const polaroidSlides: Slide[] = galleryItems.map((item) => ({
     image: resolveImageUrl(item.imageUrl),
     title: item.title,
+    caption: [item.date, item.location].filter(Boolean).join(" • "),
     alt: item.title,
     date: item.date,
     location: item.location ?? undefined,
@@ -433,7 +434,7 @@ export default function ActivityGallery() {
         )}
 
         {/* 3. Tombol Lihat Semua Galeri */}
-        {galleryItems.length > 6 && (
+        {galleryItems.length > 0 && (
           <div className="text-center pt-2">
             <button
               type="button"

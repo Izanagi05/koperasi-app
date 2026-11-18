@@ -28,7 +28,10 @@ class DetailHasilShuController extends Controller
                         $q->where('id_periode_shu', $val)->orWhere('id_hasil_shu', $val);
                     });
                 }
-                $taxRate = (float) (PengaturanSistem::where('kunci', 'pajak_shu_anggota_persen')->value('nilai') ?? 10.0);
+                $taxSetting = PengaturanSistem::where('kunci_pengaturan', 'shu.persentase_pajak_anggota')
+                    ->orWhere('kunci_pengaturan', 'pajak_shu_anggota_persen')
+                    ->value('nilai_pengaturan');
+                $taxRate = $taxSetting !== null ? (float) $taxSetting : 10.0;
                 $deductions = [];
                 foreach ($penerimaQuery->orderBy('id_hasil_shu')->get() as $r) {
                     if ((float) $r->potongan_pajak > 0) {
@@ -158,7 +161,10 @@ class DetailHasilShuController extends Controller
     public function deductionRules(Request $request): JsonResponse
     {
         try {
-            $taxRate = (float) (PengaturanSistem::where('kunci', 'pajak_shu_anggota_persen')->value('nilai') ?? 10.0);
+            $taxSetting = PengaturanSistem::where('kunci_pengaturan', 'shu.persentase_pajak_anggota')
+                ->orWhere('kunci_pengaturan', 'pajak_shu_anggota_persen')
+                ->value('nilai_pengaturan');
+            $taxRate = $taxSetting !== null ? (float) $taxSetting : 10.0;
             $rules = [
                 [
                     'id' => '1',
@@ -205,11 +211,11 @@ class DetailHasilShuController extends Controller
         try {
             if ($request->filled('percentageValue')) {
                 PengaturanSistem::updateOrCreate(
-                    ['kunci' => 'pajak_shu_anggota_persen'],
+                    ['kunci_pengaturan' => 'shu.persentase_pajak_anggota'],
                     [
-                        'nilai' => (string) ((float) $request->input('percentageValue')),
-                        'tipe_nilai' => 'decimal',
-                        'deskripsi' => 'Persentase potongan pajak atas SHU anggota (0-100)',
+                        'nilai_pengaturan' => (string) ((float) $request->input('percentageValue')),
+                        'tipe_nilai' => 'angka',
+                        'deskripsi' => 'Persentase potongan pajak PPh pasal 4 ayat 2 atas penerimaan SHU anggota (%).',
                     ]
                 );
             }

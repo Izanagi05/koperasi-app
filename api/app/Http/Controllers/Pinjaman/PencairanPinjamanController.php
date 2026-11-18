@@ -399,10 +399,27 @@ $durasiPeriode = $tenorDisetujui;
                 };
 
                 /*
-                 * Membuat data angsuran.
-                 *
-                 * Jasa dan administrasi angsuran pertama = 0.
-                 * Belum ada pembayaran ketika pinjaman dicairkan.
+                 * Ambil aturan jasa dan biaya administrasi dari jenis pinjaman
+                 */
+                $pinjaman->loadMissing('jenisPinjaman');
+                $persenJasa = (float) ($pinjaman->jenisPinjaman->persentase_jasa ?? 0);
+                $biayaAdminMaster = (float) ($pinjaman->jenisPinjaman->biaya_administrasi ?? 0);
+                $periodeBulan = max(1, (int) ($pinjaman->jenisPinjaman->periode_biaya_bulan ?? 3));
+                $tenor = max(1, (int) ($pinjaman->tenor_bulan_disetujui ?: $pinjaman->tenor_bulan_diajukan ?: $durasiPeriode));
+                $jumlahSiklus = max(1, (int) ceil($tenor / $periodeBulan));
+
+                // Hitung jasa per bulan/angsuran
+                $jasaPerAngsuran = round(((float) $nominal * ($persenJasa / 100.0)), 2);
+
+                // Admin fee dibagi rata per angsuran jika berlaku
+                $adminPerAngsuran = $biayaAdminMaster > 0 ? round(($biayaAdminMaster * $jumlahSiklus) / $jumlahAngsuran, 2) : 0.0;
+
+                $totalJasaKumulatif = 0.0;
+                $totalAdminKumulatif = 0.0;
+                $totalKewajibanKumulatif = 0.0;
+
+                /*
+                 * Membuat data angsuran dengan jasa dan administrasi yang sesuai aturan.
                  */
                 for ($i = 1; $i <= $jumlahAngsuran; $i++) {
 
@@ -436,13 +453,19 @@ $durasiPeriode = $tenorDisetujui;
                     }
 
                     $jumlahPokok = $formatNominal($pokokSen);
+                    $pokokFloat = (float) $jumlahPokok;
 
-                    $jumlahJasa = '0.00';
-                    $jumlahBiayaAdministrasi = '0.00';
+                    $jumlahJasaFloat = $jasaPerAngsuran;
+                    $jumlahBiayaAdminFloat = $adminPerAngsuran;
+                    $totalTagihanFloat = round($pokokFloat + $jumlahJasaFloat + $jumlahBiayaAdminFloat, 2);
 
-                    $totalTagihan = $formatNominal(
-                        $pokokSen
-                    );
+                    $totalJasaKumulatif += $jumlahJasaFloat;
+                    $totalAdminKumulatif += $jumlahBiayaAdminFloat;
+                    $totalKewajibanKumulatif += $totalTagihanFloat;
+
+                    $jumlahJasa = number_format($jumlahJasaFloat, 2, '.', '');
+                    $jumlahBiayaAdministrasi = number_format($jumlahBiayaAdminFloat, 2, '.', '');
+                    $totalTagihan = number_format($totalTagihanFloat, 2, '.', '');
 
                     DB::table('angsuran_pinjaman')->insert([
                         'id_periode_pinjaman' => $idPeriode,
@@ -467,10 +490,13 @@ $durasiPeriode = $tenorDisetujui;
                  * - Data pencairan berhasil dibuat.
                  * - Periode pertama berhasil dibuat.
                  * - Angsuran berhasil dibuat.
+                 *
+                 * total_kewajiban = total seluruh tagihan (pokok + jasa + admin)
+                 * sisa_pinjaman = sisa pokok yang disetujui
                  */
                 $pinjaman->status = 'aktif';
 
-                $pinjaman->total_kewajiban = $nominal;
+                $pinjaman->total_kewajiban = number_format($totalKewajibanKumulatif, 2, '.', '');
                 $pinjaman->sisa_pinjaman = $nominal;
 
                 $pinjaman->dicairkan_pada = $tanggalMulai;

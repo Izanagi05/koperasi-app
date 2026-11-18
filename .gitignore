@@ -19,6 +19,7 @@ build/
 *.ntvs*
 *.njsproj
 *.sln
+*.py
 *.sw?
 
 # Storage & Logs

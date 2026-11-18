@@ -183,24 +183,22 @@ export default function AnggotaLayout({
                 className="flex items-center gap-2.5 focus:outline-none cursor-pointer group text-left shrink-0"
                 aria-label="Kembali ke Beranda Anggota"
               >
-                <div className="w-8 h-8 rounded-full bg-emerald-800 flex items-center justify-center text-white shadow-xs group-hover:scale-105 transition-transform">
-                  <svg
-                    viewBox="0 0 24 24"
-                    className="w-4 h-4 fill-white"
-                    fill="white"
-                  >
-                    <path d="M17 8C8 10 5.9 16.17 3.82 19.28C6.17 20.41 8.89 21 12 21C17.5 21 22 17.5 22 12C22 8.5 20 5.5 17 4C17.5 5.5 17.5 7 17 8Z" />
-                    <path
-                      d="M7 4C7 9 9 12 11.5 14.5C14 17 16 18 17 18C14 19 11 19 8 17C5.5 15 4 12 4 9C4 6.5 5 4.5 7 4Z"
-                      fillOpacity="0.6"
-                    />
-                  </svg>
+                <img
+                  src="/assets/logo.png"
+                  alt="Logo Koperasi"
+                  className="w-8 h-8 object-contain rounded-full bg-white p-0.5 border border-stone-200 shadow-2xs group-hover:scale-105 transition-transform shrink-0"
+                  onError={(e) => {
+                    e.currentTarget.style.display = "none";
+                  }}
+                />
+                <div className="flex flex-col">
+                  <span className="font-extrabold text-xs sm:text-sm tracking-tight text-stone-950 group-hover:text-emerald-800 transition-colors font-sans leading-tight">
+                    Koperasi Buruh Migran
+                  </span>
+                  <span className="text-[9px] text-emerald-800 font-bold uppercase tracking-wider">
+                    Indramayu
+                  </span>
                 </div>
-
-                <span className="font-black text-base sm:text-lg tracking-tight text-stone-950 group-hover:text-emerald-800 transition-colors font-sans">
-                  berkahbersama
-                  <span className="text-emerald-700">.</span>
-                </span>
               </button>
 
               <div className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200/80 text-[11px] font-semibold text-emerald-800">

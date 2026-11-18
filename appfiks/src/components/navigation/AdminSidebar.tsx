@@ -135,8 +135,8 @@ export default function AdminSidebar({
 
   const cmsKonten = useAppSelector((state) => state.cms.kontenPublik);
   const logoSrc = cmsKonten?.logoUrl ? resolveImageUrl(cmsKonten.logoUrl) : null;
-  const siteTitle = cmsKonten?.siteTitle || "berkahbersama.";
-  const tagline = cmsKonten?.tagline || "Panel Pengurus";
+  const siteTitle = cmsKonten?.siteTitle || "Koperasi Buruh Migran";
+  const tagline = cmsKonten?.tagline || "Peduli Buruh Migran Indramayu";
 
   return (
     <>

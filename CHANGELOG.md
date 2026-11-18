@@ -7,6 +7,16 @@ Rujukan requirement memakai ID di `PRD.md` v2.0 (REQ-*, AC-*).
 
 ## [Unreleased]
 
+### Diubah & Diperbaiki (Penyelarasan Title, Meta SEO, Favicon & Identitas Koperasi Sesuai Branch Satria)
+
+- **Penyelarasan Identitas Title, Meta SEO, Favicon, dan Profil Koperasi dari Branch `satria` (`appfiks/index.html`, `appfiks/public/*`, `appfiks/src/config/constants/rules.ts`, `appfiks/src/layouts/MemberLayout.tsx`, `appfiks/src/components/navigation/AdminSidebar.tsx`, `appfiks/src/components/ui/AuthNavbar.tsx`, `appfiks/src/pages/register.tsx`):**
+  - Mengubah `<title>` di `appfiks/index.html` dari default `"appfiks"` menjadi `"Koperasi Konsumen Desa Peduli Buruh Migran Indramayu"` dan menambahkan meta description, favicon resmi (`favicon.ico`), link logo PNG, serta atribut bahasa `lang="id"` mengikuti 1:1 branch `satria`.
+  - Mengadopsi berkas `favicon.ico`, `robots.txt`, dan `sitemap.xml` ke dalam folder `appfiks/public/`.
+  - Memperbarui data master `COOPERATIVE_INFO` dan konstanta `COOPERATIVE_RULES` di `appfiks/src/config/constants/rules.ts` dengan data otentik Koperasi Konsumen Desa Peduli Buruh Migran Indramayu (alamat legal Juntinyuat/Karangampel Indramayu, nomor akta pendirian, kontak Migrant CARE, visi-misi, dsb.).
+  - Mengeliminasi seluruh sisa teks dummy `"berkahbersama"` pada layout portal anggota (`MemberLayout.tsx`), sidebar pengurus (`AdminSidebar.tsx`), dan navbar pengurus (`AuthNavbar.tsx`), menyelaraskannya dengan logo resmi dan identitas Koperasi Buruh Migran Indramayu.
+  - Memasang pill brand resmi koperasi pada header form pendaftaran calon anggota baru (`register.tsx`).
+  - Verifikasi: `npm --prefix appfiks run build` lulus 100% tanpa galat (`built in 2.31s`).
+
 ### Diperbaiki (Penyederhanaan Brand Header Navbar Pengurus)
 
 - **Penyederhanaan Brand Header Navbar Pengurus (`appfiks/src/components/ui/AuthNavbar.tsx`):**

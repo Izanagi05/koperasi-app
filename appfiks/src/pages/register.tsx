@@ -206,6 +206,20 @@ export default function RegisterPage() {
 
   return (
     <div className="space-y-5">
+      <div className="flex items-center gap-2.5">
+        <img
+          src="/assets/logo.png"
+          alt="Logo Koperasi"
+          className="w-7 h-7 object-contain rounded-full bg-white p-0.5 border border-stone-200 shadow-2xs"
+          onError={(e) => {
+            e.currentTarget.style.display = "none";
+          }}
+        />
+        <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#E8F7F1] border border-[#09A46E]/20 text-[#09A46E] text-[11px] font-semibold">
+          <span>Koperasi Peduli Buruh Migran Indramayu</span>
+        </div>
+      </div>
+
       <div>
         <h1 className="text-xl font-bold text-[#17211C]">
           Daftar Calon Anggota

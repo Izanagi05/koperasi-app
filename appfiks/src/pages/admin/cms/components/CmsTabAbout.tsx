@@ -48,6 +48,7 @@ export const CmsTabAbout: React.FC<CmsTabAboutProps> = ({
 
   const handleSaveMissionModal = (e: React.FormEvent) => {
     e.preventDefault();
+    e.stopPropagation();
     if (!missionForm.title.trim() || !missionForm.description.trim()) {
       showToast("Judul dan narasi misi wajib diisi", "error");
       return;

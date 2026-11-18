@@ -54,6 +54,7 @@ export const CmsTabServices: React.FC<CmsTabServicesProps> = ({
 
   const handleSaveModal = async (e: React.FormEvent) => {
     e.preventDefault();
+    e.stopPropagation();
     if (!form.title.trim() || !form.description.trim()) {
       showToast("Judul dan deskripsi layanan wajib diisi", "error");
       return;

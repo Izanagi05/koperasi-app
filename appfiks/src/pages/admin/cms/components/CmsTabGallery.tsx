@@ -68,6 +68,7 @@ export const CmsTabGallery: React.FC<CmsTabGalleryProps> = ({
 
   const handleSaveModal = async (e: React.FormEvent) => {
     e.preventDefault();
+    e.stopPropagation();
     if (!form.title.trim() || !form.image_url.trim()) {
       showToast("Judul dan foto dokumentasi kegiatan wajib diisi", "error");
       return;

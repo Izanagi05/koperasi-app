@@ -31,6 +31,8 @@ export default defineConfig({
       'noncrenated-addisyn-leptophyllous.ngrok-free.dev',
       '.ngrok-free.dev',
       'localhost',
+      'app.izanagifaris.my.id',
+      '.trycloudflare.com',
       '127.0.0.1'
     ],
     proxy: {

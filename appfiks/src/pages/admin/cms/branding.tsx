@@ -9,9 +9,10 @@ import CmsSectionLayout from "@/components/cms/CmsSectionLayout";
 import CmsImageUploader from "@/components/cms/CmsImageUploader";
 import { CmsInput } from "@/components/cms/CmsFormField";
 import type { CmsBrandingPayload } from "@/services/api/cmsApi";
+import { resolveImageUrl, DEFAULT_IMAGE_FALLBACK } from "@/utils/imageUrl";
 
 const DEFAULT_BRANDING: CmsBrandingPayload = {
-  logo_url: "/assets/logo.png",
+  logo_url: DEFAULT_IMAGE_FALLBACK,
   site_title: "Koperasi Buruh Migran",
   tagline: "Peduli Buruh Migran Indramayu",
   favicon_url: null,
@@ -93,9 +94,12 @@ export default function AdminCmsBrandingPage() {
 
             <div className="w-28 h-28 rounded-full bg-white p-2 border-2 border-stone-200 shadow-sm flex items-center justify-center overflow-hidden">
               <img
-                src={draft.logo_url || DEFAULT_BRANDING.logo_url}
+                src={resolveImageUrl(draft.logo_url || DEFAULT_BRANDING.logo_url, DEFAULT_IMAGE_FALLBACK)}
                 alt="Logo Koperasi"
                 className="w-full h-full object-contain"
+                onError={(e) => {
+                  (e.target as HTMLImageElement).src = DEFAULT_IMAGE_FALLBACK;
+                }}
               />
             </div>
 

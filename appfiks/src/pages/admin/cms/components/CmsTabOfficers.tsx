@@ -4,6 +4,7 @@ import type { CmsOfficerPayload } from "@/services/api/cmsApi";
 import { cmsApi } from "@/services/api/cmsApi";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
+import { resolveImageUrl, DEFAULT_IMAGE_FALLBACK } from "@/utils/imageUrl";
 import { CmsImageUploader } from "./CmsImageUploader";
 
 interface CmsTabOfficersProps {
@@ -146,15 +147,15 @@ export const CmsTabOfficers: React.FC<CmsTabOfficersProps> = ({
             >
               <div className="flex items-start gap-3">
                 <img
-                  src={
-                    off.avatarUrl ||
+                  src={resolveImageUrl(
+                    off.avatarUrl,
                     "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=200&h=200&fit=crop"
-                  }
+                  )}
                   alt={off.fullName}
                   className="w-12 h-12 rounded-xl object-cover border border-stone-300 shrink-0"
                   onError={(e) => {
                     (e.target as HTMLImageElement).src =
-                      "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=200&h=200&fit=crop";
+                      DEFAULT_IMAGE_FALLBACK;
                   }}
                 />
                 <div className="min-w-0 flex-1">

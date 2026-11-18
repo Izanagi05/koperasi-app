@@ -10,8 +10,9 @@ import {
   type LevelSimpananRule,
 } from "@/services/api/pengaturanApi";
 import { Link } from "react-router-dom";
+import { resolveImageUrl, downloadImage } from "@/utils/imageUrl";
 
-type TabKey = "umum" | "simpanan" | "pinjaman" | "unit_aset" | "shu" | "navigasi";
+type TabKey = "umum" | "pembayaran_qris" | "simpanan" | "pinjaman" | "unit_aset" | "shu" | "navigasi";
 
 const DEFAULT_LEVELS: LevelSimpananRule[] = [
   {
@@ -59,6 +60,12 @@ export default function AdminPengaturanPage() {
     mode_demo: string;
     verifikasi_transaksi_keuangan: string;
 
+    // Pembayaran & QRIS
+    pembayaran_nama_bank: string;
+    pembayaran_nomor_rekening: string;
+    pembayaran_atas_nama: string;
+    pembayaran_qris_image_url: string;
+
     // Simpanan
     periode_simpanan_wajib: string;
     levelRules: LevelSimpananRule[];
@@ -81,6 +88,11 @@ export default function AdminPengaturanPage() {
     telepon_koperasi: "0234-000000",
     mode_demo: "true",
     verifikasi_transaksi_keuangan: "true",
+
+    pembayaran_nama_bank: "Bank Mandiri / BCA",
+    pembayaran_nomor_rekening: "123-00-9876543-1",
+    pembayaran_atas_nama: "KOPERASI JASA SIMPAN PINJAM",
+    pembayaran_qris_image_url: "",
 
     periode_simpanan_wajib: "bulanan",
     levelRules: DEFAULT_LEVELS,
@@ -123,6 +135,11 @@ export default function AdminPengaturanPage() {
         mode_demo: map.get("mode_demo") ?? "true",
         verifikasi_transaksi_keuangan: map.get("verifikasi_transaksi_keuangan") ?? "true",
 
+        pembayaran_nama_bank: map.get("pembayaran.nama_bank") ?? "Bank Mandiri / BCA",
+        pembayaran_nomor_rekening: map.get("pembayaran.nomor_rekening") ?? "123-00-9876543-1",
+        pembayaran_atas_nama: map.get("pembayaran.atas_nama") ?? "KOPERASI JASA SIMPAN PINJAM",
+        pembayaran_qris_image_url: map.get("pembayaran.qris_image_url") ?? "",
+
         periode_simpanan_wajib: map.get("periode_simpanan_wajib") ?? "bulanan",
         levelRules: parsedLevels,
 
@@ -161,6 +178,11 @@ export default function AdminPengaturanPage() {
         { kunci_pengaturan: "telepon_koperasi", nilai_pengaturan: formData.telepon_koperasi, tipe_nilai: "teks" },
         { kunci_pengaturan: "mode_demo", nilai_pengaturan: formData.mode_demo, tipe_nilai: "boolean" },
         { kunci_pengaturan: "verifikasi_transaksi_keuangan", nilai_pengaturan: formData.verifikasi_transaksi_keuangan, tipe_nilai: "boolean" },
+
+        { kunci_pengaturan: "pembayaran.nama_bank", nilai_pengaturan: formData.pembayaran_nama_bank, tipe_nilai: "teks", deskripsi: "Nama Bank Penampungan Koperasi Resmi" },
+        { kunci_pengaturan: "pembayaran.nomor_rekening", nilai_pengaturan: formData.pembayaran_nomor_rekening, tipe_nilai: "teks", deskripsi: "Nomor Rekening Bank Penampungan Koperasi" },
+        { kunci_pengaturan: "pembayaran.atas_nama", nilai_pengaturan: formData.pembayaran_atas_nama, tipe_nilai: "teks", deskripsi: "Atas Nama Pemilik Rekening Bank Koperasi" },
+        { kunci_pengaturan: "pembayaran.qris_image_url", nilai_pengaturan: formData.pembayaran_qris_image_url, tipe_nilai: "gambar", deskripsi: "URL Berkas Gambar QRIS Universal Resmi Koperasi" },
 
         { kunci_pengaturan: "periode_simpanan_wajib", nilai_pengaturan: formData.periode_simpanan_wajib, tipe_nilai: "teks" },
         {
@@ -208,8 +230,47 @@ export default function AdminPengaturanPage() {
     });
   };
 
+  const [uploadingQris, setUploadingQris] = useState(false);
+
+  const handleUploadQrisFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!["image/jpeg", "image/png", "image/jpg", "image/webp"].includes(file.type)) {
+      setError("Format berkas QRIS harus berupa gambar (.png, .jpg, .jpeg, atau .webp).");
+      return;
+    }
+
+    if (file.size > 10 * 1024 * 1024) {
+      setError("Ukuran berkas QRIS maksimal 10 MB.");
+      return;
+    }
+
+    try {
+      setUploadingQris(true);
+      setError("");
+      const res = await pengaturanApi.uploadQris(file);
+      setFormData((prev) => ({
+        ...prev,
+        pembayaran_qris_image_url: res.relative_url,
+      }));
+      notify("Berkas QRIS universal berhasil diunggah dan diperbarui.");
+    } catch (err: any) {
+      setError(err?.message || "Gagal mengunggah berkas QRIS.");
+    } finally {
+      setUploadingQris(false);
+      e.target.value = "";
+    }
+  };
+
+  const handleDownloadQrisAdmin = async () => {
+    const activeUrl = formData.pembayaran_qris_image_url || "/api/pengaturan-pembayaran/download-qris";
+    await downloadImage(activeUrl, "qris-koperasi-resmi.png");
+  };
+
   const tabs: { key: TabKey; label: string; icon: string }[] = [
     { key: "umum", label: "Profil & Umum", icon: "🏛️" },
+    { key: "pembayaran_qris", label: "Akun Bank & QRIS", icon: "📱" },
     { key: "simpanan", label: "Simpanan & Leveling", icon: "💰" },
     { key: "pinjaman", label: "Pinjaman", icon: "💳" },
     { key: "unit_aset", label: "Unit Usaha & Aset", icon: "📦" },
@@ -376,7 +437,200 @@ export default function AdminPengaturanPage() {
             </Card>
           )}
 
-          {/* TAB 2: SIMPANAN & LEVELING */}
+          {/* TAB 2: PENGATURAN AKUN & QRIS KOPERASI */}
+          {activeTab === "pembayaran_qris" && (
+            <div className="space-y-6">
+              <Card
+                title="Pengaturan Akun & QRIS Universal Koperasi"
+                description="Kelola rekening bank penampungan dan berkas QRIS resmi koperasi. Perubahan di sini otomatis langsung tampil pada alur pendaftaran anggota online, tiket setoran SP awal, modal setor simpanan, dan meja kasir tanpa perlu mengubah kode."
+              >
+                <div className="space-y-6 text-xs">
+                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                    {/* Kolom Kiri: Form Rekening & Upload */}
+                    <div className="lg:col-span-7 space-y-4">
+                      <div className="p-4 rounded-2xl bg-[#F8FAF7] border border-[#DCE3DE] space-y-3">
+                        <h4 className="font-bold text-sm text-[#17211C] flex items-center gap-2">
+                          <span>🏦</span>
+                          <span>Rekening Bank Penampungan Koperasi</span>
+                        </h4>
+
+                        <div>
+                          <label className="block font-semibold text-[#17211C] mb-1">
+                            Nama Bank Penampungan:
+                          </label>
+                          <TextInput
+                            value={formData.pembayaran_nama_bank}
+                            onChange={(e) =>
+                              setFormData({
+                                ...formData,
+                                pembayaran_nama_bank: e.target.value,
+                              })
+                            }
+                            placeholder="Contoh: Bank Mandiri / BCA / BRI"
+                          />
+                          <p className="text-[11px] text-[#7A857F] mt-1">
+                            Nama bank tujuan transfer untuk pembayaran setoran anggota.
+                          </p>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div>
+                            <label className="block font-semibold text-[#17211C] mb-1">
+                              Nomor Rekening:
+                            </label>
+                            <TextInput
+                              value={formData.pembayaran_nomor_rekening}
+                              onChange={(e) =>
+                                setFormData({
+                                  ...formData,
+                                  pembayaran_nomor_rekening: e.target.value,
+                                })
+                              }
+                              placeholder="Contoh: 123-00-9876543-1"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block font-semibold text-[#17211C] mb-1">
+                              Atas Nama Rekening:
+                            </label>
+                            <TextInput
+                              value={formData.pembayaran_atas_nama}
+                              onChange={(e) =>
+                                setFormData({
+                                  ...formData,
+                                  pembayaran_atas_nama: e.target.value,
+                                })
+                              }
+                              placeholder="Contoh: KOPERASI JASA SIMPAN PINJAM"
+                            />
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Upload Gambar QRIS */}
+                      <div className="p-4 rounded-2xl bg-[#F8FAF7] border border-[#DCE3DE] space-y-3">
+                        <h4 className="font-bold text-sm text-[#17211C] flex items-center gap-2">
+                          <span>📲</span>
+                          <span>Upload Berkas Gambar QRIS (.png / .jpg)</span>
+                        </h4>
+                        <p className="text-[11px] text-[#526158] leading-relaxed">
+                          Sistem akan menyimpan dan menyajikan 1 gambar QRIS universal ini ke seluruh modul (pendaftaran online, tiket pembayaran SP awal, modal setoran simpanan, dan pembayaran kasir).
+                        </p>
+
+                        <div className="flex flex-col sm:flex-row items-center gap-3">
+                          <label className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white border border-[#09A46E] text-[#09A46E] hover:bg-emerald-50 font-bold text-xs cursor-pointer transition-all shadow-2xs">
+                            <span>📤</span>
+                            <span>{uploadingQris ? "Mengunggah..." : "Pilih File QRIS Baru (.png / .jpg)"}</span>
+                            <input
+                              type="file"
+                              accept="image/png,image/jpeg,image/jpg,image/webp"
+                              className="hidden"
+                              disabled={uploadingQris}
+                              onChange={handleUploadQrisFile}
+                            />
+                          </label>
+
+                          {formData.pembayaran_qris_image_url && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setFormData((prev) => ({
+                                  ...prev,
+                                  pembayaran_qris_image_url: "",
+                                }))
+                              }
+                              className="text-[11px] font-bold text-rose-600 hover:text-rose-800 underline cursor-pointer"
+                            >
+                              Reset ke QRIS Default
+                            </button>
+                          )}
+                        </div>
+                        <p className="text-[10px] text-[#7A857F]">
+                          Rekomendasi: Format gambar persegi (1:1) minimal 400x400px dengan kontras tinggi agar mudah discan oleh seluruh aplikasi e-wallet & m-banking.
+                        </p>
+                      </div>
+
+                      {/* Tombol Simpan Tab */}
+                      <div className="pt-2 flex justify-end">
+                        <Button
+                          size="sm"
+                          onClick={() => void handleSaveAll()}
+                          disabled={loading || saving}
+                          className="bg-[#09A46E] hover:bg-[#07885b] text-white"
+                        >
+                          {saving ? "Menyimpan Perubahan..." : "Simpan Pengaturan Akun & QRIS"}
+                        </Button>
+                      </div>
+                    </div>
+
+                    {/* Kolom Kanan: Pratinjau Live QRIS Aktif & Kartu Anggota */}
+                    <div className="lg:col-span-5 space-y-4">
+                      <div className="p-5 rounded-2xl bg-white border-2 border-emerald-300 shadow-sm flex flex-col items-center text-center">
+                        <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold mb-3">
+                          <span className="w-2 h-2 rounded-full bg-emerald-600 animate-pulse" />
+                          <span>{formData.pembayaran_qris_image_url ? "QRIS Kustom Aktif" : "QRIS Default Sistem"}</span>
+                        </div>
+
+                        {/* Image Preview Container */}
+                        <div className="w-56 h-56 p-2 rounded-2xl bg-[#F8FAF7] border-2 border-dashed border-emerald-300 flex flex-col items-center justify-center relative overflow-hidden group shadow-2xs mb-3">
+                          <img
+                            src={
+                              formData.pembayaran_qris_image_url
+                                ? resolveImageUrl(formData.pembayaran_qris_image_url)
+                                : "https://api.qrserver.com/v1/create-qr-code/?size=400x400&data=KOPERASI-QRIS-RESMI"
+                            }
+                            alt="QRIS Koperasi Resmi"
+                            className="w-full h-full object-contain"
+                            onError={(e) => {
+                              (e.target as HTMLImageElement).src =
+                                "https://api.qrserver.com/v1/create-qr-code/?size=400x400&data=KOPERASI-SETORAN-QRIS";
+                            }}
+                          />
+                        </div>
+
+                        <div className="font-bold text-sm text-[#17211C]">
+                          QRIS Universal Koperasi
+                        </div>
+                        <div className="text-[11px] text-[#526158] mt-0.5 max-w-xs">
+                          {formData.pembayaran_atas_nama || "KOPERASI JASA SIMPAN PINJAM"}
+                        </div>
+
+                        {/* Tombol Unduh QRIS */}
+                        <button
+                          type="button"
+                          onClick={handleDownloadQrisAdmin}
+                          className="mt-3.5 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs transition-all shadow-xs cursor-pointer"
+                        >
+                          <span>📥</span>
+                          <span>Unduh Gambar QRIS</span>
+                        </button>
+                      </div>
+
+                      {/* Simulasi Card Info Transfer */}
+                      <div className="p-4 rounded-2xl bg-amber-50/70 border border-amber-200 text-xs space-y-2">
+                        <div className="font-bold text-amber-950 flex items-center gap-1.5">
+                          <span>👁️</span>
+                          <span>Simulasi Tampilan Rekening Kasir & Anggota:</span>
+                        </div>
+                        <div className="bg-white p-3 rounded-xl border border-amber-200/80 space-y-1">
+                          <div className="text-[10px] text-stone-500">Bank Penampungan:</div>
+                          <div className="font-bold text-stone-900">{formData.pembayaran_nama_bank || "-"}</div>
+                          <div className="font-mono font-bold text-emerald-800 text-sm">{formData.pembayaran_nomor_rekening || "-"}</div>
+                          <div className="text-[11px] text-stone-600">a.n. {formData.pembayaran_atas_nama || "-"}</div>
+                        </div>
+                        <p className="text-[10px] text-amber-900 leading-relaxed">
+                          ✓ Anggota dan kasir akan melihat rekening dan QRIS ini secara otomatis saat memilih metode QRIS atau Transfer Bank.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </Card>
+            </div>
+          )}
+
+          {/* TAB 3: SIMPANAN & LEVELING */}
           {activeTab === "simpanan" && (
             <div className="space-y-6">
               <Card

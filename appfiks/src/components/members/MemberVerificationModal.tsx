@@ -6,9 +6,8 @@ import { Modal } from "@/components/ui/Modal";
 import { IconCheck, IconShield } from "@/components/ui/Icons";
 import type { Anggota } from "@/types";
 import type { AkunKasBank } from "@/services/api";
+import { resolveImageUrl, DEFAULT_IMAGE_FALLBACK } from "@/utils/imageUrl";
 
-const BASIC_SAVINGS_AMOUNT = 1_000_000;
-const INITIAL_SAVINGS_AMOUNT = 100_000;
 const INITIAL_SAVINGS_TYPE_ID = 1;
 
 export interface AnggotaDocument {
@@ -221,20 +220,7 @@ const normalizeRole = (role: string) =>
 
 const getDocumentUrl = (value?: string | null) => {
   if (!value) return null;
-
-  if (/^(https?:\/\/|data:|blob:)/i.test(value)) {
-    return value;
-  }
-
-  const baseUrl = String(import.meta.env.VITE_API_BASE_URL ?? "")
-    .replace(/\/api\/?$/i, "")
-    .replace(/\/+$/, "");
-
-  const path = value
-    .replace(/^\/+/, "")
-    .replace(/^storage\//i, "");
-
-  return `${baseUrl}/storage/${path}`;
+  return resolveImageUrl(value);
 };
 
 const getDocumentName = (doc: AnggotaDocument) =>
@@ -403,6 +389,9 @@ function DocumentPreview({
             src={url}
             alt={title}
             className="max-h-80 max-w-full rounded-lg object-contain"
+            onError={(e) => {
+              (e.target as HTMLImageElement).src = DEFAULT_IMAGE_FALLBACK;
+            }}
           />
         </div>
       ) : documentType === "pdf" ? (
@@ -766,6 +755,11 @@ function InitialDepositVerificationPanel({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
+  const jenisSimpananList = useAppSelector((state) => state.simpanan.jenisSimpananItems);
+  const jenisPokok = jenisSimpananList.find((j) => (j.kode || "").toUpperCase() === "POKOK");
+  const targetSpSetting = Number(jenisPokok?.nominal_standar ?? 1_000_000);
+  const initialSpSetting = Math.min(100_000, targetSpSetting);
+
   const setoranAwal = anggota.setoran_awal_sp;
   const canVerify = ["bendahara", "ketua", "admin"].includes(normalizeRole(role));
   const anggotaId = String(anggota.id_anggota);
@@ -773,7 +767,7 @@ function InitialDepositVerificationPanel({
   const isPending = isInitialPaymentPending(setoranAwal?.status);
   const isAccepted = isInitialPaymentAccepted(setoranAwal?.status);
   const isExpectedAmount =
-    toNumber(setoranAwal?.nominal) >= INITIAL_SAVINGS_AMOUNT;
+    toNumber(setoranAwal?.nominal) >= initialSpSetting;
 
   const proofUrl = getDocumentUrl(setoranAwal?.bukti_pembayaran);
 
@@ -826,7 +820,7 @@ function InitialDepositVerificationPanel({
         </div>
 
         <p className="mt-1 text-xs leading-relaxed text-[#7A857F]">
-          Pemeriksaan pembayaran awal Rp100.000 sebelum akun
+          Pemeriksaan pembayaran awal {formatRupiah(initialSpSetting)} sebelum akun
           calon anggota diaktifkan menjadi anggota.
         </p>
       </div>
@@ -863,7 +857,7 @@ function InitialDepositVerificationPanel({
                 </p>
 
                 <p className="mt-1 break-words text-base font-bold text-[#17211C]">
-                  {formatRupiah(BASIC_SAVINGS_AMOUNT)}
+                  {formatRupiah(targetSpSetting)}
                 </p>
               </div>
 
@@ -882,7 +876,7 @@ function InitialDepositVerificationPanel({
               <div className="rounded-lg border border-amber-200 bg-amber-50 p-3">
                 <p className="text-xs leading-relaxed text-amber-800">
                   Nominal setoran belum memenuhi ketentuan pembayaran
-                  awal minimal Rp100.000. Persetujuan belum dapat
+                  awal minimal {formatRupiah(initialSpSetting)}. Persetujuan belum dapat
                   dilakukan.
                 </p>
               </div>
@@ -1022,7 +1016,13 @@ function SpProgressPanel({
   targetSimpananPokok?: number;
   onSubmitSpPayment?: (payload: SpPaymentPayload) => Promise<boolean>;
 }) {
-  const targetSp = targetSimpananPokok && targetSimpananPokok > 0 ? targetSimpananPokok : BASIC_SAVINGS_AMOUNT;
+  const jenisSimpananList = useAppSelector((state) => state.simpanan.jenisSimpananItems);
+  const jenisPokok = jenisSimpananList.find((j) => (j.kode || "").toUpperCase() === "POKOK");
+  const targetSpSetting = Number(jenisPokok?.nominal_standar ?? 1_000_000);
+  const minSpSetting = Number(jenisPokok?.minimal_setoran ?? 5_000);
+  const initialSpSetting = Math.min(100_000, targetSpSetting);
+
+  const targetSp = targetSimpananPokok && targetSimpananPokok > 0 ? targetSimpananPokok : targetSpSetting;
   const savingsTransactions = useAppSelector((state) => state.simpanan.allItems);
 
   const [paymentAmount, setPaymentAmount] = useState("");
@@ -1096,8 +1096,8 @@ function SpProgressPanel({
     effectiveTotalPaid === 0;
 
   const minRequiredAmount = isWaitingInitial
-    ? Math.min(100_000, remaining)
-    : Math.min(10_000, remaining);
+    ? Math.min(initialSpSetting, remaining)
+    : Math.min(minSpSetting, remaining);
 
   const amount = Number(paymentAmount);
   const paymentAmountValid =
@@ -1253,7 +1253,7 @@ function SpProgressPanel({
 
               <p className="mt-1 text-[11px] text-[#89948C]">
                 {formatRupiah(effectiveTotalPaid)} dari{" "}
-                {formatRupiah(BASIC_SAVINGS_AMOUNT)}
+                {formatRupiah(targetSp)}
               </p>
             </div>
 
@@ -1429,10 +1429,10 @@ function SpProgressPanel({
                           {isWaitingInitial && (
                             <button
                               type="button"
-                              onClick={() => setPaymentAmount(String(Math.min(100_000, remaining)))}
+                              onClick={() => setPaymentAmount(String(Math.min(initialSpSetting, remaining)))}
                               className="text-[11px] font-bold text-emerald-700 hover:text-emerald-900 underline cursor-pointer"
                             >
-                              Setoran Awal (100rb)
+                              Setoran Awal ({formatRupiah(initialSpSetting)})
                             </button>
                           )}
                           <button

@@ -1,5 +1,6 @@
 import { useAppSelector } from "@/store/hooks";
 import { COOPERATIVE_INFO } from "@/config/constants/rules";
+import { resolveImageUrl, DEFAULT_IMAGE_FALLBACK } from "@/utils/imageUrl";
 
 type Page = "home" | "login" | "register";
 
@@ -12,7 +13,7 @@ export default function Footer({ onNavigate }: FooterProps) {
     (state) => state.cms.kontenPublik,
   );
 
-  const logoUrl = cmsContent?.logoUrl || "/assets/logo.png";
+  const logoUrl = resolveImageUrl(cmsContent?.logoUrl, DEFAULT_IMAGE_FALLBACK);
   const siteTitle = cmsContent?.siteTitle || COOPERATIVE_INFO.NAME;
 
   const contactData = cmsContent?.contact;
@@ -32,6 +33,9 @@ export default function Footer({ onNavigate }: FooterProps) {
                 src={logoUrl}
                 alt={siteTitle}
                 className="h-11 sm:h-12 w-auto max-w-[240px] object-contain"
+                onError={(e) => {
+                  (e.target as HTMLImageElement).src = DEFAULT_IMAGE_FALLBACK;
+                }}
               />
             </div>
 

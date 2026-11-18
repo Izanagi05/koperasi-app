@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ScrollReveal } from "./ScrollReveal";
 import { useAppSelector } from "@/store/hooks";
+import { DEFAULT_IMAGE_FALLBACK } from "@/utils/imageUrl";
 
 const DEFAULT_FAQS = [
   {
@@ -85,6 +86,9 @@ export default function FAQ() {
                 src="https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=100&h=100&fit=crop&crop=face"
                 alt="Ibu Siti Rahmawati"
                 className="w-12 h-12 rounded-full object-cover border-2 border-white shadow-xs"
+                onError={(e) => {
+                  (e.target as HTMLImageElement).src = DEFAULT_IMAGE_FALLBACK;
+                }}
               />
 
               <div>

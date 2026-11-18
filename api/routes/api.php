@@ -100,6 +100,8 @@ Route::middleware('api-auth')->group(function () {
 Route::post('/auth/login', [AuthController::class, 'login']);
 Route::post('auth/register-anggota', [AuthController::class, 'registerAnggota']);
 Route::get('/cms/content', [CmsPublicController::class, 'getContent'])->name('cms.public.content');
+Route::get('pengaturan-pembayaran', [PengaturanSistemController::class, 'getPembayaran']);
+Route::get('pengaturan-pembayaran/download-qris', [PengaturanSistemController::class, 'downloadQris']);
 
 // Protected endpoints: JWT Bearer
 Route::middleware('api-auth')->group(function () {
@@ -148,6 +150,8 @@ Route::delete('log-audit/{id_log_audit}', [LogAuditController::class, 'destroy']
 Route::get('pengaturan-sistem', [PengaturanSistemController::class, 'index']);
 Route::post('pengaturan-sistem/batch', [PengaturanSistemController::class, 'batchUpdate'])->middleware('role:admin,ketua');
 Route::put('pengaturan-sistem/batch', [PengaturanSistemController::class, 'batchUpdate'])->middleware('role:admin,ketua');
+Route::get('pengaturan-sistem/pembayaran', [PengaturanSistemController::class, 'getPembayaran']);
+Route::post('pengaturan-sistem/upload-qris', [PengaturanSistemController::class, 'uploadQris'])->middleware('role:admin,ketua,bendahara');
 Route::get('pengaturan-sistem/kunci/{key}', [PengaturanSistemController::class, 'getByKey']);
 Route::post('pengaturan-sistem', [PengaturanSistemController::class, 'store'])->middleware('role:admin,ketua');
 Route::get('pengaturan-sistem/{id_pengaturan}', [PengaturanSistemController::class, 'show']);

@@ -1,6 +1,7 @@
 
 import { useRef, useState } from "react";
 import { Image, Link as LinkIcon, Loader2, Upload } from "lucide-react";
+import { resolveImageUrl, DEFAULT_IMAGE_FALLBACK } from "@/utils/imageUrl";
 
 interface CmsImageUploaderProps {
   label: string;
@@ -173,9 +174,12 @@ export default function CmsImageUploader({
             className={`${aspectClass} rounded-lg overflow-hidden border border-stone-300 bg-white shrink-0`}
           >
             <img
-              src={value}
+              src={resolveImageUrl(value)}
               alt="Preview gambar CMS"
               className="w-full h-full object-cover"
+              onError={(e) => {
+                (e.target as HTMLImageElement).src = DEFAULT_IMAGE_FALLBACK;
+              }}
             />
           </div>
 

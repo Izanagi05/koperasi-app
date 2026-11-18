@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
+import { resolveImageUrl, DEFAULT_IMAGE_FALLBACK } from '@/utils/imageUrl';
 
 // --- HELPER COMPONENTS (ICONS) ---
 
@@ -44,7 +45,14 @@ export const GlassInputWrapper = ({ children }: { children: React.ReactNode }) =
 
 export const TestimonialCard = ({ testimonial, delay }: { testimonial: Testimonial, delay: string }) => (
   <div className={`animate-testimonial ${delay} flex items-start gap-3 rounded-3xl bg-card/60 dark:bg-zinc-800/60 backdrop-blur-xl border border-white/10 p-5 w-64 shadow-xl`}>
-    <img src={testimonial.avatarSrc} className="h-10 w-10 object-cover rounded-2xl border border-white/20" alt="avatar" />
+    <img
+      src={resolveImageUrl(testimonial.avatarSrc, DEFAULT_IMAGE_FALLBACK)}
+      className="h-10 w-10 object-cover rounded-2xl border border-white/20"
+      alt="avatar"
+      onError={(e) => {
+        (e.target as HTMLImageElement).src = DEFAULT_IMAGE_FALLBACK;
+      }}
+    />
     <div className="text-sm leading-snug">
       <p className="flex items-center gap-1 font-semibold text-white">{testimonial.name}</p>
       <p className="text-emerald-400 text-xs font-mono">{testimonial.handle}</p>

@@ -9,6 +9,7 @@ import CmsSectionLayout from "@/components/cms/CmsSectionLayout";
 import CmsImageUploader from "@/components/cms/CmsImageUploader";
 import { CmsInput, CmsTextarea } from "@/components/cms/CmsFormField";
 import type { CmsHeroPayload } from "@/services/api/cmsApi";
+import { resolveImageUrl, DEFAULT_IMAGE_FALLBACK } from "@/utils/imageUrl";
 
 const DEFAULT_HERO: CmsHeroPayload = {
   badge: "",
@@ -215,9 +216,12 @@ export default function AdminCmsHeroPage() {
             <div className="relative aspect-[3/4] max-w-[250px] mx-auto rounded-2xl overflow-hidden bg-stone-200 border-2 border-white shadow-md">
               {draft.image_url ? (
                 <img
-                  src={draft.image_url}
+                  src={resolveImageUrl(draft.image_url)}
                   alt="Preview Hero"
                   className="w-full h-full object-cover"
+                  onError={(e) => {
+                    (e.target as HTMLImageElement).src = DEFAULT_IMAGE_FALLBACK;
+                  }}
                 />
               ) : (
                 <div className="w-full h-full flex items-center justify-center text-xs text-stone-400">

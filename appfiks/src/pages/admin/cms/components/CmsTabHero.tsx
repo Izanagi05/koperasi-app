@@ -1,6 +1,7 @@
 import React from "react";
 import { Sparkles } from "lucide-react";
 import type { CmsHeroPayload } from "@/services/api/cmsApi";
+import { resolveImageUrl, DEFAULT_IMAGE_FALLBACK } from "@/utils/imageUrl";
 import { DEFAULT_CMS_STATE } from "../cmsTypes";
 import { CmsImageUploader } from "./CmsImageUploader";
 
@@ -151,12 +152,12 @@ export const CmsTabHero: React.FC<CmsTabHeroProps> = ({ hero, onChange }) => {
           </span>
           <div className="relative rounded-2xl overflow-hidden aspect-[3/4] bg-stone-900 border-2 border-white shadow-md mx-auto max-w-[240px]">
             <img
-              src={hero.image_url || DEFAULT_CMS_STATE.hero.image_url}
+              src={resolveImageUrl(hero.image_url || DEFAULT_CMS_STATE.hero.image_url, DEFAULT_IMAGE_FALLBACK)}
               alt="Preview Hero"
               className="w-full h-full object-cover"
               onError={(e) => {
                 (e.target as HTMLImageElement).src =
-                  DEFAULT_CMS_STATE.hero.image_url;
+                  DEFAULT_IMAGE_FALLBACK;
               }}
             />
             <div className="absolute bottom-2 left-2 right-2">

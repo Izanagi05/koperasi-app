@@ -13,6 +13,7 @@ import CmsSectionLayout from "@/components/cms/CmsSectionLayout";
 import CmsImageUploader from "@/components/cms/CmsImageUploader";
 import { CmsInput, CmsTextarea } from "@/components/cms/CmsFormField";
 import type { CmsGalleryPayload } from "@/services/api/cmsApi";
+import { resolveImageUrl, DEFAULT_IMAGE_FALLBACK } from "@/utils/imageUrl";
 
 const DEFAULT_GALLERY: CmsGalleryPayload = {
   title: "",
@@ -335,9 +336,12 @@ export default function AdminCmsGalleryPage() {
               <div>
                 <div className="relative aspect-[16/10] rounded-xl overflow-hidden bg-stone-200 border border-stone-200">
                   <img
-                    src={item.image_url}
+                    src={resolveImageUrl(item.image_url)}
                     alt={item.title}
                     className="w-full h-full object-cover"
+                    onError={(e) => {
+                      (e.target as HTMLImageElement).src = DEFAULT_IMAGE_FALLBACK;
+                    }}
                   />
 
                   {item.is_featured && (

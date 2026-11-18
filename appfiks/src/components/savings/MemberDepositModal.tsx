@@ -4,6 +4,7 @@ import { Modal } from '@/components/ui/Modal'
 import { Button } from '@/components/ui/Button'
 import { useAppSelector } from '@/store/hooks'
 import { COOPERATIVE_RULES } from '@/config/constants/rules'
+import { usePaymentQris } from '@/hooks/usePaymentQris'
 import type { JenisSimpanan } from '@/services/api/simpananApi'
 import type { SimpananAccount } from '@/types/cooperative-modules'
 
@@ -41,13 +42,14 @@ export const MemberDepositModal: React.FC<MemberDepositModalProps> = ({
 }) => {
   const redStoreSavings = useAppSelector((state) => state.simpanan.allItems)
   const currentUser = useAppSelector((state) => state.autentikasi.currentUser)
+  const { paymentInfo, downloadQris } = usePaymentQris()
 
   const availableTypes = useMemo<JenisSimpanan[]>(() => {
     if (jenisSimpananList && jenisSimpananList.length > 0) return jenisSimpananList
     return [
-      { id_jenis_simpanan: 2, kode: 'WAJIB', nama: 'Simpanan Wajib', deskripsi: null, nominal_standar: 50_000, wajib_dibayar: true, status_aktif: true },
-      { id_jenis_simpanan: 3, kode: 'SUKARELA', nama: 'Simpanan Sukarela', deskripsi: null, nominal_standar: 0, wajib_dibayar: false, status_aktif: true },
-      { id_jenis_simpanan: 1, kode: 'POKOK', nama: 'Simpanan Pokok', deskripsi: null, nominal_standar: 100_000, wajib_dibayar: true, status_aktif: true },
+      { id_jenis_simpanan: 2, kode: 'WAJIB', nama: 'Simpanan Wajib', deskripsi: null, nominal_standar: 50_000, minimal_setoran: 50_000, wajib_dibayar: true, status_aktif: true },
+      { id_jenis_simpanan: 3, kode: 'SUKARELA', nama: 'Simpanan Sukarela', deskripsi: null, nominal_standar: 0, minimal_setoran: 5_000, wajib_dibayar: false, status_aktif: true },
+      { id_jenis_simpanan: 1, kode: 'POKOK', nama: 'Simpanan Pokok', deskripsi: null, nominal_standar: 1_000_000, minimal_setoran: 5_000, wajib_dibayar: true, status_aktif: true },
     ]
   }, [jenisSimpananList])
 
@@ -69,38 +71,62 @@ export const MemberDepositModal: React.FC<MemberDepositModalProps> = ({
 
   const monthlySavingsAmount = Number(jenisWajib?.nominal_standar) || COOPERATIVE_RULES.MONTHLY_SAVINGS || 50_000
   const pokokFullAmount = Number(jenisPokok?.nominal_standar) || 1_000_000
+  const minPokokSetting = Number(jenisPokok?.minimal_setoran) > 0 ? Number(jenisPokok?.minimal_setoran) : 5_000
+  const initialPokokSetting = Math.min(100_000, pokokFullAmount)
 
-  // Perhitungan Simpanan Pokok yang sudah dibayar oleh anggota secara reaktif
-  const calculatedPaidFromTransactions = useMemo(() => {
+  // Helper status simpanan (prinsip: uang belum di-ACC, saldo/tagihan utama jangan disentuh)
+  const isVerifiedStatus = (status: string) => {
+    const s = String(status || '').toLowerCase()
+    return ['diterima', 'terverifikasi', 'confirmed', 'verified', 'accepted'].includes(s)
+  }
+
+  const isPendingStatus = (status: string) => {
+    const s = String(status || '').toLowerCase()
+    return ['menunggu', 'pending', 'pending_verifikasi'].includes(s)
+  }
+
+  // Perhitungan Simpanan Pokok yang SAH diverifikasi dan yang PENDING dalam antrean
+  const { verifiedPaidPokok, pendingPaidPokok } = useMemo(() => {
     const list = savingsHistory && savingsHistory.length > 0 ? savingsHistory : redStoreSavings
     const targetMid = String(memberId || memberProfile?.id || memberProfile?.id_anggota || currentUser.memberId || currentUser.anggota?.id_anggota || '')
     const targetUid = currentUser.id ? String(currentUser.id) : ''
 
-    return list
-      .filter((s: any) => {
-        const sMid = String(s.memberId ?? s.id_anggota ?? '')
-        const match =
-          sMid === targetMid ||
-          (targetUid && sMid === targetUid)
-        if (!match && targetMid) return false
+    let verified = 0
+    let pending = 0
 
-        const isNotRejected = s.status !== 'DITOLAK' && s.status !== 'ditolak'
-        if (!isNotRejected) return false
+    list.forEach((s: any) => {
+      const sMid = String(s.memberId ?? s.id_anggota ?? '')
+      const match =
+        sMid === targetMid ||
+        (targetUid && sMid === targetUid)
+      if (!match && targetMid) return
 
-        const typeCode = String(
-          s.simpanan?.jenis_simpanan?.kode ||
-          s.simpanan?.jenisSimpanan?.kode ||
-          s.tipe ||
-          s.type ||
-          s.jenis_simpanan ||
-          ''
-        ).toUpperCase()
-        return typeCode === 'POKOK' || Number(s.id_jenis_simpanan) === 1
-      })
-      .reduce((sum: number, s: any) => {
-        const amt = Number(s.amount || s.nominal || 0)
-        return s.jenis_transaksi === 'tarik' ? sum - amt : sum + amt
-      }, 0)
+      const typeCode = String(
+        s.simpanan?.jenis_simpanan?.kode ||
+        s.simpanan?.jenisSimpanan?.kode ||
+        s.tipe ||
+        s.type ||
+        s.jenis_simpanan ||
+        ''
+      ).toUpperCase()
+      const isPokok = typeCode === 'POKOK' || Number(s.id_jenis_simpanan) === 1
+      if (!isPokok) return
+
+      const status = String(s.status || '')
+      const amt = Number(s.amount || s.nominal || 0)
+      const isTarik = s.jenis_transaksi === 'tarik'
+
+      if (isVerifiedStatus(status)) {
+        verified += isTarik ? -amt : amt
+      } else if (isPendingStatus(status) && !isTarik) {
+        pending += amt
+      }
+    })
+
+    return {
+      verifiedPaidPokok: Math.max(0, verified),
+      pendingPaidPokok: Math.max(0, pending),
+    }
   }, [savingsHistory, redStoreSavings, memberId, memberProfile, currentUser])
 
   const paidPokok = useMemo(() => {
@@ -112,20 +138,26 @@ export const MemberDepositModal: React.FC<MemberDepositModalProps> = ({
       currentUser?.anggota?.total_simpanan_pokok ??
       0
     )
-    return Math.max(fromProps, calculatedPaidFromTransactions, fromProfile)
-  }, [paidPokokAmount, calculatedPaidFromTransactions, memberProfile, currentUser])
+    return Math.max(fromProps, verifiedPaidPokok, fromProfile)
+  }, [paidPokokAmount, verifiedPaidPokok, memberProfile, currentUser])
 
+  // Sisa kewajiban resmi Simpanan Pokok (hanya berkurang jika transaksi disetujui / sah)
   const remainingPokok = Math.max(0, pokokFullAmount - paidPokok)
+  // Batas maksimal setoran baru untuk mencegah overpay terhadap batas Rp1.000.000
+  const maxAllowedPokokDeposit = Math.max(0, remainingPokok - pendingPaidPokok)
 
   useEffect(() => {
     if (isOpen) {
-      if (remainingPokok > 0) {
-        setPokokAmount(Math.min(100_000, remainingPokok))
+      if (maxAllowedPokokDeposit > 0) {
+        const defaultAmount = paidPokok === 0
+          ? Math.min(initialPokokSetting, maxAllowedPokokDeposit)
+          : Math.min(Math.max(minPokokSetting, 50_000), maxAllowedPokokDeposit)
+        setPokokAmount(defaultAmount)
       } else {
         setPokokAmount(0)
       }
     }
-  }, [isOpen, remainingPokok])
+  }, [isOpen, maxAllowedPokokDeposit, paidPokok, initialPokokSetting, minPokokSetting])
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
@@ -146,7 +178,7 @@ export const MemberDepositModal: React.FC<MemberDepositModalProps> = ({
   const getComputedAmount = () => {
     const upper = depositType.toUpperCase()
     if (upper === 'WAJIB') return depositMonths * monthlySavingsAmount
-    if (upper === 'POKOK') return Math.min(pokokAmount, remainingPokok)
+    if (upper === 'POKOK') return Math.min(pokokAmount, maxAllowedPokokDeposit)
     return customAmount
   }
 
@@ -165,23 +197,27 @@ export const MemberDepositModal: React.FC<MemberDepositModalProps> = ({
         alert('Simpanan Pokok Anda sudah lunas penuh.')
         return
       }
+      if (maxAllowedPokokDeposit <= 0 && pendingPaidPokok > 0) {
+        alert(`Seluruh sisa kewajiban Simpanan Pokok Anda (Rp${pendingPaidPokok.toLocaleString('id-ID')}) sedang dalam antrean verifikasi Bendahara. Mohon tunggu verifikasi selesai sebelum mengajukan setoran baru.`)
+        return
+      }
       const minSpRequired = paidPokok === 0
-        ? Math.min(100_000, remainingPokok)
-        : Math.min(5_000, remainingPokok)
+        ? Math.min(initialPokokSetting, maxAllowedPokokDeposit)
+        : Math.min(minPokokSetting, maxAllowedPokokDeposit)
 
       if (nominal < minSpRequired) {
         alert(`Minimal pembayaran Simpanan Pokok adalah Rp${minSpRequired.toLocaleString('id-ID')}.`)
         return
       }
-      if (nominal > remainingPokok) {
-        alert(`Nominal melebihi sisa kewajiban Simpanan Pokok (Maksimal Rp${remainingPokok.toLocaleString('id-ID')}).`)
+      if (nominal > maxAllowedPokokDeposit) {
+        alert(`Nominal melebihi batas pengajuan yang diizinkan (Maksimal Rp${maxAllowedPokokDeposit.toLocaleString('id-ID')}${pendingPaidPokok > 0 ? ` karena terdapat Rp${pendingPaidPokok.toLocaleString('id-ID')} dalam antrean verifikasi` : ''}).`)
         return
       }
     }
 
     if (upper !== 'POKOK' && upper !== 'WAJIB') {
-      const minSetor = Number(selectedJenis?.minimal_setoran ?? 1000)
-      if (minSetor > 0 && nominal < minSetor) {
+      const minSetor = Number(selectedJenis?.minimal_setoran ?? 0) > 0 ? Number(selectedJenis?.minimal_setoran) : 500
+      if (nominal < minSetor) {
         alert(`Minimal setoran untuk ${selectedJenis?.nama || depositType} adalah Rp${minSetor.toLocaleString('id-ID')}.`)
         return
       }
@@ -328,27 +364,43 @@ export const MemberDepositModal: React.FC<MemberDepositModalProps> = ({
             <div className="flex items-center justify-between">
               <span className="font-bold text-[#064E3B]">Kewajiban Simpanan Pokok:</span>
               <span className="font-bold text-xs text-stone-700">
-                Terbayar Rp{paidPokok.toLocaleString('id-ID')} / Rp{pokokFullAmount.toLocaleString('id-ID')}
+                Sah Terverifikasi: Rp{paidPokok.toLocaleString('id-ID')} / Rp{pokokFullAmount.toLocaleString('id-ID')}
               </span>
             </div>
+
+            {/* Kotak Info Antrean Verifikasi Jika Ada */}
+            {pendingPaidPokok > 0 && (
+              <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 space-y-1">
+                <div className="flex items-center gap-1.5 font-bold text-amber-950">
+                  <span>⏳</span> Setoran Sedang Menunggu Verifikasi Bendahara
+                </div>
+                <p className="text-[11px] leading-relaxed text-amber-800">
+                  Terdapat setoran sebesar <strong>Rp{pendingPaidPokok.toLocaleString('id-ID')}</strong> dalam proses verifikasi. Sisa kewajiban resmi Anda tetap <strong>Rp{remainingPokok.toLocaleString('id-ID')}</strong> hingga setoran disetujui, dan batas pengajuan tambahan saat ini adalah <strong>Rp{maxAllowedPokokDeposit.toLocaleString('id-ID')}</strong> agar tidak melampaui target.
+                </p>
+              </div>
+            )}
 
             {remainingPokok <= 0 ? (
               <div className="p-3 rounded-lg bg-emerald-100 text-[#064E3B] font-bold text-xs text-center border border-emerald-300">
                 ✓ Simpanan Pokok Anda telah lunas penuh (Rp{pokokFullAmount.toLocaleString('id-ID')}). Tidak ada sisa tagihan Simpanan Pokok.
+              </div>
+            ) : maxAllowedPokokDeposit <= 0 ? (
+              <div className="p-3 rounded-lg bg-amber-100 text-amber-900 font-bold text-xs text-center border border-amber-300">
+                ⏳ Seluruh sisa kewajiban Simpanan Pokok Anda (Rp{pendingPaidPokok.toLocaleString('id-ID')}) telah diajukan dan sedang menunggu verifikasi Bendahara. Anda tidak perlu menyetor lagi.
               </div>
             ) : (
               <>
                 <div>
                   <div className="flex items-center justify-between mb-1.5">
                     <label className="text-xs font-semibold text-[#17211C]">
-                      Nominal Setoran (Maksimal: Rp{remainingPokok.toLocaleString('id-ID')}):
+                      Nominal Setoran (Maksimal: Rp{maxAllowedPokokDeposit.toLocaleString('id-ID')}):
                     </label>
                     <button
                       type="button"
-                      onClick={() => setPokokAmount(remainingPokok)}
+                      onClick={() => setPokokAmount(maxAllowedPokokDeposit)}
                       className="text-[11px] font-bold text-emerald-800 hover:text-emerald-950 underline cursor-pointer"
                     >
-                      Bayar Sisa Penuh (Rp{remainingPokok.toLocaleString('id-ID')})
+                      Bayar Maksimal (Rp{maxAllowedPokokDeposit.toLocaleString('id-ID')})
                     </button>
                   </div>
                   <div className="relative">
@@ -357,13 +409,13 @@ export const MemberDepositModal: React.FC<MemberDepositModalProps> = ({
                     </span>
                     <input
                       type="number"
-                      min={paidPokok === 0 ? Math.min(100_000, remainingPokok) : Math.min(5_000, remainingPokok)}
-                      max={remainingPokok}
+                      min={paidPokok === 0 ? Math.min(initialPokokSetting, maxAllowedPokokDeposit) : Math.min(minPokokSetting, maxAllowedPokokDeposit)}
+                      max={maxAllowedPokokDeposit}
                       step={500}
                       value={pokokAmount || ''}
                       onChange={(e) => {
                         const val = Number(e.target.value)
-                        setPokokAmount(Math.min(remainingPokok, Math.max(0, val)))
+                        setPokokAmount(Math.min(maxAllowedPokokDeposit, Math.max(0, val)))
                       }}
                       className="w-full pl-10 pr-4 py-2.5 text-sm rounded-xl border border-emerald-300 bg-white focus:border-[#09A46E] focus:outline-none font-bold tabular-nums text-[#064E3B]"
                       required
@@ -372,9 +424,9 @@ export const MemberDepositModal: React.FC<MemberDepositModalProps> = ({
                 </div>
                 <div className="flex items-center justify-between text-[11px] text-[#526158]">
                   <span>
-                    Sisa yang harus dibayarkan: <strong className="text-emerald-800 font-mono">Rp{remainingPokok.toLocaleString('id-ID')}</strong>
+                    Sisa kewajiban sah: <strong className="text-emerald-800 font-mono">Rp{remainingPokok.toLocaleString('id-ID')}</strong>
                   </span>
-                  <span>Maksimal: Rp{remainingPokok.toLocaleString('id-ID')}</span>
+                  <span>Maksimal pengajuan: Rp{maxAllowedPokokDeposit.toLocaleString('id-ID')}</span>
                 </div>
               </>
             )}
@@ -424,16 +476,33 @@ export const MemberDepositModal: React.FC<MemberDepositModalProps> = ({
         {paymentMethod === 'QRIS' && (
           <div className="p-3.5 sm:p-4 rounded-xl bg-stone-50 border border-stone-200 text-center space-y-2.5 text-xs">
             <div className="font-bold text-[#17211C]">Pindai Kode QRIS Koperasi:</div>
-            <div className="w-32 h-32 sm:w-36 sm:h-36 mx-auto bg-white p-2 rounded-xl border border-[#DCE3DE] flex items-center justify-center shadow-2xs">
+            <div className="w-40 h-40 sm:w-44 sm:h-44 mx-auto bg-white p-2.5 rounded-xl border border-[#DCE3DE] flex flex-col items-center justify-center shadow-2xs">
               <img
-                src="https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=KOPERASI-SETORAN-QRIS"
+                src={paymentInfo.qris_image_url}
                 alt="QRIS Setoran Koperasi"
                 className="w-full h-full object-contain"
+                onError={(e) => {
+                  (e.target as HTMLImageElement).src =
+                    'https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=KOPERASI-SETORAN-QRIS';
+                }}
               />
+            </div>
+            <div className="text-[11px] font-bold text-emerald-800">
+              {paymentInfo.atas_nama}
             </div>
             <p className="text-[11px] text-[#526158] max-w-sm mx-auto leading-relaxed">
               Dapat dipindai menggunakan m-Banking (BCA, BRI, Mandiri, BNI) atau dompet digital (GoPay, OVO, ShopeePay, DANA).
             </p>
+            <div>
+              <button
+                type="button"
+                onClick={() => void downloadQris(`qris-setoran-${depositType.toLowerCase()}.png`)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs transition-all shadow-xs cursor-pointer"
+              >
+                <span>📥</span>
+                <span>Unduh Gambar QRIS</span>
+              </button>
+            </div>
           </div>
         )}
 
@@ -523,7 +592,7 @@ export const MemberDepositModal: React.FC<MemberDepositModalProps> = ({
             variant="primary"
             size="sm"
             type="submit"
-            disabled={isSubmitting || (depositType.toUpperCase() === 'POKOK' && remainingPokok <= 0)}
+            disabled={isSubmitting || (depositType.toUpperCase() === 'POKOK' && (remainingPokok <= 0 || maxAllowedPokokDeposit <= 0))}
             loading={isSubmitting}
             loadingText="Mengirim Bukti..."
             className="w-full sm:w-auto"

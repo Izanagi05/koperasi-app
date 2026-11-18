@@ -1,6 +1,10 @@
-import { useState, type FormEvent } from "react";
+import { useState, useEffect, useMemo, type FormEvent } from "react";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { applyForPinjaman, payPinjamanInstallment } from "@/store/slices/pinjamanSlice";
+import {
+  applyForPinjaman,
+  payPinjamanInstallment,
+  fetchJenisPinjaman,
+} from "@/store/slices/pinjamanSlice";
 import { fetchCashTransaksi, fetchKeuanganOverview } from "@/store/slices/keuanganSlice";
 import { StatCard } from "@/components/ui/StatCard";
 import { Badge } from "@/components/ui/Badge";
@@ -15,10 +19,6 @@ import {
   IconCalendar,
 } from "@/components/ui/Icons";
 import { COOPERATIVE_RULES } from "@/config/constants/rules";
-import {
-  calculateMonthlyInstallment,
-  calculateTotalAdminFees,
-} from "@/services/loanCalculator";
 import { useNotice } from "@/hooks/useNotice";
 import { useLoading } from "@/context/LoadingContext";
 import { MemberLoanSkeleton } from "@/components/ui/Skeleton";
@@ -32,7 +32,54 @@ export default function AnggotaPinjamanIndexPage() {
   const anggota = useAppSelector((state) => state.anggota.allItems);
   const myPinjaman = useAppSelector((state) => state.pinjaman.myItems);
   const allPinjaman = useAppSelector((state) => state.pinjaman.allItems);
+  const jenisPinjamanList = useAppSelector((state) => state.pinjaman.jenisPinjamanItems);
   const pinjaman = myPinjaman.length > 0 ? myPinjaman : allPinjaman;
+
+  // Muat data jenis pinjaman dinamis dari database
+  useEffect(() => {
+    void dispatch(fetchJenisPinjaman());
+  }, [dispatch]);
+
+  const activeJenisList = useMemo(
+    () =>
+      Array.isArray(jenisPinjamanList)
+        ? jenisPinjamanList.filter((j) => String(j.status || "").toLowerCase() === "aktif")
+        : [],
+    [jenisPinjamanList]
+  );
+
+  const [selectedJenisId, setSelectedJenisId] = useState<number | null>(null);
+
+  const selectedJenis = useMemo(() => {
+    if (selectedJenisId) {
+      const match = activeJenisList.find(
+        (j) => Number(j.id_jenis_pinjaman) === Number(selectedJenisId)
+      );
+      if (match) return match;
+    }
+    return activeJenisList[0] || null;
+  }, [activeJenisList, selectedJenisId]);
+
+  const minLoanAmount = selectedJenis
+    ? Number(selectedJenis.minimal_pinjaman)
+    : COOPERATIVE_RULES.MIN_LOAN_AMOUNT;
+  const maxLoanAmount = selectedJenis
+    ? Number(selectedJenis.maksimal_pinjaman)
+    : COOPERATIVE_RULES.MAX_LOAN_AMOUNT;
+
+  const availableTenors = useMemo(() => {
+    if (!selectedJenis) return [3, 6, 9, 12];
+    const minT = Number(selectedJenis.minimal_tenor) || 3;
+    const maxT = Number(selectedJenis.maksimal_tenor) || 12;
+    if (minT === maxT) return [minT];
+    const step = maxT - minT >= 6 ? 3 : 1;
+    const list: number[] = [];
+    for (let t = minT; t <= maxT; t += step) {
+      list.push(t);
+    }
+    if (!list.includes(maxT)) list.push(maxT);
+    return list;
+  }, [selectedJenis]);
 
   const anggotaProfile = anggota.find(
     (m) =>
@@ -65,18 +112,66 @@ export default function AnggotaPinjamanIndexPage() {
   >("ALL");
   const [notice, notify] = useNotice();
 
-  const simpananList = useAppSelector((state) => state.simpanan.allItems);
-  const totalSpFromSimpanan = simpananList
-    .filter(
-      (s) =>
-        (String(s.memberId) === String(anggotaId) ||
-          String(s.memberId) === String(currentPengguna.memberId)) &&
-        s.type === "POKOK"
-    )
-    .reduce((acc, curr) => acc + (Number(curr.amount) || 0), 0);
+  // Sinkronkan nominal & tenor saat jenis pinjaman berubah
+  useEffect(() => {
+    if (selectedJenis) {
+      if (amount < minLoanAmount || amount > maxLoanAmount) {
+        setAmount(Math.min(maxLoanAmount, Math.max(minLoanAmount, 5_000_000)));
+      }
+      if (!availableTenors.includes(tenor)) {
+        setTenor(availableTenors[0] || 6);
+      }
+    }
+  }, [selectedJenis, minLoanAmount, maxLoanAmount, availableTenors]);
 
-  const totalSimpananPokok =
-    currentPengguna.anggota?.total_simpanan_pokok ?? totalSpFromSimpanan ?? 0;
+  const simpananList = useAppSelector((state) => state.simpanan.allItems);
+
+  // Helper status simpanan (prinsip: uang belum di-ACC, saldo/level utama jangan disentuh)
+  const isVerifiedStatus = (status: string) => {
+    const s = String(status || "").toLowerCase();
+    return ["diterima", "terverifikasi", "confirmed", "verified", "accepted"].includes(s);
+  };
+
+  const isPendingStatus = (status: string) => {
+    const s = String(status || "").toLowerCase();
+    return ["menunggu", "pending", "pending_verifikasi"].includes(s);
+  };
+
+  let verifiedSpFromSimpanan = 0;
+  let pendingSpFromSimpanan = 0;
+
+  (Array.isArray(simpananList) ? simpananList : []).forEach((s: any) => {
+    const sMemberId = String(s.memberId ?? s.id_anggota ?? "");
+    const targetMid = String(anggotaId);
+    const targetUid = String(currentPengguna.memberId ?? currentPengguna.id ?? "");
+    const match = sMemberId === targetMid || (targetUid && sMemberId === targetUid);
+    if (!match) return;
+
+    const typeCode = String(
+      s.simpanan?.jenis_simpanan?.kode ??
+      s.simpanan?.jenisSimpanan?.kode ??
+      s.tipe ??
+      s.type ??
+      s.jenis_simpanan ??
+      ""
+    ).toUpperCase();
+    const isPokok = typeCode.includes("POKOK") || Number(s.id_jenis_simpanan) === 1;
+    if (!isPokok) return;
+
+    const amt = Number(s.amount ?? s.nominal ?? 0);
+    const isTarik = String(s.jenis_transaksi ?? "setor").toLowerCase() === "tarik";
+
+    if (isVerifiedStatus(s.status)) {
+      verifiedSpFromSimpanan += isTarik ? -amt : amt;
+    } else if (isPendingStatus(s.status) && !isTarik) {
+      pendingSpFromSimpanan += amt;
+    }
+  });
+
+  const totalSimpananPokok = Math.max(
+    Number(currentPengguna.anggota?.total_simpanan_pokok ?? 0),
+    verifiedSpFromSimpanan
+  );
 
   const memberLevel =
     currentPengguna.anggota?.level_akses ??
@@ -92,12 +187,16 @@ export default function AnggotaPinjamanIndexPage() {
 
   if (!anggotaId) return <NoAnggotaProfile />;
 
-  const estMonthly = calculateMonthlyInstallment(amount, tenor);
-  const estAdminFees = calculateTotalAdminFees(tenor);
+  const adminFeePerPeriod = selectedJenis
+    ? Number(selectedJenis.biaya_administrasi ?? 30_000)
+    : COOPERATIVE_RULES.LOAN_ADMIN_FEE;
+  const periodMonths = selectedJenis
+    ? Number(selectedJenis.periode_biaya_bulan ?? 3)
+    : COOPERATIVE_RULES.LOAN_PERIOD_MONTHS;
 
-  const numPeriods = Math.ceil(
-    tenor / COOPERATIVE_RULES.LOAN_PERIOD_MONTHS,
-  );
+  const numPeriods = Math.ceil(tenor / (periodMonths > 0 ? periodMonths : 3));
+  const estAdminFees = numPeriods * adminFeePerPeriod;
+  const estMonthly = tenor > 0 ? Math.round(amount / tenor) : 0;
 
   const handleApply = async (e: FormEvent) => {
     e.preventDefault();
@@ -121,6 +220,7 @@ export default function AnggotaPinjamanIndexPage() {
         async () => {
           await dispatch(
             applyForPinjaman({
+              id_jenis_pinjaman: selectedJenis?.id_jenis_pinjaman ? Number(selectedJenis.id_jenis_pinjaman) : undefined,
               principalAmount: amount,
               tenorMonths: tenor,
               purpose,
@@ -247,9 +347,21 @@ export default function AnggotaPinjamanIndexPage() {
             <div>
               <h4 className="font-bold text-sm text-amber-900 flex items-center gap-2">
                 Fasilitas Pengajuan Pinjaman Terkunci (Status: Level {memberLevel})
+                {pendingSpFromSimpanan > 0 && (
+                  <span className="px-2 py-0.5 rounded-full bg-amber-200 text-amber-900 font-bold text-[10px]">
+                    ⏳ Setoran SP Menunggu ACC
+                  </span>
+                )}
               </h4>
               <p className="text-xs text-amber-800/90 mt-1 leading-relaxed max-w-3xl">
-                Sesuai aturan operasional koperasi, pengajuan pinjaman hanya dapat diakses oleh anggota dengan akumulasi Simpanan Pokok minimal <strong>Rp 500.000 (Level 2)</strong>. Akumulasi Simpanan Pokok Anda saat ini: <strong>Rp {totalSimpananPokok.toLocaleString("id-ID")}</strong>. Silakan lakukan setoran Simpanan Pokok untuk membuka fasilitas pinjaman ini.
+                Sesuai aturan operasional koperasi, pengajuan pinjaman hanya dapat diakses oleh anggota dengan akumulasi Simpanan Pokok sah minimal <strong>Rp 500.000 (Level 2)</strong>. Akumulasi Simpanan Pokok sah Anda saat ini: <strong>Rp {totalSimpananPokok.toLocaleString("id-ID")}</strong>.
+                {pendingSpFromSimpanan > 0 ? (
+                  <span className="block mt-1 font-semibold text-amber-950">
+                    ⏳ Anda memiliki setoran Simpanan Pokok sebesar <strong>Rp {pendingSpFromSimpanan.toLocaleString("id-ID")}</strong> yang sedang menunggu verifikasi Bendahara. Setelah disetujui, fasilitas pinjaman akan terbuka secara otomatis.
+                  </span>
+                ) : (
+                  <span> Silakan lakukan setoran Simpanan Pokok untuk membuka fasilitas pinjaman ini.</span>
+                )}
               </p>
             </div>
           </div>
@@ -261,7 +373,7 @@ export default function AnggotaPinjamanIndexPage() {
             }}
             className="shrink-0 w-full sm:w-auto border-amber-300 text-amber-900 hover:bg-amber-100"
           >
-            Top Up Simpanan Pokok
+            {pendingSpFromSimpanan > 0 ? "Pantau Status Setoran" : "Top Up Simpanan Pokok"}
           </Button>
         </div>
       )}
@@ -734,10 +846,51 @@ export default function AnggotaPinjamanIndexPage() {
         maxWidth="lg"
       >
         <form onSubmit={handleApply} className="space-y-5">
+          {activeJenisList.length > 0 && (
+            <div>
+              <label className="block text-xs font-semibold text-[#17211C] mb-1.5">
+                Pilih Produk Pinjaman:
+              </label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {activeJenisList.map((jp) => {
+                  const isSelected =
+                    (selectedJenis?.id_jenis_pinjaman ?? activeJenisList[0]?.id_jenis_pinjaman) ===
+                    jp.id_jenis_pinjaman;
+                  return (
+                    <button
+                      key={jp.id_jenis_pinjaman}
+                      type="button"
+                      onClick={() => {
+                        setSelectedJenisId(jp.id_jenis_pinjaman);
+                        setAmount(Number(jp.minimal_pinjaman));
+                        setTenor(Number(jp.minimal_tenor) || 3);
+                      }}
+                      className={`p-2.5 rounded-xl border text-left cursor-pointer transition-all ${
+                        isSelected
+                          ? "border-[#09A46E] bg-emerald-50 text-[#09A46E] font-bold shadow-xs"
+                          : "border-[#DCE3DE] text-[#526158] hover:bg-[#F8FAF7]"
+                      }`}
+                    >
+                      <div className="text-xs font-bold text-[#17211C]">{jp.nama}</div>
+                      <div className="text-[10px] text-[#7A857F] mt-0.5">
+                        Plafon: Rp{Number(jp.minimal_pinjaman).toLocaleString("id-ID")} - Rp{Number(jp.maksimal_pinjaman).toLocaleString("id-ID")}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           <div>
-            <label className="block text-xs font-semibold text-[#17211C] mb-1">
-              Nominal Pinjaman yang Diajukan (Rupiah):
-            </label>
+            <div className="flex items-center justify-between mb-1">
+              <label className="text-xs font-semibold text-[#17211C]">
+                Nominal Pinjaman yang Diajukan (Rupiah):
+              </label>
+              <span className="text-[11px] text-[#09A46E] font-medium">
+                Plafon: Rp{minLoanAmount.toLocaleString("id-ID")} - Rp{maxLoanAmount.toLocaleString("id-ID")}
+              </span>
+            </div>
 
             <div className="relative">
               <span className="absolute left-3 top-2.5 text-sm font-bold text-[#7A857F]">
@@ -746,8 +899,8 @@ export default function AnggotaPinjamanIndexPage() {
 
               <input
                 type="number"
-                min={COOPERATIVE_RULES.MIN_LOAN_AMOUNT}
-                max={COOPERATIVE_RULES.MAX_LOAN_AMOUNT}
+                min={minLoanAmount}
+                max={maxLoanAmount}
                 step={500_000}
                 value={amount}
                 onChange={(e) => setAmount(Number(e.target.value))}
@@ -757,10 +910,7 @@ export default function AnggotaPinjamanIndexPage() {
             </div>
 
             <p className="text-[11px] text-[#7A857F] mt-1">
-              Batas pinjaman: Rp
-              {COOPERATIVE_RULES.MIN_LOAN_AMOUNT.toLocaleString("id-ID")}{" "}
-              s/d Rp
-              {COOPERATIVE_RULES.MAX_LOAN_AMOUNT.toLocaleString("id-ID")}.
+              Batas pinjaman produk: Rp{minLoanAmount.toLocaleString("id-ID")} s/d Rp{maxLoanAmount.toLocaleString("id-ID")}.
             </p>
           </div>
 
@@ -769,8 +919,8 @@ export default function AnggotaPinjamanIndexPage() {
               Pilihan Jangka Waktu (Tenor):
             </label>
 
-            <div className="grid grid-cols-4 gap-2">
-              {[3, 6, 9, 12].map((t) => (
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {availableTenors.map((t) => (
                 <button
                   key={t}
                   type="button"
@@ -821,13 +971,13 @@ export default function AnggotaPinjamanIndexPage() {
             </div>
 
             <div className="flex justify-between text-[#526158]">
-              <span>Jumlah Siklus Periode (3 bulanan):</span>
+              <span>Jumlah Siklus Periode ({periodMonths} bulanan):</span>
               <span>{numPeriods} Periode</span>
             </div>
 
             <div className="flex justify-between text-[#526158]">
               <span>
-                Total Biaya Administrasi ({numPeriods} x Rp30.000):
+                Total Biaya Administrasi ({numPeriods} x Rp{adminFeePerPeriod.toLocaleString("id-ID")}):
               </span>
 
               <span className="font-mono tabular-nums">

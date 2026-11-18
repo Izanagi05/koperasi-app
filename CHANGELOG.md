@@ -7,6 +7,96 @@ Rujukan requirement memakai ID di `PRD.md` v2.0 (REQ-*, AC-*).
 
 ## [Unreleased]
 
+### Ditambahkan (Modul Pengaturan Akun & QRIS Universal Koperasi Dinamis & Fitur Unduh Berkas)
+
+- **Backend Arsitektur Akun & QRIS Terpusat (`PengaturanSistemController.php`, `routes/api.php`):**
+  - **Endpoint Publik Informasi Pembayaran:** Menambahkan rute publik `GET /api/pengaturan-pembayaran` yang mengembalikan info dinamis rekening penampungan (`nama_bank`, `nomor_rekening`, `atas_nama`) dan URL berkas QRIS universal (`qris_image_url`, `has_custom_qris`, `qris_download_url`) tanpa mewajibkan autentikasi JWT sehingga dapat diakses oleh publik/pendaftar online.
+  - **Endpoint Upload Gambar QRIS Universal:** Menambahkan rute `POST /api/pengaturan-sistem/upload-qris` (middleware `role:admin,ketua,bendahara`) yang memvalidasi berkas gambar (`.png`, `.jpg`, `.jpeg`, `.webp`, max 10MB), memproses penyimpanan teroptimasi ke `storage/app/public/qris/...` via `ImageCompressionService`, dan memperbarui kunci `pembayaran.qris_image_url` di tabel `pengaturan_sistem`.
+  - **Endpoint Streaming Download QRIS:** Menambahkan rute `GET /api/pengaturan-pembayaran/download-qris` yang mengirimkan berkas gambar QRIS sebagai unduhan langsung dengan header `Content-Disposition: attachment; filename="qris-koperasi.png"` dan `Cache-Control: no-cache`.
+- **Panel Admin Web: Tab 'Akun Bank & QRIS' (`pages/admin/pengaturan.tsx`, `pengaturanApi.ts`):**
+  - **Form Rekening Bank Penampungan:** Menyediakan input teks untuk Nama Bank Penampungan (contoh: *Bank Mandiri / BCA*), Nomor Rekening (*123-00-9876543-1*), dan Atas Nama Rekening (*KOPERASI JASA SIMPAN PINJAM*).
+  - **Unggah Berkas QRIS Universal:** Menyediakan form input berkas gambar dengan tombol pilih berkas, validasi format/ukuran, tombol reset ke default, dan tombol simpan batch terintegrasi.
+  - **Pratinjau Langsung & Tombol Unduh Admin:** Menampilkan preview visual kartu QRIS aktif, badge status (*QRIS Kustom Aktif* / *QRIS Default Sistem*), simulasi tampilan anggota/kasir, dan tombol *"Unduh Gambar QRIS"*.
+- **Integrasi Menyeluruh Portal Anggota, Pendaftaran Online & Kasir (`usePaymentQris.ts`, `imageUrl.ts`):**
+  - **Custom Hook `usePaymentQris` & Utilitas `downloadImage`:** Menyediakan abstraksi reaktif untuk memuat info rekening/QRIS dan mengunduh berkas gambar QRIS langsung ke galeri/perangkat pengguna via blob download.
+  - **Halaman Pendaftaran Anggota Online (`register.tsx`):** Menampilkan kartu opsi pembayaran Simpanan Pokok awal dengan Akun Bank dan QRIS universal koperasi dinamis lengkap dengan tombol *"Unduh QRIS"* saat registrasi berhasil.
+  - **Tiket Pembayaran Calon Anggota (`DashboardTiket.tsx` & `CalonAnggotaSimpananPokok.tsx`):** Mengganti rekening statis dan QR generator hardcoded dengan rekening bank dinamis, nama pemilik, dan QRIS universal koperasi resmi lengkap dengan tombol *"Unduh Gambar QRIS"*.
+  - **Modal Setoran Simpanan Anggota (`MemberDepositModal.tsx`):** Menghubungkan metode pembayaran QRIS ke gambar QRIS dinamis koperasi beserta tombol *"Unduh Gambar QRIS"*.
+  - **Modul Pembayaran Kasir / Setor Admin (`AdminDepositModal.tsx`):** Menampilkan kartu bantuan kasir saat memilih metode QRIS (QRIS universal yang dapat ditunjukkan ke anggota di kasir) atau Transfer Bank (info rekening dan tombol salin nomor rekening), lengkap dengan tombol *"Unduh QRIS"* untuk dicetak/disimpan kasir.
+- **Verifikasi Terminal Bebas Regresi (GEMINI.md §13 — Non-Token-Heavy):**
+  - `php -l api/app/Http/Controllers/Sistem/PengaturanSistemController.php`: Lulus 100% (No syntax errors detected, exit code 0).
+  - `php -l api/routes/api.php`: Lulus 100% (No syntax errors detected, exit code 0).
+  - `php api/artisan route:list --path=pengaturan`: Lulus 100% (13 rute pengaturan dan pembayaran terdaftar).
+  - `php api/artisan tinker --execute="..."`: Lulus 100% (Respons JSON valid).
+  - `npm --prefix appfiks run build`: Lulus 100% (`tsc -b && vite build` sukses dengan exit code 0, 2217 modules ditransformasikan tanpa galat).
+
+### Diperbaiki & Ditambahkan (Standardisasi Menyeluruh Seluruh Modal Dialog & Penampil Gambar Bebas Broken Image)
+
+- **Penyelarasan Helper URL Gambar & Fallback SVG Mandiri (`appfiks/src/utils/imageUrl.ts`):**
+  - Mengembangkan utilitas `resolveImageUrl` agar secara cerdas mengenali format gambar bervariasi: Base64 data URI (`data:`), Blob URL (`blob:`), URL absolut (`http://` / `https://`), path API streaming backend (`/api/...`), serta path direktori penyimpanan Laravel (`/storage/...` dan path relatif `ktp/...`, `bukti_simpanan/...`, `cms/...`).
+  - Mencegah *Mixed Content Security Block* pada lingkungan HTTPS/Cloudflare tunnel dengan otomatis memetakan path absolut localhost menjadi path relatif yang diproxy Vite.
+  - Menyediakan `DEFAULT_IMAGE_FALLBACK` menggunakan SVG Data URI resmi koperasi yang independen (tidak bergantung pada file eksternal yang rentan 404).
+- **Perbaikan Modal Dialog & Lightbox Penampil Gambar:**
+  - **Modal Verifikasi Keanggotaan (`MemberVerificationModal.tsx`):** Menghapus concatenation hardcoded `/storage/` yang sebelumnya merusak URL streaming KTP (`/api/anggota/{id}/foto-ktp` menjadi 404), beralih ke `resolveImageUrl` murni serta menambahkan `onError` fallback ke `DEFAULT_IMAGE_FALLBACK`.
+  - **Modal Pratinjau Bukti Transfer Simpanan Anggota & Admin (`pages/anggota/simpanan/index.tsx`, `SavingsTransactionsView.tsx`):** Membungkus modal preview gambar ukuran penuh dengan `resolveImageUrl`, menambahkan `onError` fallback, serta menyediakan tombol eksternal *"Buka Gambar Penuh ↗"*.
+  - **Modal Setoran & QRIS Pembayaran (`DashboardTiket.tsx`, `MemberDepositModal.tsx`):** Mengganti referensi placeholder QRIS statis yang tidak ada di server dengan generator QR dinamis yang stabil (`https://api.qrserver.com/v1/create-qr-code/?size=...`), serta melindungi preview upload struk setoran.
+  - **Modal Profil & Avatar Pengguna (`ProfileSettingsModal.tsx`, `AuthNavbar.tsx`, `AdminSidebar.tsx`, `MemberNavbar.tsx`, `MemberLayout.tsx`):** Membungkus seluruh avatar pengguna dan logo navigasi dengan `resolveImageUrl` serta menambahkan handler `onError` yang otomatis beralih ke avatar inisial nama berlatar hijau emerald atau SVG brand resmi jika gambar gagal di-load.
+  - **Modul Pengelolaan CMS Admin (`CmsImageUploader.tsx`, `branding.tsx`, `galery.tsx`, `hero.tsx`, `officers.tsx`, `CmsTabBranding.tsx`, `CmsTabGallery.tsx`, `CmsTabHero.tsx`, `CmsTabOfficers.tsx`):** Menyelaraskan seluruh preview upload gambar banner hero, logo navbar, dokumentasi galeri kegiatan, dan foto pengurus dengan `resolveImageUrl` dan `onError` fallback terpercaya, mengeliminasi referensi `/assets/logo.png` dan `/assets/default-avatar.png` yang sebelumnya 404.
+  - **Komponen Publik & Landing Page (`About.tsx`, `FAQ.tsx`, `Footer.tsx`, `Hero.tsx`, `Navbar.tsx`, `polaroid-line-carousel.tsx`, `sign-in.tsx`):** Melindungi seluruh `<img>` dengan `resolveImageUrl` dan `onError` fallback dinamis.
+- **Verifikasi Terminal Bebas Regresi (GEMINI.md §13 — Non-Token-Heavy):**
+  - `npm --prefix appfiks run build`: Lulus 100% (`tsc -b && vite build` sukses dengan exit code 0, 2216 modules ditransformasikan tanpa galat sintaks maupun tipe data).
+
+### Diperbaiki & Ditambahkan (Penyempurnaan Visualisasi Komprehensif Data Antrean Simpanan Anggota)
+
+- **Hero Tracking Card & Transparansi Dana Antrean (`appfiks/src/pages/anggota/simpanan/index.tsx`):**
+  - **Hero Card Tracking Antrean:** Menghadirkan kartu pelacak berbingkai khusus (`bg-gradient-to-br from-amber-50 via-orange-50/40 to-amber-100/50 border-2 border-amber-300`) yang merinci total dana tertahan, jumlah transaksi antrean, dan penjelasan transparansi akuntansi.
+  - **Itemized Cards Transaksi Antrean:** Menyajikan rincian setiap transaksi pending dalam bentuk kartu-kartu visual interaktif (bukan list teks sempit) lengkap dengan nomor referensi kuitansi, badge jenis simpanan & arah transaksi (setor/tarik), nominal tebal monospace, metode pembayaran, tanggal pengajuan, status indicator berdenyut (*Menunggu verifikasi kasir/bendahara*), dan tombol langsung *"Lihat Struk"* untuk pratinjau bukti pembayaran.
+  - **Dedicated Card KPI Dana Dalam Antrean:** Menambahkan kartu metrik KPI bergradien emas-amber di jajaran StatCard utama yang menampilkan nominal total dana antrean (`+Rp...`), jumlah transaksi pending, serta tautan cepat *"Lihat Rincian →"* untuk memfilter tabel mutasi.
+  - **Tab Filter Khusus Antrean Mutasi:** Menambahkan tab `⏳ Antrean (N)` pada filter bar buku mutasi simpanan sehingga anggota dapat menyaring dan memeriksa mutasi yang sedang menunggu verifikasi hanya dengan satu klik.
+  - **Aksen Visual Baris Antrean pada Tabel & Kartu Mobile:** Memberikan efek highlight latar `bg-amber-50/70`, border kiri kontras `border-l-4 border-l-amber-500`, badge status berdenyut dengan ikon jam, dan label keterangan nominal `(Tertahan di Antrean)`.
+- **Verifikasi Terminal Bebas Regresi (GEMINI.md §13):**
+  - `npm --prefix appfiks run build`: Sukses 100% (exit code 0, ✓ built in 5.64s).
+
+### Diperbaiki & Ditambahkan (Idempotensi State Verifikasi Transaksi Simpanan & Dinamisasi Setting Bebas Hardcode)
+
+- **Backend Idempotensi & Audit Trail Verifikasi Simpanan (REQ-SIM-01, REQ-SIM-04, `TransaksiSimpananController.php`):**
+  - **Validasi State Idempotensi:** Menolak pemrosesan verifikasi ulang jika status transaksi saat ini bukan `menunggu` (`status === 'diterima'` ditolak dengan pesan bahwa transaksi telah diverifikasi sebelumnya; `status === 'ditolak'` ditolak dengan pesan bahwa transaksi telah ditolak sebelumnya dan tidak dapat diubah sembarangan).
+  - **Audit Logging Otomatis:** Mencatat audit log melalui `AuditLogService::record` untuk aksi `VERIFIKASI_TRANSAKSI_SIMPANAN` dan `TOLAK_TRANSAKSI_SIMPANAN` dengan mencatat ID pengguna pengurus, waktu, dan nominal.
+  - **Penghapusan Hardcode Minimal SP:** Menghapus hardcode nominal `5000.0` pada `TransaksiSimpananController::store`, menggantinya dengan pembacaan dinamis dari database setting `$simpananAkun->jenisSimpanan->minimal_setoran`.
+- **Frontend Guard Verifikasi & Reaktivitas Cache Redux (`SavingsTransactionsView.tsx`, `anggotaSlice.ts`):**
+  - **Guard Aksi di Tabel & Handler Verifikasi:** Memvalidasi status transaksi pada `handleApproveDeposit` dan `handleExecuteReject` agar memastikan `row.isPending && row.status === 'menunggu'` sebelum menjalankan dispatch, serta menyembunyikan tombol Terima dan Tolak pada baris yang tidak berstatus `menunggu`.
+  - **Invalidasi Cache Anggota Pasca-Verifikasi:** Menambahkan handler `.addCase(verifySavingsDeposit.fulfilled, ...)` di `anggotaSlice.ts` yang mereset cache (`state.lastFetched = null`), sehingga data keanggotaan langsung ter-fetch fresh dari server setelah verifikasi simpanan.
+- **Dinamisasi Simpanan Bebas Hardcode (`MemberDepositModal.tsx`, `AdminDepositModal.tsx`, `MemberVerificationModal.tsx`):**
+  - **Form Setor Anggota (`MemberDepositModal.tsx`):** Mengganti hardcode Rp 5.000 dengan `jenisPokok?.minimal_setoran` dan `selectedJenis?.minimal_setoran`, serta target penuh dari `jenisPokok?.nominal_standar`.
+  - **Modal Setor Pengurus (`AdminDepositModal.tsx`):** Menambahkan `minDeposit?: number` pada `SavingsTypeOption`, membaca `minPokokSetor = jenisPokok?.minDeposit`, dan memvalidasi batas minimal setoran dinamis untuk seluruh jenis simpanan (mengganti hardcode 5k dan 10k).
+  - **Modal Verifikasi Keanggotaan (`MemberVerificationModal.tsx`):** Menghapus konstanta statis `BASIC_SAVINGS_AMOUNT = 1_000_000` dan `INITIAL_SAVINGS_AMOUNT = 100_000`. Mengambil nilai dinamis dari Redux store `jenisSimpananItems` untuk `targetSpSetting`, `minSpSetting`, dan `initialSpSetting`, serta menyelaraskan teks notifikasi dan batas nominal setoran awal.
+- **Dinamisasi Modul Pinjaman Anggota (`pages/anggota/pinjaman/index.tsx`):**
+  - **Integrasi Produk Pinjaman Aktif:** Menghubungkan pilihan produk `jenis_pinjaman` aktif dari database via `fetchJenisPinjaman` dan `activeJenisList`.
+  - **Plafon & Tenor Dinamis:** Mengganti batasan statis `COOPERATIVE_RULES` dengan `selectedJenis.minimal_pinjaman` s.d. `selectedJenis.maksimal_pinjaman`, serta rentang pilihan tenor dinamis dari `minimal_tenor` s.d. `maksimal_tenor`.
+  - **Kalkulasi Biaya Administrasi Dinamis:** Menghitung biaya administrasi berbasis `biaya_administrasi` dan `periode_biaya_bulan` dari database produk yang dipilih, serta mengirimkan `id_jenis_pinjaman` pada payload `applyForPinjaman`.
+- **Verifikasi Terminal Bebas Regresi (GEMINI.md §13 — Non-Token-Heavy):**
+  - `php -l api/app/Http/Controllers/Simpanan/TransaksiSimpananController.php`: Lulus 100% (No syntax errors detected, exit code 0).
+  - `npm --prefix appfiks run build`: Lulus 100% (`tsc -b && vite build` sukses dengan exit code 0, 2216 modules ditransformasi tanpa galat).
+
+### Diperbaiki & Ditambahkan (Logika Integritas Saldo Simpanan Sah & Kejelasan Transparansi Status Antrean Verifikasi)
+
+- **Prinsip Konsistensi Data Akuntansi Simpanan Sah vs Antrean Pending (REQ-SIM-01, REQ-SIM-02, REQ-KEA-06):**
+  - **Larangan Premature Balance / Target Deduction:** Mencegah saldo aktif, total simpanan, target kewajiban, dan sisa tagihan Simpanan Pokok/Wajib berkurang atau bertambah sebelum transaksi di-ACC oleh Bendahara/Ketua (`status = 'diterima'`).
+  - **Pemisahan Kueri & Kalkulasi Mutasi Sah vs Pending:**
+    - `appfiks/src/pages/anggota/simpanan/index.tsx`: Memfilter `verifiedSavingsHistory` murni berstatus `diterima` (beserta sinonim valid `terverifikasi`, `confirmed`, `verified`, `accepted`) untuk menghitung saldo sah (`summary.pokok`, `summary.wajib`, `summary.total`). Menghitung `pendingSummary` secara terpisah untuk mencatat total dana yang tertahan dalam antrean verifikasi.
+    - `appfiks/src/components/savings/MemberDepositModal.tsx`: Memisahkan `verifiedPaidPokok` (hanya transaksi sah) dan `pendingPaidPokok` (transaksi menunggu). Menetapkan `paidPokok` murni membaca `verifiedPaidPokok`, sehingga `remainingPokok = Math.max(0, pokokFullAmount - paidPokok)` tidak berkurang saat setoran baru berstatus pending diajukan.
+    - `appfiks/src/pages/anggota/pinjaman/index.tsx`: Menyelaraskan `totalSimpananPokok` agar murni menjumlahkan transaksi `POKOK` terverifikasi (`setor` dikurangi `tarik`), mencegah pembukaan fasilitas pinjaman (Level 2) sebelum setoran SP diverifikasi bendahara.
+    - `appfiks/src/pages/anggota/dashboard/index.tsx`: Memisahkan akumulasi `simpananSummary` menjadi nominal sah (`pokok`, `wajib`, `lain`, `total`) dan antrean (`pendingPokok`, `pendingWajib`, `pendingTotal`, `pendingCount`).
+    - `appfiks/src/store/slices/anggotaSlice.ts`: Menyelaraskan listener `createSimpananTransaksi.fulfilled` agar pemeriksaan `isConfirmed` konsisten dengan seluruh sinonim status terverifikasi (`diterima`, `confirmed`, `terverifikasi`, `verified`, `accepted`).
+- **Kejelasan Transparansi Kartu (Card) & Notifikasi Visual Anggota:**
+  - **Kartu Simpanan e-KTA Digital & Simpanan Wajib:** Label diperbarui menjadi **"Total Simpanan Sah"** dan **"Simpanan Wajib Sah"**, dilengkapi badge dinamis `⏳ Antrean: +Rp... (Menunggu ACC)` bila ada setoran pending.
+  - **Banner Notifikasi Antrean Verifikasi:** Menyediakan notifikasi visual kotak kuning di halaman Dashboard dan halaman Simpanan jika terdapat setoran pending, merinci jumlah antrean dan total nominal yang sedang diproses oleh Bendahara.
+  - **Anti-Overpay & Form Modal Simpanan Pokok:** Menampilkan informasi transparan di `MemberDepositModal` saat ada setoran SP dalam antrean, serta membatasi setoran baru maksimal sebesar `maxAllowedPokokDeposit = Math.max(0, remainingPokok - pendingPaidPokok)` agar kuota batas Rp1.000.000 tidak terlampaui.
+  - **Pemberitahuan Status Pinjaman:** Menyediakan notifikasi edukatif di halaman Pinjaman jika pembukaan Level 2 sedang menunggu verifikasi setoran Simpanan Pokok oleh bendahara.
+- **Verifikasi Terminal Bebas Regresi (GEMINI.md §13 — Non-Token-Heavy):**
+  - `npm --prefix appfiks run build`: Lulus 100% (`tsc -b && vite build` sukses dengan exit code 0, 2216 modules ditransformasi tanpa kesalahan).
+
+
 ### Ditambahkan, Diubah & Diperbaiki (Audit Menyeluruh 10 Modul End-to-End, Auto-Journal L2→L3, Kontrak FE–BE & Hardening Keamanan)
 
 - **Fondasi Peran, Audit Trail & Keanggotaan Estafet (`Peran.php`, `AuditLogService.php`, `LogAuditController.php`, `AuthController.php`, `AnggotaController.php`):**

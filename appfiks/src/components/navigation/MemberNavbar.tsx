@@ -24,10 +24,14 @@ export default function AnggotaNavbar({ status }: { status: AnggotaStatus | stri
               src={logoSrc}
               alt={siteTitle}
               className="h-8 w-auto max-w-[120px] object-contain"
+              onError={(e) => {
+                e.currentTarget.style.display = "none";
+                const fallback = e.currentTarget.nextElementSibling as HTMLElement;
+                if (fallback) fallback.style.display = "inline";
+              }}
             />
-          ) : (
-            <span className="font-semibold text-[#17211C]">{siteTitle}</span>
-          )}
+          ) : null}
+          <span className={`font-semibold text-[#17211C] ${logoSrc ? "hidden" : "inline"}`}>{siteTitle}</span>
         </NavLink>
         <nav className="flex flex-wrap gap-4 text-sm">
           {menuItems.map((m) => (

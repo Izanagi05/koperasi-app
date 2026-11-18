@@ -13,6 +13,7 @@ import CmsSectionLayout from "@/components/cms/CmsSectionLayout";
 import CmsImageUploader from "@/components/cms/CmsImageUploader";
 import { CmsInput, CmsTextarea } from "@/components/cms/CmsFormField";
 import type { CmsOfficerPayload } from "@/services/api/cmsApi";
+import { resolveImageUrl, DEFAULT_IMAGE_FALLBACK } from "@/utils/imageUrl";
 
 type RolePengurus = CmsOfficerPayload["role"];
 
@@ -362,9 +363,12 @@ export default function AdminCmsOfficersPage() {
             >
               <div className="flex items-start gap-3">
                 <img
-                  src={officer.avatarUrl || "/assets/default-avatar.png"}
+                  src={resolveImageUrl(officer.avatarUrl, DEFAULT_IMAGE_FALLBACK)}
                   alt={officer.fullName}
                   className="w-16 h-16 rounded-xl object-cover border border-stone-300 shrink-0"
+                  onError={(e) => {
+                    (e.target as HTMLImageElement).src = DEFAULT_IMAGE_FALLBACK;
+                  }}
                 />
 
                 <div className="min-w-0 flex-1">

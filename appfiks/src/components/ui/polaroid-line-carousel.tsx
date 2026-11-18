@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { resolveImageUrl } from "@/utils/imageUrl"
 
 /*
  * Polaroid Line Carousel — instant photos pegged to a sagging string. Drag the
@@ -214,7 +215,7 @@ function useSlideImages(slides: Slide[]): string[] {
     setPainted(slides.map((s, i) => (s.image ? "" : paintLandscape(s.seed ?? i + 1, s.palette || "dawn"))))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key])
-  return slides.map((s, i) => s.image || painted[i] || "")
+  return slides.map((s, i) => (s.image ? resolveImageUrl(s.image) : (painted[i] || "")))
 }
 
 const PL_CSS = `
@@ -497,7 +498,16 @@ export default function PolaroidLineCarousel({
         >
           <div className="pl-print">
             <div className="pl-shot">
-              {srcs[i] ? <img src={srcs[i]} alt={sl.alt || sl.title || ""} draggable={false} /> : null}
+              {srcs[i] ? (
+                <img
+                  src={srcs[i]}
+                  alt={sl.alt || sl.title || ""}
+                  draggable={false}
+                  onError={(e) => {
+                    (e.target as HTMLImageElement).src = paintLandscape(sl.seed ?? i + 1, sl.palette || "dawn");
+                  }}
+                />
+              ) : null}
             </div>
             <div className="pl-note">{sl.title || ""}</div>
           </div>

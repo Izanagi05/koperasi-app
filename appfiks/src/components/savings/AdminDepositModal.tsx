@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/Button";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { createSimpananTransaksi, fetchSimpanan } from "@/store/slices/simpananSlice";
 import { fetchAnggota } from "@/store/slices/anggotaSlice";
+import { usePaymentQris } from "@/hooks/usePaymentQris";
 
 const formatCurrency = (amount: number | string): string =>
   `Rp${Number(amount || 0).toLocaleString("id-ID")}`;
@@ -26,6 +27,7 @@ export interface SavingsTypeOption {
   code: string;
   name: string;
   standardAmount: number;
+  minDeposit?: number;
 }
 
 export interface AdminDepositModalProps {
@@ -49,6 +51,7 @@ export const AdminDepositModal: React.FC<AdminDepositModalProps> = ({
 }) => {
   const dispatch = useAppDispatch();
   const savingsTransactions = useAppSelector((state) => state.simpanan.allItems);
+  const { paymentInfo, downloadQris } = usePaymentQris();
 
   const [transactionKind, setTransactionKind] = useState<"setor" | "tarik">("setor");
   const [depositKind, setDepositKind] = useState<string>("WAJIB");
@@ -65,6 +68,12 @@ export const AdminDepositModal: React.FC<AdminDepositModalProps> = ({
       savingsTypes.find((type) => type.code.toUpperCase() === "POKOK")?.standardAmount ||
       1_000_000
     );
+  }, [savingsTypes]);
+
+  // Nominal minimal setoran Simpanan Pokok
+  const minPokokSetor = useMemo(() => {
+    const pokok = savingsTypes.find((type) => type.code.toUpperCase() === "POKOK");
+    return Number(pokok?.minDeposit ?? (pokok as any)?.minimal_setoran ?? 5_000);
   }, [savingsTypes]);
 
   // Nominal Simpanan Wajib per bulan
@@ -276,7 +285,7 @@ export const AdminDepositModal: React.FC<AdminDepositModalProps> = ({
       }
       const minSpRequired = paidPokok === 0
         ? Math.min(100_000, maxAllowedPokok)
-        : Math.min(5_000, maxAllowedPokok);
+        : Math.min(minPokokSetor, maxAllowedPokok);
 
       if (amount < minSpRequired) {
         onError?.(`Minimal setoran Simpanan Pokok adalah Rp${formatCurrency(minSpRequired)}.`);
@@ -284,6 +293,25 @@ export const AdminDepositModal: React.FC<AdminDepositModalProps> = ({
       }
       if (amount > maxAllowedPokok) {
         onError?.(`Nominal setoran Simpanan Pokok melebihi batas maksimal sisa (Maksimal Rp${formatCurrency(maxAllowedPokok)}).`);
+        return;
+      }
+    }
+
+    // Validasi minimal setoran untuk simpanan lainnya
+    if (
+      !isPokokSetor &&
+      !(depositKind.toUpperCase() === "WAJIB" && transactionKind === "setor") &&
+      transactionKind === "setor"
+    ) {
+      const selectedMinDeposit = Number(
+        selectedTypeObj?.minDeposit ?? (selectedTypeObj as any)?.minimal_setoran ?? 0
+      );
+      if (selectedMinDeposit > 0 && amount < selectedMinDeposit) {
+        onError?.(
+          `Minimal setoran untuk ${selectedTypeObj?.name || depositKind} adalah Rp${formatCurrency(
+            selectedMinDeposit
+          )}.`
+        );
         return;
       }
     }
@@ -556,7 +584,7 @@ export const AdminDepositModal: React.FC<AdminDepositModalProps> = ({
                   </span>
                   <input
                     type="number"
-                    min={paidPokok === 0 ? Math.min(100_000, maxAllowedPokok) : Math.min(5_000, maxAllowedPokok)}
+                    min={paidPokok === 0 ? Math.min(100_000, maxAllowedPokok) : Math.min(minPokokSetor, maxAllowedPokok)}
                     max={maxAllowedPokok}
                     step={500}
                     value={customAmount || ""}
@@ -624,13 +652,43 @@ export const AdminDepositModal: React.FC<AdminDepositModalProps> = ({
         {!isPokokSetor &&
           !(depositKind.toUpperCase() === "WAJIB" && transactionKind === "setor") && (
             <div>
-              <label className="block font-semibold text-[#17211C] mb-1">
-                Nominal {transactionKind === "tarik" ? "Penarikan" : "Setoran"} (Rp):
-              </label>
+              <div className="flex items-center justify-between mb-1">
+                <label className="font-semibold text-[#17211C]">
+                  Nominal {transactionKind === "tarik" ? "Penarikan" : "Setoran"} (Rp):
+                </label>
+                {transactionKind === "setor" &&
+                  Number(
+                    selectedTypeObj?.minDeposit ??
+                      (selectedTypeObj as any)?.minimal_setoran ??
+                      0
+                  ) > 0 && (
+                    <span className="text-[11px] text-[#09A46E] font-medium">
+                      Min: Rp
+                      {formatCurrency(
+                        Number(
+                          selectedTypeObj?.minDeposit ??
+                            (selectedTypeObj as any)?.minimal_setoran
+                        )
+                      )}
+                    </span>
+                  )}
+              </div>
               <input
                 type="number"
-                min={10000}
-                step={10000}
+                min={
+                  transactionKind === "setor" &&
+                  Number(
+                    selectedTypeObj?.minDeposit ??
+                      (selectedTypeObj as any)?.minimal_setoran ??
+                      0
+                  ) > 0
+                    ? Number(
+                        selectedTypeObj?.minDeposit ??
+                          (selectedTypeObj as any)?.minimal_setoran
+                      )
+                    : 1000
+                }
+                step={1000}
                 value={customAmount}
                 onChange={(e) => setCustomAmount(Number(e.target.value))}
                 className="w-full px-3 py-2 rounded-xl border border-[#DCE3DE] text-sm font-medium focus:outline-none focus:border-[#09A46E] bg-[#F8FAF7]"
@@ -680,6 +738,79 @@ export const AdminDepositModal: React.FC<AdminDepositModalProps> = ({
             </select>
           </div>
         </div>
+
+        {/* Panel Kasir: Tampilan QRIS & Rekening Koperasi */}
+        {depositMethod === "QRIS" && (
+          <div className="p-3.5 rounded-2xl bg-emerald-50/80 border border-emerald-200 text-xs space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="font-bold text-emerald-950 flex items-center gap-1.5">
+                <span>📱</span>
+                <span>QRIS Universal Kasir Koperasi:</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => void downloadQris("qris-koperasi-kasir.png")}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-[11px] transition-all shadow-xs cursor-pointer"
+                title="Unduh QRIS untuk dicetak atau ditampilkan"
+              >
+                <span>📥</span>
+                <span>Unduh QRIS</span>
+              </button>
+            </div>
+
+            <div className="flex flex-col sm:flex-row items-center gap-4 bg-white p-3 rounded-xl border border-emerald-200/80">
+              <div className="w-28 h-28 bg-[#F8FAF7] border border-dashed border-emerald-300 rounded-xl p-1.5 flex items-center justify-center shrink-0">
+                <img
+                  src={paymentInfo.qris_image_url}
+                  alt="QRIS Koperasi"
+                  className="w-full h-full object-contain"
+                  onError={(e) => {
+                    (e.target as HTMLImageElement).src =
+                      "https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=KOPERASI-SETORAN-QRIS";
+                  }}
+                />
+              </div>
+
+              <div className="space-y-1 text-center sm:text-left flex-1 min-w-0">
+                <div className="font-bold text-xs text-stone-900 truncate">
+                  {paymentInfo.atas_nama || "KOPERASI JASA SIMPAN PINJAM"}
+                </div>
+                <div className="text-[11px] text-emerald-800 font-semibold">
+                  {paymentInfo.nama_bank || "Bank Penampungan"}
+                </div>
+                <p className="text-[10px] text-stone-500 leading-relaxed">
+                  Tunjukkan kode QRIS ini ke anggota di kasir untuk langsung discan melalui aplikasi BCA, Mandiri, BRI, GoPay, OVO, ShopeePay, atau DANA.
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {depositMethod === "TRANSFER" && (
+          <div className="p-3.5 rounded-2xl bg-amber-50/80 border border-amber-200 text-xs space-y-2">
+            <span className="font-bold text-amber-950 flex items-center gap-1.5">
+              <span>🏦</span>
+              <span>Rekening Bank Penampungan Koperasi:</span>
+            </span>
+            <div className="bg-white p-2.5 rounded-xl border border-amber-200/80 flex items-center justify-between">
+              <div>
+                <div className="text-[10px] text-stone-500">{paymentInfo.nama_bank || "Bank Mandiri / BCA"}</div>
+                <div className="font-mono font-bold text-emerald-800 text-sm">{paymentInfo.nomor_rekening || "123-00-9876543-1"}</div>
+                <div className="text-[11px] text-stone-600">a.n. {paymentInfo.atas_nama || "KOPERASI JASA SIMPAN PINJAM"}</div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  navigator.clipboard.writeText(paymentInfo.nomor_rekening);
+                  alert("Nomor rekening disalin ke clipboard!");
+                }}
+                className="px-2.5 py-1.5 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-700 font-bold text-[11px] transition-colors cursor-pointer"
+              >
+                Salin No Rekening
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Tombol Aksi */}
         <div className="flex justify-end gap-2 pt-2 border-t border-[#F0F3EF]">

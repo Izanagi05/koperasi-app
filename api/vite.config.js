@@ -8,5 +8,10 @@ export default defineConfig({
             refresh: true,
         }),
     ],
+    server: {
+        allowedHosts: [
+            '.trycloudflare.com' // Tanda titik di depan mengizinkan semua subdomain trycloudflare
+        ]
+    }
 
 });

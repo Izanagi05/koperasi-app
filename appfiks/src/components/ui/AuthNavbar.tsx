@@ -303,15 +303,23 @@ export default function AuthNavbar({
           >
             {pengguna?.avatarUrl ? (
               <img
-                src={pengguna.avatarUrl}
+                src={resolveImageUrl(pengguna.avatarUrl)}
                 alt={pengguna.name}
                 className="w-7 h-7 xl:w-8 xl:h-8 rounded-full object-cover border border-[#09A46E]/30"
+                onError={(e) => {
+                  e.currentTarget.style.display = "none";
+                  const fallback = e.currentTarget.nextElementSibling as HTMLElement;
+                  if (fallback) fallback.style.display = "flex";
+                }}
               />
-            ) : (
-              <div className="w-7 h-7 xl:w-8 xl:h-8 rounded-full bg-[#09A46E] text-white font-bold text-xs flex items-center justify-center shrink-0">
-                {pengguna?.name?.charAt(0)?.toUpperCase() ?? "P"}
-              </div>
-            )}
+            ) : null}
+            <div
+              className={`w-7 h-7 xl:w-8 xl:h-8 rounded-full bg-[#09A46E] text-white font-bold text-xs items-center justify-center shrink-0 ${
+                pengguna?.avatarUrl ? "hidden" : "flex"
+              }`}
+            >
+              {pengguna?.name?.charAt(0)?.toUpperCase() ?? "P"}
+            </div>
             <div className="hidden xl:block text-left leading-tight">
               <span className="block text-xs font-bold text-[#111827] max-w-[96px] truncate">
                 {pengguna?.name?.split(" ")[0] ?? "Pengurus"}

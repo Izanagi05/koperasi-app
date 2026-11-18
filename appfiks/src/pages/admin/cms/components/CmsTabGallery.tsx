@@ -4,6 +4,7 @@ import type { CmsGalleryPayload } from "@/services/api/cmsApi";
 import { cmsApi } from "@/services/api/cmsApi";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
+import { resolveImageUrl, DEFAULT_IMAGE_FALLBACK } from "@/utils/imageUrl";
 import { CmsImageUploader } from "./CmsImageUploader";
 
 interface CmsTabGalleryProps {
@@ -145,12 +146,12 @@ export const CmsTabGallery: React.FC<CmsTabGalleryProps> = ({
             >
               <div className="relative aspect-video bg-stone-100">
                 <img
-                  src={item.image_url}
+                  src={resolveImageUrl(item.image_url)}
                   alt={item.title}
                   className="w-full h-full object-cover"
                   onError={(e) => {
                     (e.target as HTMLImageElement).src =
-                      "https://images.unsplash.com/photo-1517245386807-bb43f82c33c4?w=900&auto=format&fit=crop&q=80";
+                      DEFAULT_IMAGE_FALLBACK;
                   }}
                 />
                 <span className="absolute top-2 left-2 bg-stone-900/80 text-white text-[10px] font-bold px-2 py-0.5 rounded-md backdrop-blur-xs">

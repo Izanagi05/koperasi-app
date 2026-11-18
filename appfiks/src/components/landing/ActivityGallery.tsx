@@ -7,6 +7,7 @@ import { useAppSelector } from "@/store/hooks";
 import type { CmsGalleryPublik } from "@/services/api/cmsApi";
 
 import { Modal } from "@/components/ui/Modal";
+import { resolveImageUrl } from "@/utils/imageUrl";
 import PolaroidLineCarousel, {
   type Slide,
 } from "@/components/ui/polaroid-line-carousel";
@@ -504,9 +505,13 @@ export default function ActivityGallery() {
                     {/* Photo Container */}
                     <div className="relative aspect-[16/10] overflow-hidden bg-stone-100">
                       <img
-                        src={item.imageUrl}
+                        src={resolveImageUrl(item.imageUrl)}
                         alt={item.title}
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
+                        onError={(e) => {
+                          (e.target as HTMLImageElement).src =
+                            "https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=800&fit=crop";
+                        }}
                       />
 
                       <div className="absolute inset-0 bg-gradient-to-t from-stone-950/70 via-transparent to-transparent opacity-60 group-hover:opacity-40 transition-opacity" />
@@ -564,9 +569,13 @@ export default function ActivityGallery() {
             {/* Full Image */}
             <div className="rounded-2xl overflow-hidden aspect-[16/10] bg-stone-950 border border-stone-200">
               <img
-                src={selectedItem.imageUrl}
+                src={resolveImageUrl(selectedItem.imageUrl)}
                 alt={selectedItem.title}
                 className="w-full h-full object-cover"
+                onError={(e) => {
+                  (e.target as HTMLImageElement).src =
+                    "https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=1200&fit=crop";
+                }}
               />
             </div>
 

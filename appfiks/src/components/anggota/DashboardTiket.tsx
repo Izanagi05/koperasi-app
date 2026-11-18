@@ -11,6 +11,7 @@ import {
   IconAlertCircle,
 } from '@/components/ui/Icons';
 import { COOPERATIVE_INFO } from '@/config/constants/rules';
+import { usePaymentQris } from '@/hooks/usePaymentQris';
 
 interface DashboardTiketProps {
   nomorRegistrasi: string;
@@ -34,6 +35,7 @@ export const DashboardTiket: React.FC<DashboardTiketProps> = ({
   onRefresh,
 }) => {
   const dispatch = useAppDispatch();
+  const { paymentInfo, downloadQris } = usePaymentQris();
   const [activeTab, setActiveTab] = useState<'TRANSFER' | 'TUNAI'>('TRANSFER');
   const [copied, setCopied] = useState(false);
   const [proofFile, setProofFile] = useState<File | null>(null);
@@ -244,20 +246,31 @@ export const DashboardTiket: React.FC<DashboardTiketProps> = ({
             <div className={`space-y-6 ${isMenungguVerifikasi ? 'opacity-60 pointer-events-none select-none' : ''}`}>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-center p-6 rounded-2xl bg-emerald-50/50 border border-emerald-200">
                 <div className="flex flex-col items-center justify-center p-4 bg-white rounded-2xl border border-emerald-200 shadow-2xs">
-                  <div className="w-48 h-48 bg-[#F8FAF7] border-2 border-dashed border-emerald-300 rounded-xl flex flex-col items-center justify-center p-2 relative">
+                  <div className="w-52 bg-[#F8FAF7] border-2 border-dashed border-emerald-300 rounded-xl flex flex-col items-center justify-center p-3 relative">
                     <img
-                      src="/qris-placeholder.png"
-                      alt="QRIS Koperasi"
-                      className="w-full h-full object-contain"
+                      src={paymentInfo.qris_image_url}
+                      alt="QRIS Koperasi Resmi"
+                      className="w-40 h-40 object-contain mb-2"
                       onError={(e) => {
-                        (e.target as HTMLElement).style.display = 'none';
+                        (e.target as HTMLImageElement).src =
+                          'https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=KOPERASI-SETORAN-QRIS';
                       }}
                     />
-                    <div className="text-center p-2">
+                    <div className="text-center p-1 w-full">
                       <div className="font-bold text-xs text-emerald-900">QRIS RESMI KOPERASI</div>
-                      <div className="text-[10px] text-emerald-700 mt-1">Scan melalui BCA, Mandiri, BRI, GoPay, OVO, Dana</div>
-                      <div className="mt-2 text-xs font-mono font-bold text-emerald-800">Nominal: Rp 100.000</div>
+                      <div className="text-[10px] text-emerald-700 mt-0.5">{paymentInfo.atas_nama}</div>
+                      <div className="mt-1 text-xs font-mono font-bold text-emerald-800">Nominal: Rp 100.000</div>
                     </div>
+
+                    <button
+                      type="button"
+                      onClick={() => void downloadQris(`qris-sp-${nomorRegistrasi || 'koperasi'}.png`)}
+                      className="mt-2.5 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs transition-all shadow-xs cursor-pointer w-full justify-center"
+                      title="Unduh berkas gambar QRIS ke perangkat"
+                    >
+                      <span>📥</span>
+                      <span>Unduh Gambar QRIS</span>
+                    </button>
                   </div>
                 </div>
 
@@ -265,9 +278,9 @@ export const DashboardTiket: React.FC<DashboardTiketProps> = ({
                   <h3 className="font-bold text-sm text-[#17211C]">Instruksi Transfer Manual:</h3>
                   <div className="p-3 bg-white rounded-xl border border-emerald-200 space-y-1">
                     <div className="text-[#7A857F]">Bank Koperasi:</div>
-                    <div className="font-bold text-[#17211C] text-sm">Bank Mandiri / BCA</div>
-                    <div className="font-mono font-bold text-emerald-800 text-sm">123-00-9876543-1</div>
-                    <div className="text-[11px] text-[#526158]">a.n. KOPERASI JASA SIMPAN PINJAM</div>
+                    <div className="font-bold text-[#17211C] text-sm">{paymentInfo.nama_bank || 'Bank Mandiri / BCA'}</div>
+                    <div className="font-mono font-bold text-emerald-800 text-sm">{paymentInfo.nomor_rekening || '123-00-9876543-1'}</div>
+                    <div className="text-[11px] text-[#526158]">a.n. {paymentInfo.atas_nama || 'KOPERASI JASA SIMPAN PINJAM'}</div>
                   </div>
                   <ul className="list-disc list-inside space-y-1 leading-relaxed">
                     <li>Transfer nominal tepat <strong>Rp 100.000</strong>.</li>

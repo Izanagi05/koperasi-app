@@ -21,7 +21,7 @@ import {
   type VerifyAnggotaDocumentDto,
   type TambahAnggotaLamaDto,
 } from "../../services/api/anggotaApi";
-import { createSimpananTransaksi } from "./simpananSlice";
+import { createSimpananTransaksi, verifySavingsDeposit } from "./simpananSlice";
 import { isCacheFresh } from "../cacheGuards";
 
 interface ThunkConfig {
@@ -700,7 +700,7 @@ const anggotaSlice = createSlice({
           ""
         ).toUpperCase();
         const isSetor = !tx.jenis_transaksi || tx.jenis_transaksi === "setor";
-        const isConfirmed = tx.status === "diterima" || tx.status === "CONFIRMED";
+        const isConfirmed = ["diterima", "confirmed", "terverifikasi", "verified", "accepted"].includes(String(tx.status || "").toLowerCase());
 
         if (memberId && typeCode === "POKOK" && isConfirmed) {
           const member = state.allItems.find(
@@ -725,6 +725,11 @@ const anggotaSlice = createSlice({
             }
           }
         }
+      })
+
+      // INVALIDATE CACHE ANGGOTA KETIKA VERIFIKASI TRANSAKSI DILAKUKAN
+      .addCase(verifySavingsDeposit.fulfilled, (state) => {
+        state.lastFetched = null;
       });
   },
 });

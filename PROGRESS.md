@@ -318,8 +318,8 @@
   - Memperbaiki crash `TypeError: Cannot read properties of undefined (reading 'label')` pada `getRoleBadgeLabel(role)` di `rbac.ts` untuk akun dengan peran `admin`.
   - Menambahkan endpoint `PATCH /api/admin/users/{id}/role` (`PenggunaController::updateRole`) dengan `Peran::idByName()` & `AuditLogService::record()`, dropdown ubah peran di modal `UsersView.tsx`, serta modal daftar akun per peran di `peran.tsx`.
   - Verifikasi mandiri: `php -l` lulus, `php api/artisan route:list --path=api/admin/users` lulus, dan `npm --prefix appfiks run build` lulus (`built in 1.69s`).
-- [x] **Penyelarasan Desain & Palet Warna Footer Pengurus Bergaya Bento Card (`AdminLayout.tsx`):**
-  - Merombak footer dashboard pengurus dari blok datar full-width menjadi Floating Bento Footer Card (`rounded-2xl border-[#E4EDE8] bg-white`) sejajar dengan kartu-kartu konten di atas latar `#F2F6F4`, memakai palet aksen `#09A46E` / `#E8F7F1`, nama koperasi dinamis dari CMS (`siteTitle`), badge `UU No. 25/1992`, dan pintasan cepat (*Audit Log*, *Pengaturan*, *Portal Publik*) sesuai otorisasi role.
+- [x] **Penyelarasan Desain & Palet Warna Footer Pengurus & Landing Page Minimalis Tanpa Link (`AdminLayout.tsx`, `Footer.tsx`):**
+  - Merombak footer dashboard pengurus menjadi Floating Bento Footer Card minimalis berisi logo resmi koperasi dari CMS, nama koperasi, badge `UU No. 25/1992`, dan hak cipta tanpa tautan navigasi berlebih, serta menyederhanakan footer Landing Page (`Footer.tsx`) menjadi logo, legalitas terverifikasi, info sekretariat, dan hak cipta tanpa daftar link.
   - Verifikasi mandiri: `npm --prefix appfiks run build` sukses 0 galat.
 - [x] **Aktifkan Sticky On Top Navbar & Sidebar Dashboard Pengurus (`AdminLayout.tsx`, `AuthNavbar.tsx`, `SectionNav.tsx`, `index.css`, `DashboardParts.tsx`):**
   - Mengganti `overflow-x: hidden` pada `html`, `body` (`index.css`), dan `AdminLayout.tsx` menjadi `overflow-x: clip` agar `position: sticky` berjalan 100% tanpa memicu horizontal scroll.

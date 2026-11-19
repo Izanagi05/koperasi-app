@@ -7,6 +7,12 @@ Rujukan requirement memakai ID di `PRD.md` v2.0 (REQ-*, AC-*).
 
 ## [Unreleased]
 
+### Diubah (Penyederhanaan Desain Footer Tanpa Link Navigasi — Logo, Identitas & Hak Cipta)
+
+- **Desain Footer Minimalis Tanpa Daftar Link (`appfiks/src/components/landing/Footer.tsx`, `appfiks/src/layouts/AdminLayout.tsx`):**
+  - Menghapus seluruh daftar link navigasi (`Navigasi Halaman`, `Akses Akun`, `Kebijakan Privasi`, `Syarat & Ketentuan`) di Footer Landing Page (`Footer.tsx`), menyisakan logo koperasi dinamis CMS, nama & legalitas terverifikasi, alamat/kontak sekretariat, serta hak cipta.
+  - Menghapus tautan cepat (`Audit Log`, `Pengaturan`, `Portal Publik`) pada Footer Panel Pengurus (`AdminLayout.tsx`) dan mengganti ikon generik dengan logo resmi koperasi dinamis dari CMS (`resolveImageUrl`), badge regulasi `UU No. 25/1992`, serta hak cipta.
+
 ### Diubah & Diperbaiki (Penghapusan Sub-Menu Horizontal CMS & Kelengkapan Icon Sidebar KONTEN)
 
 - **Penyelarasan Navigasi CMS ke Sidebar Kiri & Icon Spesifik 8 Sub-Menu (`appfiks/src/pages/admin/cms/CmsManagement.tsx`, `appfiks/src/components/navigation/SectionNav.tsx`):**

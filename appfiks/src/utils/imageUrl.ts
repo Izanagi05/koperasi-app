@@ -26,35 +26,12 @@ export function resolveImageUrl(url?: string | null, fallback = DEFAULT_IMAGE_FA
   let trimmed = url.trim();
   if (!trimmed) return fallback;
 
-  // 1. Data image base64 atau blob URL tidak perlu diubah
+  // 1. Base64 data URI atau Blob URL -> Langsung kembalikan
   if (trimmed.startsWith("data:") || trimmed.startsWith("blob:")) {
     return trimmed;
   }
 
-  // 2. Jika berupa URL absolute
-  if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
-    try {
-      const parsed = new URL(trimmed);
-      // Jika host mengarah ke localhost / 127.0.0.1 / 0.0.0.0 (alamat loopback dev server):
-      // Ubah menjadi relative path agar request di perangkat lain via Wi-Fi tidak nyasar ke localhost perangkat
-      if (
-        parsed.hostname === "localhost" ||
-        parsed.hostname === "127.0.0.1" ||
-        parsed.hostname === "0.0.0.0"
-      ) {
-        trimmed = parsed.pathname + parsed.search;
-      } else {
-        // Domain publik/eksternal asli (misal https://images.unsplash.com/...)
-        return trimmed;
-      }
-    } catch {
-      // Abaikan bila gagal parse URL
-    }
-  }
-
-  const cleanPath = trimmed.startsWith("/") ? trimmed : `/${trimmed}`;
-
-  // 3. Ambil origin backend dari VITE_API_BASE_URL jika dikonfigurasi khusus
+  // 2. Ambil origin backend dari VITE_API_BASE_URL jika ada
   const configuredApiUrl = (import.meta.env.VITE_API_BASE_URL || "").trim();
   let backendOrigin = "";
 
@@ -73,7 +50,44 @@ export function resolveImageUrl(url?: string | null, fallback = DEFAULT_IMAGE_FA
     }
   }
 
-  // 4. Jika diawali /storage/...
+  // 3. Jika url adalah URL absolut (http:// atau https://)
+  if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+    try {
+      const parsedUrl = new URL(trimmed);
+      const isLocalHost =
+        parsedUrl.hostname === "localhost" ||
+        parsedUrl.hostname === "127.0.0.1" ||
+        parsedUrl.hostname === "0.0.0.0";
+
+      // Jika frontend dibuka dari HTTPS (misal Cloudflare tunnel / ngrok / live)
+      // dan backend mengembalikan http://localhost:.../storage/..., ubah ke relative path /storage/...
+      // agar tidak diblokir oleh Mixed Content Security Policy di browser
+      if (typeof window !== "undefined") {
+        const isCurrentHttps = window.location.protocol === "https:";
+        const isCurrentRemote =
+          window.location.hostname !== "localhost" &&
+          window.location.hostname !== "127.0.0.1";
+
+        if ((isCurrentHttps || isCurrentRemote) && isLocalHost) {
+          return `${parsedUrl.pathname}${parsedUrl.search}`;
+        }
+      }
+
+      // Jika backendOrigin dikonfigurasi dan berbeda host, sesuaikan jika merujuk ke backend storage
+      if (backendOrigin && isLocalHost && (parsedUrl.pathname.startsWith("/storage") || parsedUrl.pathname.startsWith("/api"))) {
+        return `${backendOrigin}${parsedUrl.pathname}${parsedUrl.search}`;
+      }
+
+      return trimmed;
+    } catch {
+      return trimmed;
+    }
+  }
+
+  // 4. URL Relatif
+  const cleanPath = trimmed.startsWith("/") ? trimmed : `/${trimmed}`;
+
+  // Jika diawali /storage/...
   if (cleanPath.startsWith("/storage/")) {
     if (backendOrigin) {
       return `${backendOrigin}${cleanPath}`;

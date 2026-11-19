@@ -1,6 +1,6 @@
 import { useAppSelector } from "@/store/hooks";
 import { COOPERATIVE_INFO } from "@/config/constants/rules";
-import { resolveImageUrl } from "@/utils/imageUrl";
+import { resolveImageUrl, DEFAULT_IMAGE_FALLBACK } from "@/utils/imageUrl";
 
 type Page = "home" | "login" | "register";
 
@@ -13,7 +13,7 @@ export default function Footer(_props: FooterProps) {
     (state) => state.cms.kontenPublik,
   );
 
-  const logoUrl = resolveImageUrl(cmsContent?.logoUrl, "/assets/logo.png");
+  const logoUrl = resolveImageUrl(cmsContent?.logoUrl, DEFAULT_IMAGE_FALLBACK);
   const siteTitle = cmsContent?.siteTitle || COOPERATIVE_INFO.NAME;
   const legalNumber =
     cmsContent?.about?.legalNumber || COOPERATIVE_INFO.LEGAL_NUMBER;

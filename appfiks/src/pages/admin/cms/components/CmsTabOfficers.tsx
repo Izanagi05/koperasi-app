@@ -4,7 +4,7 @@ import type { CmsOfficerPayload } from "@/services/api/cmsApi";
 import { cmsApi } from "@/services/api/cmsApi";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
-import { resolveImageUrl } from "@/utils/imageUrl";
+import { resolveImageUrl, DEFAULT_IMAGE_FALLBACK } from "@/utils/imageUrl";
 import { CmsImageUploader } from "./CmsImageUploader";
 
 interface CmsTabOfficersProps {
@@ -186,31 +186,29 @@ export const CmsTabOfficers: React.FC<CmsTabOfficersProps> = ({
               key={off.id || off.fullName}
               className="p-4 rounded-2xl border border-stone-200 bg-stone-50/70 hover:bg-white transition-all shadow-2xs flex flex-col justify-between"
             >
-              <div>
-                <div className="flex items-start gap-3">
-                  <img
-                    src={resolveImageUrl(
-                      off.avatarUrl,
-                      "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=200&h=200&fit=crop"
-                    )}
-                    alt={off.fullName}
-                    className="w-12 h-12 rounded-xl object-cover border border-stone-300 shrink-0"
-                    onError={(e) => {
-                      (e.target as HTMLImageElement).src =
-                        "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=200&h=200&fit=crop";
-                    }}
-                  />
-                  <div className="min-w-0 flex-1">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-800 bg-emerald-100/70 px-2 py-0.5 rounded-full inline-block mb-1">
-                      {off.roleTag || off.role}
-                    </span>
-                    <h4 className="text-xs font-bold text-stone-900 truncate">
-                      {off.fullName}
-                    </h4>
-                    <p className="text-[11px] font-semibold text-emerald-800 truncate">
-                      {off.positionTitle}
-                    </p>
-                  </div>
+              <div className="flex items-start gap-3">
+                <img
+                  src={resolveImageUrl(
+                    off.avatarUrl,
+                    "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=200&h=200&fit=crop"
+                  )}
+                  alt={off.fullName}
+                  className="w-12 h-12 rounded-xl object-cover border border-stone-300 shrink-0"
+                  onError={(e) => {
+                    (e.target as HTMLImageElement).src =
+                      DEFAULT_IMAGE_FALLBACK;
+                  }}
+                />
+                <div className="min-w-0 flex-1">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-800 bg-emerald-100/70 px-2 py-0.5 rounded-full inline-block mb-1">
+                    {off.role}
+                  </span>
+                  <h4 className="text-xs font-bold text-stone-900 truncate">
+                    {off.fullName}
+                  </h4>
+                  <p className="text-[11px] text-stone-500 truncate">
+                    {off.positionTitle}
+                  </p>
                 </div>
 
                 {off.duty && (

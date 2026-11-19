@@ -1,7 +1,7 @@
 import React from "react";
 import { Image as ImageIcon, RotateCcw } from "lucide-react";
 import type { CmsBrandingPayload } from "@/services/api/cmsApi";
-import { resolveImageUrl } from "@/utils/imageUrl";
+import { resolveImageUrl, DEFAULT_IMAGE_FALLBACK } from "@/utils/imageUrl";
 import { CmsImageUploader } from "./CmsImageUploader";
 
 interface CmsTabBrandingProps {
@@ -32,7 +32,7 @@ export const CmsTabBranding: React.FC<CmsTabBrandingProps> = ({
           </span>
           <div className="w-24 h-24 rounded-full bg-white p-2 border-2 border-stone-200 shadow-sm flex items-center justify-center overflow-hidden mb-3">
             <img
-              src={resolveImageUrl(branding.logo_url, "/assets/logo.png")}
+              src={resolveImageUrl(branding.logo_url, DEFAULT_IMAGE_FALLBACK)}
               alt="Preview Logo"
               className="w-full h-full object-contain"
               onError={(e) => {

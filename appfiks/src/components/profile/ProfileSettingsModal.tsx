@@ -307,6 +307,7 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
                   src={resolveImageUrl(avatarUrl)}
                   alt={currentUser.name}
                   className="w-12 h-12 rounded-2xl object-cover border-2 border-white shadow-xs"
+                  onError={() => setAvatarUrl("")}
                 />
               ) : (
                 <div className="w-12 h-12 rounded-2xl bg-[#09A46E] text-white font-extrabold text-lg flex items-center justify-center shadow-xs">
@@ -403,6 +404,7 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
                       src={resolveImageUrl(avatarUrl)}
                       alt="Avatar"
                       className="w-16 h-16 rounded-2xl object-cover border-2 border-[#DCE3DE] shadow-xs"
+                      onError={() => setAvatarUrl("")}
                     />
                   ) : (
                     <div className="w-16 h-16 rounded-2xl bg-[#09A46E] text-white font-extrabold text-xl flex items-center justify-center shadow-xs">

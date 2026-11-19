@@ -10,6 +10,7 @@ import {
   autentikasiActions,
   registerAnggota,
 } from "@/store/slices/autentikasiSlice";
+import { usePaymentQris } from "@/hooks/usePaymentQris";
 
 const blank = {
   email: "",
@@ -31,6 +32,7 @@ export default function RegisterPage() {
   const { registerStatus, registeredAnggota } = useAppSelector(
     (state) => state.autentikasi
   );
+  const { paymentInfo, downloadQris } = usePaymentQris();
 
   const [step, setStep] = useState<1 | 2>(1);
   const [f, setF] = useState(blank);
@@ -185,6 +187,53 @@ export default function RegisterPage() {
               <span className="font-semibold text-right text-[#17211C]">
                 {registeredAnggota.nomor_rekening_simpanan}
               </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Info Pembayaran Rekening & QRIS Resmi */}
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-4 space-y-3 text-xs">
+          <div className="flex items-center justify-between">
+            <span className="font-bold text-emerald-950 flex items-center gap-1.5">
+              <span>💳</span>
+              <span>Pembayaran Simpanan Pokok Awal:</span>
+            </span>
+            <span className="text-[11px] font-bold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-full">
+              Rp 100.000
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center bg-white p-3 rounded-xl border border-emerald-200/80">
+            {/* QRIS */}
+            <div className="flex flex-col items-center p-2 rounded-lg bg-stone-50 border border-stone-200 text-center">
+              <img
+                src={paymentInfo.qris_image_url}
+                alt="QRIS Koperasi Resmi"
+                className="w-28 h-28 object-contain mb-1.5"
+                onError={(e) => {
+                  (e.target as HTMLImageElement).src =
+                    "https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=KOPERASI-SETORAN-QRIS";
+                }}
+              />
+              <button
+                type="button"
+                onClick={() => void downloadQris(`qris-${registeredAnggota.nomor_registrasi || 'koperasi'}.png`)}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-[10px] transition-all cursor-pointer shadow-2xs"
+              >
+                <span>📥</span>
+                <span>Unduh QRIS</span>
+              </button>
+            </div>
+
+            {/* Transfer Rekening */}
+            <div className="space-y-1 text-stone-700">
+              <div className="text-[10px] text-stone-500">Bank Penampungan Koperasi:</div>
+              <div className="font-bold text-stone-900">{paymentInfo.nama_bank || "Bank Mandiri / BCA"}</div>
+              <div className="font-mono font-bold text-emerald-800 text-sm">{paymentInfo.nomor_rekening || "123-00-9876543-1"}</div>
+              <div className="text-[11px] text-stone-600">a.n. {paymentInfo.atas_nama || "KOPERASI JASA SIMPAN PINJAM"}</div>
+              <p className="text-[10px] text-stone-500 pt-1">
+                Sertakan berita transfer: <b>{registeredAnggota.nomor_registrasi}</b>
+              </p>
             </div>
           </div>
         </div>

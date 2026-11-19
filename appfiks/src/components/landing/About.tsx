@@ -1,7 +1,7 @@
 import { ScrollReveal, ScrollRevealGroup } from "./ScrollReveal";
 import { COOPERATIVE_INFO } from "@/config/constants/rules";
 import { useAppSelector } from "@/store/hooks";
-import { resolveImageUrl } from "@/utils/imageUrl";
+import { resolveImageUrl, DEFAULT_IMAGE_FALLBACK } from "@/utils/imageUrl";
 
 export default function About() {
   const cmsContent = useAppSelector((state) => state.cms.kontenPublik);
@@ -279,6 +279,10 @@ export default function About() {
                     src={resolveImageUrl(aboutData.imageUrl)}
                     alt={`Tim dan Anggota ${COOPERATIVE_INFO.NAME}`}
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 ease-out"
+                    onError={(e) => {
+                      (e.target as HTMLImageElement).src =
+                        "https://images.unsplash.com/photo-1522071820081-009f0129c71c?w=900&auto=format&fit=crop&q=80";
+                    }}
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-stone-950/80 via-stone-950/20 to-transparent" />
 
@@ -468,6 +472,9 @@ export default function About() {
                             )}
                             alt={officer.fullName}
                             className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl object-cover border-2 border-stone-200 group-hover:border-emerald-600 transition-colors shadow-xs"
+                            onError={(e) => {
+                              (e.target as HTMLImageElement).src = DEFAULT_IMAGE_FALLBACK;
+                            }}
                           />
                           <span
                             className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-emerald-500 border-2 border-white"
@@ -538,6 +545,9 @@ export default function About() {
                             )}
                             alt={officer.fullName}
                             className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl object-cover border-2 border-stone-200 group-hover:border-emerald-600 transition-colors shadow-xs"
+                            onError={(e) => {
+                              (e.target as HTMLImageElement).src = DEFAULT_IMAGE_FALLBACK;
+                            }}
                           />
                           <span
                             className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-emerald-500 border-2 border-white"

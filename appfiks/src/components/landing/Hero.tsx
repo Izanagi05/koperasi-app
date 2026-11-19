@@ -243,6 +243,10 @@ export default function Hero({ onNavigate }: HeroProps) {
                     src={resolveImageUrl(heroData.imageUrl)}
                     alt="Anggota Koperasi Sejahtera"
                     className="w-full h-full object-cover"
+                    onError={(e) => {
+                      (e.target as HTMLImageElement).src =
+                        "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=800&h=1060&fit=crop&crop=top&auto=format";
+                    }}
                   />
 
                   {/* Bottom gradient */}

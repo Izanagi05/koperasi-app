@@ -89,7 +89,8 @@ export default function Dashboard() {
     ).toUpperCase();
     const status = String(item.status ?? "diterima").toLowerCase();
     const jenisTransaksi = String(item.jenis_transaksi ?? "setor").toLowerCase();
-    const isAccepted = status === "diterima" || status === "verified" || status === "accepted";
+    const isAccepted = ["diterima", "verified", "accepted", "terverifikasi", "confirmed"].includes(status);
+    const isPending = ["menunggu", "pending", "pending_verifikasi"].includes(status);
     const transactionDate = item.transactionDate ?? item.tanggal_pembayaran ?? "";
     const referenceNumber =
       item.referenceNumber ??
@@ -108,6 +109,7 @@ export default function Dashboard() {
       status,
       jenisTransaksi,
       isAccepted,
+      isPending,
       transactionDate,
       referenceNumber,
       recordedBy,
@@ -118,7 +120,6 @@ export default function Dashboard() {
     const entries = (Array.isArray(simpanan) ? simpanan : [])
       .map(normalizeSimpananItem)
       .filter((item) => {
-        if (!item.isAccepted) return false;
         if (mId && item.memberId) {
           return String(item.memberId) === String(mId);
         }
@@ -130,16 +131,34 @@ export default function Dashboard() {
     let lain = 0;
     let total = 0;
 
+    let pendingPokok = 0;
+    let pendingWajib = 0;
+    let pendingLain = 0;
+    let pendingTotal = 0;
+    let pendingCount = 0;
+
     for (const item of entries) {
-      const signedAmount = item.jenisTransaksi === "tarik" ? -item.amount : item.amount;
-      if (item.typeCode.includes("POKOK")) {
-        pokok += signedAmount;
-      } else if (item.typeCode.includes("WAJIB")) {
-        wajib += signedAmount;
-      } else {
-        lain += signedAmount;
+      if (item.isAccepted) {
+        const signedAmount = item.jenisTransaksi === "tarik" ? -item.amount : item.amount;
+        if (item.typeCode.includes("POKOK")) {
+          pokok += signedAmount;
+        } else if (item.typeCode.includes("WAJIB")) {
+          wajib += signedAmount;
+        } else {
+          lain += signedAmount;
+        }
+        total += signedAmount;
+      } else if (item.isPending && item.jenisTransaksi === "setor") {
+        pendingCount += 1;
+        pendingTotal += item.amount;
+        if (item.typeCode.includes("POKOK")) {
+          pendingPokok += item.amount;
+        } else if (item.typeCode.includes("WAJIB")) {
+          pendingWajib += item.amount;
+        } else {
+          pendingLain += item.amount;
+        }
       }
-      total += signedAmount;
     }
 
     return {
@@ -147,6 +166,11 @@ export default function Dashboard() {
       wajib: Math.max(0, wajib),
       lain: Math.max(0, lain),
       total: Math.max(0, total),
+      pendingPokok,
+      pendingWajib,
+      pendingLain,
+      pendingTotal,
+      pendingCount,
     };
   };
 
@@ -382,6 +406,42 @@ export default function Dashboard() {
         </div>
       </div>
 
+      {/* ─── BANNER NOTIFIKASI ANTREAN VERIFIKASI (JIKA ADA SETORAN MENUNGGU ACC) ─── */}
+      {simpananSummary.pendingCount > 0 && (
+        <div className="bg-amber-50/90 border border-amber-200/90 rounded-2xl p-4 sm:p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 shadow-2xs">
+          <div className="flex items-start gap-3.5">
+            <div className="w-10 h-10 rounded-xl bg-amber-200/80 text-amber-900 flex items-center justify-center shrink-0 text-lg">
+              ⏳
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h3 className="font-bold text-sm sm:text-base text-amber-950">
+                  Setoran Sedang Menunggu Verifikasi Bendahara
+                </h3>
+                <span className="px-2 py-0.5 rounded-full bg-amber-200 text-amber-900 font-bold text-[10px]">
+                  {simpananSummary.pendingCount} Antrean
+                </span>
+              </div>
+              <p className="text-xs text-amber-800/90 mt-1 leading-relaxed">
+                Terdapat dana setoran sebesar{" "}
+                <strong className="font-mono text-amber-950">
+                  Rp {simpananSummary.pendingTotal.toLocaleString("id-ID")}
+                </strong>{" "}
+                yang telah diajukan dan sedang dalam antrean verifikasi oleh Bendahara/Ketua. Sesuai prinsip akuntansi, saldo sah dan sisa kewajiban simpanan Anda akan diperbarui segera setelah disetujui.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => navigateToTab("savings")}
+            className="shrink-0 w-full md:w-auto inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition-all shadow-xs cursor-pointer"
+          >
+            <span>Lihat Antrean Simpanan</span>
+            <ArrowUpRight size={14} />
+          </button>
+        </div>
+      )}
+
       {/* ─── 2. BENTO ROW: e-KTA DIGITAL SMART CARD & PERTUMBUHAN SIMPANAN ─── */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch w-full min-w-0">
         {/* Col 1: Kartu Simpanan Anggota e-KTA + Simpanan Wajib Compact Card (5 cols) */}
@@ -393,7 +453,7 @@ export default function Dashboard() {
                   Kartu Simpanan Anggota
                 </h2>
                 <p className="text-[11px] text-[#6B7280] mt-0.5 truncate">
-                  Total akumulasi simpanan aktif
+                  Total simpanan sah terverifikasi
                 </p>
               </div>
               <button
@@ -451,12 +511,22 @@ export default function Dashboard() {
               </div>
 
               <div className="relative z-10 mb-4 sm:mb-5">
-                <div className="text-[10.5px] sm:text-[11px] text-white/85 font-medium mb-1 truncate">
-                  Total Akumulasi Simpanan
+                <div className="flex items-center justify-between text-[10.5px] sm:text-[11px] text-white/85 font-medium mb-1">
+                  <span>Total Simpanan Sah</span>
+                  {simpananSummary.pendingTotal > 0 && (
+                    <span className="px-2 py-0.5 rounded-full bg-amber-400 text-amber-950 text-[9px] font-bold shadow-2xs">
+                      ⏳ Antrean: +Rp {simpananSummary.pendingTotal.toLocaleString("id-ID")}
+                    </span>
+                  )}
                 </div>
                 <div className="text-xl sm:text-2xl md:text-[26px] font-extrabold tracking-tight leading-none text-white tabular-nums truncate">
                   Rp {simpananSummary.total.toLocaleString("id-ID")}
                 </div>
+                {simpananSummary.pendingTotal > 0 && (
+                  <div className="text-[10px] text-emerald-100 mt-1 flex items-center gap-1">
+                    <span>* Belum termasuk dana antrean verifikasi</span>
+                  </div>
+                )}
               </div>
 
               <div className="relative z-10 flex items-center justify-between text-[10px] sm:text-[11px] font-mono text-white/90 pt-2.5 sm:pt-3 border-t border-white/15 gap-2">
@@ -478,11 +548,16 @@ export default function Dashboard() {
           >
             <div className="min-w-0">
               <div className="text-[11px] text-[#6B7280] font-medium truncate">
-                Simpanan Wajib Terkumpul
+                Simpanan Wajib Sah Terkumpul
               </div>
               <div className="text-lg sm:text-xl font-extrabold text-[#111827] tracking-tight mt-0.5 sm:mt-1 tabular-nums truncate">
                 +Rp {simpananSummary.wajib.toLocaleString("id-ID")}
               </div>
+              {simpananSummary.pendingWajib > 0 && (
+                <div className="text-[10.5px] text-amber-700 font-semibold mt-0.5 truncate">
+                  ⏳ Menunggu ACC: +Rp {simpananSummary.pendingWajib.toLocaleString("id-ID")}
+                </div>
+              )}
             </div>
             <span className="px-2.5 sm:px-3 py-1 rounded-full bg-[#E8F7F1] text-[#09A46E] text-[10px] sm:text-[11px] font-bold border border-[#09A46E]/20 shadow-2xs shrink-0 whitespace-nowrap">
               Rutin Bulanan
@@ -618,11 +693,11 @@ export default function Dashboard() {
       {/* KPI Financial Overview Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
         <StatCard
-          label="Total Simpanan Saya"
+          label="Total Simpanan Sah"
           value={`Rp${simpananSummary.total.toLocaleString("id-ID")}`}
-          subValue={`Pokok: Rp${simpananSummary.pokok.toLocaleString("id-ID")} • Wajib: Rp${simpananSummary.wajib.toLocaleString("id-ID")}${simpananSummary.lain > 0 ? ` • Lainnya: Rp${simpananSummary.lain.toLocaleString("id-ID")}` : ""}`}
+          subValue={`Pokok: Rp${simpananSummary.pokok.toLocaleString("id-ID")} • Wajib: Rp${simpananSummary.wajib.toLocaleString("id-ID")}${simpananSummary.lain > 0 ? ` • Lainnya: Rp${simpananSummary.lain.toLocaleString("id-ID")}` : ""}${simpananSummary.pendingTotal > 0 ? ` • ⏳ Rp${simpananSummary.pendingTotal.toLocaleString("id-ID")} antrean verifikasi` : ""}`}
           trend={{
-            text: "Simpanan bertambah rutin",
+            text: simpananSummary.pendingCount > 0 ? `${simpananSummary.pendingCount} setoran dalam antrean` : "Simpanan sah terverifikasi",
             isPositive: true,
           }}
           icon={<IconSimpanan size={22} />}
@@ -801,6 +876,7 @@ export default function Dashboard() {
                   <tr className="border-b border-[#DCE3DE] text-xs text-[#7A857F] uppercase tracking-wider">
                     <th className="py-2.5 font-medium">No. Bukti</th>
                     <th className="py-2.5 font-medium">Jenis</th>
+                    <th className="py-2.5 font-medium">Status</th>
                     <th className="py-2.5 font-medium">Tanggal</th>
                     <th className="py-2.5 font-medium">Petugas</th>
                     <th className="py-2.5 font-medium text-right">
@@ -838,6 +914,23 @@ export default function Dashboard() {
                           </Badge>
                         </td>
 
+                        <td className="py-3">
+                          {s.isPending ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                              <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
+                              Menunggu ACC
+                            </span>
+                          ) : s.isAccepted ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                              ✓ Sah
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-200">
+                              ✕ Ditolak
+                            </span>
+                          )}
+                        </td>
+
                         <td className="py-3 text-xs text-[#526158]">
                           {s.transactionDate}
                         </td>
@@ -846,7 +939,7 @@ export default function Dashboard() {
                           {s.recordedBy}
                         </td>
 
-                        <td className={`py-3 text-right font-bold font-mono tabular-nums ${isTarik ? "text-rose-600" : "text-[#17211C]"}`}>
+                        <td className={`py-3 text-right font-bold font-mono tabular-nums ${isTarik ? "text-rose-600" : s.isPending ? "text-amber-700" : "text-[#17211C]"}`}>
                           {isTarik ? "-" : "+"}Rp{s.amount.toLocaleString("id-ID")}
                         </td>
                       </tr>
@@ -871,7 +964,11 @@ export default function Dashboard() {
                 return (
                   <div
                     key={s.id}
-                    className="p-3.5 rounded-xl border border-[#DCE3DE] bg-[#F8FAF7]/80 flex items-center justify-between gap-3"
+                    className={`p-3.5 rounded-xl border transition-all flex items-center justify-between gap-3 ${
+                      s.isPending
+                        ? "border-amber-200 bg-amber-50/50"
+                        : "border-[#DCE3DE] bg-[#F8FAF7]/80"
+                    }`}
                   >
                     <div className="space-y-1">
                       <div className="flex items-center gap-2">
@@ -885,6 +982,12 @@ export default function Dashboard() {
                         >
                           {typeLabel}
                         </Badge>
+
+                        {s.isPending && (
+                          <span className="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-amber-200 text-amber-900">
+                            Menunggu ACC
+                          </span>
+                        )}
                       </div>
 
                       <div className="text-[11px] text-[#7A857F]">
@@ -892,7 +995,7 @@ export default function Dashboard() {
                       </div>
                     </div>
 
-                    <div className={`text-right font-mono font-bold text-sm ${isTarik ? "text-rose-600" : "text-[#09A46E]"}`}>
+                    <div className={`text-right font-mono font-bold text-sm ${isTarik ? "text-rose-600" : s.isPending ? "text-amber-700" : "text-[#09A46E]"}`}>
                       {isTarik ? "-" : "+"}Rp{s.amount.toLocaleString("id-ID")}
                     </div>
                   </div>

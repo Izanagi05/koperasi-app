@@ -4,7 +4,7 @@ import { useNavigate } from "react-router-dom";
 
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { logoutPengguna } from "@/store/slices/autentikasiSlice";
-import { resolveImageUrl } from "@/utils/imageUrl";
+import { resolveImageUrl, DEFAULT_IMAGE_FALLBACK } from "@/utils/imageUrl";
 
 type Page = "home" | "login" | "register";
 
@@ -81,7 +81,7 @@ const isAuthenticated = useAppSelector(
   const [activeSection, setActiveSection] =
     useState<string>("#hero");
 
-  const logo = resolveImageUrl(logoUrl, "/assets/logo.png");
+  const logo = resolveImageUrl(logoUrl, DEFAULT_IMAGE_FALLBACK);
 
   const isMember = ["anggota", "calon_anggota"].includes(
     pengguna?.role ?? "",
@@ -223,6 +223,9 @@ const isAuthenticated = useAppSelector(
               src={logo}
               alt={siteTitle || "Logo Koperasi Peduli Buruh Migran Indramayu"}
               className="h-9 sm:h-10 md:h-11 w-auto max-w-[200px] sm:max-w-[250px] md:max-w-[300px] object-contain group-hover:scale-105 transition-transform"
+              onError={(e) => {
+                (e.target as HTMLImageElement).src = DEFAULT_IMAGE_FALLBACK;
+              }}
             />
           </button>
 

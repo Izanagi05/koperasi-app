@@ -10,6 +10,7 @@ import {
 
 import type { SimpananTransaksi } from "@/types";
 import { rp, fmtDate } from "@/utils/format";
+import { usePaymentQris } from "@/hooks/usePaymentQris";
 
 // Shape setoran_awal_sp dari auth state
 interface SetoranAwal {
@@ -116,6 +117,7 @@ export default function CalonAnggotaSimpananPokok({
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
+  const { paymentInfo, downloadQris } = usePaymentQris();
 
   // ✅ Cek dari setoran_awal_sp di auth state dulu (tanpa perlu tunggu fetch)
   const setoranAwalStatus = setoranAwal
@@ -615,17 +617,48 @@ export default function CalonAnggotaSimpananPokok({
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="rounded-xl border border-[#DCE3DE] p-4">
+              <div className="rounded-xl border border-[#DCE3DE] p-4 space-y-3">
                 <p className="text-sm font-bold text-[#17211C]">
                   Pembayaran melalui{" "}
                   {paymentMethod === "QRIS" ? "QRIS" : "Transfer Bank"}
                 </p>
 
-                <p className="mt-1 text-sm text-gray-600">
-                  Silakan lakukan pembayaran ke rekening resmi koperasi
-                  sesuai informasi pembayaran yang diberikan pengurus.
-                  Setelah membayar, unggah bukti transaksi di bawah ini.
-                </p>
+                {paymentMethod === "QRIS" ? (
+                  <div className="p-3 bg-stone-50 rounded-xl border border-stone-200 text-center space-y-2">
+                    <div className="w-40 h-40 mx-auto bg-white p-2 rounded-xl border border-stone-200 shadow-2xs flex items-center justify-center">
+                      <img
+                        src={paymentInfo.qris_image_url}
+                        alt="QRIS Koperasi Resmi"
+                        className="w-full h-full object-contain"
+                        onError={(e) => {
+                          (e.target as HTMLImageElement).src =
+                            "https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=KOPERASI-SETORAN-QRIS";
+                        }}
+                      />
+                    </div>
+                    <div className="text-xs font-bold text-emerald-800">
+                      {paymentInfo.atas_nama}
+                    </div>
+                    <p className="text-[11px] text-stone-500">
+                      Pindai QRIS di atas melalui m-Banking atau e-Wallet favorit Anda.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => void downloadQris(`qris-${registrationNumber || "koperasi"}.png`)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs transition-all shadow-xs cursor-pointer"
+                    >
+                      <span>📥</span>
+                      <span>Unduh Gambar QRIS</span>
+                    </button>
+                  </div>
+                ) : (
+                  <div className="p-3 bg-stone-50 rounded-xl border border-stone-200 space-y-1 text-xs">
+                    <div className="text-stone-500 text-[11px]">Bank Penampungan Koperasi:</div>
+                    <div className="font-bold text-stone-900">{paymentInfo.nama_bank || "Bank Mandiri / BCA"}</div>
+                    <div className="font-mono font-bold text-emerald-800 text-sm">{paymentInfo.nomor_rekening || "123-00-9876543-1"}</div>
+                    <div className="text-stone-600">a.n. {paymentInfo.atas_nama || "KOPERASI JASA SIMPAN PINJAM"}</div>
+                  </div>
+                )}
 
                 <div className="mt-3 flex items-center justify-between rounded-lg bg-gray-50 p-3">
                   <span className="text-sm text-gray-600">

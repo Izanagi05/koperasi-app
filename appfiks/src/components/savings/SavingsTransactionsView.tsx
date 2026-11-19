@@ -39,6 +39,7 @@ import PageHeader from "@/components/common/PageHeader";
 import { Field, TextInput } from "@/components/common/Field";
 import { useNotice } from "@/hooks/useNotice";
 import { fmtDate, rp } from "@/utils/format";
+import { resolveImageUrl, DEFAULT_IMAGE_FALLBACK } from "@/utils/imageUrl";
 import type { SimpananTransaksi } from "@/types";
 
 /**
@@ -152,6 +153,7 @@ export default function SavingsTransactionsView({
         code: String(item.kode ?? item.code ?? "").toUpperCase(),
         name: String(item.nama ?? item.name ?? item.kode ?? "Simpanan"),
         standardAmount: Number(item.nominal_standar ?? item.standardAmount ?? 0) || 0,
+        minDeposit: Number(item.minimal_setoran ?? item.minDeposit ?? 0) || 0,
         isMandatory: Boolean(item.wajib_dibayar ?? item.isMandatory),
       }))
       .filter((item) => item.code !== "");
@@ -159,9 +161,9 @@ export default function SavingsTransactionsView({
     if (mapped.length > 0) return mapped;
 
     return [
-      { id: "1", code: "POKOK", name: "Simpanan Pokok", standardAmount: 1000000, isMandatory: true },
-      { id: "2", code: "WAJIB", name: "Simpanan Wajib", standardAmount: 50000, isMandatory: true },
-      { id: "3", code: "SUKARELA", name: "Simpanan Sukarela", standardAmount: 0, isMandatory: false },
+      { id: "1", code: "POKOK", name: "Simpanan Pokok", standardAmount: 1000000, minDeposit: 5000, isMandatory: true },
+      { id: "2", code: "WAJIB", name: "Simpanan Wajib", standardAmount: 50000, minDeposit: 50000, isMandatory: true },
+      { id: "3", code: "SUKARELA", name: "Simpanan Sukarela", standardAmount: 0, minDeposit: 5000, isMandatory: false },
     ];
   }, [jenisSimpananList, referensiSavingsTypes]);
 
@@ -397,6 +399,11 @@ export default function SavingsTransactionsView({
 
   // Handler Verifikasi Setoran oleh Bendahara / Ketua
   const handleApproveDeposit = async (row: NormalizedSavingsRow) => {
+    if (!row.isPending || row.status !== "menunggu") {
+      notify("Transaksi ini tidak dapat diverifikasi karena bukan berstatus menunggu.", "error");
+      return;
+    }
+
     const nominalStr = rp(row.amount);
     if (
       !confirm(
@@ -451,6 +458,11 @@ export default function SavingsTransactionsView({
   // Handler Tolak Setoran
   const handleExecuteReject = async () => {
     if (!rejectModalItem) return;
+    if (!rejectModalItem.isPending || rejectModalItem.status !== "menunggu") {
+      notify("Transaksi ini tidak dapat diproses karena bukan berstatus menunggu.", "error");
+      setRejectModalItem(null);
+      return;
+    }
     try {
       await withActionLoading(
         async () => {
@@ -688,7 +700,7 @@ export default function SavingsTransactionsView({
       header: "Aksi",
       align: "center",
       render: (row) => {
-        if (row.isPending && canVerify) {
+        if (row.isPending && row.status === "menunggu" && canVerify) {
           return (
             <div
               className="flex items-center justify-center gap-1.5 whitespace-nowrap"
@@ -936,10 +948,24 @@ export default function SavingsTransactionsView({
                 src={resolveImageUrl(previewProofModal)}
                 alt="Bukti Transfer Penuh"
                 className="max-w-full max-h-[50vh] object-contain rounded-lg"
+                onError={(e) => {
+                  (e.target as HTMLImageElement).src = DEFAULT_IMAGE_FALLBACK;
+                }}
               />
             )}
           </div>
-          <div className="flex justify-end">
+          <div className="flex items-center justify-between gap-2">
+            {previewProofModal && (
+              <a
+                href={resolveImageUrl(previewProofModal)}
+                target="_blank"
+                rel="noreferrer"
+                className="text-xs font-bold text-[#09A46E] hover:underline inline-flex items-center gap-1"
+              >
+                <span>Buka Gambar Penuh</span>
+                <span>↗</span>
+              </a>
+            )}
             <Button variant="secondary" size="sm" onClick={() => setPreviewProofModal(null)}>
               Tutup Pratinjau
             </Button>

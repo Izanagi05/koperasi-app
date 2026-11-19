@@ -509,6 +509,10 @@ export default function ActivityGallery() {
                         src={resolveImageUrl(item.imageUrl)}
                         alt={item.title}
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
+                        onError={(e) => {
+                          (e.target as HTMLImageElement).src =
+                            "https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=800&fit=crop";
+                        }}
                       />
 
                       <div className="absolute inset-0 bg-gradient-to-t from-stone-950/70 via-transparent to-transparent opacity-60 group-hover:opacity-40 transition-opacity" />
@@ -569,6 +573,10 @@ export default function ActivityGallery() {
                 src={resolveImageUrl(selectedItem.imageUrl)}
                 alt={selectedItem.title}
                 className="w-full h-full object-cover"
+                onError={(e) => {
+                  (e.target as HTMLImageElement).src =
+                    "https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=1200&fit=crop";
+                }}
               />
             </div>
 

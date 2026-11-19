@@ -189,5 +189,142 @@ class PengaturanSistemController extends Controller
         }
     }
 
+    /**
+     * Ambil data akun bank penampungan dan QRIS universal koperasi
+     */
+    public function getPembayaran(Request $request): JsonResponse
+    {
+        try {
+            $keys = [
+                'pembayaran.nama_bank',
+                'pembayaran.nomor_rekening',
+                'pembayaran.atas_nama',
+                'pembayaran.qris_image_url',
+            ];
+
+            $settings = PengaturanSistem::query()
+                ->whereIn('kunci_pengaturan', $keys)
+                ->pluck('nilai_pengaturan', 'kunci_pengaturan');
+
+            $namaBank = $settings['pembayaran.nama_bank'] ?? 'Bank Mandiri / BCA';
+            $nomorRekening = $settings['pembayaran.nomor_rekening'] ?? '123-00-9876543-1';
+            $atasNama = $settings['pembayaran.atas_nama'] ?? 'KOPERASI JASA SIMPAN PINJAM';
+            $qrisRaw = $settings['pembayaran.qris_image_url'] ?? null;
+
+            $qrisImageUrl = null;
+            if ($qrisRaw) {
+                if (str_starts_with($qrisRaw, 'http://') || str_starts_with($qrisRaw, 'https://') || str_starts_with($qrisRaw, 'data:')) {
+                    $qrisImageUrl = $qrisRaw;
+                } else {
+                    $cleanPath = ltrim($qrisRaw, '/');
+                    $qrisImageUrl = url($cleanPath);
+                }
+            } else {
+                $qrisImageUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=400x400&data=KOPERASI-QRIS-RESMI';
+            }
+
+            $data = [
+                'nama_bank' => $namaBank,
+                'nomor_rekening' => $nomorRekening,
+                'atas_nama' => $atasNama,
+                'qris_image_url' => $qrisImageUrl,
+                'has_custom_qris' => !empty($qrisRaw),
+                'qris_download_url' => url('/api/pengaturan-pembayaran/download-qris'),
+            ];
+
+            return $this->success('Data akun dan QRIS pembayaran koperasi berhasil diambil.', $data);
+        } catch (Throwable $e) {
+            return $this->exceptionResponse('Gagal mengambil pengaturan pembayaran dan QRIS.', $e);
+        }
+    }
+
+    /**
+     * Upload dan simpan gambar QRIS resmi koperasi (.png/.jpg)
+     */
+    public function uploadQris(Request $request): JsonResponse
+    {
+        try {
+            $request->validate([
+                'image' => ['required', 'file', 'image', 'mimes:jpeg,png,jpg,webp', 'max:10240'],
+            ]);
+
+            $file = $request->file('image');
+            $url = \App\Services\ImageCompressionService::compressAndSave(
+                $file,
+                'qris',
+                1200,
+                1200,
+                90,
+                'public'
+            );
+
+            if (!$url) {
+                return $this->failure('Gagal memproses dan menyimpan berkas gambar QRIS.', null, 422);
+            }
+
+            $currentUser = $request->user('api');
+            $userId = $currentUser ? $currentUser->id : 1;
+
+            $setting = PengaturanSistem::firstOrNew(['kunci_pengaturan' => 'pembayaran.qris_image_url']);
+            $setting->nilai_pengaturan = $url;
+            $setting->tipe_nilai = 'gambar';
+            $setting->deskripsi = 'URL Berkas Gambar QRIS Universal Resmi Koperasi';
+            $setting->diperbarui_oleh = $userId;
+            $setting->save();
+
+            $absoluteUrl = url(ltrim($url, '/'));
+
+            return $this->success('Gambar QRIS koperasi berhasil diunggah dan disimpan.', [
+                'relative_url' => $url,
+                'qris_image_url' => $absoluteUrl,
+                'qris_download_url' => url('/api/pengaturan-pembayaran/download-qris'),
+            ]);
+        } catch (ValidationException $e) {
+            return $this->failure('Validasi berkas QRIS gagal.', $e->errors(), 422);
+        } catch (Throwable $e) {
+            return $this->exceptionResponse('Gagal mengunggah berkas QRIS.', $e);
+        }
+    }
+
+    /**
+     * Download langsung gambar QRIS koperasi sebagai file attachment
+     */
+    public function downloadQris(Request $request)
+    {
+        try {
+            $setting = PengaturanSistem::where('kunci_pengaturan', 'pembayaran.qris_image_url')->first();
+            $pathRaw = $setting ? $setting->nilai_pengaturan : null;
+
+            if ($pathRaw) {
+                $cleanPath = preg_replace('/^\/?storage\//', '', $pathRaw);
+                if (\Illuminate\Support\Facades\Storage::disk('public')->exists($cleanPath)) {
+                    $fullFilePath = \Illuminate\Support\Facades\Storage::disk('public')->path($cleanPath);
+                    $extension = pathinfo($fullFilePath, PATHINFO_EXTENSION) ?: 'png';
+                    return response()->download($fullFilePath, "qris-koperasi.{$extension}", [
+                        'Content-Type' => 'image/' . ($extension === 'jpg' ? 'jpeg' : $extension),
+                        'Cache-Control' => 'no-cache, must-revalidate',
+                    ]);
+                }
+            }
+
+            // Fallback: unduh QR generator default
+            $fallbackUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=500x500&data=KOPERASI-QRIS-RESMI';
+            $content = @file_get_contents($fallbackUrl);
+            if ($content !== false) {
+                return response($content, 200, [
+                    'Content-Type' => 'image/png',
+                    'Content-Disposition' => 'attachment; filename="qris-koperasi.png"',
+                ]);
+            }
+
+            return redirect($fallbackUrl);
+        } catch (Throwable $e) {
+            return response()->json([
+                'status' => false,
+                'message' => 'Gagal mengunduh gambar QRIS: ' . $e->getMessage(),
+            ], 500);
+        }
+    }
+
 
 }

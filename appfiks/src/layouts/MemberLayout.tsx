@@ -14,6 +14,7 @@ import {
 import { IdleSessionModal } from "@/components/ui/IdleSessionModal";
 import { MemberModuleSkeleton } from "@/components/ui/PageRouteSkeleton";
 import { ProfileSettingsModal } from "@/components/profile/ProfileSettingsModal";
+import { resolveImageUrl } from "@/utils/imageUrl";
 import { useAppDispatch, useAppSelector } from "../store/hooks";
 import { fetchMe, logoutPengguna } from "@/store/slices/autentikasiSlice";
 
@@ -63,6 +64,7 @@ export default function AnggotaLayout({
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
+  const [avatarLoadFailed, setAvatarLoadFailed] = useState(false);
 
   useEffect(() => {
     if (hasRequestedMe.current || authStatus === "loading") return;
@@ -88,10 +90,11 @@ export default function AnggotaLayout({
     pengguna?.name ?? (isCalon ? "Calon Anggota" : "Anggota");
 
   const avatarUrl =
+    !avatarLoadFailed &&
     pengguna &&
     "avatarUrl" in pengguna &&
     typeof pengguna.avatarUrl === "string"
-      ? pengguna.avatarUrl
+      ? resolveImageUrl(pengguna.avatarUrl)
       : undefined;
 
   const anggotaNumber =
@@ -317,6 +320,7 @@ export default function AnggotaLayout({
                     src={avatarUrl}
                     alt={displayName}
                     className="w-7 h-7 rounded-full object-cover border border-white shadow-xs group-hover:scale-105 transition-transform"
+                    onError={() => setAvatarLoadFailed(true)}
                   />
                 ) : (
                   <div className="w-7 h-7 rounded-full bg-[#09A46E] group-hover:bg-[#078559] text-white font-bold text-xs flex items-center justify-center transition-colors">
@@ -411,12 +415,17 @@ export default function AnggotaLayout({
           {mobileMenuOpen && (
             <div className="lg:hidden mt-2 p-4 rounded-3xl bg-white/95 backdrop-blur-xl border border-stone-300/90 shadow-xl space-y-4 animate-in fade-in slide-in-from-top-2 duration-200 pointer-events-auto">
               <div className="flex items-center gap-3 p-3 rounded-2xl bg-[#F7F8F5] border border-stone-200">
-                {avatarUrl && (
+                {avatarUrl ? (
                   <img
                     src={avatarUrl}
                     alt={displayName}
                     className="w-10 h-10 rounded-full object-cover border border-white shadow-xs"
+                    onError={() => setAvatarLoadFailed(true)}
                   />
+                ) : (
+                  <div className="w-10 h-10 rounded-full bg-[#09A46E] text-white font-bold text-sm flex items-center justify-center shrink-0">
+                    {displayName.charAt(0).toUpperCase()}
+                  </div>
                 )}
 
                 <div>

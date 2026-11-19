@@ -374,10 +374,11 @@ class TransaksiSimpananController extends Controller
                     ]);
                 }
 
-                // Minimal setoran SP: Rp 100.000 untuk setoran awal calon anggota, atau Rp 5.000 untuk cicilan pelunasan
+                // Minimal setoran SP: membaca dinamis dari database setting jenis_simpanan.minimal_setoran
+                $minSpConfig = (float) ($simpananAkun->jenisSimpanan->minimal_setoran ?: 5000.0);
                 $minSpSetoran = ($spTerverifikasi <= 0 && $anggota->status_keanggotaan === 'menunggu_sp')
                     ? min(100000.0, $batasMaksimal)
-                    : min(5000.0, $batasMaksimal);
+                    : min($minSpConfig, $batasMaksimal);
 
                 if ($nominal < $minSpSetoran) {
                     throw ValidationException::withMessages([
@@ -615,6 +616,31 @@ class TransaksiSimpananController extends Controller
                 $statusDiterima = isset($validated['status']) && strtolower($validated['status']) === 'diterima';
                 $statusDitolak = isset($validated['status']) && strtolower($validated['status']) === 'ditolak';
 
+                // Validasi state verifikasi transaksi simpanan (FE & BE Consistency)
+                if ($statusDiterima && $statusSebelumnya === 'diterima') {
+                    throw ValidationException::withMessages([
+                        'status' => ['Transaksi simpanan ini sudah diverifikasi dan diterima sebelumnya.'],
+                    ]);
+                }
+
+                if ($statusDitolak && $statusSebelumnya === 'ditolak') {
+                    throw ValidationException::withMessages([
+                        'status' => ['Transaksi simpanan ini sudah ditolak sebelumnya.'],
+                    ]);
+                }
+
+                if ($statusDiterima && $statusSebelumnya === 'ditolak') {
+                    throw ValidationException::withMessages([
+                        'status' => ['Transaksi simpanan yang sudah ditolak tidak dapat diverifikasi kembali menjadi diterima.'],
+                    ]);
+                }
+
+                if ($statusDiterima && $statusSebelumnya !== 'menunggu') {
+                    throw ValidationException::withMessages([
+                        'status' => ["Transaksi simpanan dengan status '{$statusSebelumnya}' tidak dapat diverifikasi."],
+                    ]);
+                }
+
                 // Pembatalan transaksi yang sebelumnya sudah diterima (BUG-005 / AC-07 / Iterasi 3.5)
                 if ($statusSebelumnya === 'diterima' && $statusDitolak) {
                     $alasanBatal = trim((string) ($validated['catatan'] ?? $request->input('reason') ?? ''));
@@ -709,6 +735,32 @@ class TransaksiSimpananController extends Controller
                         $lockedItem,
                         $currentUser ? $currentUser->id : $lockedItem->dicatat_oleh,
                         $idAkunKasBank
+                    );
+                }
+
+                if ($statusSebelumnya === 'menunggu' && $statusDiterima) {
+                    AuditLogService::record(
+                        'VERIFIKASI_TRANSAKSI_SIMPANAN',
+                        'simpanan',
+                        'transaksi_simpanan',
+                        $lockedItem->id_transaksi_simpanan,
+                        "Menyetujui transaksi simpanan #{$lockedItem->id_transaksi_simpanan} senilai Rp " . number_format($lockedItem->nominal, 0, ',', '.'),
+                        ['status' => 'menunggu'],
+                        ['status' => 'diterima', 'id_transaksi_keuangan' => $lockedItem->id_transaksi_keuangan],
+                        $currentUser,
+                        $request
+                    );
+                } elseif ($statusSebelumnya === 'menunggu' && $statusDitolak) {
+                    AuditLogService::record(
+                        'TOLAK_TRANSAKSI_SIMPANAN',
+                        'simpanan',
+                        'transaksi_simpanan',
+                        $lockedItem->id_transaksi_simpanan,
+                        "Menolak transaksi simpanan #{$lockedItem->id_transaksi_simpanan}" . ($lockedItem->catatan ? ": {$lockedItem->catatan}" : ''),
+                        ['status' => 'menunggu'],
+                        ['status' => 'ditolak', 'catatan' => $lockedItem->catatan],
+                        $currentUser,
+                        $request
                     );
                 }
 

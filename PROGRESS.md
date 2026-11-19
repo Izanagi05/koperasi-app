@@ -12,7 +12,7 @@
 | Fase 1 — Fondasi PostgreSQL, Otorisasi Server & Keamanan CORS (P0) | 10 | 0 |
 | Fase 2 — Keanggotaan Estafet Dua Pintu (P0/P1) | 9 | 0 |
 | Fase 3 — Simpanan Pokok 100k–1jt, Anti-Overpay & Leveling (P0/P1) | 10 | 0 |
-| Fase 4 — Wiring Frontend Keanggotaan & Simpanan (P0/P1) | 19 | 0 |
+| Fase 4 — Wiring Frontend Keanggotaan & Simpanan (P0/P1) | 21 | 0 |
 | Fase 5 — Hardening Pinjaman (P1) | 6 | 0 |
 | Fase 6 — Unit Usaha, Aset, Keuangan/Jurnal & SHU (P1/P2) | 9 | 1 |
 | Fase 7 — CMS & Sinkronisasi Kontrak FE–BE (P2) | 5 | 1 |
@@ -72,6 +72,8 @@
     - Master Unit Usaha & Inventaris Aset (`kategori-barang`, `barang`, `inventaris-aset`, `penyusutan-aset`): CUD dibuka untuk `role:admin,ketua,bendahara`.
     - CMS Admin (`/api/cms/admin/*`): dibuka untuk `role:admin,ketua,sekretaris`.
     - RBAC & Manajemen Peran/Hak Akses (`/api/peran`, `/api/hak-akses`, `/api/peran-hak-akses`): dibuka untuk `role:admin,ketua`.
+    - Manajemen Pengguna (`/api/admin/users`): Full CRUD (index, store, show, update, destroy, updateStatus) dibuka untuk `role:admin,ketua`.
+    - Penanganan kebal error `TypeError: pengguna.filter` pada modul Users dan Peran melalui unwrapping array aman di `usersApi.ts`, `penggunaSlice.ts`, serta guard array di `UsersView.tsx` dan `peran.tsx`.
   - Penyelarasan dokumentasi Matriks Kewenangan Target di `PRD.md` (§4.3 dan §10.5).
   - Lulus uji automated test `KetuaMasterDataTest.php` (3 passed, 14 assertions).
 - [x] **Iterasi 1.6 — Audit Trail Service (`log_audit`)** (PRD §10.5/§14, `GEMINI.md` §2.7)
@@ -221,6 +223,20 @@
   - Memperbaiki bug kritis concat `/storage/` pada KTP di `MemberVerificationModal.tsx` yang sebelumnya menghasilkan URL 404.
   - Memasang `onError` fallback pada seluruh 40 kemunculan tag `<img>` di modal dialog, lightbox preview bukti bayar simpanan, struk, QRIS, foto KTP, avatar profil, logo navigasi, modul CMS admin, dan landing page.
   - Lulus verifikasi terminal `npm --prefix appfiks run build` (exit code 0, 0 error).
+
+  - [x] **Iterasi 4.20 — Perbaikan Bug Tampilan & Full CRUD Modul Rekening Simpanan Admin** (REQ-SIM-01, REQ-SIM-04, `SimpananController.php`, `Simpanan.php`, `simpananApi.ts`, `simpananSlice.ts`, `appfiks/src/pages/admin/simpanan/rekening/index.tsx`, `appfiks/src/pages/admin/simpanan/rekening/detail.tsx`)
+    - **Penyelesaian Bug Data Kosong:** Menghubungkan `useEffect` pemuatan data otomatis (`fetchSimpananAccounts({ all: true })`, `fetchSimpanan()`, `fetchAnggota()`, `fetchJenisSimpanan()`) pada halaman index dan detail, mengganti filter statis `status === 'ACTIVE'` menjadi penanganan status dinamis backend (`aktif` / `ACTIVE`).
+    - **Tab Ganda Interaktif:** Menyediakan Tab Buku Rekening Simpanan (menampilkan 123 data riil tabel `simpanan` database, nomor rekening unik `SP-xxx`/`SW-xxx`, nama & nomor anggota, saldo terverifikasi, target, tgl buka, status rekening, dan aksi) serta Tab Rekapitulasi per Anggota Aktif (pokok, wajib, sukarela, total, setoran terakhir).
+    - **Full CRUD Rekening:**
+      - *Create:* Modal Buka Rekening Baru (pilih anggota, pilih jenis simpanan dinamis, target simpanan opsional, generate nomor rekening unik otomatis dari `NomorUnikService`, sync sequence PG, audit log).
+      - *Read:* Daftar rekening riil dan halaman detail mutasi (`detail.tsx`) yang tahan refresh/direct access, menampilkan daftar rekening fisik anggota, mutasi transaksi dengan running balance, dan kartu antrean setoran pending.
+      - *Update:* Modal Edit Rekening (ubah target simpanan, ubah status rekening menjadi aktif/dibekukan/ditutup, audit log).
+      - *Delete / Close:* Modal Konfirmasi Tutup Rekening dengan proteksi akuntansi keuangan (jika ada mutasi, rekening diubah status menjadi `ditutup` bukan di-hard delete, audit log).
+    - **Lulus Verifikasi Terminal:** `php -l SimpananController.php` (0 errors), `php -l Simpanan.php` (0 errors), `php artisan route:list --path=simpanan` (21 rute valid), `npm --prefix appfiks run build` (lulus 100% dalam 4.15s, 0 error).
+  - [x] **Iterasi 4.21 — Penyelarasan Seluruh Modul Tabel ke Template BaseTable & DataTable Terpadu** (`BaseTable.tsx`, `DataTable.tsx`, `audit-log.tsx`, `AkunKasBankTable.tsx`, `riwayat-transaksi.tsx`, `pages/anggota/simpanan/index.tsx`, `pages/anggota/pinjaman/index.tsx`, `pages/anggota/dashboard/index.tsx`, `saldo-awal.tsx`, `neraca-saldo.tsx`)
+    - Menyeragamkan seluruh tabel data pada aplikasi ke template terpadu berstandar institucional koperasi (container `rounded-2xl`, border `#DCE3DE`, thead `#F8FAF7` uppercase tracking-wider, baris hoverable `#F8FAF7`, pagination controls rows-per-page 10/15/25/50, nomor halaman, dan tombol refresh data anti-spam 3 detik).
+    - Mengonversi modul-modul yang sebelumnya masih menggunakan tag `<table>` manual (Audit Log Admin, Master Kas & Bank, Riwayat Transaksi Anggota, Mutasi Simpanan Anggota, Angsuran & Pinjaman Anggota, Ringkasan Simpanan Dashboard, Saldo Awal Akuntansi, dan Neraca Saldo Akuntansi) menjadi implementasi BaseTable/DataTable yang bersih, konsisten, dan bebas broken layout.
+    - Lulus verifikasi terminal `npm --prefix appfiks run build` (lulus 100% dalam 4.71s, 0 errors).
 
 ### Fase 5 — Hardening Modul Pinjaman (P1)
 

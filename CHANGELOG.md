@@ -7,6 +7,88 @@ Rujukan requirement memakai ID di `PRD.md` v2.0 (REQ-*, AC-*).
 
 ## [Unreleased]
 
+### Diperbaiki & Diubah (Penyelarasan Seluruh Modul Tabel ke Template BaseTable / DataTable Terpadu)
+
+- **Standardisasi & Penyeragaman Seluruh Modul Tabel (`BaseTable.tsx`, `DataTable.tsx`):**
+  - **Arsitektur Tabel Terpadu:** Memastikan kedua template tabel inti (`BaseTable` di `components/ui/BaseTable.tsx` dan `DataTable` di `components/common/DataTable.tsx`) memiliki standar visual yang 100% konsisten, setara, dan modern (border `border-[#DCE3DE]`, container `rounded-2xl`, thead `bg-[#F8FAF7] text-[#526158] font-bold uppercase tracking-wider`, hover baris `hover:bg-[#F8FAF7] transition-colors`, status pills, pagination segmented rows per page 10/15/25/50, navigasi page numbers, dan tombol refresh data anti-spam jeda 3 detik).
+  - **Migrasi Modul yang Menggunakan Tag `<table>` Manual:**
+    1. **Audit Trail & Log Akuntabilitas (`pages/admin/audit-log.tsx`):** Mengganti implementasi tabel manual dengan `BaseTable`, mengintegrasikan filter pills dinamis per modul (`Semua Modul`, `Anggota`, `Simpanan`, `Pinjaman`, `Kas & Bank`, `Akuntansi`, `Pengguna`), pencarian terpadu, pagination bawaan, refresh button anti-spam, dan modal rincian snapshot audit log.
+    2. **Master Rekening Kas & Bank (`components/keuangan/AkunKasBankTable.tsx`):** Mengganti tabel manual dengan `DataTable`, dilengkapi pencarian instan nama akun, kode, nomor rekening, dan pemilik rekening, serta indikator visual akun terpilih.
+    3. **Riwayat Transaksi Keuangan Anggota (`pages/anggota/riwayat-transaksi.tsx`):** Mengganti tabel manual dengan `BaseTable`, dilengkapi tab filter kategori (`Semua`, `Simpanan`, `Pinjaman & Cicilan`), pencarian deskripsi/bukti transaksi, pagination bawaan, dan ikon penunjuk arus kas (inflow/outflow).
+    4. **Portal Anggota — Simpanan (`pages/anggota/simpanan/index.tsx`):** Mengonversi tabel mutasi simpanan ke `DataTable`, dilengkapi pagination bawaan, preview bukti setoran, dan penandaan visual antrean verifikasi.
+    5. **Portal Anggota — Pinjaman (`pages/anggota/pinjaman/index.tsx`):** Mengonversi tabel Jadwal Angsuran Bulanan dan tabel Riwayat Pinjaman Terdahulu ke `DataTable` terpadu dengan pagination dan tombol aksi pembayaran yang clean.
+    6. **Portal Anggota — Dashboard (`pages/anggota/dashboard/index.tsx`):** Mengonversi tabel 5 mutasi simpanan terbaru menjadi `DataTable` terpadu.
+    7. **Akuntansi — Saldo Awal (`pages/admin/akuntansi/saldo-awal.tsx`):** Mengganti tabel manual dengan `DataTable` lengkap dengan pencarian kode/nama akun dan footer baris total debit/kredit yang rapi.
+    8. **Akuntansi — Neraca Saldo (`pages/admin/akuntansi/neraca-saldo.tsx`):** Mengganti tabel manual dengan `DataTable` lengkap dengan pencarian dan footer baris total seimbang.
+- **Verifikasi Terminal Bebas Regresi (GEMINI.md §12 & §13):**
+  - `npm --prefix appfiks run build`: Lulus 100% (`tsc -b && vite build` sukses dalam 4.71s, 0 errors).
+
+### Diperbaiki & Ditambahkan (Perbaikan Bug Rekening Simpanan & Full CRUD Modul Rekening Simpanan Admin)
+
+- **Penyelesaian Masalah Data Tidak Tampil di Halaman Rekening Simpanan (`appfiks/src/pages/admin/simpanan/rekening/index.tsx` & `detail.tsx`):**
+  - **Akar Masalah:**
+    1. Halaman `simpanan/rekening/index.tsx` tidak memiliki pemanggilan data (`useEffect` / `dispatch`) sama sekali saat dimuat langsung via URL, sehingga state Redux `accounts`, `anggota.allItems`, dan `simpanan.allItems` kosong.
+    2. Filter anggota sebelumnya menggunakan perbandingan statis `m.status === 'ACTIVE'`, padahal data status anggota dari backend adalah `'aktif'`.
+    3. Halaman sebelumnya hanya menampilkan tabel ringkasan statis per anggota tanpa memanfaatkan 123 data riil buku rekening pada tabel database `simpanan`.
+    4. Halaman `detail.tsx` langsung menampilkan *"Rekening Tidak Ditemukan"* jika diakses langsung atau di-refresh karena tidak memuat data secara asinkron dan tidak memetakan ID rekening/anggota secara fleksibel.
+  - **Solusi & Implementasi Komprehensif:**
+    - **Pemuatan Data Reaktif:** Menambahkan `useEffect` pada `index.tsx` dan `detail.tsx` untuk memuat data lengkap (`fetchSimpananAccounts({ all: true })`, `fetchSimpanan()`, `fetchAnggota()`, `fetchJenisSimpanan()`) serta tombol *"Segarkan"* interaktif.
+    - **Tab Tampilan Ganda (Buku Rekening Riil & Rekapitulasi Anggota):**
+      - **Tab 1: Buku Rekening Simpanan:** Menampilkan data riil dari tabel `simpanan` (Nomor Rekening unik `SP-xxx`/`SW-xxx`, Nama & Nomor Anggota, Badge Jenis Simpanan dinamis, Saldo Terverifikasi, Target Simpanan, Tanggal Dibuka, Badge Status Rekening, dan tombol aksi Detail, Edit, Tutup).
+      - **Tab 2: Rekapitulasi Anggota:** Menampilkan ringkasan Simpanan Pokok, Simpanan Wajib, Simpanan Sukarela, Total Simpanan Sah, dan waktu setoran terakhir untuk seluruh anggota aktif.
+    - **Filter & Pencarian Dinamis:** Input pencarian nomor rekening/nama anggota, dropdown filter jenis simpanan dinamis dari database, dan filter status rekening (Semua, Aktif, Dibekukan, Ditutup).
+    - **Full CRUD Rekening Simpanan:**
+      - **Create (Buka Rekening Baru):** Modal form interaktif untuk membuka rekening baru anggota dengan pilihan jenis simpanan dinamis, target simpanan opsional, penomoran unik otomatis dari backend (`NomorUnikService`), dan sinkronisasi sequence PostgreSQL.
+      - **Read (Buku Rekening & Detail Mutasi):** Tampilan daftar rekening riil dan halaman detail mutasi (`detail.tsx`) yang menampilkan ringkasan simpanan pokok, wajib, sukarela, total simpanan sah, daftar rekening fisik anggota, mutasi transaksi dengan running balance, serta box transparan transaksi dalam antrean verifikasi pending.
+      - **Update (Ubah Rekening):** Modal edit target simpanan dan status rekening (aktif, dibekukan, ditutup) dengan pencatatan audit log `UBAH_REKENING_SIMPANAN`.
+      - **Delete / Close (Tutup/Hapus Rekening):** Konfirmasi penutupan/penghapusan rekening dengan perlindungan data keuangan: jika rekening memiliki riwayat mutasi transaksi, sistem otomatis mengubah status menjadi `ditutup` (tidak di-hard delete) untuk menjaga integritas akuntansi, dan mencatat audit log `TUTUP_REKENING_SIMPANAN`.
+- **Backend & State Layer Enhancement (`SimpananController.php`, `Simpanan.php`, `simpananApi.ts`, `simpananSlice.ts`):**
+  - `api/app/Models/Simpanan/Simpanan.php`: Menambahkan `$appends = ['saldo']` dan accessor `getSaldoAttribute()` untuk menghitung saldo riil terverifikasi (setor dikurangi tarik) secara atomik.
+  - `api/app/Http/Controllers/Simpanan/SimpananController.php`: Mendukung query parameter `search`, `jenis`, `id_jenis_simpanan`, dan `all=1`, serta pengamanan method `store`, `update`, dan `destroy` dengan audit log dan sinkronisasi sequence PostgreSQL.
+  - `appfiks/src/services/api/simpananApi.ts`: Menyempurnakan `listAccounts(query)` dengan auto-unwrap data, serta menambahkan method `createAccount`, `updateAccount`, `deleteAccount`, dan `getAccountDetail`.
+  - `appfiks/src/store/slices/simpananSlice.ts`: Menambahkan async thunk `createSimpananAccount`, `updateSimpananAccount`, `deleteSimpananAccount` beserta penanganan reducers `extraReducers`.
+- **Verifikasi Terminal Bebas Regresi (GEMINI.md §12 & §13):**
+  - `php -l api/app/Http/Controllers/Simpanan/SimpananController.php`: Lulus (0 syntax errors).
+  - `php -l api/app/Models/Simpanan/Simpanan.php`: Lulus (0 syntax errors).
+  - `php api/artisan route:list --path=simpanan`: Lulus (21 rute simpanan terdaftar valid).
+  - `npm --prefix appfiks run build`: Lulus 100% (`tsc -b && vite build` sukses dalam 4.15s, 0 errors).
+
+### Diperbaiki & Ditambahkan (Perbaikan TypeError pengguna.filter, Full CRUD Modul Pengguna & Modul Peran)
+
+- **Penyelesaian Bug `TypeError: pengguna.filter is not a function` (`UsersView.tsx`, `peran.tsx`, `penggunaSlice.ts`, `usersApi.ts`):**
+  - **Akar Masalah:** Response API backend mengembalikan envelope `{ message, status, data: [...] }`. Pada `usersApi.ts`, `apiRequest` mengembalikan raw object tersebut tanpa unwrap, sehingga Redux state `state.pengguna.items` terisi object `{ message, status, data: [...] }` dan bukan array `[...]`, memicu crash saat memanggil `.filter()`.
+  - **Penyelesaian Berlapis:**
+    1. **Service API (`usersApi.ts`):** Menambahkan auto-unwrap cerdas pada `penggunaApi.list()` untuk mengekstrak array `res.data` atau `res.data.data` dan menjamin kembalian selalu array `[]`.
+    2. **Redux Slice (`penggunaSlice.ts`):** Memasang guard `Array.isArray` pada seluruh extraReducers (`fetchManagedPengguna.fulfilled`, `.rejected`, `create`, `update`, `setActive`, `delete`) sehingga `state.items` selalu berstatus array aman.
+    3. **Komponen FE (`UsersView.tsx` & `peran.tsx`):** Membungkus pemanggilan state dengan proteksi mutlak `const pengguna = Array.isArray(rawPengguna) ? rawPengguna : [];` serta menerapkan optional chaining `?.` pada seluruh filter dan kalkulasi stat card.
+- **Implementasi Penuh CRUD Modul Pengguna / Users (`PenggunaController.php`, `routes/api.php`, `usersApi.ts`, `UsersView.tsx`):**
+  - **Backend:**
+    - `POST /api/admin/users`: Endpoint penambahan akun pengguna baru (validasi nama, email unik, password min 6, peran, status aktif) dengan sinkronisasi sequence PostgreSQL dan pencatatan audit log `TAMBAH_PENGGUNA`.
+    - `PUT/PATCH /api/admin/users/{id}`: Endpoint pembaruan profil pengguna, peran, status, dan opsi ganti password baru dengan audit log `UBAH_PENGGUNA`.
+    - `DELETE /api/admin/users/{id}`: Endpoint penghapusan akun pengguna aman dengan proteksi tidak dapat menghapus akun sendiri dan tidak dapat menghapus akun yang terikat anggota aktif.
+    - `PATCH /api/admin/users/{id}/status`: Toggle status aktif/nonaktif akun dengan proteksi anti self-deactivation.
+  - **Frontend:**
+    - Modal *"Tambah Pengguna Baru"* dengan form interaktif (Nama, Email, Password, Dropdown Peran, Status).
+    - Modal *"Edit Pengguna"* untuk memperbarui nama, email, peran, status akun, dan reset password.
+    - Konfirmasi hapus akun dengan modal konfirmasi bahaya (*ConfirmModal*).
+- **Implementasi Penuh CRUD Modul Peran / Roles (`PeranController.php`, `Peran.php`, `roleApi.ts`, `peran.tsx`):**
+  - **Backend:**
+    - `GET /api/peran?all=1`: Mengembalikan seluruh daftar peran lengkap dengan penghitungan relasi akun riil (`withCount('users')`).
+    - `POST /api/peran`: Penambahan peran kustom baru dengan audit log `TAMBAH_PERAN`.
+    - `PUT/PATCH /api/peran/{id}`: Pembaruan peran dengan proteksi peran sistem inti (`CORE_ROLES`: admin, ketua, bendahara, sekretaris, pengawas, anggota, calon_anggota) agar nama slug tidak rusak.
+    - `DELETE /api/peran/{id}`: Penghapusan peran dengan proteksi ganda (peran sistem inti dilarang dihapus dan peran yang masih memiliki anggota terdaftar dilarang dihapus).
+  - **Frontend:**
+    - Memuat daftar peran dinamis dari database lengkap dengan statistik jumlah akun riil per peran.
+    - Modal *"Tambah Peran Baru"* (Nama peran slug dan deskripsi).
+    - Modal *"Edit Peran"* (Deskripsi dan nama peran kustom).
+    - Aksi hapus peran kustom dengan modal konfirmasi.
+    - Proteksi badge visual *"SISTEM INTI"* vs *"KUSTOM"*.
+- **Verifikasi Terminal Bebas Regresi (GEMINI.md §12 & §13):**
+  - `php -l` pada `PenggunaController.php`, `PeranController.php`, `Peran.php`, `routes/api.php`: 0 syntax errors.
+  - `php artisan route:list`: 7 rute `admin/users` dan 12 rute `peran` terdaftar valid.
+  - Eksekusi skrip pengujian CRUD end-to-end: Semua operasi (List, Create, Update, Status, Delete) lulus 100%.
+  - `npm --prefix appfiks run build`: Lulus 100% (`tsc -b && vite build` sukses dalam 4.3 detik, 0 errors).
+
 ### Ditambahkan (Modul Pengaturan Akun & QRIS Universal Koperasi Dinamis & Fitur Unduh Berkas)
 
 - **Backend Arsitektur Akun & QRIS Terpusat (`PengaturanSistemController.php`, `routes/api.php`):**

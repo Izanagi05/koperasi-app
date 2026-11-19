@@ -32,6 +32,11 @@ class Peran extends Model
 
     // Relationships
 
+    public function users(): HasMany
+    {
+        return $this->hasMany(\App\Models\User::class, 'id_peran', 'id_peran');
+    }
+
     public function hakAkses(): BelongsToMany
     {
         return $this->belongsToMany(\App\Models\Sistem\HakAkses::class, 'peran_hak_akses', 'id_peran', 'id_hak_akses');

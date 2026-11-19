@@ -22,7 +22,27 @@ interface ApiPaginatedData<T> {
 
 export interface SimpananAccountListQuery {
   memberId?: string;
-  status?: SimpananAccount["status"];
+  status?: string;
+  search?: string;
+  jenis?: string;
+  id_jenis_simpanan?: number | string;
+  all?: boolean;
+}
+
+export interface CreateSimpananAccountDto {
+  id_anggota: number;
+  id_jenis_simpanan: number;
+  nomor_rekening_simpanan?: string;
+  target_simpanan?: number | null;
+  tanggal_dibuka?: string;
+  status?: "aktif" | "ditutup" | "dibekukan" | string;
+}
+
+export interface UpdateSimpananAccountDto {
+  target_simpanan?: number | null;
+  status?: "aktif" | "ditutup" | "dibekukan" | string;
+  tanggal_dibuka?: string;
+  nomor_rekening_simpanan?: string;
 }
 
 export interface SimpananRuleListQuery {
@@ -385,23 +405,82 @@ submitDeposit: async (data: {
     try {
       const params = new URLSearchParams();
 
-      if (query?.memberId) params.set("memberId", query.memberId);
-      if (query?.status) params.set("status", query.status);
+      if (query?.memberId) params.set("id_anggota", String(query.memberId));
+      if (query?.status) params.set("status", String(query.status));
+      if (query?.search) params.set("search", String(query.search));
+      if (query?.jenis) params.set("jenis", String(query.jenis));
+      if (query?.id_jenis_simpanan) params.set("id_jenis_simpanan", String(query.id_jenis_simpanan));
+      if (query?.all !== false) params.set("all", "1");
 
-      const response = await apiRequest<
-        ApiResponse<ApiPaginatedData<SimpananAccount[]>>
-      >(
+      const response = await apiRequest<unknown>(
         `/simpanan${params.toString() ? `?${params.toString()}` : ""}`,
       );
-      const rekening = response.data?.data;
-
-      if (rekening === undefined) {
-        throw new Error("Respons data rekening simpanan dari server tidak valid.");
-      }
-
-      return rekening;
+      return getResponseList<SimpananAccount>(response);
     } catch (error) {
       handleServiceError(error, "Gagal mengambil data rekening simpanan.");
+    }
+  },
+
+  getAccountDetail: async (
+    id: number | string,
+  ): Promise<SimpananAccount> => {
+    try {
+      const response = await apiRequest<unknown>(
+        `/simpanan/${encodeURIComponent(id)}`,
+      );
+      return getResponseData<SimpananAccount>(response);
+    } catch (error) {
+      handleServiceError(error, "Gagal mengambil detail rekening simpanan.");
+    }
+  },
+
+  createAccount: async (
+    data: CreateSimpananAccountDto,
+  ): Promise<SimpananAccount> => {
+    try {
+      const response = await apiRequest<unknown>(
+        "/simpanan",
+        {
+          method: "POST",
+          body: data,
+        },
+      );
+      return getResponseData<SimpananAccount>(response);
+    } catch (error) {
+      handleServiceError(error, "Gagal membuka rekening simpanan.");
+    }
+  },
+
+  updateAccount: async (
+    id: number | string,
+    data: UpdateSimpananAccountDto,
+  ): Promise<SimpananAccount> => {
+    try {
+      const response = await apiRequest<unknown>(
+        `/simpanan/${encodeURIComponent(id)}`,
+        {
+          method: "PUT",
+          body: data,
+        },
+      );
+      return getResponseData<SimpananAccount>(response);
+    } catch (error) {
+      handleServiceError(error, "Gagal memperbarui rekening simpanan.");
+    }
+  },
+
+  deleteAccount: async (
+    id: number | string,
+  ): Promise<void> => {
+    try {
+      await apiRequest<unknown>(
+        `/simpanan/${encodeURIComponent(id)}`,
+        {
+          method: "DELETE",
+        },
+      );
+    } catch (error) {
+      handleServiceError(error, "Gagal menutup/menghapus rekening simpanan.");
     }
   },
 

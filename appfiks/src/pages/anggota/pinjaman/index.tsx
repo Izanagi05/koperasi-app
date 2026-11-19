@@ -10,6 +10,7 @@ import { StatCard } from "@/components/ui/StatCard";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
+import DataTable from "@/components/common/DataTable";
 import {
   IconPinjaman,
   IconShield,
@@ -585,91 +586,101 @@ export default function AnggotaPinjamanIndexPage() {
               </div>
             </div>
 
-            {/* Desktop Table View */}
-            <div className="hidden sm:block overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead>
-                  <tr className="border-b border-[#DCE3DE] text-xs text-[#7A857F] uppercase tracking-wider">
-                    <th className="py-2.5 font-medium">Bulan Ke</th>
-                    <th className="py-2.5 font-medium">Periode</th>
-                    <th className="py-2.5 font-medium">Jatuh Tempo</th>
-                    <th className="py-2.5 font-medium">
-                      Nominal Angsuran
-                    </th>
-                    <th className="py-2.5 font-medium">Status</th>
-                    <th className="py-2.5 font-medium text-right">
-                      Aksi
-                    </th>
-                  </tr>
-                </thead>
-
-                <tbody className="divide-y divide-[#F0F3EF]">
-                  {filteredInstallments.map((ins) => {
-                    const isPaid = ins.status === "PAID";
-
-                    return (
-                      <tr
-                        key={ins.id}
-                        className="hover:bg-[#F8FAF7] transition-colors"
-                      >
-                        <td className="py-3 font-semibold text-[#17211C]">
-                          Bulan ke-{ins.monthNumber}
-                        </td>
-
-                        <td className="py-3 text-xs text-[#526158]">
-                          Periode {ins.periodNumber}
-                        </td>
-
-                        <td className="py-3 text-xs text-[#526158]">
-                          {ins.dueDate}
-                        </td>
-
-                        <td className="py-3 font-semibold font-mono text-[#17211C] tabular-nums">
-                          Rp{ins.amount.toLocaleString("id-ID")}
-                        </td>
-
-                        <td className="py-3">
-                          <Badge
-                            variant={
-                              isPaid
-                                ? "success"
-                                : ins.status === "DUE"
-                                  ? "warning"
-                                  : "neutral"
-                            }
-                            size="sm"
-                          >
-                            {isPaid
-                              ? "Lunas"
+            {/* Desktop Table View via Template DataTable */}
+            <div className="hidden sm:block">
+              <DataTable
+                rows={filteredInstallments}
+                columns={[
+                  {
+                    key: "monthNumber",
+                    header: "Bulan Ke",
+                    render: (ins) => (
+                      <span className="font-semibold text-[#17211C]">
+                        Bulan ke-{ins.monthNumber}
+                      </span>
+                    ),
+                  },
+                  {
+                    key: "periodNumber",
+                    header: "Periode",
+                    render: (ins) => (
+                      <span className="text-xs text-[#526158]">
+                        Periode {ins.periodNumber}
+                      </span>
+                    ),
+                  },
+                  {
+                    key: "dueDate",
+                    header: "Jatuh Tempo",
+                    render: (ins) => (
+                      <span className="text-xs text-[#526158]">
+                        {ins.dueDate}
+                      </span>
+                    ),
+                  },
+                  {
+                    key: "amount",
+                    header: "Nominal Angsuran",
+                    render: (ins) => (
+                      <span className="font-semibold font-mono text-[#17211C] tabular-nums">
+                        Rp{ins.amount.toLocaleString("id-ID")}
+                      </span>
+                    ),
+                  },
+                  {
+                    key: "status",
+                    header: "Status",
+                    render: (ins) => {
+                      const isPaid = ins.status === "PAID";
+                      return (
+                        <Badge
+                          variant={
+                            isPaid
+                              ? "success"
                               : ins.status === "DUE"
-                                ? "Jatuh Tempo"
-                                : "Menunggu"}
-                          </Badge>
-                        </td>
-
-                        <td className="py-3 text-right">
-                          {!isPaid ? (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() =>
-                                void handlePayInstallment(activePinjaman.id, ins.id)
-                              }
-                            >
-                              Bayar Angsuran
-                            </Button>
-                          ) : (
-                            <span className="text-xs text-emerald-700 font-semibold inline-flex items-center gap-1">
-                              <IconCheck size={14} />
-                              Selesai
-                            </span>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+                                ? "warning"
+                                : "neutral"
+                          }
+                          size="sm"
+                        >
+                          {isPaid
+                            ? "Lunas"
+                            : ins.status === "DUE"
+                              ? "Jatuh Tempo"
+                              : "Menunggu"}
+                        </Badge>
+                      );
+                    },
+                  },
+                  {
+                    key: "aksi",
+                    header: "Aksi",
+                    align: "right",
+                    render: (ins) => {
+                      const isPaid = ins.status === "PAID";
+                      return !isPaid ? (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() =>
+                            void handlePayInstallment(activePinjaman.id, ins.id)
+                          }
+                        >
+                          Bayar Angsuran
+                        </Button>
+                      ) : (
+                        <span className="text-xs text-emerald-700 font-semibold inline-flex items-center gap-1">
+                          <IconCheck size={14} />
+                          Selesai
+                        </span>
+                      );
+                    },
+                  },
+                ]}
+                rowKey={(ins) => ins.id}
+                pageSize={12}
+                emptyTitle="Tidak Ada Jadwal Angsuran"
+              />
             </div>
 
             {/* Mobile Card List View */}
@@ -781,59 +792,60 @@ export default function AnggotaPinjamanIndexPage() {
             Riwayat Pinjaman Terdahulu
           </h2>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead>
-                <tr className="border-b border-[#DCE3DE] text-xs text-[#7A857F] uppercase tracking-wider">
-                  <th className="py-2.5 font-medium">No. Pinjaman</th>
-                  <th className="py-2.5 font-medium">Keperluan</th>
-                  <th className="py-2.5 font-medium">Pokok</th>
-                  <th className="py-2.5 font-medium">Tenor</th>
-                  <th className="py-2.5 font-medium">Status</th>
-                </tr>
-              </thead>
-
-              <tbody className="divide-y divide-[#F0F3EF]">
-                {completedPinjaman.map((l) => (
-                  <tr
-                    key={l.id}
-                    className="hover:bg-[#F8FAF7] transition-colors"
+          <DataTable
+            rows={completedPinjaman}
+            columns={[
+              {
+                key: "loanNumber",
+                header: "No. Pinjaman",
+                render: (l) => (
+                  <span className="font-mono text-xs text-[#09A46E] font-semibold">
+                    {l.loanNumber}
+                  </span>
+                ),
+              },
+              {
+                key: "purpose",
+                header: "Keperluan",
+                render: (l) => <span className="text-xs text-[#17211C]">{l.purpose}</span>,
+              },
+              {
+                key: "principalAmount",
+                header: "Pokok",
+                render: (l) => (
+                  <span className="text-xs font-semibold font-mono tabular-nums">
+                    Rp{l.principalAmount.toLocaleString("id-ID")}
+                  </span>
+                ),
+              },
+              {
+                key: "tenorMonths",
+                header: "Tenor",
+                render: (l) => <span className="text-xs text-[#526158]">{l.tenorMonths} Bulan</span>,
+              },
+              {
+                key: "status",
+                header: "Status",
+                render: (l) => (
+                  <Badge
+                    variant={
+                      l.status === "PAID_OFF"
+                        ? "success"
+                        : "neutral"
+                    }
+                    size="sm"
                   >
-                    <td className="py-3 font-mono text-xs text-[#09A46E] font-semibold">
-                      {l.loanNumber}
-                    </td>
-
-                    <td className="py-3 text-xs text-[#17211C]">
-                      {l.purpose}
-                    </td>
-
-                    <td className="py-3 text-xs font-semibold font-mono tabular-nums">
-                      Rp{l.principalAmount.toLocaleString("id-ID")}
-                    </td>
-
-                    <td className="py-3 text-xs text-[#526158]">
-                      {l.tenorMonths} Bulan
-                    </td>
-
-                    <td className="py-3">
-                      <Badge
-                        variant={
-                          l.status === "PAID_OFF"
-                            ? "success"
-                            : "neutral"
-                        }
-                        size="sm"
-                      >
-                        {l.status === "PAID_OFF"
-                          ? "Lunas Selesai"
-                          : "Ditolak"}
-                      </Badge>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                    {l.status === "PAID_OFF"
+                      ? "Lunas Selesai"
+                      : "Ditolak"}
+                  </Badge>
+                ),
+              },
+            ]}
+            rowKey={(l) => l.id}
+            pageSize={5}
+            emptyTitle="Belum Ada Riwayat Pinjaman"
+          />
         </div>
       )}
 

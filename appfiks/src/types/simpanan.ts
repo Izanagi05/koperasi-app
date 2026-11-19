@@ -13,17 +13,33 @@ export interface JenisSimpanan {
 }
 
 export interface SimpananAccount {
-  id: string;
-  id_simpanan?: number | string;
-  memberId: string;
-  id_anggota?: number | string;
-  savingsTypeId: string;
-  id_jenis_simpanan?: number | string;
+  id?: string;
+  id_simpanan?: number;
+  memberId?: string;
+  id_anggota?: number;
+  savingsTypeId?: string;
+  id_jenis_simpanan?: number;
   nomor_rekening_simpanan?: string;
   targetSavingsSnapshot?: number;
-  target_simpanan?: number;
-  status: 'ACTIVE' | 'COMPLETED' | 'CLOSED' | string;
+  target_simpanan?: number | string | null;
+  saldo?: number;
+  status: 'ACTIVE' | 'COMPLETED' | 'CLOSED' | 'aktif' | 'ditutup' | 'dibekukan' | string;
   tanggal_dibuka?: string;
+  anggota?: {
+    id_anggota: number;
+    nomor_anggota?: string;
+    nama_lengkap: string;
+    status_keanggotaan?: string;
+    nomor_telepon?: string;
+    email?: string;
+  };
+  jenis_simpanan?: {
+    id_jenis_simpanan: number;
+    kode: string;
+    nama: string;
+    nominal_standar?: number | null;
+  };
+  transaksi?: any[];
 }
 
 export interface SimpananRule {

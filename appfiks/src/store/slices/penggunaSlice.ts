@@ -1,6 +1,10 @@
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 import type { ManagedPengguna } from "../../types/cooperative-extra";
-import { penggunaApi } from "../../services/api/usersApi";
+import {
+  penggunaApi,
+  type CreatePenggunaPayload,
+  type UpdatePenggunaPayload,
+} from "../../services/api/usersApi";
 
 type PenggunaState = {
   items: ManagedPengguna[];
@@ -24,7 +28,32 @@ export const fetchManagedPengguna = createAsyncThunk<
   PenggunaThunkConfig
 >("pengguna/fetch", async (_, { rejectWithValue }) => {
   try {
-    return await penggunaApi.list();
+    const data = await penggunaApi.list();
+    return Array.isArray(data) ? data : [];
+  } catch (error) {
+    return rejectWithValue(errorMessage(error));
+  }
+});
+
+export const createManagedPengguna = createAsyncThunk<
+  ManagedPengguna,
+  CreatePenggunaPayload,
+  PenggunaThunkConfig
+>("pengguna/create", async (payload, { rejectWithValue }) => {
+  try {
+    return await penggunaApi.create(payload);
+  } catch (error) {
+    return rejectWithValue(errorMessage(error));
+  }
+});
+
+export const updateManagedPengguna = createAsyncThunk<
+  ManagedPengguna,
+  { id: string | number; data: UpdatePenggunaPayload },
+  PenggunaThunkConfig
+>("pengguna/update", async ({ id, data }, { rejectWithValue }) => {
+  try {
+    return await penggunaApi.update(id, data);
   } catch (error) {
     return rejectWithValue(errorMessage(error));
   }
@@ -42,32 +71,90 @@ export const setManagedPenggunaActive = createAsyncThunk<
   }
 });
 
+export const deleteManagedPengguna = createAsyncThunk<
+  string,
+  string | number,
+  PenggunaThunkConfig
+>("pengguna/delete", async (id, { rejectWithValue }) => {
+  try {
+    const res = await penggunaApi.delete(id);
+    return String(res?.id ?? id);
+  } catch (error) {
+    return rejectWithValue(errorMessage(error));
+  }
+});
+
 const penggunaSlice = createSlice({
   name: "pengguna",
   initialState,
   reducers: {},
   extraReducers: (builder) => {
     builder
+      // Fetch
       .addCase(fetchManagedPengguna.pending, (state) => {
         state.loading = true;
         state.error = null;
       })
       .addCase(fetchManagedPengguna.fulfilled, (state, action) => {
         state.loading = false;
-        state.items = action.payload;
+        const payload = action.payload as any;
+        if (Array.isArray(payload)) {
+          state.items = payload;
+        } else if (Array.isArray(payload?.data)) {
+          state.items = payload.data;
+        } else if (Array.isArray(payload?.data?.data)) {
+          state.items = payload.data.data;
+        } else {
+          state.items = [];
+        }
       })
       .addCase(fetchManagedPengguna.rejected, (state, action) => {
         state.loading = false;
         state.error =
           action.payload ?? action.error.message ?? "Gagal mengambil pengguna.";
+        if (!Array.isArray(state.items)) {
+          state.items = [];
+        }
       })
+      // Create
+      .addCase(createManagedPengguna.fulfilled, (state, action) => {
+        const item = (action.payload as any)?.data ?? action.payload;
+        if (!Array.isArray(state.items)) state.items = [];
+        if (item && item.id) {
+          state.items.unshift(item);
+        }
+      })
+      // Update
+      .addCase(updateManagedPengguna.fulfilled, (state, action) => {
+        const updated = (action.payload as any)?.data ?? action.payload;
+        if (!Array.isArray(state.items)) state.items = [];
+        if (updated && updated.id) {
+          const index = state.items.findIndex((u) => String(u.id) === String(updated.id));
+          if (index !== -1) {
+            state.items[index] = { ...state.items[index], ...updated };
+          }
+        }
+      })
+      // Set Active
       .addCase(setManagedPenggunaActive.fulfilled, (state, action) => {
-        const index = state.items.findIndex((pengguna) => pengguna.id === action.payload.id);
-        if (index !== -1) state.items[index] = action.payload;
+        const updated = (action.payload as any)?.data ?? action.payload;
+        if (!Array.isArray(state.items)) state.items = [];
+        if (updated && updated.id) {
+          const index = state.items.findIndex((u) => String(u.id) === String(updated.id));
+          if (index !== -1) {
+            state.items[index] = { ...state.items[index], ...updated };
+          }
+        }
       })
       .addCase(setManagedPenggunaActive.rejected, (state, action) => {
         state.error =
           action.payload ?? action.error.message ?? "Gagal memperbarui pengguna.";
+      })
+      // Delete
+      .addCase(deleteManagedPengguna.fulfilled, (state, action) => {
+        const deletedId = String(action.payload);
+        if (!Array.isArray(state.items)) state.items = [];
+        state.items = state.items.filter((u) => String(u.id) !== deletedId);
       });
   },
 });

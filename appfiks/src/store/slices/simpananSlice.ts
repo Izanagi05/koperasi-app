@@ -5,15 +5,16 @@ import {
   type PayloadAction,
 } from "@reduxjs/toolkit";
 
-import type { SimpananTransaksi } from "../../types";
+import type { SimpananTransaksi, SimpananAccount } from "../../types";
 import type {
-  SimpananAccount,
   SimpananRule,
 } from "../../types/cooperative-modules";
 import {
   simpananApi,
   type SimpananListQuery,
   type SimpananAccountListQuery,
+  type CreateSimpananAccountDto,
+  type UpdateSimpananAccountDto,
   type SimpananRuleListQuery,
   type CreateSimpananTransaksiDto,
   type SaveSimpananRuleDto,
@@ -262,6 +263,46 @@ export const fetchSimpananAccounts = createAsyncThunk<
     },
   },
 );
+
+// CREATE SAVINGS ACCOUNT
+export const createSimpananAccount = createAsyncThunk<
+  SimpananAccount,
+  CreateSimpananAccountDto,
+  SimpananThunkConfig
+>("simpanan/createAccount", async (data, { rejectWithValue }) => {
+  try {
+    return await simpananApi.createAccount(data);
+  } catch (error) {
+    return rejectWithValue(getErrorMessage(error));
+  }
+});
+
+// UPDATE SAVINGS ACCOUNT
+export const updateSimpananAccount = createAsyncThunk<
+  SimpananAccount,
+  { id: number | string; data: UpdateSimpananAccountDto },
+  SimpananThunkConfig
+>("simpanan/updateAccount", async ({ id, data }, { rejectWithValue }) => {
+  try {
+    return await simpananApi.updateAccount(id, data);
+  } catch (error) {
+    return rejectWithValue(getErrorMessage(error));
+  }
+});
+
+// DELETE / TUTUP SAVINGS ACCOUNT
+export const deleteSimpananAccount = createAsyncThunk<
+  number | string,
+  number | string,
+  SimpananThunkConfig
+>("simpanan/deleteAccount", async (id, { rejectWithValue }) => {
+  try {
+    await simpananApi.deleteAccount(id);
+    return id;
+  } catch (error) {
+    return rejectWithValue(getErrorMessage(error));
+  }
+});
 
 // FETCH SAVINGS RULES
 export const fetchSimpananRules = createAsyncThunk<
@@ -587,6 +628,33 @@ const simpananSlice = createSlice({
           action.payload ??
           action.error.message ??
           "Gagal mengambil data rekening simpanan.";
+      })
+
+      // CREATE SAVINGS ACCOUNT
+      .addCase(createSimpananAccount.fulfilled, (state, action) => {
+        state.accounts.unshift(action.payload);
+      })
+
+      // UPDATE SAVINGS ACCOUNT
+      .addCase(updateSimpananAccount.fulfilled, (state, action) => {
+        const updatedId = String(action.payload.id_simpanan ?? action.payload.id);
+        const idx = state.accounts.findIndex(
+          (acc) => String(acc.id_simpanan ?? acc.id) === updatedId,
+        );
+        if (idx !== -1) {
+          state.accounts[idx] = {
+            ...state.accounts[idx],
+            ...action.payload,
+          };
+        }
+      })
+
+      // DELETE / TUTUP SAVINGS ACCOUNT
+      .addCase(deleteSimpananAccount.fulfilled, (state, action) => {
+        const deletedId = String(action.payload);
+        state.accounts = state.accounts.filter(
+          (acc) => String(acc.id_simpanan ?? acc.id) !== deletedId,
+        );
       })
 
       // FETCH SAVINGS RULES

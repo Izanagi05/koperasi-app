@@ -7,6 +7,12 @@ Rujukan requirement memakai ID di `PRD.md` v2.0 (REQ-*, AC-*).
 
 ## [Unreleased]
 
+### Diubah & Diperbaiki (Penghapusan Sub-Menu Horizontal CMS & Kelengkapan Icon Sidebar KONTEN)
+
+- **Penyelarasan Navigasi CMS ke Sidebar Kiri & Icon Spesifik 8 Sub-Menu (`appfiks/src/pages/admin/cms/CmsManagement.tsx`, `appfiks/src/components/navigation/SectionNav.tsx`):**
+  - Menghapus bar tab sub-menu horizontal duplikat di `CmsManagement.tsx` agar navigasi antar 8 bagian CMS sepenuhnya terpusat di sidebar kiri (`SectionNav.tsx`) yang sudah memiliki versi desktop dock dan pill bar mobile.
+  - Melengkapi `getSectionIcon()` di `SectionNav.tsx` agar 8 item **KONTEN** tidak lagi memakai ikon `Globe` yang sama: `Branding` (`Image`), `Hero` (`Sparkles`), `Tentang & Misi` (`Building2`), `Pengurus` (`Users`), `Layanan` (`Layers`), `Galeri` (`Images`), `Kontak` (`MapPin`), dan `FAQ` (`HelpCircle`).
+
 ### Diperbaiki (Sinkronisasi Penuh Titik Lokasi, Zoom, Judul, Patokan & Link Navigasi Peta CMS ke Landing Page)
 
 - **Perbaikan Stale Closure `onChange`, Sinkronisasi Zoom & Tautan Navigasi Peta Leaflet (`appfiks/src/components/ui/LeafletMap.tsx`, `appfiks/src/pages/admin/cms/components/CmsTabContact.tsx`, `appfiks/src/components/landing/ContactOfficeSection.tsx`):**

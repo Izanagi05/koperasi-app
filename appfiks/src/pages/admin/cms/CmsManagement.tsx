@@ -1,20 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation } from "react-router-dom";
 import {
-  Building,
   CheckCircle2,
   Globe,
-  HelpCircle,
-  Image as ImageIcon,
-  Images,
   Info,
-  Layers,
   Loader2,
-  MapPin,
   RotateCcw,
   Save,
-  Sparkles,
-  Users,
   X,
 } from "lucide-react";
 
@@ -25,7 +17,6 @@ import {
 } from "@/store/slices/cmsSlice";
 import { cmsApi } from "@/services/api/cmsApi";
 import type { DataBulkUpdateCms } from "@/services/api/cmsApi";
-import { ROUTES } from "@/config/routes";
 import { Button } from "@/components/ui/Button";
 import { CmsManagementSkeleton } from "@/components/ui/Skeleton";
 
@@ -48,61 +39,9 @@ import { CmsTabGallery } from "./components/CmsTabGallery";
 import { CmsTabContact } from "./components/CmsTabContact";
 import { CmsTabFaqs } from "./components/CmsTabFaqs";
 
-const TABS: { id: CmsTab; label: string; path: string; icon: any }[] = [
-  {
-    id: "branding",
-    label: "Logo & Navbar",
-    path: ROUTES.admin.konten.root,
-    icon: ImageIcon,
-  },
-  {
-    id: "hero",
-    label: "Hero Banner",
-    path: ROUTES.admin.konten.hero,
-    icon: Sparkles,
-  },
-  {
-    id: "about",
-    label: "Tentang & Misi",
-    path: ROUTES.admin.konten.about,
-    icon: Building,
-  },
-  {
-    id: "officers",
-    label: "Pengurus",
-    path: ROUTES.admin.konten.officers,
-    icon: Users,
-  },
-  {
-    id: "services",
-    label: "Layanan",
-    path: ROUTES.admin.konten.services,
-    icon: Layers,
-  },
-  {
-    id: "gallery",
-    label: "Galeri",
-    path: ROUTES.admin.konten.gallery,
-    icon: Images,
-  },
-  {
-    id: "contact",
-    label: "Kontak & Peta",
-    path: ROUTES.admin.konten.contact,
-    icon: MapPin,
-  },
-  {
-    id: "faqs",
-    label: "FAQ",
-    path: ROUTES.admin.konten.faqs,
-    icon: HelpCircle,
-  },
-];
-
 export default function CmsManagement() {
   const dispatch = useAppDispatch();
   const location = useLocation();
-  const navigate = useNavigate();
 
   const { kontenAdmin, memuatKontenAdmin } = useAppSelector(
     (state) => state.cms
@@ -135,13 +74,6 @@ export default function CmsManagement() {
     if (p.includes("/faq")) return "faqs";
     return "branding";
   }, [location.pathname]);
-
-  const switchTab = (tab: CmsTab) => {
-    const target = TABS.find((t) => t.id === tab);
-    if (target) {
-      navigate(target.path);
-    }
-  };
 
   // Inisialisasi draft dari localStorage agar tidak hilang saat refresh
   const [draft, setDraft] = useState<UnifiedCmsState>(() => {
@@ -471,41 +403,6 @@ export default function CmsManagement() {
           </button>
         </div>
       )}
-
-      {/* Tab Navigation Bar */}
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-2 scrollbar-none border-b border-stone-200">
-        {TABS.map((t) => {
-          const IconComp = t.icon;
-          const isActive = activeTab === t.id;
-          const isTabModified = (modifiedTabs as Record<string, boolean>)[t.id];
-
-          return (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => switchTab(t.id)}
-              className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer ${
-                isActive
-                  ? "bg-emerald-700 text-white shadow-xs"
-                  : "bg-white text-stone-600 border border-stone-200 hover:bg-stone-50 hover:text-stone-900"
-              }`}
-            >
-              <IconComp
-                className={`w-4 h-4 ${isActive ? "text-white" : "text-stone-500"}`}
-              />
-              <span>{t.label}</span>
-              {isTabModified && (
-                <span
-                  className={`w-2 h-2 rounded-full ${
-                    isActive ? "bg-amber-300" : "bg-amber-500"
-                  } animate-pulse`}
-                  title="Ada perubahan belum tersimpan di bagian ini"
-                />
-              )}
-            </button>
-          );
-        })}
-      </div>
 
       {/* Main Content */}
       {isLoadingInitial ? (

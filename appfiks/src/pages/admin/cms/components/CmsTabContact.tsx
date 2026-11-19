@@ -253,6 +253,7 @@ export const CmsTabContact: React.FC<CmsTabContactProps> = ({
                   "Karangampel Indramayu"
                 }
                 operatingHours={contact.operating_hours}
+                googleMapsUrl={contact.google_maps_url}
                 interactive={true}
                 showSearch={true}
                 initialSearchQuery={
@@ -262,12 +263,17 @@ export const CmsTabContact: React.FC<CmsTabContactProps> = ({
                 }
                 height="380px"
                 onChange={({ latitude, longitude, zoom }) => {
+                  const coordsChanged =
+                    Math.abs(Number(contact.latitude ?? -6.4633) - latitude) > 0.00001 ||
+                    Math.abs(Number(contact.longitude ?? 108.4527) - longitude) > 0.00001;
                   onChange({
                     ...contact,
                     latitude,
                     longitude,
                     zoom: zoom ?? contact.zoom ?? 16,
-                    google_maps_url: `https://maps.google.com/?q=${latitude},${longitude}`,
+                    google_maps_url: coordsChanged
+                      ? `https://maps.google.com/?q=${latitude},${longitude}`
+                      : contact.google_maps_url,
                   });
                 }}
               />

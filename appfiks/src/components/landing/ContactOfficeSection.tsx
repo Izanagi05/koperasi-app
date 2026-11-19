@@ -305,6 +305,7 @@ export default function ContactOfficeSection() {
                 title={contactData?.mapTitle || "Kantor Koperasi Peduli Buruh Migran"}
                 address={contactData?.mapAddress || address}
                 operatingHours={operatingHours}
+                googleMapsUrl={contactData?.googleMapsUrl}
                 height="400px"
               />
             </div>

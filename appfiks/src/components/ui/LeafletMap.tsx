@@ -47,6 +47,7 @@ export interface LeafletMapProps {
   title?: string
   address?: string
   operatingHours?: string
+  googleMapsUrl?: string | null
   interactive?: boolean // If true, enables marker drag & map click to pick location
   onChange?: (coords: { latitude: number; longitude: number; zoom?: number }) => void
   height?: string
@@ -63,6 +64,7 @@ export const LeafletMap: React.FC<LeafletMapProps> = ({
   title = 'Kantor Koperasi Peduli Buruh Migran',
   address = 'Perumahan Wijaya kusuma, Jalan Melati II Blok C1 No. 44, Karangampel - Indramayu',
   operatingHours = 'Senin – Jumat: 08:30 – 16:00 WIB',
+  googleMapsUrl,
   interactive = false,
   onChange,
   height = '420px',
@@ -74,6 +76,11 @@ export const LeafletMap: React.FC<LeafletMapProps> = ({
   const mapContainerRef = useRef<HTMLDivElement>(null)
   const mapInstanceRef = useRef<L.Map | null>(null)
   const markerRef = useRef<L.Marker | null>(null)
+  const onChangeRef = useRef(onChange)
+
+  useEffect(() => {
+    onChangeRef.current = onChange
+  }, [onChange])
 
   // Local state for interactive search
   const [searchQuery, setSearchQuery] = useState(initialSearchQuery)
@@ -82,28 +89,35 @@ export const LeafletMap: React.FC<LeafletMapProps> = ({
   const [currentCoords, setCurrentCoords] = useState({ lat: latitude, lng: longitude })
   const [tileMode, setTileMode] = useState<'osm' | 'esri'>('osm')
 
-  // Coordinate & Popup sync when props change from CMS / DB
+  // Coordinate, Zoom & Popup sync when props change from CMS / DB
   useEffect(() => {
     const numLat = Number(latitude)
     const numLng = Number(longitude)
+    const numZoom = Number(zoom)
     const validLat = !isNaN(numLat) && numLat !== 0 ? numLat : -6.4633
     const validLng = !isNaN(numLng) && numLng !== 0 ? numLng : 108.4527
+    const validZoom = !isNaN(numZoom) && numZoom >= 1 && numZoom <= 19 ? numZoom : 16
 
     setCurrentCoords({ lat: validLat, lng: validLng })
 
     if (markerRef.current) {
       const curPos = markerRef.current.getLatLng()
-      if (
+      const posChanged =
         Math.abs(curPos.lat - validLat) > 0.00001 ||
         Math.abs(curPos.lng - validLng) > 0.00001
-      ) {
+      const zoomChanged =
+        mapInstanceRef.current ? mapInstanceRef.current.getZoom() !== validZoom : false
+
+      if (posChanged) {
         markerRef.current.setLatLng([validLat, validLng])
-        if (mapInstanceRef.current) {
-          mapInstanceRef.current.setView([validLat, validLng], zoom)
-        }
+      }
+      if ((posChanged || zoomChanged) && mapInstanceRef.current) {
+        mapInstanceRef.current.setView([validLat, validLng], validZoom)
       }
 
-      const googleDirUrl = `https://www.google.com/maps/dir/?api=1&destination=${validLat},${validLng}`
+      const googleDirUrl =
+        googleMapsUrl?.trim() ||
+        `https://www.google.com/maps/dir/?api=1&destination=${validLat},${validLng}`
       const popupHtml = `
         <div style="font-family: inherit; font-size: 12px; color: #17211C; padding: 2px; max-width: 250px;">
           <div style="font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: #09A46E; margin-bottom: 2px;">
@@ -125,9 +139,9 @@ export const LeafletMap: React.FC<LeafletMapProps> = ({
       `
       markerRef.current.setPopupContent(popupHtml)
     } else if (mapInstanceRef.current && !interactive) {
-      mapInstanceRef.current.setView([validLat, validLng], zoom)
+      mapInstanceRef.current.setView([validLat, validLng], validZoom)
     }
-  }, [latitude, longitude, zoom, title, address, operatingHours, interactive])
+  }, [latitude, longitude, zoom, title, address, operatingHours, googleMapsUrl, interactive])
 
   // Tile layer config: 100% Free, Bebas Watermark, Tanpa Butuh API Key
   const getTileConfig = (mode: 'osm' | 'esri') => {
@@ -185,7 +199,9 @@ export const LeafletMap: React.FC<LeafletMapProps> = ({
     }).addTo(map)
 
     // Popup Content
-    const googleDirUrl = `https://www.google.com/maps/dir/?api=1&destination=${defaultLat},${defaultLng}`
+    const googleDirUrl =
+      googleMapsUrl?.trim() ||
+      `https://www.google.com/maps/dir/?api=1&destination=${defaultLat},${defaultLng}`
     const popupHtml = `
       <div style="font-family: inherit; font-size: 12px; color: #17211C; padding: 2px; max-width: 250px;">
         <div style="font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: #09A46E; margin-bottom: 2px;">
@@ -212,12 +228,12 @@ export const LeafletMap: React.FC<LeafletMapProps> = ({
       marker.openPopup()
     }
 
-    // Interactive Dragging Listener (CMS Mode)
-    if (interactive && onChange) {
+    // Interactive Dragging Listener (CMS Mode) — gunakan onChangeRef agar selalu memakai state contact terbaru
+    if (interactive) {
       marker.on('dragend', (e) => {
         const newPos = e.target.getLatLng()
         setCurrentCoords({ lat: newPos.lat, lng: newPos.lng })
-        onChange({
+        onChangeRef.current?.({
           latitude: parseFloat(newPos.lat.toFixed(6)),
           longitude: parseFloat(newPos.lng.toFixed(6)),
           zoom: map.getZoom(),
@@ -230,7 +246,7 @@ export const LeafletMap: React.FC<LeafletMapProps> = ({
         marker.setLatLng([lat, lng])
         map.panTo([lat, lng])
         setCurrentCoords({ lat, lng })
-        onChange({
+        onChangeRef.current?.({
           latitude: parseFloat(lat.toFixed(6)),
           longitude: parseFloat(lng.toFixed(6)),
           zoom: map.getZoom(),
@@ -239,7 +255,7 @@ export const LeafletMap: React.FC<LeafletMapProps> = ({
 
       // Zoom change sync
       map.on('zoomend', () => {
-        onChange({
+        onChangeRef.current?.({
           latitude: parseFloat(marker.getLatLng().lat.toFixed(6)),
           longitude: parseFloat(marker.getLatLng().lng.toFixed(6)),
           zoom: map.getZoom(),
@@ -273,21 +289,22 @@ export const LeafletMap: React.FC<LeafletMapProps> = ({
       setSearchFeedback(null)
 
       try {
-        const queryWithCountry = searchQuery.toLowerCase().includes('indonesia')
-          ? searchQuery
-          : `${searchQuery}, Indramayu, Jawa Barat, Indonesia`
+        const fetchGeo = async (q: string) => {
+          const res = await fetch(
+            `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(q)}&limit=1`,
+            { headers: { 'Accept-Language': 'id' } }
+          )
+          return res.json()
+        }
 
-        const res = await fetch(
-          `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(
-            queryWithCountry
-          )}&limit=1`,
-          {
-            headers: {
-              'Accept-Language': 'id',
-            },
-          }
+        let data = await fetchGeo(
+          searchQuery.toLowerCase().includes('indonesia')
+            ? searchQuery
+            : `${searchQuery}, Indonesia`
         )
-        const data = await res.json()
+        if (!data || data.length === 0) {
+          data = await fetchGeo(`${searchQuery}, Indramayu, Jawa Barat, Indonesia`)
+        }
 
         if (data && data.length > 0) {
           const lat = parseFloat(data[0].lat)
@@ -298,13 +315,11 @@ export const LeafletMap: React.FC<LeafletMapProps> = ({
             markerRef.current.setLatLng([lat, lon])
             setCurrentCoords({ lat, lng: lon })
 
-            if (onChange) {
-              onChange({
-                latitude: parseFloat(lat.toFixed(6)),
-                longitude: parseFloat(lon.toFixed(6)),
-                zoom: 16,
-              })
-            }
+            onChangeRef.current?.({
+              latitude: parseFloat(lat.toFixed(6)),
+              longitude: parseFloat(lon.toFixed(6)),
+              zoom: 16,
+            })
           }
           setSearchFeedback(`Lokasi ditemukan: ${data[0].display_name.slice(0, 50)}...`)
         } else {
@@ -317,7 +332,7 @@ export const LeafletMap: React.FC<LeafletMapProps> = ({
         setIsSearching(false)
       }
     },
-    [searchQuery, onChange]
+    [searchQuery]
   )
 
   // Reset to default coordinates
@@ -328,13 +343,13 @@ export const LeafletMap: React.FC<LeafletMapProps> = ({
       mapInstanceRef.current.setView([defLat, defLng], 16)
       markerRef.current.setLatLng([defLat, defLng])
       setCurrentCoords({ lat: defLat, lng: defLng })
-      if (onChange) {
-        onChange({ latitude: defLat, longitude: defLng, zoom: 16 })
-      }
+      onChangeRef.current?.({ latitude: defLat, longitude: defLng, zoom: 16 })
     }
   }
 
-  const googleDirectionsUrl = `https://www.google.com/maps/dir/?api=1&destination=${currentCoords.lat},${currentCoords.lng}`
+  const googleDirectionsUrl =
+    googleMapsUrl?.trim() ||
+    `https://www.google.com/maps/dir/?api=1&destination=${currentCoords.lat},${currentCoords.lng}`
 
   return (
     <div className={`relative overflow-hidden rounded-3xl border border-[#DCE3DE] bg-[#F7F8F5] shadow-xs ${className}`}>

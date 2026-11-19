@@ -7,6 +7,15 @@ Rujukan requirement memakai ID di `PRD.md` v2.0 (REQ-*, AC-*).
 
 ## [Unreleased]
 
+### Diperbaiki (Sinkronisasi Penuh Titik Lokasi, Zoom, Judul, Patokan & Link Navigasi Peta CMS ke Landing Page)
+
+- **Perbaikan Stale Closure `onChange`, Sinkronisasi Zoom & Tautan Navigasi Peta Leaflet (`appfiks/src/components/ui/LeafletMap.tsx`, `appfiks/src/pages/admin/cms/components/CmsTabContact.tsx`, `appfiks/src/components/landing/ContactOfficeSection.tsx`):**
+  - **Akar Masalah 1 (Stale Closure `onChange` di `LeafletMap.tsx`):** Listener `dragend`, `click`, dan `zoomend` pada Leaflet diinisialisasi dalam `useEffect([tileMode, interactive])` sehingga menyimpan referensi `onChange` dan objek `contact` lama sejak komponen pertama kali di-mount. Akibatnya, setiap kali admin mengedit *Judul Penanda (`map_title`)*, *Patokan Alamat (`map_address`)*, atau *Tautan Google Maps*, lalu menggeser pin atau mengubah zoom, perubahan teks tersebut langsung tertimpa kembali oleh state lama. Diperbaiki dengan `onChangeRef` (`useRef`) agar selalu menggunakan state `contact` terbaru.
+  - **Akar Masalah 2 (Level Zoom Peta tidak tersinkronisasi di Landing Page):** `useEffect` sinkronisasi prop di `LeafletMap.tsx` sebelumnya hanya memanggil `map.setView()` apabila koordinat `lat`/`lng` berubah, sehingga perubahan level `zoom` tidak pernah diterapkan di Landing Page. Diperbaiki agar turut memeriksa `map.getZoom() !== validZoom`.
+  - **Akar Masalah 3 (Tombol "Petunjuk Arah" & Popup Peta mengabaikan `googleMapsUrl` CMS):** Menambahkan prop `googleMapsUrl` ke `LeafletMap.tsx` dan meneruskannya dari `ContactOfficeSection.tsx`, serta mencegah `zoomend` di `CmsTabContact.tsx` menimpa tautan Google Maps kustom ketika koordinat tidak berubah.
+  - Memperbaiki pencarian geocoding Nominatim di `LeafletMap.tsx` agar mencoba pencarian luas `, Indonesia` terlebih dahulu sebelum fallback ke `, Indramayu, Jawa Barat, Indonesia`.
+  - **Verifikasi Terminal:** `npm --prefix appfiks run build` lulus (`built in 1.60s`).
+
 ### Ditambahkan & Diperbaiki (Penerapan Skeleton Loading di Setiap Halaman & Interaksi Transisi Antar Halaman)
 
 - **Sistem Skeleton Global & Transisi Halaman Responsif di Seluruh Route (`appfiks/src/components/ui/PageRouteSkeleton.tsx`, `appfiks/src/layouts/RootLayout.tsx`, `appfiks/src/router/index.tsx`, `appfiks/src/router/guards.tsx`, `appfiks/src/layouts/AdminLayout.tsx`, `appfiks/src/layouts/MemberLayout.tsx`, `appfiks/src/layouts/AuthLayout.tsx`, `appfiks/src/pages/landing-page.tsx`, `appfiks/src/components/landing/Navbar.tsx`, `appfiks/src/index.css`):**

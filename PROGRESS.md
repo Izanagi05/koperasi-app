@@ -8,7 +8,7 @@
 
 | Kelompok | Selesai (`[x]`) | Belum (`[ ]`) |
 |---|---:|---:|
-| Baseline yang sudah berjalan sesuai spesifikasi | 54 | — |
+| Baseline yang sudah berjalan sesuai spesifikasi | 55 | — |
 | Fase 1 — Fondasi PostgreSQL, Otorisasi Server & Keamanan CORS (P0) | 10 | 0 |
 | Fase 2 — Keanggotaan Estafet Dua Pintu (P0/P1) | 9 | 0 |
 | Fase 3 — Simpanan Pokok 100k–1jt, Anti-Overpay & Leveling (P0/P1) | 10 | 0 |
@@ -309,6 +309,10 @@
 
 ## B. Fitur Baseline yang Sudah Selesai (`[x]`)
 
+- [x] **Penerapan Skeleton Loading di Setiap Halaman & Interaksi Transisi Antar Halaman (`PageRouteSkeleton.tsx`, `RootLayout.tsx`, `router/index.tsx`, `router/guards.tsx`, `AdminLayout.tsx`, `MemberLayout.tsx`, `AuthLayout.tsx`, `landing-page.tsx`, `Navbar.tsx`, `index.css`):**
+  - Membungkus seluruh rute dengan `RootLayout` (*Global Top Emerald Progress Bar*, `HydrateFallback`, transisi *micro-skeleton* lintas area, dan animasi `.page-transition-enter`).
+  - Memetakan setiap halaman publik, autentikasi, portal anggota, dan 10 modul panel pengurus ke wireframe skeleton 1:1 masing-masing, termasuk mengganti spinner polos di `router/guards.tsx` dan menambahkan interaksi taktil tombol **"Masuk"** di `Navbar.tsx`.
+  - Verifikasi mandiri: `npm --prefix appfiks run build` lulus (`built in 2.24s`).
 - [x] **Perbaikan Fitur Kelola Pengguna (`/admin/pengguna`) & Manajemen Peran (`/admin/peran`) (`usersApi.ts`, `rbac.ts`, `penggunaSlice.ts`, `UsersView.tsx`, `peran.tsx`, `PenggunaController.php`, `api/routes/api.php`) [REQ-AUTH-01]:**
   - Memperbaiki crash `TypeError: pengguna.filter is not a function` akibat `usersApi.ts` belum mengekstrak `.data` dari envelope `{ message, status, data }`.
   - Memperbaiki crash `TypeError: Cannot read properties of undefined (reading 'label')` pada `getRoleBadgeLabel(role)` di `rbac.ts` untuk akun dengan peran `admin`.

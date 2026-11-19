@@ -7,6 +7,15 @@ Rujukan requirement memakai ID di `PRD.md` v2.0 (REQ-*, AC-*).
 
 ## [Unreleased]
 
+### Ditambahkan & Diperbaiki (Penerapan Skeleton Loading di Setiap Halaman & Interaksi Transisi Antar Halaman)
+
+- **Sistem Skeleton Global & Transisi Halaman Responsif di Seluruh Route (`appfiks/src/components/ui/PageRouteSkeleton.tsx`, `appfiks/src/layouts/RootLayout.tsx`, `appfiks/src/router/index.tsx`, `appfiks/src/router/guards.tsx`, `appfiks/src/layouts/AdminLayout.tsx`, `appfiks/src/layouts/MemberLayout.tsx`, `appfiks/src/layouts/AuthLayout.tsx`, `appfiks/src/pages/landing-page.tsx`, `appfiks/src/components/landing/Navbar.tsx`, `appfiks/src/index.css`):**
+  - **Akar Masalah kenapa perpindahan halaman (seperti klik tombol "Masuk" / Login) terasa tanpa interaksi:** `router/index.tsx` sebelumnya tidak memiliki `RootLayout` bersama sehingga `useNavigation()` tidak pernah memantau perpindahan lintas area (Landing ↔ Login ↔ Register ↔ Portal), serta `MemberLayout.tsx` dan `AuthLayout.tsx` belum memasang skeleton maupun animasi masuk halaman.
+  - Membuat komponen `PageRouteSkeleton` & `MemberModuleSkeleton` yang memetakan setiap rute di website ke skeleton wireframe 1:1 masing-masing (`PublicLandingSkeleton`, `LoginSkeleton`, `RegisterSkeleton`, `MemberDashboardSkeleton`, `MemberSavingsSkeleton`, `MemberLoanSkeleton`, `MemberTransactionsSkeleton`, dan 10 modul `AdminModuleSkeleton`).
+  - Menambahkan `RootLayout` sebagai pembungkus seluruh rute di `router/index.tsx` lengkap dengan `HydrateFallback`, *Global Top Emerald Progress Bar*, transisi *micro-skeleton* lintas area (240ms), serta animasi masuk halaman halus (`.page-transition-enter`).
+  - Menerapkan *skeleton transition* (200ms) + `<Suspense>` pada `AdminLayout.tsx`, `MemberLayout.tsx`, `AuthLayout.tsx`, `landing-page.tsx`, serta mengganti spinner polos pada `RequireRole` (`router/guards.tsx`) menjadi `PageRouteSkeleton`, dan menambahkan efek taktil `active:scale-95` pada tombol **"Masuk"** di `Navbar.tsx`.
+  - **Verifikasi Terminal:** `npm --prefix appfiks run build` lulus (`built in 2.24s`).
+
 ### Diperbaiki (Perbaikan Event Bubbling Submit Modal Pengurus CMS & Race Condition `ConditionError` Bulk Save CMS)
 
 - **Eliminasi Event Bubbling React Portal pada Modal CMS & Race Condition `ConditionError` Redux (`appfiks/src/pages/admin/cms/CmsManagement.tsx`, `appfiks/src/pages/admin/cms/components/CmsTabOfficers.tsx`, `appfiks/src/components/ui/Modal.tsx`, `appfiks/src/store/slices/cmsSlice.ts`, `api/app/Http/Controllers/Cms/CmsAdminController.php`):**

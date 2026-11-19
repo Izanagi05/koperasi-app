@@ -92,6 +92,28 @@ export default function AdminLayout() {
   const location = useLocation();
   const navigation = useNavigation();
   const isRouteNavigating = navigation.state === "loading";
+  const prevAdminPathRef = useRef<string>(location.pathname);
+  const [isPageSwitching, setIsPageSwitching] = useState(false);
+
+  useEffect(() => {
+    const prevPath = prevAdminPathRef.current;
+    if (prevPath === location.pathname) return;
+    prevAdminPathRef.current = location.pathname;
+
+    // Jangan tampilkan skeleton ulang saat berpindah sub-tab di dalam CMS (/admin/konten/*)
+    const bothInCms =
+      prevPath.startsWith("/admin/konten") &&
+      location.pathname.startsWith("/admin/konten");
+    if (bothInCms) return;
+
+    setIsPageSwitching(true);
+    const timer = window.setTimeout(() => {
+      setIsPageSwitching(false);
+    }, 200);
+    return () => window.clearTimeout(timer);
+  }, [location.pathname]);
+
+  const showAdminSkeleton = isRouteNavigating || isPageSwitching;
   const sessionInitialized = useAppSelector(
     (state) => state.autentikasi.sessionInitialized,
   );
@@ -448,13 +470,15 @@ export default function AdminLayout() {
           )}
 
           {/* TOP PAGE LOADING BAR (SLIM, HIGH-END EMERALD NPROGRESS STYLE) */}
-          {isRouteNavigating && (
-            <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-[#09A46E] via-[#22C55E] to-[#09A46E] animate-pulse z-20" />
+          {showAdminSkeleton && (
+            <div className="absolute top-0 left-0 right-0 h-1 overflow-hidden rounded-full bg-emerald-100/70 z-20">
+              <div className="h-full w-2/5 rounded-full bg-gradient-to-r from-[#09A46E] via-[#22C55E] to-[#09A46E] animate-progress-indeterminate" />
+            </div>
           )}
 
           {/* PAGE CONTENT */}
           <div className="w-full min-w-0 flex-1">
-            {isRouteNavigating ? (
+            {showAdminSkeleton ? (
               <AdminModuleSkeleton
                 pathname={navigation.location?.pathname || location.pathname}
               />
@@ -464,7 +488,16 @@ export default function AdminLayout() {
                   <AdminModuleSkeleton pathname={location.pathname} />
                 }
               >
-                <Outlet />
+                <div
+                  key={
+                    location.pathname.startsWith("/admin/konten")
+                      ? "/admin/konten"
+                      : location.pathname
+                  }
+                  className="page-transition-enter"
+                >
+                  <Outlet />
+                </div>
               </Suspense>
             )}
           </div>

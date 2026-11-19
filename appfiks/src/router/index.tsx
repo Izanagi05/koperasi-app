@@ -1,5 +1,7 @@
 import { createBrowserRouter } from "react-router-dom";
 import { ROUTES } from "@/config/routes";
+import { PageRouteSkeleton } from "@/components/ui/PageRouteSkeleton";
+import RootLayout from "@/layouts/RootLayout";
 import AuthLayout from "@/layouts/AuthLayout";
 import AnggotaLayout from "@/layouts/MemberLayout";
 import AdminLayout from "@/layouts/AdminLayout";
@@ -18,58 +20,70 @@ import {
 } from "./guards";
 
 export const router = createBrowserRouter([
-  { path: ROUTES.home, ...page(() => import("@/pages/landing-page")) },
-
   {
-    loader: guestOnlyLoader,
-    element: <GuestOnly />,
-    children: [
-      {
-        element: <AuthLayout />,
-        children: authRoutes,
-      },
-    ],
-  },
-
-  {
-    loader: requireRoleLoader(["calon_anggota"]),
-    element: <RequireCalon />,
-    children: [
-      {
-        element: <AnggotaLayout status="calon" />,
-        children: calonAnggotaRoutes,
-      },
-    ],
-  },
-
-  {
-    loader: requireRoleLoader(
-      ["anggota", "ketua", "sekretaris", "bendahara", "pengawas"],
-      false,
-      true,
+    element: <RootLayout />,
+    HydrateFallback: () => (
+      <PageRouteSkeleton
+        pathname={
+          typeof window !== "undefined" ? window.location.pathname : "/"
+        }
+      />
     ),
-    element: <RequireAnggota />,
     children: [
+      { path: ROUTES.home, ...page(() => import("@/pages/landing-page")) },
+
       {
-        element: <AnggotaLayout status="anggota" />,
-        children: anggotaRoutes,
+        loader: guestOnlyLoader,
+        element: <GuestOnly />,
+        children: [
+          {
+            element: <AuthLayout />,
+            children: authRoutes,
+          },
+        ],
+      },
+
+      {
+        loader: requireRoleLoader(["calon_anggota"]),
+        element: <RequireCalon />,
+        children: [
+          {
+            element: <AnggotaLayout status="calon" />,
+            children: calonAnggotaRoutes,
+          },
+        ],
+      },
+
+      {
+        loader: requireRoleLoader(
+          ["anggota", "ketua", "sekretaris", "bendahara", "pengawas"],
+          false,
+          true,
+        ),
+        element: <RequireAnggota />,
+        children: [
+          {
+            element: <AnggotaLayout status="anggota" />,
+            children: anggotaRoutes,
+          },
+        ],
+      },
+
+      {
+        loader: requireRoleLoader(["ketua", "sekretaris", "bendahara", "pengawas"], true),
+        element: <RequireAdmin />,
+        children: [
+          {
+            element: <AdminLayout />,
+            children: adminRoutes,
+          },
+        ],
+      },
+
+      {
+        path: "*",
+        ...page(() => import("@/pages/NotFoundPage")),
       },
     ],
-  },
-
-  {
-    loader: requireRoleLoader(["ketua", "sekretaris", "bendahara", "pengawas"], true),
-    element: <RequireAdmin />,
-    children: [
-      {
-        element: <AdminLayout />,
-        children: adminRoutes,
-      },
-    ],
-  },
-
-  {
-    path: "*",
-    ...page(() => import("@/pages/NotFoundPage")),
   },
 ]);

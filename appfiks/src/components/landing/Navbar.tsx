@@ -292,8 +292,9 @@ const isAuthenticated = useAppSelector(
               <>
                 <button
                   id="navbar-btn-login"
+                  type="button"
                   onClick={() => onNavigate("login")}
-                  className="hidden lg:inline-flex text-xs font-bold text-stone-700 hover:text-stone-950 px-3.5 py-2 rounded-full hover:bg-stone-100 transition-all cursor-pointer"
+                  className="hidden lg:inline-flex items-center gap-1.5 text-xs font-bold text-stone-700 hover:text-emerald-800 px-4 py-2 rounded-full border border-transparent hover:border-emerald-200 hover:bg-emerald-50/70 active:scale-95 transition-all duration-150 cursor-pointer"
                 >
                   Masuk
                 </button>

@@ -1,6 +1,6 @@
 
-import { useEffect, useRef, useState } from "react";
-import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Suspense, useEffect, useRef, useState } from "react";
+import { NavLink, Outlet, useLocation, useNavigate, useNavigation } from "react-router-dom";
 import { Settings } from "lucide-react";
 import { COOPERATIVE_INFO } from "@/config/constants/rules";
 import { ROUTES } from "@/config/routes";
@@ -12,6 +12,7 @@ import {
   IconTransaksi,
 } from "@/components/ui/Icons";
 import { IdleSessionModal } from "@/components/ui/IdleSessionModal";
+import { MemberModuleSkeleton } from "@/components/ui/PageRouteSkeleton";
 import { ProfileSettingsModal } from "@/components/profile/ProfileSettingsModal";
 import { useAppDispatch, useAppSelector } from "../store/hooks";
 import { fetchMe, logoutPengguna } from "@/store/slices/autentikasiSlice";
@@ -43,6 +44,22 @@ export default function AnggotaLayout({
 
   const location = useLocation();
   const navigate = useNavigate();
+  const navigation = useNavigation();
+  const isRouteNavigating = navigation.state === "loading";
+  const prevMemberPathRef = useRef<string>(location.pathname);
+  const [isPageSwitching, setIsPageSwitching] = useState(false);
+
+  useEffect(() => {
+    if (prevMemberPathRef.current === location.pathname) return;
+    prevMemberPathRef.current = location.pathname;
+    setIsPageSwitching(true);
+    const timer = window.setTimeout(() => {
+      setIsPageSwitching(false);
+    }, 200);
+    return () => window.clearTimeout(timer);
+  }, [location.pathname]);
+
+  const showMemberSkeleton = isRouteNavigating || isPageSwitching;
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
@@ -536,7 +553,19 @@ export default function AnggotaLayout({
 
       {/* Main Content */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-24 sm:pt-28 pb-12 flex-1 w-full">
-        <Outlet />
+        {showMemberSkeleton ? (
+          <MemberModuleSkeleton
+            pathname={navigation.location?.pathname || location.pathname}
+          />
+        ) : (
+          <Suspense
+            fallback={<MemberModuleSkeleton pathname={location.pathname} />}
+          >
+            <div key={location.pathname} className="page-transition-enter">
+              <Outlet />
+            </div>
+          </Suspense>
+        )}
       </main>
 
       {/* Footer */}

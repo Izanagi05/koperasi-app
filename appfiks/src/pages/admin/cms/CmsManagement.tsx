@@ -1,20 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation } from "react-router-dom";
 import {
-  Building,
   CheckCircle2,
   Globe,
-  HelpCircle,
-  Image as ImageIcon,
-  Images,
   Info,
-  Layers,
   Loader2,
-  MapPin,
   RotateCcw,
   Save,
-  Sparkles,
-  Users,
   X,
 } from "lucide-react";
 
@@ -25,7 +17,6 @@ import {
 } from "@/store/slices/cmsSlice";
 import { cmsApi } from "@/services/api/cmsApi";
 import type { DataBulkUpdateCms } from "@/services/api/cmsApi";
-import { ROUTES } from "@/config/routes";
 import { Button } from "@/components/ui/Button";
 import { CmsManagementSkeleton } from "@/components/ui/Skeleton";
 
@@ -48,61 +39,9 @@ import { CmsTabGallery } from "./components/CmsTabGallery";
 import { CmsTabContact } from "./components/CmsTabContact";
 import { CmsTabFaqs } from "./components/CmsTabFaqs";
 
-const TABS: { id: CmsTab; label: string; path: string; icon: any }[] = [
-  {
-    id: "branding",
-    label: "Logo & Navbar",
-    path: ROUTES.admin.konten.root,
-    icon: ImageIcon,
-  },
-  {
-    id: "hero",
-    label: "Hero Banner",
-    path: ROUTES.admin.konten.hero,
-    icon: Sparkles,
-  },
-  {
-    id: "about",
-    label: "Tentang & Misi",
-    path: ROUTES.admin.konten.about,
-    icon: Building,
-  },
-  {
-    id: "officers",
-    label: "Pengurus",
-    path: ROUTES.admin.konten.officers,
-    icon: Users,
-  },
-  {
-    id: "services",
-    label: "Layanan",
-    path: ROUTES.admin.konten.services,
-    icon: Layers,
-  },
-  {
-    id: "gallery",
-    label: "Galeri",
-    path: ROUTES.admin.konten.gallery,
-    icon: Images,
-  },
-  {
-    id: "contact",
-    label: "Kontak & Peta",
-    path: ROUTES.admin.konten.contact,
-    icon: MapPin,
-  },
-  {
-    id: "faqs",
-    label: "FAQ",
-    path: ROUTES.admin.konten.faqs,
-    icon: HelpCircle,
-  },
-];
-
 export default function CmsManagement() {
   const dispatch = useAppDispatch();
   const location = useLocation();
-  const navigate = useNavigate();
 
   const { kontenAdmin, memuatKontenAdmin } = useAppSelector(
     (state) => state.cms
@@ -136,13 +75,6 @@ export default function CmsManagement() {
     return "branding";
   }, [location.pathname]);
 
-  const switchTab = (tab: CmsTab) => {
-    const target = TABS.find((t) => t.id === tab);
-    if (target) {
-      navigate(target.path);
-    }
-  };
-
   // Inisialisasi draft dari localStorage agar tidak hilang saat refresh
   const [draft, setDraft] = useState<UnifiedCmsState>(() => {
     const stored = loadDraftFromStorage();
@@ -168,9 +100,10 @@ export default function CmsManagement() {
   const [isSaving, setIsSaving] = useState(false);
   const [isSaved, setIsSaved] = useState(false);
 
-  // Fetch data admin CMS hanya sekali saat awal jika belum dimuat
+  // Fetch data admin CMS terbaru dari server saat halaman CMS dibuka
   useEffect(() => {
-    dispatch(ambilKontenCmsAdmin());
+    dispatch(ambilKontenCmsAdmin({ paksa: true }));
+    dispatch(ambilKontenCmsPublik({ paksa: true }));
   }, [dispatch]);
 
   // Sinkronisasi data dari server saat kontenAdmin tiba
@@ -183,24 +116,41 @@ export default function CmsManagement() {
     if (!isServerSynced) {
       const storedDraft = loadDraftFromStorage();
       if (storedDraft) {
-        // Pertahankan draf lokal hasil edit sebelumnya, namun perbarui list item server
-        setDraft((prev) => ({
-          ...prev,
+        setDraft({
+          ...serverState,
+          ...storedDraft,
+          branding: { ...serverState.branding, ...(storedDraft.branding || {}) },
+          hero: { ...serverState.hero, ...(storedDraft.hero || {}) },
+          about: {
+            ...serverState.about,
+            ...(storedDraft.about || {}),
+            missions:
+              storedDraft.about?.missions && storedDraft.about.missions.length > 0
+                ? storedDraft.about.missions
+                : serverState.about.missions,
+          },
+          contact: { ...serverState.contact, ...(storedDraft.contact || {}) },
           officers: serverState.officers,
           services: serverState.services,
           gallery: serverState.gallery,
-        }));
+          faqs: serverState.faqs,
+        });
       } else {
         setDraft(JSON.parse(JSON.stringify(serverState)));
       }
       setIsServerSynced(true);
     } else {
-      // Jika user sedang tidak mengedit modal list, sinkronkan list server
+      // Sinkronkan list item yang dimodifikasi lewat modal CRUD langsung ke server
       setDraft((prev) => ({
         ...prev,
+        about: {
+          ...prev.about,
+          missions: serverState.about.missions,
+        },
         officers: serverState.officers,
         services: serverState.services,
         gallery: serverState.gallery,
+        faqs: serverState.faqs,
       }));
     }
   }, [kontenAdmin, isServerSynced]);
@@ -216,6 +166,9 @@ export default function CmsManagement() {
     if (modifiedTabs.branding) list.push("Logo & Navbar");
     if (modifiedTabs.hero) list.push("Hero Banner");
     if (modifiedTabs.about) list.push("Tentang & Misi");
+    if (modifiedTabs.officers) list.push("Pengurus");
+    if (modifiedTabs.services) list.push("Layanan");
+    if (modifiedTabs.gallery) list.push("Galeri");
     if (modifiedTabs.contact) list.push("Kontak & Peta");
     if (modifiedTabs.faqs) list.push("FAQ");
     return list;
@@ -315,6 +268,9 @@ export default function CmsManagement() {
           longitude: draft.contact.longitude ?? 108.4527,
           zoom: draft.contact.zoom ?? 16,
         },
+        officers: draft.officers || [],
+        services: draft.services || [],
+        gallery: draft.gallery || [],
         faqs: draft.faqs || [],
       };
 
@@ -322,10 +278,14 @@ export default function CmsManagement() {
 
       clearDraftFromStorage();
       setHasRestoredDraft(false);
-      setSavedSnapshot(JSON.parse(JSON.stringify(draft)));
 
-      await dispatch(ambilKontenCmsAdmin({ paksa: true })).unwrap();
-      await dispatch(ambilKontenCmsPublik({ paksa: true })).unwrap();
+      const freshAdmin = await cmsApi.ambilKontenAdmin();
+      dispatch(ambilKontenCmsAdmin({ paksa: true }));
+      dispatch(ambilKontenCmsPublik({ paksa: true }));
+
+      const freshServerState = mergeAdminContentToCmsState(freshAdmin);
+      setDraft(JSON.parse(JSON.stringify(freshServerState)));
+      setSavedSnapshot(JSON.parse(JSON.stringify(freshServerState)));
 
       setIsSaved(true);
       const savedCount = res?.saved_sections?.length || totalModified || 1;
@@ -444,46 +404,11 @@ export default function CmsManagement() {
         </div>
       )}
 
-      {/* Tab Navigation Bar */}
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-2 scrollbar-none border-b border-stone-200">
-        {TABS.map((t) => {
-          const IconComp = t.icon;
-          const isActive = activeTab === t.id;
-          const isTabModified = (modifiedTabs as Record<string, boolean>)[t.id];
-
-          return (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => switchTab(t.id)}
-              className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer ${
-                isActive
-                  ? "bg-emerald-700 text-white shadow-xs"
-                  : "bg-white text-stone-600 border border-stone-200 hover:bg-stone-50 hover:text-stone-900"
-              }`}
-            >
-              <IconComp
-                className={`w-4 h-4 ${isActive ? "text-white" : "text-stone-500"}`}
-              />
-              <span>{t.label}</span>
-              {isTabModified && (
-                <span
-                  className={`w-2 h-2 rounded-full ${
-                    isActive ? "bg-amber-300" : "bg-amber-500"
-                  } animate-pulse`}
-                  title="Ada perubahan belum tersimpan di bagian ini"
-                />
-              )}
-            </button>
-          );
-        })}
-      </div>
-
       {/* Main Content */}
       {isLoadingInitial ? (
         <CmsManagementSkeleton />
       ) : (
-        <form onSubmit={handleSaveAll} className="space-y-6">
+        <div className="space-y-6">
           {activeTab === "branding" && (
             <CmsTabBranding
               branding={draft.branding}
@@ -573,7 +498,8 @@ export default function CmsManagement() {
 
             <Button
               variant="primary"
-              type="submit"
+              type="button"
+              onClick={() => handleSaveAll()}
               disabled={isSaving}
               className={`min-w-[190px] ${
                 isAnyTabModified ? "ring-2 ring-emerald-500/50 shadow-md" : ""
@@ -596,7 +522,7 @@ export default function CmsManagement() {
               )}
             </Button>
           </div>
-        </form>
+        </div>
       )}
     </div>
   );

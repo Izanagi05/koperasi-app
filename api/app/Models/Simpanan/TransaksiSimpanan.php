@@ -51,11 +51,7 @@ class TransaksiSimpanan extends Model
         }
 
         $cleanPath = ltrim(preg_replace('#^/?storage/#', '', $value), '/');
-        $baseUrl = request() && request()->getHttpHost()
-            ? request()->schemeAndHttpHost()
-            : rtrim(config('app.url'), '/');
-
-        return $baseUrl . '/storage/' . $cleanPath;
+        return '/storage/' . $cleanPath;
     }
 
     // Relationships

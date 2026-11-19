@@ -177,8 +177,9 @@ export default function ActivityGallery() {
 
   // Map gallery items to Polaroid Slides format
   const polaroidSlides: Slide[] = galleryItems.map((item) => ({
-    image: item.imageUrl,
+    image: resolveImageUrl(item.imageUrl),
     title: item.title,
+    caption: [item.date, item.location].filter(Boolean).join(" • "),
     alt: item.title,
     date: item.date,
     location: item.location ?? undefined,
@@ -355,7 +356,7 @@ export default function ActivityGallery() {
                   {/* Image with zoom badge */}
                   <div className="relative aspect-[4/3] rounded-xl overflow-hidden bg-stone-900 shadow-inner">
                     <img
-                      src={activeMobileItem.imageUrl}
+                      src={resolveImageUrl(activeMobileItem.imageUrl)}
                       alt={activeMobileItem.title}
                       className="w-full h-full object-cover"
                     />
@@ -433,7 +434,7 @@ export default function ActivityGallery() {
         )}
 
         {/* 3. Tombol Lihat Semua Galeri */}
-        {galleryItems.length > 6 && (
+        {galleryItems.length > 0 && (
           <div className="text-center pt-2">
             <button
               type="button"

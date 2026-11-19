@@ -1,5 +1,6 @@
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 import type { ManagedPengguna } from "../../types/cooperative-extra";
+import type { PenggunaRole } from "../../types";
 import {
   penggunaApi,
   type CreatePenggunaPayload,
@@ -18,18 +19,23 @@ const initialState: PenggunaState = {
   error: null,
 };
 
-type PenggunaThunkConfig = { rejectValue: string };
-const errorMessage = (error: unknown) =>
-  error instanceof Error ? error.message : "Gagal memproses data pengguna.";
+interface PenggunaThunkConfig {
+  rejectValue: string;
+}
+
+function errorMessage(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  if (typeof error === "string") return error;
+  return "Terjadi kesalahan pada modul pengguna.";
+}
 
 export const fetchManagedPengguna = createAsyncThunk<
   ManagedPengguna[],
   void,
   PenggunaThunkConfig
->("pengguna/fetch", async (_, { rejectWithValue }) => {
+>("pengguna/fetchAll", async (_, { rejectWithValue }) => {
   try {
-    const data = await penggunaApi.list();
-    return Array.isArray(data) ? data : [];
+    return await penggunaApi.list();
   } catch (error) {
     return rejectWithValue(errorMessage(error));
   }
@@ -61,11 +67,23 @@ export const updateManagedPengguna = createAsyncThunk<
 
 export const setManagedPenggunaActive = createAsyncThunk<
   ManagedPengguna,
-  { id: string; isActive: boolean },
+  { id: string | number; isActive: boolean },
   PenggunaThunkConfig
 >("pengguna/setActive", async ({ id, isActive }, { rejectWithValue }) => {
   try {
     return await penggunaApi.setActive(id, isActive);
+  } catch (error) {
+    return rejectWithValue(errorMessage(error));
+  }
+});
+
+export const setManagedPenggunaRole = createAsyncThunk<
+  ManagedPengguna,
+  { id: string | number; role: PenggunaRole | string },
+  PenggunaThunkConfig
+>("pengguna/setRole", async ({ id, role }, { rejectWithValue }) => {
+  try {
+    return await penggunaApi.setRole(id, role);
   } catch (error) {
     return rejectWithValue(errorMessage(error));
   }
@@ -110,45 +128,37 @@ const penggunaSlice = createSlice({
       })
       .addCase(fetchManagedPengguna.rejected, (state, action) => {
         state.loading = false;
-        state.error =
-          action.payload ?? action.error.message ?? "Gagal mengambil pengguna.";
-        if (!Array.isArray(state.items)) {
-          state.items = [];
-        }
+        state.error = action.payload ?? action.error.message ?? "Gagal memuat pengguna.";
       })
       // Create
       .addCase(createManagedPengguna.fulfilled, (state, action) => {
-        const item = (action.payload as any)?.data ?? action.payload;
         if (!Array.isArray(state.items)) state.items = [];
-        if (item && item.id) {
-          state.items.unshift(item);
-        }
+        state.items.unshift(action.payload);
       })
       // Update
       .addCase(updateManagedPengguna.fulfilled, (state, action) => {
-        const updated = (action.payload as any)?.data ?? action.payload;
-        if (!Array.isArray(state.items)) state.items = [];
-        if (updated && updated.id) {
-          const index = state.items.findIndex((u) => String(u.id) === String(updated.id));
-          if (index !== -1) {
-            state.items[index] = { ...state.items[index], ...updated };
-          }
+        const index = state.items.findIndex((pengguna) => String(pengguna.id) === String(action.payload.id));
+        if (index !== -1) {
+          state.items[index] = { ...state.items[index], ...action.payload };
         }
       })
       // Set Active
       .addCase(setManagedPenggunaActive.fulfilled, (state, action) => {
-        const updated = (action.payload as any)?.data ?? action.payload;
-        if (!Array.isArray(state.items)) state.items = [];
-        if (updated && updated.id) {
-          const index = state.items.findIndex((u) => String(u.id) === String(updated.id));
-          if (index !== -1) {
-            state.items[index] = { ...state.items[index], ...updated };
-          }
+        const index = state.items.findIndex((pengguna) => String(pengguna.id) === String(action.payload.id));
+        if (index !== -1) {
+          state.items[index] = { ...state.items[index], ...action.payload };
         }
       })
-      .addCase(setManagedPenggunaActive.rejected, (state, action) => {
+      // Set Role
+      .addCase(setManagedPenggunaRole.fulfilled, (state, action) => {
+        const index = state.items.findIndex((pengguna) => String(pengguna.id) === String(action.payload.id));
+        if (index !== -1) {
+          state.items[index] = { ...state.items[index], ...action.payload };
+        }
+      })
+      .addCase(setManagedPenggunaRole.rejected, (state, action) => {
         state.error =
-          action.payload ?? action.error.message ?? "Gagal memperbarui pengguna.";
+          action.payload ?? action.error.message ?? "Gagal memperbarui peran pengguna.";
       })
       // Delete
       .addCase(deleteManagedPengguna.fulfilled, (state, action) => {

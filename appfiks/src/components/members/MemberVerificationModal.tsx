@@ -364,7 +364,8 @@ function DocumentPreview({
     );
   }
 
-  const documentType = getDocumentType(url, mimeType);
+  const resolvedUrl = resolveImageUrl(url, "");
+  const documentType = getDocumentType(resolvedUrl, mimeType);
 
   return (
     <div className="overflow-hidden rounded-xl border border-[#DCE3DE] bg-white">
@@ -374,7 +375,7 @@ function DocumentPreview({
         </span>
 
         <a
-          href={url}
+          href={resolvedUrl}
           target="_blank"
           rel="noreferrer"
           className="shrink-0 text-xs font-semibold text-[#09A46E] hover:underline"
@@ -386,7 +387,7 @@ function DocumentPreview({
       {documentType === "image" ? (
         <div className="flex min-h-48 items-center justify-center bg-[#F1F3F1] p-3 sm:min-h-64">
           <img
-            src={url}
+            src={resolvedUrl}
             alt={title}
             className="max-h-80 max-w-full rounded-lg object-contain"
             onError={(e) => {
@@ -396,7 +397,7 @@ function DocumentPreview({
         </div>
       ) : documentType === "pdf" ? (
         <iframe
-          src={url}
+          src={resolvedUrl}
           title={title}
           className="h-72 w-full bg-[#F1F3F1]"
         />

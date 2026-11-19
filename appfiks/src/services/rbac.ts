@@ -4,6 +4,33 @@
 import type { PenggunaRole, Permission } from '../types/index'
 
 export const ROLE_PERMISSIONS: Record<PenggunaRole, Permission[]> = {
+  admin: [
+    'members.view',
+    'members.create',
+    'members.update',
+    'members.verify',
+    'savings.view',
+    'savings.create',
+    'savings.update',
+    'loans.view',
+    'loans.create',
+    'loans.review',
+    'loans.approve',
+    'loans.disburse',
+    'loans.extend',
+    'cash.view',
+    'cash.create',
+    'cash.update',
+    'reports.view',
+    'audit.view',
+    'users.manage',
+    'accounting.manage',
+    'stock.manage',
+    'shu.manage',
+    'shu.approve',
+    'content.manage',
+    'settings.manage',
+  ],
   ketua: [
     'members.view',
     'members.create',
@@ -87,8 +114,9 @@ export function hasPermission(role: PenggunaRole, permission: Permission): boole
   return ROLE_PERMISSIONS[role]?.includes(permission) ?? false
 }
 
-export function getRoleBadgeLabel(role: PenggunaRole): { label: string; color: string; desc: string } {
+export function getRoleBadgeLabel(role: PenggunaRole | string): { label: string; color: string; desc: string } {
   switch (role) {
+    case 'admin':
     case 'ketua':
       return {
         label: 'Ketua (Super Admin)',
@@ -120,6 +148,7 @@ export function getRoleBadgeLabel(role: PenggunaRole): { label: string; color: s
         desc: 'Akses Tabungan Pribadi & Pengajuan Pinjaman',
       }
     case 'calon_anggota':
+    default:
       return {
         label: 'Calon Anggota',
         color: 'bg-stone-800 text-stone-200 border-stone-600',

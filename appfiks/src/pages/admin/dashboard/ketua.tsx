@@ -53,7 +53,7 @@ export default function AdminDashboardKetuaPage() {
       todoItems={[
         {
           label: "Pinjaman menunggu persetujuan",
-          count: d.loansUnderReview,
+          count: d.loansSubmitted + d.loansUnderReview,
           to: ROUTES.admin.pinjaman.persetujuan,
         },
         {

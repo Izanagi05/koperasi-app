@@ -1,6 +1,7 @@
 // Domain Type Definitions: Authentication & Authorization
 
 export type Role =
+  | 'admin'
   | 'ketua'
   | 'sekretaris'
   | 'bendahara'

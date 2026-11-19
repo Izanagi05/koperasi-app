@@ -19,19 +19,19 @@ use Throwable;
 class PenggunaController extends Controller
 {
     /**
-     * Helper formatting respons pengguna.
+     * Helper formatting respons pengguna untuk frontend.
      */
     private function formatPengguna(User $user): array
     {
         $roleName = $user->peran?->nama ?? 'anggota';
-        $emailPrefix = strstr($user->email, '@', true) ?: $user->email;
+        $emailPrefix = strstr((string) $user->email, '@', true) ?: ($user->email ?: strtolower(preg_replace('/\s+/', '', $user->name)));
 
         return [
             'id' => (string) $user->id,
             'public_id' => $this->encodePublicId($user->id, 'usr'),
             'name' => $user->name,
             'username' => $emailPrefix,
-            'email' => $user->email,
+            'email' => $user->email ?? '-',
             'role' => $roleName,
             'id_peran' => $user->id_peran,
             'isActive' => $user->status === 'aktif',
@@ -39,6 +39,7 @@ class PenggunaController extends Controller
             'memberId' => $user->anggota ? (string) $user->anggota->id_anggota : null,
             'memberNumber' => $user->anggota?->nomor_anggota,
             'memberStatus' => $user->anggota?->status_keanggotaan,
+            'phone' => $user->anggota?->nomor_telepon,
             'source' => 'REGISTERED',
             'created_at' => $user->created_at?->toIso8601String(),
         ];
@@ -83,9 +84,9 @@ class PenggunaController extends Controller
     }
 
     /**
-     * Menampilkan detail satu akun pengguna.
+     * Menampilkan detail satu pengguna.
      */
-    public function show(int|string $id): JsonResponse
+    public function show(Request $request, int|string $id): JsonResponse
     {
         try {
             $id = $this->resolveEntityId($id, 'users', 'id', ['email']);
@@ -102,7 +103,7 @@ class PenggunaController extends Controller
     }
 
     /**
-     * Membuat akun pengguna baru oleh Admin/Ketua (CRUD: Create).
+     * Membuat akun pengguna baru secara manual dari panel admin (CRUD: Create).
      */
     public function store(Request $request): JsonResponse
     {
@@ -111,68 +112,83 @@ class PenggunaController extends Controller
 
             $validated = $request->validate([
                 'name' => ['required', 'string', 'max:255'],
-                'email' => ['required', 'email', 'max:255', 'unique:users,email'],
-                'password' => ['required', 'string', 'min:6'],
-                'role' => ['nullable', 'string'],
-                'id_peran' => ['nullable', 'integer', 'exists:peran,id_peran'],
-                'status' => ['nullable', 'string', 'in:aktif,non-aktif'],
+                'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users', 'email')],
+                'password' => ['nullable', 'string', 'min:6'],
+                'role' => ['sometimes', 'string', Rule::in(['admin', 'ketua', 'sekretaris', 'bendahara', 'pengawas', 'anggota', 'calon_anggota'])],
+                'id_peran' => ['sometimes', 'integer', 'exists:peran,id_peran'],
+                'status' => ['sometimes', 'string', Rule::in(['aktif', 'non-aktif'])],
+                'id_anggota' => ['nullable', 'integer', 'exists:anggota,id_anggota'],
             ]);
 
-            // Resolve id_peran
             $idPeran = $validated['id_peran'] ?? null;
             if (!$idPeran && !empty($validated['role'])) {
-                $idPeran = Peran::idByName($validated['role'], 3);
+                $idPeran = Peran::idByName($validated['role']);
             }
             if (!$idPeran) {
-                $idPeran = Peran::idByName('anggota', 3);
+                $idPeran = Peran::idByName('anggota');
             }
 
-            $status = $validated['status'] ?? 'aktif';
+            $passwordPlain = !empty($validated['password']) ? $validated['password'] : 'koperasi123';
 
-            $user = DB::transaction(function () use ($validated, $idPeran, $status, $currentUser, $request) {
-                NomorUnikService::syncSequence('users', 'id');
+            $user = DB::transaction(function () use ($validated, $idPeran, $passwordPlain, $currentUser, $request) {
+                try {
+                    $newUser = User::create([
+                        'name' => $validated['name'],
+                        'email' => $validated['email'],
+                        'password' => Hash::make($passwordPlain),
+                        'id_peran' => $idPeran,
+                        'status' => $validated['status'] ?? 'aktif',
+                    ]);
+                } catch (\Illuminate\Database\QueryException $e) {
+                    if ($e->getCode() === '23505' && str_contains($e->getMessage(), 'users_pkey')) {
+                        NomorUnikService::syncSequence('users', 'id');
+                        $newUser = User::create([
+                            'name' => $validated['name'],
+                            'email' => $validated['email'],
+                            'password' => Hash::make($passwordPlain),
+                            'id_peran' => $idPeran,
+                            'status' => $validated['status'] ?? 'aktif',
+                        ]);
+                    } else {
+                        throw $e;
+                    }
+                }
 
-                $user = new User();
-                $user->name = $validated['name'];
-                $user->email = strtolower(trim($validated['email']));
-                $user->password = Hash::make($validated['password']);
-                $user->id_peran = $idPeran;
-                $user->status = $status;
-                $user->save();
-
-                $user->load(['peran', 'anggota']);
+                if (!empty($validated['id_anggota'])) {
+                    $anggota = Anggota::find($validated['id_anggota']);
+                    if ($anggota) {
+                        $anggota->id_pengguna = $newUser->id;
+                        $anggota->save();
+                    }
+                }
 
                 AuditLogService::record(
                     'TAMBAH_PENGGUNA',
                     'sistem',
                     'users',
-                    $user->id,
-                    "Admin/Ketua membuat akun pengguna baru: {$user->name} ({$user->email}) dengan peran {$user->peran?->nama}.",
+                    $newUser->id,
+                    "Akun pengguna baru {$newUser->name} ({$newUser->email}) berhasil dibuat dengan peran ID {$idPeran}.",
                     [],
-                    [
-                        'id' => $user->id,
-                        'name' => $user->name,
-                        'email' => $user->email,
-                        'role' => $user->peran?->nama,
-                        'status' => $user->status,
-                    ],
+                    ['id' => $newUser->id, 'name' => $newUser->name, 'email' => $newUser->email, 'id_peran' => $idPeran],
                     $currentUser,
                     $request
                 );
 
-                return $user;
+                return $newUser;
             });
+
+            $user->load(['peran', 'anggota']);
 
             return $this->success('Akun pengguna berhasil dibuat.', $this->formatPengguna($user), 201);
         } catch (ValidationException $e) {
             return $this->failure('Validasi gagal.', $e->errors(), 422);
         } catch (Throwable $e) {
-            return $this->exceptionResponse('Gagal membuat akun pengguna baru.', $e);
+            return $this->exceptionResponse('Gagal membuat akun pengguna.', $e);
         }
     }
 
     /**
-     * Memperbarui data akun pengguna (CRUD: Update).
+     * Memperbarui profil atau kata sandi pengguna (CRUD: Update).
      */
     public function update(Request $request, int|string $id): JsonResponse
     {
@@ -186,13 +202,13 @@ class PenggunaController extends Controller
             }
 
             $validated = $request->validate([
-                'name' => ['sometimes', 'required', 'string', 'max:255'],
-                'email' => ['sometimes', 'required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
+                'name' => ['sometimes', 'string', 'max:255'],
+                'email' => ['sometimes', 'string', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id, 'id')],
                 'password' => ['nullable', 'string', 'min:6'],
-                'role' => ['nullable', 'string'],
-                'id_peran' => ['nullable', 'integer', 'exists:peran,id_peran'],
-                'status' => ['nullable', 'string', 'in:aktif,non-aktif'],
-                'isActive' => ['nullable', 'boolean'],
+                'role' => ['sometimes', 'string', Rule::in(['admin', 'ketua', 'sekretaris', 'bendahara', 'pengawas', 'anggota', 'calon_anggota'])],
+                'id_peran' => ['sometimes', 'integer', 'exists:peran,id_peran'],
+                'status' => ['sometimes', 'string', Rule::in(['aktif', 'non-aktif'])],
+                'isActive' => ['sometimes', 'boolean'],
             ]);
 
             $oldData = [
@@ -206,31 +222,31 @@ class PenggunaController extends Controller
                 $user->name = $validated['name'];
             }
             if (isset($validated['email'])) {
-                $user->email = strtolower(trim($validated['email']));
+                $user->email = $validated['email'];
             }
             if (!empty($validated['password'])) {
                 $user->password = Hash::make($validated['password']);
             }
-            if (isset($validated['id_peran'])) {
-                $user->id_peran = (int) $validated['id_peran'];
-            } elseif (!empty($validated['role'])) {
-                $user->id_peran = Peran::idByName($validated['role'], $user->id_peran);
+            if (isset($validated['role'])) {
+                $user->id_peran = Peran::idByName($validated['role']);
+            } elseif (isset($validated['id_peran'])) {
+                $user->id_peran = $validated['id_peran'];
             }
-            if (isset($validated['status'])) {
-                $user->status = $validated['status'];
-            } elseif (isset($validated['isActive'])) {
+            if (isset($validated['isActive'])) {
                 $user->status = $validated['isActive'] ? 'aktif' : 'non-aktif';
+            } elseif (isset($validated['status'])) {
+                $user->status = $validated['status'];
             }
 
             $user->save();
             $user->load(['peran', 'anggota']);
 
             AuditLogService::record(
-                'UBAH_PENGGUNA',
+                'UPDATE_PENGGUNA',
                 'sistem',
                 'users',
                 $user->id,
-                "Memperbarui akun pengguna: {$user->name} ({$user->email}).",
+                "Informasi akun pengguna #{$user->id} ({$user->name}) berhasil diperbarui.",
                 $oldData,
                 [
                     'name' => $user->name,
@@ -242,16 +258,16 @@ class PenggunaController extends Controller
                 $request
             );
 
-            return $this->success('Data pengguna berhasil diperbarui.', $this->formatPengguna($user));
+            return $this->success('Akun pengguna berhasil diperbarui.', $this->formatPengguna($user));
         } catch (ValidationException $e) {
             return $this->failure('Validasi gagal.', $e->errors(), 422);
         } catch (Throwable $e) {
-            return $this->exceptionResponse('Gagal memperbarui data pengguna.', $e);
+            return $this->exceptionResponse('Gagal memperbarui akun pengguna.', $e);
         }
     }
 
     /**
-     * Mengubah status aktif/non-aktif akun pengguna.
+     * Mengaktifkan atau menonaktifkan pengguna.
      */
     public function updateStatus(Request $request, int|string $id): JsonResponse
     {
@@ -268,6 +284,7 @@ class PenggunaController extends Controller
                 return $this->failure('Anda tidak dapat menonaktifkan akun sendiri yang sedang aktif.', null, 422);
             }
 
+            $oldStatus = $user->status;
             $isActive = $request->boolean('isActive');
             $user->status = $isActive ? 'aktif' : 'non-aktif';
             $user->save();
@@ -278,8 +295,8 @@ class PenggunaController extends Controller
                 'sistem',
                 'users',
                 $user->id,
-                "Status akun pengguna #{$user->id} ({$user->name}) diubah menjadi: {$user->status}.",
-                [],
+                "Status akun pengguna #{$user->id} ({$user->name}) diubah dari {$oldStatus} menjadi: {$user->status}.",
+                ['status' => $oldStatus],
                 ['status' => $user->status],
                 $currentUser,
                 $request
@@ -288,6 +305,52 @@ class PenggunaController extends Controller
             return $this->success('Status pengguna berhasil diperbarui.', $this->formatPengguna($user));
         } catch (Throwable $e) {
             return $this->exceptionResponse('Gagal memperbarui status pengguna.', $e);
+        }
+    }
+
+    /**
+     * Mengubah peran (role) akun pengguna oleh Ketua / Admin.
+     */
+    public function updateRole(Request $request, int|string $id): JsonResponse
+    {
+        try {
+            $id = $this->resolveEntityId($id, 'users', 'id', ['email']);
+            $currentUser = auth('api')->user();
+            $user = User::query()->with(['peran', 'anggota'])->find($id);
+
+            if (!$user) {
+                return $this->failure('Pengguna tidak ditemukan.', null, 404);
+            }
+
+            $validated = $request->validate([
+                'role' => [
+                    'required',
+                    'string',
+                    Rule::in(['admin', 'ketua', 'sekretaris', 'bendahara', 'pengawas', 'anggota', 'calon_anggota']),
+                ],
+            ]);
+
+            $oldRole = $user->peran?->nama;
+            $idPeranBaru = Peran::idByName($validated['role']);
+            $user->id_peran = $idPeranBaru;
+            $user->save();
+            $user->load(['peran', 'anggota']);
+
+            AuditLogService::record(
+                'UPDATE_PERAN_PENGGUNA',
+                'sistem',
+                'users',
+                $user->id,
+                "Mengubah peran akun {$user->name} dari {$oldRole} menjadi {$validated['role']}.",
+                ['role' => $oldRole],
+                ['role' => $validated['role']],
+                $currentUser,
+                $request
+            );
+
+            return $this->success('Peran pengguna berhasil diperbarui.', $this->formatPengguna($user));
+        } catch (Throwable $e) {
+            return $this->exceptionResponse('Gagal memperbarui peran pengguna.', $e);
         }
     }
 
@@ -351,4 +414,3 @@ class PenggunaController extends Controller
         }
     }
 }
-

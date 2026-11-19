@@ -183,7 +183,7 @@ export default function AuthNavbar({
   };
 
   const logoSrc = cmsKonten?.logoUrl ? resolveImageUrl(cmsKonten.logoUrl) : null;
-  const siteTitle = cmsKonten?.siteTitle || "berkahbersama.";
+  const siteTitle = cmsKonten?.siteTitle || "Koperasi Buruh Migran";
 
   return (
     <header className="sticky top-0 z-40 bg-[#F2F6F4]/95 backdrop-blur-md border-b border-[#DCE3DE]/70 shadow-[0_4px_20px_-8px_rgba(9,164,110,0.08)] px-4 sm:px-6 lg:px-8 pt-3 pb-2.5 print:hidden transition-shadow">

@@ -62,16 +62,12 @@ class Anggota extends Model
             return $value;
         }
 
-        $baseUrl = request() && request()->getHttpHost()
-            ? request()->schemeAndHttpHost()
-            : rtrim(config('app.url'), '/');
-
         $cleanPublic = ltrim(preg_replace('#^/?storage/#', '', $value), '/');
         if (\Illuminate\Support\Facades\Storage::disk('public')->exists($cleanPublic)) {
-            return $baseUrl . '/storage/' . $cleanPublic;
+            return '/storage/' . $cleanPublic;
         }
 
-        return $baseUrl . '/api/anggota/' . $this->id_anggota . '/foto-ktp';
+        return '/api/anggota/' . $this->id_anggota . '/foto-ktp';
     }
 
     /**

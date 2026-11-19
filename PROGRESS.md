@@ -15,7 +15,7 @@
 | Fase 4 — Wiring Frontend Keanggotaan & Simpanan (P0/P1) | 21 | 0 |
 | Fase 5 — Hardening Pinjaman (P1) | 7 | 0 |
 | Fase 6 — Unit Usaha, Aset, Keuangan/Jurnal & SHU (P1/P2) | 9 | 1 |
-| Fase 7 — CMS & Sinkronisasi Kontrak FE–BE (P2) | 5 | 1 |
+| Fase 7 — CMS & Sinkronisasi Kontrak FE–BE (P2) | 6 | 1 |
 | Penyelarasan UI/UX Koperasi Premium & Centralized Loading System | 1 | 0 |
 | Fase 8 — Pengujian Otomatis Acceptance Criteria (AC-01..AC-11) | 0 | 5 |
 | Modular Database Seeders | 1 | 0 |
@@ -322,6 +322,12 @@
   - Mengimplementasikan editor peta interaktif berbasis Leaflet pada CMS Kontak (`/admin/konten/kontak`) persis seperti referensi Satria: admin dapat mengedit alamat, patokan lokasi, link Google Maps, serta menggeser (drag & drop) marker pin atau mencari lokasi via kotak pencarian untuk mengisi latitude/longitude/zoom otomatis.
   - Menyatukan seluruh pengelolaan CMS (Branding, Hero, Tentang, Pengurus, Layanan, Galeri, Kontak, FAQ) ke dalam arsitektur modular terpadu (`CmsManagement.tsx` + `cmsTypes.ts` + `components/CmsTab*.tsx`): draf perubahan tersimpan otomatis di `localStorage` (`simk_cms_draft_v1`) serta rute CMS menggunakan *nested route* di `admin.routes.ts` sehingga tidak mengalami *loading/unmount* saat berpindah section dan draf tidak hilang meskipun web di-*refresh*, dilengkapi deteksi modifikasi (`modifiedTabs`), tombol **Reset Draf**, dan tombol **Simpan Semua Perubahan** (`cmsApi.bulkUpdate`).
   - Menyelaraskan backend API (`CmsAdminController.php` & `CmsPublicController.php`) agar menyimpan dan mengekspos properti koordinat peta ke publik sehingga landing page (`ContactOfficeSection.tsx`) langsung menampilkan titik peta hasil editan admin secara dinamis.
+- [x] **Iterasi 7.7 — Audit Menyeluruh 8 Seksi CMS (Teks & Gambar) serta Perbaikan Pengurus, Galeri, Maps & Sinkronisasi Landing Page** (`CmsAdminController.php`, `CmsContentSeeder.php`, `Modal.tsx`, `CmsImageUploader.tsx`, `LeafletMap.tsx`, `CmsManagement.tsx`, `cmsTypes.ts`, `CmsTab*.tsx`, `About.tsx`, `ContactOfficeSection.tsx`, `Footer.tsx`, `landing-page.tsx`)
+  - Memperbaiki crash HTTP 500 pada seluruh aksi simpan CMS (`Class "App\Models\AuditLog" not found`) dengan menggantinya ke model kanonik `App\Models\LogAudit` di `CmsAdminController.php` serta menambahkan dukungan `officers` pada `bulkUpdate()`.
+  - Memperbaiki bug nested `<form>` di modal Pengurus, Galeri, Layanan, dan Misi dengan merender `Modal.tsx` melalui `createPortal(..., document.body)`.
+  - Menambahkan seksi `'officers'` dan koordinat peta (`latitude`, `longitude`, `zoom`, `map_title`, `map_address`) ke `CmsContentSeeder.php`.
+  - Melengkapi seluruh input teks dan gambar di `CmsTabOfficers`, `CmsTabGallery`, `CmsTabContact`, `CmsTabAbout`, `CmsTabServices`, `CmsTabFaqs`, dan `CmsImageUploader`, memperbaiki *stale closure* `onChange` + sinkronisasi `zoom` + tautan `googleMapsUrl` pada `LeafletMap.tsx` & `ContactOfficeSection.tsx`, serta menyambungkannya 1:1 ke komponen Landing Page (`About.tsx`, `ContactOfficeSection.tsx`, `Footer.tsx`, `landing-page.tsx`).
+  - Menghapus cache 24 jam `cms_public_content` di `CmsPublicController.php` dan cache in-memory GET pada `cmsApi.ts` agar perubahan CMS langsung tampil real-time di Landing Page pada link lokal/LAN, menghapus event bubbling `onSubmit` modal ke `handleSaveAll` (`CmsManagement.tsx`, `Modal.tsx`, `cmsSlice.ts`), menghapus sub-menu horizontal duplikat CMS + melengkapi 8 icon spesifik sidebar `KONTEN` (`SectionNav.tsx`), serta menyinkronkan pagination `AnggotaController` (47 anggota) dan `TransaksiSimpananController` (136 mutasi = Rp 24.295.000) dengan Dashboard Ketua.
 - [x] **Iterasi 7.3 — Sinkronisasi 13 Endpoint Kontrak Frontend–Backend** (PRD §13.4, `keanggotaan-simpanan.md` §5)
   - Sediakan route dan handler untuk `/anggota/{id}/documents|verifications|status-history`, `/savings/rules`, `/loan-rules`, `/persetujuan-pinjaman`, `/stock/movements`, `/stock/reports/monthly-recap`, `/reports/inventory-register`, `/shu/deduction-rules`, `/reports/shu/distribution-rules`, dan `/reports/shu/members` berbasis tabel eksisting tanpa menambah tabel baru.
 - [ ] **Iterasi 7.4 — Pembersihan Dokumen Referensi (`docs/*`)** (`GEMINI.md` §10)
@@ -356,8 +362,20 @@
   - **Konsolidasi Modul Pinjaman:** Menghapus submenu redundan `pengajuan.tsx`, `persetujuan.tsx`, dan `aturan.tsx` (karena pengajuan & persetujuan 2 tahap dilakukan langsung di Ringkasan Pinjaman, serta aturan pinjaman sudah berada di Pengaturan Utama & Jenis Pinjaman). Menggabungkan menu **Angsuran** dan **Pembayaran** menjadi satu halaman terpadu **Angsuran & Pembayaran** (`pages/admin/pinjaman/angsuran.tsx`) dengan 2 tab (*Jadwal & Tagihan Angsuran* dan *Riwayat Pembayaran & Kwitansi*).
   - **Hardening Identifier Non-Guessable Public Slug, Sinkronisasi `per_page`, & POST Body Query:** Menerapkan sistem public slug deterministik (`toPublicId`/`encodePublicId` + `decodePublicId`/`resolveEntityId` dengan XOR + 16-bit checksum + kode unik bisnis) di FE & BE sehingga URL dan parameter API tidak mengekspos ID sekuensial mentah (`1`, `2`, `3`). Menambahkan endpoint `POST /api/.../query` dan `POST /api/simpanan/ringkasan-anggota` berbasis JSON request body (menghindari query string `?variabel=blabla` pada pengambilan data spesifik), serta menyelaraskan paginasi backend via `resolvePerPage($request, 200, 1000)` agar data tabel FE tidak terpotong di 15 baris.
   - **Verifikasi Terminal:** Seluruh 41 controller PHP lulus `php -l` (0 syntax errors), 9 rute `POST .../query` & `ringkasan-anggota` terdaftar di `php api/artisan route:list`, uji hit endpoint langsung mengembalikan HTTP 200 OK dengan resolusi public slug akurat, dan `npm --prefix appfiks run build` sukses 0 error.
-- [x] **Penyelarasan Desain & Palet Warna Footer Pengurus Bergaya Bento Card (`AdminLayout.tsx`):**
-  - Merombak footer dashboard pengurus dari blok datar full-width menjadi Floating Bento Footer Card (`rounded-2xl border-[#E4EDE8] bg-white`) sejajar dengan kartu-kartu konten di atas latar `#F2F6F4`, memakai palet aksen `#09A46E` / `#E8F7F1`, nama koperasi dinamis dari CMS (`siteTitle`), badge `UU No. 25/1992`, dan pintasan cepat (*Audit Log*, *Pengaturan*, *Portal Publik*) sesuai otorisasi role.
+
+- [x] **Penerapan Skeleton Loading di Setiap Halaman & Interaksi Transisi Antar Halaman (`PageRouteSkeleton.tsx`, `RootLayout.tsx`, `router/index.tsx`, `router/guards.tsx`, `AdminLayout.tsx`, `MemberLayout.tsx`, `AuthLayout.tsx`, `landing-page.tsx`, `Navbar.tsx`, `index.css`):**
+  - Membungkus seluruh rute dengan `RootLayout` (*Global Top Emerald Progress Bar*, `HydrateFallback`, transisi *micro-skeleton* lintas area, dan animasi `.page-transition-enter`).
+  - Memetakan setiap halaman publik, autentikasi, portal anggota, dan 10 modul panel pengurus ke wireframe skeleton 1:1 masing-masing, termasuk mengganti spinner polos di `router/guards.tsx` dan menambahkan interaksi taktil tombol **"Masuk"** di `Navbar.tsx`.
+  - Verifikasi mandiri: `npm --prefix appfiks run build` lulus (`built in 2.24s`).
+
+- [x] **Perbaikan Fitur Kelola Pengguna (`/admin/pengguna`) & Manajemen Peran (`/admin/peran`) (`usersApi.ts`, `rbac.ts`, `penggunaSlice.ts`, `UsersView.tsx`, `peran.tsx`, `PenggunaController.php`, `api/routes/api.php`) [REQ-AUTH-01]:**
+  - Memperbaiki crash `TypeError: pengguna.filter is not a function` akibat `usersApi.ts` belum mengekstrak `.data` dari envelope `{ message, status, data }`.
+  - Memperbaiki crash `TypeError: Cannot read properties of undefined (reading 'label')` pada `getRoleBadgeLabel(role)` di `rbac.ts` untuk akun dengan peran `admin`.
+  - Menambahkan endpoint `PATCH /api/admin/users/{id}/role` (`PenggunaController::updateRole`) dengan `Peran::idByName()` & `AuditLogService::record()`, dropdown ubah peran di modal `UsersView.tsx`, serta modal daftar akun per peran di `peran.tsx`.
+  - Verifikasi mandiri: `php -l` lulus, `php api/artisan route:list --path=api/admin/users` lulus, dan `npm --prefix appfiks run build` lulus (`built in 1.69s`).
+
+- [x] **Penyelarasan Desain & Palet Warna Footer Pengurus & Landing Page Minimalis Tanpa Link (`AdminLayout.tsx`, `Footer.tsx`):**
+  - Merombak footer dashboard pengurus menjadi Floating Bento Footer Card minimalis berisi logo resmi koperasi dari CMS, nama koperasi, badge `UU No. 25/1992`, dan hak cipta tanpa tautan navigasi berlebih, serta menyederhanakan footer Landing Page (`Footer.tsx`) menjadi logo, legalitas terverifikasi, info sekretariat, dan hak cipta tanpa daftar link.
   - Verifikasi mandiri: `npm --prefix appfiks run build` sukses 0 galat.
 - [x] **Aktifkan Sticky On Top Navbar & Sidebar Dashboard Pengurus (`AdminLayout.tsx`, `AuthNavbar.tsx`, `SectionNav.tsx`, `index.css`, `DashboardParts.tsx`):**
   - Mengganti `overflow-x: hidden` pada `html`, `body` (`index.css`), dan `AdminLayout.tsx` menjadi `overflow-x: clip` agar `position: sticky` berjalan 100% tanpa memicu horizontal scroll.
@@ -439,3 +457,4 @@
 - [x] Accounting Core: CRUD periode (`OPEN`/`CLOSED`), bagan akun, jurnal umum, validasi debit = kredit saat posting, pembatalan jurnal dengan jurnal pembalik (`reversal_of_id`), serta laporan Trial Balance, PHU, Neraca, dan Buku Besar (`AccountingController`)
 - [x] Penyusutan aset tahunan garis lurus (`PenyusutanAsetController::hitungTahunan`)
 - [x] CMS publik ber-cache (`CmsPublicController`) & CRUD section/koleksi admin + kompresi gambar WebP/JPEG (`CmsAdminController`, `ImageCompressionService`)
+- [x] Suntikan Data 47 Anggota Resmi DESBUMI & 136 Transaksi Mutasi Simpanan s/d Juli 2025 (`UserSeeder.php`, `AnggotaSeeder.php`, `SimpananSeeder.php`, `AuthController.php`, `data_acc.md`): Menyuntikkan 47 anggota riil DESBUMI (`AGT-2025-001` Anisa s/d `AGT-2025-047` solihah) dengan Total Simpanan Pokok Rp 19.785.000, Total Simpanan Wajib Rp 4.510.000, dan Grand Total Simpanan Rp 24.295.000 beserta dokumentasi kredensial lengkap `data_acc.md`.

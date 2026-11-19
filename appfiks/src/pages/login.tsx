@@ -77,8 +77,8 @@ const DEMO_ROLES: DemoRole[] = [
     role: 'anggota',
     label: 'Anggota Aktif',
     desc: 'Simpanan & pengajuan pinjaman',
-    user: 'budi / siti',
-    identifier: 'anggota01',
+    user: 'anisa / ashen_kuraesin',
+    identifier: 'ashen_kuraesin',
   },
 ]
 
@@ -167,9 +167,10 @@ export default function LoginPage(): React.JSX.Element {
   }
 
   const handlePickDemo = (identifier: string): void => {
+    const isOfficer = ['ketua', 'bendahara', 'sekretaris', 'pengawas', 'admin'].includes(identifier)
     setForm({
       identifier,
-      password: 'Password123!',
+      password: isOfficer ? 'password123' : 'default123',
     })
     setError('')
   }
@@ -369,7 +370,7 @@ export default function LoginPage(): React.JSX.Element {
             {showDemoHelp && (
               <div className="mt-3 p-3.5 rounded-2xl bg-stone-100/90 border border-stone-200 text-xs space-y-2 animate-in fade-in duration-200">
                 <p className="text-[11px] text-stone-600 leading-relaxed">
-                  Pilih salah satu peran di bawah untuk mengisi form login secara otomatis (password: <code>Password123!</code>):
+                  Pilih salah satu peran di bawah untuk mengisi form login secara otomatis (pengurus: <code>password123</code>, anggota: <code>default123</code>):
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-1">
                   {DEMO_ROLES.map((d) => (

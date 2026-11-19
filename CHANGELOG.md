@@ -7,6 +7,21 @@ Rujukan requirement memakai ID di `PRD.md` v2.0 (REQ-*, AC-*).
 
 ## [Unreleased]
 
+### Diubah & Diintegrasikan (Merge Branch `origin/revisi-satria` ke `iza2`)
+
+- **Integrasi Penuh Modul CMS dari Branch `revisi-satria` (Diterima Sesuai Permintaan):**
+  - Mengadopsi perbaikan modul CMS: `CmsTabBranding.tsx`, `CmsTabGallery.tsx`, `CmsTabOfficers.tsx`, `CmsImageUploader.tsx`, dan penataan footer landing page `Footer.tsx`.
+  - Normalisasi URL aset gambar dengan SVG data URI fallback dan penanganan Wi-Fi LAN access (`imageUrl.ts`).
+  - Penambahan konfigurasi Vite `allowedHosts: true` untuk fleksibilitas testing di jaringan lokal.
+- **Harmonisasi Fitur Pengguna & Peran (Gabungan Fitur `revisi-satria` + `iza2`):**
+  - **Backend (`PenggunaController.php`, `routes/api.php`):** Menyediakan Full CRUD Pengguna (`store`, `show`, `update`, `destroy`, `resetPassword`, `toggleStatus`) ditambah rute dedicated `PATCH /api/admin/users/{id}/role` (`updateRole`).
+  - **Frontend Pengguna (`UsersView.tsx`, `usersApi.ts`, `penggunaSlice.ts`):** Full CRUD modal tambah/edit pengguna, reset password, switch status aktif, dropdown ganti peran cepat dengan konfirmasi modal, dan badge emerald.
+  - **Frontend Peran (`pages/admin/peran.tsx`):** Full CRUD Peran (tambah, edit nama/deskripsi peran, hapus peran non-sistem) serta fitur modal daftar akun per peran dari branch `revisi-satria`.
+  - **Penyelarasan Tipe (`types/auth.ts`, `rbac.ts`, `access.ts`):** Menambahkan role `'admin'` ke union `Role` dan mendefinisikan permission penuh pada `ROLE_PERMISSIONS` dan `HOME_BY_ROLE`.
+- **Verifikasi Kualitas:**
+  - `php -l api/app/Http/Controllers/Sistem/PenggunaController.php; php -l api/routes/api.php` (Lolos 100% tanpa error).
+  - `npm --prefix appfiks run build` (`tsc -b && vite build` lolos 100% tanpa error, 2214 modul ditransformasikan).
+
 ### Ditambahkan & Diperbaiki (Monitoring Pengajuan Pinjaman, Pembayaran Angsuran Interaktif, & Kelengkapan Riwayat Transaksi Anggota)
 
 - **Monitoring Status Pengajuan Pinjaman Anggota (`pages/anggota/pinjaman/index.tsx`, `pinjamanSlice.ts`, `pinjamanApi.ts`):**
@@ -260,6 +275,115 @@ Rujukan requirement memakai ID di `PRD.md` v2.0 (REQ-*, AC-*).
   - **Pemberitahuan Status Pinjaman:** Menyediakan notifikasi edukatif di halaman Pinjaman jika pembukaan Level 2 sedang menunggu verifikasi setoran Simpanan Pokok oleh bendahara.
 - **Verifikasi Terminal Bebas Regresi (GEMINI.md §13 — Non-Token-Heavy):**
   - `npm --prefix appfiks run build`: Lulus 100% (`tsc -b && vite build` sukses dengan exit code 0, 2216 modules ditransformasi tanpa kesalahan).
+
+### Diubah (Penyederhanaan Desain Footer Tanpa Link Navigasi — Logo, Identitas & Hak Cipta)
+
+- **Desain Footer Minimalis Tanpa Daftar Link (`appfiks/src/components/landing/Footer.tsx`, `appfiks/src/layouts/AdminLayout.tsx`):**
+  - Menghapus seluruh daftar link navigasi (`Navigasi Halaman`, `Akses Akun`, `Kebijakan Privasi`, `Syarat & Ketentuan`) di Footer Landing Page (`Footer.tsx`), menyisakan logo koperasi dinamis CMS, nama & legalitas terverifikasi, alamat/kontak sekretariat, serta hak cipta.
+  - Menghapus tautan cepat (`Audit Log`, `Pengaturan`, `Portal Publik`) pada Footer Panel Pengurus (`AdminLayout.tsx`) dan mengganti ikon generik dengan logo resmi koperasi dinamis dari CMS (`resolveImageUrl`), badge regulasi `UU No. 25/1992`, serta hak cipta.
+
+### Diubah & Diperbaiki (Penghapusan Sub-Menu Horizontal CMS & Kelengkapan Icon Sidebar KONTEN)
+
+- **Penyelarasan Navigasi CMS ke Sidebar Kiri & Icon Spesifik 8 Sub-Menu (`appfiks/src/pages/admin/cms/CmsManagement.tsx`, `appfiks/src/components/navigation/SectionNav.tsx`):**
+  - Menghapus bar tab sub-menu horizontal duplikat di `CmsManagement.tsx` agar navigasi antar 8 bagian CMS sepenuhnya terpusat di sidebar kiri (`SectionNav.tsx`) yang sudah memiliki versi desktop dock dan pill bar mobile.
+  - Melengkapi `getSectionIcon()` di `SectionNav.tsx` agar 8 item **KONTEN** tidak lagi memakai ikon `Globe` yang sama: `Branding` (`Image`), `Hero` (`Sparkles`), `Tentang & Misi` (`Building2`), `Pengurus` (`Users`), `Layanan` (`Layers`), `Galeri` (`Images`), `Kontak` (`MapPin`), dan `FAQ` (`HelpCircle`).
+
+### Diperbaiki (Sinkronisasi Penuh Titik Lokasi, Zoom, Judul, Patokan & Link Navigasi Peta CMS ke Landing Page)
+
+- **Perbaikan Stale Closure `onChange`, Sinkronisasi Zoom & Tautan Navigasi Peta Leaflet (`appfiks/src/components/ui/LeafletMap.tsx`, `appfiks/src/pages/admin/cms/components/CmsTabContact.tsx`, `appfiks/src/components/landing/ContactOfficeSection.tsx`):**
+  - **Akar Masalah 1 (Stale Closure `onChange` di `LeafletMap.tsx`):** Listener `dragend`, `click`, dan `zoomend` pada Leaflet diinisialisasi dalam `useEffect([tileMode, interactive])` sehingga menyimpan referensi `onChange` dan objek `contact` lama sejak komponen pertama kali di-mount. Akibatnya, setiap kali admin mengedit *Judul Penanda (`map_title`)*, *Patokan Alamat (`map_address`)*, atau *Tautan Google Maps*, lalu menggeser pin atau mengubah zoom, perubahan teks tersebut langsung tertimpa kembali oleh state lama. Diperbaiki dengan `onChangeRef` (`useRef`) agar selalu menggunakan state `contact` terbaru.
+  - **Akar Masalah 2 (Level Zoom Peta tidak tersinkronisasi di Landing Page):** `useEffect` sinkronisasi prop di `LeafletMap.tsx` sebelumnya hanya memanggil `map.setView()` apabila koordinat `lat`/`lng` berubah, sehingga perubahan level `zoom` tidak pernah diterapkan di Landing Page. Diperbaiki agar turut memeriksa `map.getZoom() !== validZoom`.
+  - **Akar Masalah 3 (Tombol "Petunjuk Arah" & Popup Peta mengabaikan `googleMapsUrl` CMS):** Menambahkan prop `googleMapsUrl` ke `LeafletMap.tsx` dan meneruskannya dari `ContactOfficeSection.tsx`, serta mencegah `zoomend` di `CmsTabContact.tsx` menimpa tautan Google Maps kustom ketika koordinat tidak berubah.
+  - Memperbaiki pencarian geocoding Nominatim di `LeafletMap.tsx` agar mencoba pencarian luas `, Indonesia` terlebih dahulu sebelum fallback ke `, Indramayu, Jawa Barat, Indonesia`.
+  - **Verifikasi Terminal:** `npm --prefix appfiks run build` lulus (`built in 1.60s`).
+
+### Ditambahkan & Diperbaiki (Penerapan Skeleton Loading di Setiap Halaman & Interaksi Transisi Antar Halaman)
+
+- **Sistem Skeleton Global & Transisi Halaman Responsif di Seluruh Route (`appfiks/src/components/ui/PageRouteSkeleton.tsx`, `appfiks/src/layouts/RootLayout.tsx`, `appfiks/src/router/index.tsx`, `appfiks/src/router/guards.tsx`, `appfiks/src/layouts/AdminLayout.tsx`, `appfiks/src/layouts/MemberLayout.tsx`, `appfiks/src/layouts/AuthLayout.tsx`, `appfiks/src/pages/landing-page.tsx`, `appfiks/src/components/landing/Navbar.tsx`, `appfiks/src/index.css`):**
+  - **Akar Masalah kenapa perpindahan halaman (seperti klik tombol "Masuk" / Login) terasa tanpa interaksi:** `router/index.tsx` sebelumnya tidak memiliki `RootLayout` bersama sehingga `useNavigation()` tidak pernah memantau perpindahan lintas area (Landing ↔ Login ↔ Register ↔ Portal), serta `MemberLayout.tsx` dan `AuthLayout.tsx` belum memasang skeleton maupun animasi masuk halaman.
+  - Membuat komponen `PageRouteSkeleton` & `MemberModuleSkeleton` yang memetakan setiap rute di website ke skeleton wireframe 1:1 masing-masing (`PublicLandingSkeleton`, `LoginSkeleton`, `RegisterSkeleton`, `MemberDashboardSkeleton`, `MemberSavingsSkeleton`, `MemberLoanSkeleton`, `MemberTransactionsSkeleton`, dan 10 modul `AdminModuleSkeleton`).
+  - Menambahkan `RootLayout` sebagai pembungkus seluruh rute di `router/index.tsx` lengkap dengan `HydrateFallback`, *Global Top Emerald Progress Bar*, transisi *micro-skeleton* lintas area (240ms), serta animasi masuk halaman halus (`.page-transition-enter`).
+  - Menerapkan *skeleton transition* (200ms) + `<Suspense>` pada `AdminLayout.tsx`, `MemberLayout.tsx`, `AuthLayout.tsx`, `landing-page.tsx`, serta mengganti spinner polos pada `RequireRole` (`router/guards.tsx`) menjadi `PageRouteSkeleton`, dan menambahkan efek taktil `active:scale-95` pada tombol **"Masuk"** di `Navbar.tsx`.
+  - **Verifikasi Terminal:** `npm --prefix appfiks run build` lulus (`built in 2.24s`).
+
+### Diperbaiki (Perbaikan Event Bubbling Submit Modal Pengurus CMS & Race Condition `ConditionError` Bulk Save CMS)
+
+- **Eliminasi Event Bubbling React Portal pada Modal CMS & Race Condition `ConditionError` Redux (`appfiks/src/pages/admin/cms/CmsManagement.tsx`, `appfiks/src/pages/admin/cms/components/CmsTabOfficers.tsx`, `appfiks/src/components/ui/Modal.tsx`, `appfiks/src/store/slices/cmsSlice.ts`, `api/app/Http/Controllers/Cms/CmsAdminController.php`):**
+  - **Akar Masalah (`CmsManagement.tsx:344 Bulk save CMS error: Object` saat update data pengurus):** Dalam sistem synthetic event React 18/19, event `onSubmit` dari `<form onSubmit={handleSaveModal}>` di dalam `<Modal>` tetap *bubble* melalui pohon komponen React (meskipun di-portal ke `document.body`) ke `<form onSubmit={handleSaveAll}>` milik `CmsManagement.tsx`. Akibatnya, saat tombol **"Simpan Data Pengurus"** diklik di modal, `handleSaveModal` (`cmsApi.ubahPengurus` + `onRefresh()`) dan `handleSaveAll` (`cmsApi.bulkUpdate` + `dispatch(ambilKontenCmsAdmin({ paksa: true })).unwrap()`) tereksekusi secara bersamaan. Pemanggilan kedua `ambilKontenCmsAdmin` dibatalkan oleh callback `condition` Redux (`if (state.memuatKontenAdmin) return false;`) dan melempar objek `ConditionError` (`Object`) yang ditangkap sebagai `Bulk save CMS error`.
+  - Mengubah pembungkus luar di `CmsManagement.tsx` dari `<form onSubmit={handleSaveAll}>` menjadi `<div className="space-y-6">` dengan tombol eksplisit `type="button" onClick={() => handleSaveAll()}`, serta menambahkan `onSubmit={(e) => e.stopPropagation()}` pada `Modal.tsx` dan `e.stopPropagation()` pada `CmsTabOfficers.tsx`.
+  - Memperbaiki `condition` pada `ambilKontenCmsAdmin` dan `ambilKontenCmsPublik` di `cmsSlice.ts` agar segera mengembalikan `true` jika `paksa: true` diberikan (`if (paksaAmbilUlang(arg)) return true;`).
+  - Memperbarui `CmsAdminController::storeOfficer`, `updateOfficer`, `storeGallery`, dan `updateGallery` agar melonggarkan validasi `userId` dan selalu mengembalikan item dari `$content->content_payload` yang telah dikonversi URL gambarnya dari Base64 ke `/storage/...webp`.
+  - **Verifikasi Terminal:** `php -l api/app/Http/Controllers/Cms/CmsAdminController.php` lulus (0 error) dan `npm --prefix appfiks run build` lulus (`built in 2.24s`).
+
+### Diperbaiki & Ditambahkan (Perbaikan Fitur Kelola Pengguna `/admin/pengguna` & Manajemen Peran `/admin/peran`)
+
+- **Perbaikan Crash White-Screen & Sinkronisasi Envelope API pada Fitur Pengguna & Peran (`appfiks/src/services/api/usersApi.ts`, `appfiks/src/services/rbac.ts`, `appfiks/src/store/slices/penggunaSlice.ts`, `appfiks/src/components/users/UsersView.tsx`, `appfiks/src/pages/admin/peran.tsx`, `api/app/Http/Controllers/Sistem/PenggunaController.php`, `api/routes/api.php`) [REQ-AUTH-01, AC-01, AC-02]:**
+  - **Akar Masalah 1 (`TypeError: pengguna.filter is not a function`):** Endpoint `GET /api/admin/users` (`PenggunaController::index`) mengembalikan envelope standar `{ message, status: true, data: [...], error: null }`, namun `usersApi.list()` dan `usersApi.setStatus()` sebelumnya mengembalikan objek respons mentah tanpa mengekstrak `.data`. Akibatnya `state.pengguna.items` berisi objek, bukan array, sehingga halaman `/admin/pengguna` dan `/admin/peran` langsung crash saat memanggil `.filter()`. Diperbaiki dengan menambahkan `unwrapUsersList()` & `unwrapSingleUser()` di `usersApi.ts` serta guard `Array.isArray(...)` di `penggunaSlice.ts`, `UsersView.tsx`, dan `peran.tsx`.
+  - **Akar Masalah 2 (`TypeError: Cannot read properties of undefined (reading 'label')`):** Fungsi `getRoleBadgeLabel(role)` di `appfiks/src/services/rbac.ts` sebelumnya tidak memiliki `case 'admin':` maupun `default:`, sehingga akun dengan peran `admin` (`admin@koperasi.com` & `superadmin@koperasi.com`) menghasilkan `undefined` dan membuat tabel `UsersView.tsx` crash saat membaca `.label` dan `.color`. Diperbaiki dengan menambahkan `case 'admin':` (`Administrator Sistem`) dan `default:` fallback aman di `rbac.ts`.
+  - **Fitur Ubah Peran & Status Akun (`PATCH /api/admin/users/{id}/role` & `PATCH /api/admin/users/{id}/status`):**
+    - Menambahkan endpoint `PATCH /api/admin/users/{id}/role` (`PenggunaController::updateRole`) menggunakan lookup kanonik `Peran::idByName()` (tanpa hardcode ID role, sesuai `GEMINI.md` §2.6) dan pencatatan jejak audit `AuditLogService::record()` pada setiap perubahan status maupun peran akun.
+    - Menambahkan thunk `setManagedPenggunaRole` di `penggunaSlice.ts` dan dropdown **Ubah Peran Pengguna** di modal detail pengguna (`UsersView.tsx`), serta membuka tombol **Aktifkan / Nonaktifkan** untuk seluruh akun pengguna (tidak lagi terkunci hanya pada `source === "REGISTERED"`).
+  - **Penyempurnaan Halaman Peran (`/admin/peran`):**
+    - Menambahkan `useEffect` di `peran.tsx` agar otomatis memanggil `fetchManagedPengguna()` saat halaman dibuka langsung, menampilkan kartu ringkasan seluruh 7 peran (`ketua`, `sekretaris`, `bendahara`, `pengawas`, `admin`, `anggota`, `calon_anggota`), tombol pintasan ke **Matriks Hak Akses** (`/admin/hak-akses`) & **Kelola Pengguna** (`/admin/pengguna`), serta modal interaktif daftar akun per peran saat kartu peran diklik.
+  - **Verifikasi Terminal (`GEMINI.md` §12 & §13):** `php -l` pada `PenggunaController.php` dan `api/routes/api.php` lulus (0 error), `php api/artisan route:list --path=api/admin/users` menampilkan 3 rute terdaftar (`GET`, `PATCH role`, `PATCH status`), `PenggunaController::index` terverifikasi mengembalikan 53 akun pengguna, dan `npm --prefix appfiks run build` lulus (`built in 1.69s`).
+
+### Diperbaiki (Sinkronisasi Real-Time CMS ke Landing Page via Link Lokal & Sinkronisasi Data Dashboard Ketua)
+
+- **Eliminasi Cache Stale 24 Jam CMS Publik & Sinkronisasi Draf CMS Lintas Perangkat/Link Lokal (`api/app/Http/Controllers/Cms/CmsPublicController.php`, `api/app/Http/Controllers/Cms/CmsAdminController.php`, `appfiks/src/services/api/cmsApi.ts`, `appfiks/src/pages/admin/cms/CmsManagement.tsx`, `appfiks/src/components/landing/*`, `appfiks/vite.config.ts`):**
+  - Menghapus `Cache::remember('cms_public_content', 86400)` di `CmsPublicController::getContent()` dan menambahkan header `Cache-Control: no-store, no-cache, must-revalidate, max-age=0` serta opsi `{ noCache: true, skipCache: true }` pada `cmsApi.ambilKontenPublik()` dan `cmsApi.ambilKontenAdmin()`, sehingga setiap perubahan di CMS langsung tampil *real-time* di Landing Page saat diakses dari link lokal (`localhost` maupun IP Wi-Fi LAN `192.168.x.x`).
+  - Memperbaiki sinkronisasi state `draft` dan `savedSnapshot` setelah `handleSaveAll()` di `CmsManagement.tsx` agar gambar Base64 yang telah dikompresi ke `/storage/...webp` serta daftar `missions`, `officers`, `services`, `gallery`, dan `faqs` langsung tersinkronisasi tanpa memicu *dirty draft loop* di `localStorage`.
+  - Mengizinkan host IP LAN (`192.168.x.x`, `10.x.x.x`, `172.16-31.x.x`, `*.local`) pada `CmsAdminController::getStorageImagePath()` dan mengaktifkan `allowedHosts: true` di `appfiks/vite.config.ts`.
+  - Memperbaiki tombol **"Dashboard Pengurus / Portal Anggota"** di `Navbar.tsx` Landing Page yang sebelumnya menggunakan `#/admin` (Hash URL) menjadi navigasi React Router `/admin` & `/anggota`, menyambungkan `siteTitle` CMS ke `document.title` (`SEOHead.tsx`), serta menampilkan tombol **"Lihat Semua Galeri"** dan caption tanggal/lokasi pada `ActivityGallery.tsx`.
+- **Sinkronisasi Penuh Data 47 Anggota & 136 Mutasi Simpanan (`Rp 24.295.000`) pada Dashboard Ketua (`api/app/Http/Controllers/Keanggotaan/AnggotaController.php`, `api/app/Http/Controllers/Simpanan/TransaksiSimpananController.php`, `api/app/Http/Controllers/Simpanan/SimpananController.php`, `api/app/Http/Controllers/Pinjaman/PinjamanController.php`, `appfiks/src/components/dashboard/DashboardParts.tsx`, `appfiks/src/pages/admin/dashboard/ketua.tsx`, `appfiks/src/layouts/AdminLayout.tsx`):**
+  - Menaikkan batas pagination default pada `AnggotaController::index` (`15` → `200`), `TransaksiSimpananController::index` (`50` → `300`), `SimpananController::index` (`50` → `300`), dan `PinjamanController::index` (`15` → `200`) sehingga Dashboard Ketua menampilkan utuh **47 Anggota (45 Aktif, 2 Calon)** dan **Total Simpanan Anggota Sah `Rp 24.295.000` (136 Mutasi)**.
+  - Mengganti teks hardcoded `"BERKAH BERSAMA"` pada kartu hijau Likuiditas Kas & Bank di `DashboardParts.tsx` menjadi nama koperasi dinamis dari CMS, memuat `fetchKeuanganOverview()` saat Dashboard dibuka di `AdminLayout.tsx`, serta memperbaiki hitungan tugas *"Pinjaman menunggu persetujuan"* di `ketua.tsx` (`d.loansSubmitted + d.loansUnderReview`).
+  - **Verifikasi Terminal:** `php -l` pada 6 controller lulus (0 error), `GET /api/anggota` mengembalikan 47/47 anggota, `GET /api/transaksi-simpanan` mengembalikan 136/136 transaksi (`Rp 24.295.000,00`), dan `npm --prefix appfiks run build` lulus (`built in 1.57s`).
+
+### Diperbaiki & Ditambahkan (Audit & Perbaikan Menyeluruh 8 Seksi CMS: Pengurus, Galeri, Peta Maps, Teks & Gambar serta Sinkronisasi 1:1 Landing Page)
+
+- **Perbaikan Crash 500 Backend CMS & Dukungan Bulk Update 8 Seksi (`api/app/Http/Controllers/Cms/CmsAdminController.php`, `api/database/seeders/CmsContentSeeder.php`):**
+  - Mengatasi akar penyebab seluruh aksi tulis CMS gagal (HTTP 500 `Class "App\Models\AuditLog" not found`): mengganti pemanggilan `AuditLog::create(...)` pada `CmsAdminController::writeAuditLog()` menjadi model kanonik `App\Models\LogAudit` dengan kolom tabel `log_audit` yang valid.
+  - Menambahkan dukungan penyimpanan seksi `officers` (Pengurus) pada `CmsAdminController::bulkUpdate()` sehingga seluruh 8 seksi CMS (`branding`, `hero`, `about`, `officers`, `services`, `gallery`, `contact`, `faqs`) dapat disimpan sekaligus maupun per item.
+  - Menambahkan `'officers' => $officersData` (4 profil pengurus resmi) dan koordinat peta (`latitude: -6.4633`, `longitude: 108.4527`, `zoom: 16`, `map_title`, `map_address`) ke dalam `$cmsSections` di `CmsContentSeeder.php`.
+- **Perbaikan Bug Nested `<form>` pada Modal CMS & Validasi Input Gambar (`appfiks/src/components/ui/Modal.tsx`, `appfiks/src/pages/admin/cms/components/CmsImageUploader.tsx`):**
+  - Memperbaiki masalah tombol simpan modal pada tab **Pengurus**, **Galeri**, **Layanan**, dan **Misi** yang tidak berfungsi akibat `<form>` di dalam `Modal` bersarang di dalam `<form onSubmit={handleSaveAll}>` milik `CmsManagement.tsx`: merender `Modal.tsx` menggunakan `createPortal(..., document.body)` agar DOM modal berada di luar form utama.
+  - Mengubah input URL gambar pada `CmsImageUploader.tsx` dari `type="url"` menjadi `type="text"` agar path relatif (`/assets/logo.png`, `/storage/cms/...`) tidak diblokir oleh validasi URL HTML5 browser, serta membungkus preview gambar dengan `resolveImageUrl()`.
+- **Kelengkapan Input CMS Pengurus, Galeri, Peta Kontak, Tentang, Layanan & FAQ serta Koneksi 1:1 ke Landing Page (`appfiks/src/pages/admin/cms/*`, `appfiks/src/components/ui/LeafletMap.tsx`, `appfiks/src/components/landing/*`, `appfiks/src/pages/landing-page.tsx`):**
+  - **Pengurus (`CmsTabOfficers.tsx` & `About.tsx`):** Menambahkan input `roleTag` (Label Peran), `skNumber` (Nomor SK), `duty` (Tugas & Tanggung Jawab), dan `badgeColor` (Warna Badge), memperbaiki preview foto avatar dengan `resolveImageUrl()`, serta memetakan kode warna badge (`emerald`, `purple`, `blue`, `amber`, `stone`) di `About.tsx`.
+  - **Galeri (`CmsTabGallery.tsx`):** Menambahkan input `location` (Lokasi Kegiatan) dan checkbox `is_featured` (Tandai sebagai Foto Dokumentasi Unggulan ★) yang langsung tampil pada bento grid `ActivityGallery.tsx`.
+  - **Kontak & Peta (`CmsTabContact.tsx`, `LeafletMap.tsx`, `ContactOfficeSection.tsx`):** Menghapus guard `if (!interactive)` pada sinkronisasi koordinat `LeafletMap.tsx` agar perubahan manual Latitude/Longitude langsung menggeser pin peta di CMS, menambahkan ekstraksi otomatis koordinat (`@lat,lng`, `?q=lat,lng`, `!3dlat!4dlng`) saat menempelkan tautan Google Maps, dan menghubungkan tombol **"Buka Rute di Google Maps ↗"** di `ContactOfficeSection.tsx` ke `contactData.googleMapsUrl`.
+  - **Tentang, Layanan, FAQ & Footer (`CmsTabAbout.tsx`, `CmsTabServices.tsx`, `CmsTabFaqs.tsx`, `Footer.tsx`, `landing-page.tsx`):** Menambahkan input `legal_date`, `foundation_principle`, dan `image_caption` pada Tentang; input `points` (poin keunggulan layanan) pada Layanan; fitur **Edit FAQ** (`cmsApi.ubahFaq`) pada FAQ; menghubungkan `siteTitle`, `legalNumber`, dan `jurisdiction` CMS ke `Footer.tsx`; serta memuat konten CMS terbaru (`ambilKontenCmsPublik({ paksa: true })`) saat Landing Page dibuka.
+  - **Verifikasi Terminal (`GEMINI.md` §12 & §13):** `php -l` lulus (0 error), pengujian end-to-end seluruh endpoint CRUD & bulk-update 8 seksi CMS lulus 100%, `php api/artisan db:seed --class=CmsContentSeeder --force` sukses, dan `npm --prefix appfiks run build` lulus (`built in 1.94s`).
+
+### Ditambahkan & Diubah (Suntikan Data 47 Anggota Resmi DESBUMI & Buku Keuangan s/d Juli 2025)
+
+- **Suntikan 47 Akun Anggota Resmi DESBUMI & 136 Transaksi Mutasi Simpanan Riil (`api/database/seeders/UserSeeder.php`, `api/database/seeders/AnggotaSeeder.php`, `api/database/seeders/SimpananSeeder.php`, `api/app/Http/Controllers/AuthController.php`, `appfiks/src/pages/login.tsx`, `data_acc.md`) [REQ-KEA-01, REQ-SMP-01]:**
+  - Menyuntikkan 53 akun pengguna resmi ke PostgreSQL: 6 akun pengurus/sistem (`ketua`, `sekretaris`, `bendahara`, `pengawas`, `admin`, `superadmin`) beserta **47 akun anggota resmi DESBUMI** (`AGT-2025-001` Anisa s/d `AGT-2025-047` solihah) dari desa Juntiweden, Juntinyuat, Tinumpuk, Majasih, Migrant CARE, Jatisawit, dan Weden.
+  - Menyuntikkan **136 transaksi simpanan mutasi riil** (Saldo Awal 2025 + Setoran Bulanan Januari s/d Juli 2025) yang tersinkronisasi penuh dengan `transaksi_keuangan` dan jurnal akuntansi:
+    - **Total Simpanan Pokok**: `Rp 19.785.000,00` (100% match buku Excel)
+    - **Total Simpanan Wajib**: `Rp 4.510.000,00` (100% match buku Excel)
+    - **Grand Total Simpanan**: `Rp 24.295.000,00` (100% match buku Excel)
+  - Menyediakan daftar lengkap seluruh akun pengurus dan 47 anggota di [`data_acc.md`](file:///c:/TUGAS/Semester%205/OpsiProyek1/data_acc.md) (password pengurus: `password123` / `admin123`, password 47 anggota: `default123`).
+  - Verifikasi: `php api/artisan db:seed --force` lulus 100%, `php -l` lulus, dan `npm --prefix appfiks run build` lulus (`built in 2.27s`).
+
+### Diperbaiki (Resolusi URL Aset & Storage Lintas Perangkat / Wi-Fi LAN)
+
+- **Normalisasi URL Aset & Storage untuk Akses Multi-Device LAN (`appfiks/src/utils/imageUrl.ts`, `api/app/Http/Controllers/Cms/*`, `api/app/Models/*`, `appfiks/src/components/*`):**
+  - Mengatasi akar masalah aset gambar/storage dari database gagal dimuat (*gakonek* / `ERR_CONNECTION_REFUSED`) saat diakses dari perangkat lain (seperti MacBook via IP Wi-Fi): backend sebelumnya mengembalikan URL absolut dengan awalan host `http://127.0.0.1:8000` atau `http://localhost:8000` sehingga peramban MacBook mencoba menghubungi port 8000 pada mesin MacBook sendiri di mana server backend tidak berjalan.
+  - Memperbarui `CmsPublicController`, `CmsAdminController`, `Anggota` (`foto_ktp`), dan `TransaksiSimpanan` (`bukti_pembayaran`) agar selalu mengembalikan path relatif (`/assets/...`, `/storage/...`, `/api/anggota/.../foto-ktp`).
+  - Memperkuat utilitas `resolveImageUrl` di frontend agar mendeteksi dan men-strip awalan loopback (`localhost`, `127.0.0.1`, `0.0.0.0`) menjadi path relatif yang otomatis dialirkan melalui reverse proxy Vite (`/storage` dan `/api`) pada host perangkat pengakses.
+  - Menerapkan `resolveImageUrl` pada seluruh komponen tampilan (`Hero.tsx`, `ActivityGallery.tsx`, `Footer.tsx`, `MemberVerificationModal.tsx`, `ProfileSettingsModal.tsx`, `SavingsTransactionsView.tsx`).
+  - Verifikasi: `php -l` lulus 100% dan `npm --prefix appfiks run build` lulus 100% tanpa galat (`built in 1.79s`).
+
+### Diubah & Diperbaiki (Penyelarasan Title, Meta SEO, Favicon & Identitas Koperasi Sesuai Branch Satria)
+
+- **Penyelarasan Identitas Title, Meta SEO, Favicon, dan Profil Koperasi dari Branch `satria` (`appfiks/index.html`, `appfiks/public/*`, `appfiks/src/config/constants/rules.ts`, `appfiks/src/layouts/MemberLayout.tsx`, `appfiks/src/components/navigation/AdminSidebar.tsx`, `appfiks/src/components/ui/AuthNavbar.tsx`, `appfiks/src/pages/register.tsx`):**
+  - Mengubah `<title>` di `appfiks/index.html` dari default `"appfiks"` menjadi `"Koperasi Konsumen Desa Peduli Buruh Migran Indramayu"` dan menambahkan meta description, favicon resmi (`favicon.ico`), link logo PNG, serta atribut bahasa `lang="id"` mengikuti 1:1 branch `satria`.
+  - Mengadopsi berkas `favicon.ico`, `robots.txt`, dan `sitemap.xml` ke dalam folder `appfiks/public/`.
+  - Memperbarui data master `COOPERATIVE_INFO` dan konstanta `COOPERATIVE_RULES` di `appfiks/src/config/constants/rules.ts` dengan data otentik Koperasi Konsumen Desa Peduli Buruh Migran Indramayu (alamat legal Juntinyuat/Karangampel Indramayu, nomor akta pendirian, kontak Migrant CARE, visi-misi, dsb.).
+  - Mengeliminasi seluruh sisa teks dummy `"berkahbersama"` pada layout portal anggota (`MemberLayout.tsx`), sidebar pengurus (`AdminSidebar.tsx`), dan navbar pengurus (`AuthNavbar.tsx`), menyelaraskannya dengan logo resmi dan identitas Koperasi Buruh Migran Indramayu.
+  - Memasang pill brand resmi koperasi pada header form pendaftaran calon anggota baru (`register.tsx`).
+  - Verifikasi: `npm --prefix appfiks run build` lulus 100% tanpa galat (`built in 2.31s`).
 
 ### Diperbaiki (Penyederhanaan Brand Header Navbar Pengurus)
 

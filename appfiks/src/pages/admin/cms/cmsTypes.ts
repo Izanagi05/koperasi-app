@@ -233,6 +233,18 @@ export function getModifiedTabs(
     (draft.contact?.map_address || "") !==
       (savedSnapshot.contact?.map_address || "");
 
+  const officers =
+    JSON.stringify(draft.officers || []) !==
+    JSON.stringify(savedSnapshot.officers || []);
+
+  const services =
+    JSON.stringify(draft.services || []) !==
+    JSON.stringify(savedSnapshot.services || []);
+
+  const gallery =
+    JSON.stringify(draft.gallery || []) !==
+    JSON.stringify(savedSnapshot.gallery || []);
+
   const faqs =
     JSON.stringify(draft.faqs || []) !==
     JSON.stringify(savedSnapshot.faqs || []);
@@ -241,6 +253,9 @@ export function getModifiedTabs(
     branding,
     hero,
     about,
+    officers,
+    services,
+    gallery,
     contact,
     faqs,
   };

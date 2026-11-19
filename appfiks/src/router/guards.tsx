@@ -11,6 +11,7 @@ import { ROUTES } from "@/config/routes";
 import { store } from "@/store";
 import { ensureAuthSession } from "@/store/authSession";
 import { getApiAccessToken } from "@/services/api/client";
+import { PageRouteSkeleton } from "@/components/ui/PageRouteSkeleton";
 import type { Role } from "@/types/auth";
 
 const OFFICERS: Role[] = [
@@ -153,14 +154,7 @@ export function RequireRole({
   const location = useLocation();
 
   if (!sessionInitialized) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-stone-50">
-        <div className="flex items-center gap-3 text-stone-500 text-sm">
-          <div className="w-5 h-5 border-2 border-[#09A46E] border-t-transparent rounded-full animate-spin" />
-          <span>Memuat sesi...</span>
-        </div>
-      </div>
-    );
+    return <PageRouteSkeleton pathname={location.pathname} />;
   }
 
   if (!isAuthenticated) {
@@ -176,14 +170,7 @@ export function RequireRole({
   }
 
   if (!pengguna) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-stone-50">
-        <div className="flex items-center gap-3 text-stone-500 text-sm">
-          <div className="w-5 h-5 border-2 border-[#09A46E] border-t-transparent rounded-full animate-spin" />
-          <span>Memuat data pengguna...</span>
-        </div>
-      </div>
-    );
+    return <PageRouteSkeleton pathname={location.pathname} />;
   }
 
   const role: Role = pengguna.role;

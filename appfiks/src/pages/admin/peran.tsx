@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Plus, Edit2, Trash2, Shield, Users, RefreshCw } from "lucide-react";
+import { Plus, Edit2, Trash2, Shield, RefreshCw } from "lucide-react";
 import { ROLE_PERMISSIONS, getRoleBadgeLabel } from "@/services/rbac";
 import PageHeader, { Card } from "@/components/common/PageHeader";
 import { Badge } from "@/components/ui/Badge";
@@ -36,7 +36,6 @@ export default function AdminPeranPage() {
   const { actor, can } = useModules();
   const dispatch = useAppDispatch();
   const rawPengguna = useAppSelector((state) => state.pengguna.items);
-  // Proteksi mutlak agar pengguna selalu berupa array aman
   const pengguna = Array.isArray(rawPengguna) ? rawPengguna : [];
   const usersLoading = useAppSelector((state) => state.pengguna.loading);
 
@@ -49,6 +48,7 @@ export default function AdminPeranPage() {
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [editRole, setEditRole] = useState<RoleItem | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<RoleItem | null>(null);
+  const [selectedRoleForUsers, setSelectedRoleForUsers] = useState<PenggunaRole | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Form states
@@ -62,7 +62,6 @@ export default function AdminPeranPage() {
     try {
       setLoading(true);
       setError(null);
-      // Fetch users count in background
       void dispatch(fetchManagedPengguna());
 
       const data = await roleApi.list();
@@ -105,10 +104,11 @@ export default function AdminPeranPage() {
     try {
       setIsSubmitting(true);
       await roleApi.create({
-        nama: formNama.trim().toLowerCase(),
+        nama: formNama.trim().toLowerCase().replace(/\s+/g, "_"),
         deskripsi: formDeskripsi.trim() || undefined,
       });
-      notify("Peran baru berhasil ditambahkan!");
+
+      notify("Peran baru berhasil ditambahkan.");
       setIsAddModalOpen(false);
       await loadData();
     } catch (err: unknown) {
@@ -124,12 +124,14 @@ export default function AdminPeranPage() {
 
     try {
       setIsSubmitting(true);
-      const isCore = CORE_SYSTEM_ROLES.includes(editRole.nama.toLowerCase());
       await roleApi.update(editRole.id_peran, {
-        ...(isCore ? {} : { nama: formNama.trim().toLowerCase() }),
+        nama: CORE_SYSTEM_ROLES.includes(editRole.nama.toLowerCase())
+          ? editRole.nama
+          : formNama.trim().toLowerCase().replace(/\s+/g, "_"),
         deskripsi: formDeskripsi.trim() || undefined,
       });
-      notify("Peran berhasil diperbarui!");
+
+      notify("Data peran berhasil diperbarui.");
       setEditRole(null);
       await loadData();
     } catch (err: unknown) {
@@ -141,6 +143,13 @@ export default function AdminPeranPage() {
 
   const handleDelete = async () => {
     if (!deleteTarget) return;
+
+    if (CORE_SYSTEM_ROLES.includes(deleteTarget.nama.toLowerCase())) {
+      notify("Peran sistem inti tidak dapat dihapus.", "error");
+      setDeleteTarget(null);
+      return;
+    }
+
     try {
       await roleApi.delete(deleteTarget.id_peran);
       notify(`Peran '${deleteTarget.nama}' berhasil dihapus.`);
@@ -151,35 +160,50 @@ export default function AdminPeranPage() {
     }
   };
 
-  const getAccountCount = (roleName: string, backendCount?: number) => {
-    if (typeof backendCount === "number") return backendCount;
-    if (!Array.isArray(pengguna)) return 0;
-    return (pengguna || []).filter((u) => u?.role?.toLowerCase() === roleName.toLowerCase()).length;
+  // Menghitung jumlah akun per peran secara aman
+  const getAccountCount = (roleName: string, fallbackCount?: number) => {
+    const targetName = roleName.toLowerCase();
+    if (Array.isArray(pengguna) && pengguna.length > 0) {
+      const match = pengguna.filter((u) => {
+        const uRole = (u?.role || "").toLowerCase();
+        return uRole === targetName;
+      });
+      return match.length;
+    }
+    return fallbackCount ?? 0;
   };
+
+  // Daftar akun yang menggunakan peran yang sedang diklik modal
+  const roleUsers = selectedRoleForUsers
+    ? pengguna.filter((u) => (u?.role || "").toLowerCase() === selectedRoleForUsers.toLowerCase())
+    : [];
 
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <PageHeader
-          title="Peran & Hak Akses"
-          description="Daftar peran sistem, kewenangan operasional, dan direktori pengguna terdaftar."
+          title="Manajemen Peran Pengguna"
+          description="Konfigurasi hirarki kewenangan dan matriks akses sistem koperasi."
         />
+
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={loadData}
-            title="Segarkan Data"
-            className="p-2.5 rounded-xl border border-stone-200 bg-white hover:bg-stone-50 text-stone-700 transition-colors shadow-xs cursor-pointer"
+            onClick={() => void loadData()}
+            disabled={loading}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-stone-300 text-xs font-bold text-stone-700 bg-white hover:bg-stone-50 transition-colors cursor-pointer disabled:opacity-50"
           >
-            <RefreshCw size={15} className={loading ? "animate-spin" : ""} />
+            <RefreshCw size={13} className={loading ? "animate-spin" : ""} />
+            <span>Segarkan</span>
           </button>
+
           {canManage && (
             <button
               type="button"
               onClick={openCreateModal}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#09A46E] px-4 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-[#078559] transition-all cursor-pointer shrink-0"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#09A46E] text-xs font-bold text-white hover:bg-[#078559] transition-colors shadow-2xs cursor-pointer"
             >
-              <Plus size={16} />
+              <Plus size={14} />
               <span>Tambah Peran</span>
             </button>
           )}
@@ -242,9 +266,16 @@ export default function AdminPeranPage() {
                       KUSTOM
                     </span>
                   )}
-                  <Badge variant="neutral" size="sm">
-                    {usersLoading ? "Memuat..." : `${accountCount} akun`}
-                  </Badge>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedRoleForUsers(roleKey)}
+                    className="cursor-pointer hover:opacity-80 transition-opacity"
+                    title="Klik untuk melihat daftar akun pengguna"
+                  >
+                    <Badge variant="neutral" size="sm">
+                      {usersLoading ? "Memuat..." : `${accountCount} akun`}
+                    </Badge>
+                  </button>
                   {canManage && (
                     <div className="flex items-center gap-1">
                       <button
@@ -281,16 +312,8 @@ export default function AdminPeranPage() {
                       {permissions.length > 5 ? ` +${permissions.length - 5} lainnya` : ""}
                     </>
                   ) : (
-                    "Mengikuti modul yang diizinkan untuk peran ini."
+                    "Hak akses disesuaikan per modul."
                   )}
-                </div>
-
-                <div className="flex items-center justify-between text-[11px] text-stone-400 pt-2 border-t border-stone-100">
-                  <span className="font-mono">Slug: {r.nama}</span>
-                  <span className="flex items-center gap-1">
-                    <Users size={12} />
-                    <span>{accountCount} pengguna aktif</span>
-                  </span>
                 </div>
               </div>
             </Card>
@@ -298,19 +321,66 @@ export default function AdminPeranPage() {
         })}
       </div>
 
+      {/* MODAL LIHAT AKUN PER PERAN */}
+      <Modal
+        isOpen={!!selectedRoleForUsers}
+        onClose={() => setSelectedRoleForUsers(null)}
+        title={
+          selectedRoleForUsers
+            ? `Daftar Akun — ${getRoleBadgeLabel(selectedRoleForUsers).label}`
+            : ""
+        }
+        subtitle={
+          selectedRoleForUsers ? getRoleBadgeLabel(selectedRoleForUsers).desc : undefined
+        }
+        maxWidth="md"
+      >
+        {selectedRoleForUsers && (
+          <div className="space-y-3 text-xs">
+            {roleUsers.length === 0 ? (
+              <p className="text-[#526158] py-4 text-center">
+                Belum ada akun pengguna dengan peran ini.
+              </p>
+            ) : (
+              <div className="max-h-80 overflow-y-auto divide-y divide-[#F0F3EF]">
+                {roleUsers.map((u) => (
+                  <div
+                    key={u.id}
+                    className="py-2.5 flex items-center justify-between gap-3"
+                  >
+                    <div className="min-w-0">
+                      <div className="font-bold text-[#17211C] truncate">
+                        {u.name}
+                      </div>
+                      <div className="text-[11px] text-[#7A857F] truncate">
+                        @{u.username} • {u.email}
+                      </div>
+                    </div>
+                    <Badge
+                      variant={u.isActive ? "success" : "neutral"}
+                      size="sm"
+                    >
+                      {u.isActive ? "Aktif" : "Nonaktif"}
+                    </Badge>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </Modal>
+
       {/* MODAL TAMBAH PERAN */}
       <Modal
         isOpen={isAddModalOpen}
         onClose={() => setIsAddModalOpen(false)}
-        title="Tambah Peran Pengguna Baru"
-        subtitle="Mendefinisikan peran kustom baru ke dalam database koperasi."
+        title="Tambah Peran Baru"
+        subtitle="Definisikan peran baru untuk pengguna sistem."
         maxWidth="sm"
       >
         <form onSubmit={handleCreateSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs font-bold text-stone-700 mb-1">
-              Nama Peran <span className="text-[10px] text-stone-400 font-normal">(Gunakan huruf kecil tanpa spasi)</span>
-            </label>
+            <label className="block text-xs font-bold text-stone-700 mb-1">Nama Peran (Kode)</label>
             <input
               type="text"
               required
@@ -319,6 +389,7 @@ export default function AdminPeranPage() {
               placeholder="contoh: staf_lapangan"
               className="w-full rounded-xl border border-stone-300 px-3.5 py-2 text-xs focus:border-[#09A46E] focus:outline-hidden font-mono"
             />
+            <p className="text-[10px] text-stone-500 mt-1">Gunakan huruf kecil tanpa spasi (gunakan underscore).</p>
           </div>
 
           <div>
@@ -327,7 +398,7 @@ export default function AdminPeranPage() {
               rows={3}
               value={formDeskripsi}
               onChange={(e) => setFormDeskripsi(e.target.value)}
-              placeholder="Penjelasan ringkas peran ini..."
+              placeholder="Jelaskan ruang lingkup tugas peran ini..."
               className="w-full rounded-xl border border-stone-300 px-3.5 py-2 text-xs focus:border-[#09A46E] focus:outline-hidden"
             />
           </div>

@@ -1,9 +1,6 @@
 import { Suspense, useEffect, useRef, useState } from "react";
-import { Link, Outlet, useLocation, useNavigation } from "react-router-dom";
-import { FileText, Globe, Settings, ShieldCheck } from "lucide-react";
-
-import { canAccess } from "@/config/access";
-import { ROUTES } from "@/config/routes";
+import { Outlet, useLocation, useNavigation } from "react-router-dom";
+import { resolveImageUrl } from "@/utils/imageUrl";
 
 import SectionNav from "@/components/navigation/SectionNav";
 import AdminSidebar from "@/components/navigation/AdminSidebar";
@@ -34,6 +31,7 @@ import {
 import {
   fetchCashBankAccounts,
   fetchKeuanganCategories,
+  fetchKeuanganOverview,
   fetchKeuanganTransaksi,
 } from "@/store/slices/keuanganSlice";
 
@@ -91,6 +89,28 @@ export default function AdminLayout() {
   const location = useLocation();
   const navigation = useNavigation();
   const isRouteNavigating = navigation.state === "loading";
+  const prevAdminPathRef = useRef<string>(location.pathname);
+  const [isPageSwitching, setIsPageSwitching] = useState(false);
+
+  useEffect(() => {
+    const prevPath = prevAdminPathRef.current;
+    if (prevPath === location.pathname) return;
+    prevAdminPathRef.current = location.pathname;
+
+    // Jangan tampilkan skeleton ulang saat berpindah sub-tab di dalam CMS (/admin/konten/*)
+    const bothInCms =
+      prevPath.startsWith("/admin/konten") &&
+      location.pathname.startsWith("/admin/konten");
+    if (bothInCms) return;
+
+    setIsPageSwitching(true);
+    const timer = window.setTimeout(() => {
+      setIsPageSwitching(false);
+    }, 200);
+    return () => window.clearTimeout(timer);
+  }, [location.pathname]);
+
+  const showAdminSkeleton = isRouteNavigating || isPageSwitching;
   const sessionInitialized = useAppSelector(
     (state) => state.autentikasi.sessionInitialized,
   );
@@ -339,6 +359,7 @@ export default function AdminLayout() {
         dispatch(fetchAnggota()),
         dispatch(fetchPinjaman()),
         dispatch(fetchSimpanan()),
+        dispatch(fetchKeuanganOverview()),
         dispatch(fetchCashBankAccounts(false)),
         dispatch(fetchKeuanganCategories()),
         dispatch(fetchKeuanganTransaksi()),
@@ -350,7 +371,7 @@ export default function AdminLayout() {
         dispatch(fetchPersediaanSales()),
         dispatch(fetchShuPeriods(year)),
       ]).then((results) => {
-        const shuResult = results[13];
+        const shuResult = results[14];
         if (
           shuResult &&
           shuResult.status === "fulfilled" &&
@@ -362,11 +383,17 @@ export default function AdminLayout() {
         }
       });
 
-      if (pengguna.role === "sekretaris") {
+      if (pengguna.role === "sekretaris" || pengguna.role === "ketua") {
         void dispatch(ambilKontenCmsAdmin());
       }
     }
-  }, [dispatch, location.pathname, pengguna.role]);
+  }, [
+    dispatch,
+    location.pathname,
+    pengguna.role,
+    sessionInitialized,
+    isAuthenticated,
+  ]);
 
   // ==========================================================================
   // RENDER
@@ -440,13 +467,15 @@ export default function AdminLayout() {
           )}
 
           {/* TOP PAGE LOADING BAR (SLIM, HIGH-END EMERALD NPROGRESS STYLE) */}
-          {isRouteNavigating && (
-            <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-[#09A46E] via-[#22C55E] to-[#09A46E] animate-pulse z-20" />
+          {showAdminSkeleton && (
+            <div className="absolute top-0 left-0 right-0 h-1 overflow-hidden rounded-full bg-emerald-100/70 z-20">
+              <div className="h-full w-2/5 rounded-full bg-gradient-to-r from-[#09A46E] via-[#22C55E] to-[#09A46E] animate-progress-indeterminate" />
+            </div>
           )}
 
           {/* PAGE CONTENT */}
           <div className="w-full min-w-0 flex-1">
-            {isRouteNavigating ? (
+            {showAdminSkeleton ? (
               <AdminModuleSkeleton
                 pathname={navigation.location?.pathname || location.pathname}
               />
@@ -456,19 +485,30 @@ export default function AdminLayout() {
                   <AdminModuleSkeleton pathname={location.pathname} />
                 }
               >
-                <Outlet />
+                <div
+                  key={
+                    location.pathname.startsWith("/admin/konten")
+                      ? "/admin/konten"
+                      : location.pathname
+                  }
+                  className="page-transition-enter"
+                >
+                  <Outlet />
+                </div>
               </Suspense>
             )}
           </div>
 
-          {/* FOOTER PENGURUS — BENTO CARD KONSISTEN DENGAN PALET EMERALD (#F2F6F4 / #FFFFFF / #09A46E) */}
+          {/* FOOTER PENGURUS — MINIMALIS BENTO CARD (LOGO, IDENTITAS & HAK CIPTA TANPA LINK) */}
           <footer className="mt-6 rounded-2xl border border-[#E4EDE8] bg-white px-5 py-4 shadow-[0_2px_16px_rgba(9,164,110,0.05)] print:hidden sm:px-6">
-            <div className="flex flex-col gap-3.5 md:flex-row md:items-center md:justify-between">
-              {/* Kiri: Identitas Koperasi & Status Regulasi */}
-              <div className="flex items-center gap-3">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#09A46E]/15 bg-[#E8F7F1] text-[#09A46E]">
-                  <ShieldCheck size={17} />
-                </span>
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              {/* Kiri: Logo Koperasi & Status Regulasi */}
+              <div className="flex items-center gap-3 min-w-0">
+                <img
+                  src={resolveImageUrl(cmsKonten?.logoUrl, "/assets/logo.png")}
+                  alt={siteTitle}
+                  className="h-9 w-auto max-w-[140px] shrink-0 object-contain"
+                />
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="truncate text-xs font-extrabold tracking-tight text-[#17211C]">
@@ -485,42 +525,10 @@ export default function AdminLayout() {
                 </div>
               </div>
 
-              {/* Kanan: Navigasi Cepat & Hak Cipta */}
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#F2F6F4] pt-3 md:justify-end md:border-t-0 md:pt-0">
-                <div className="flex flex-wrap items-center gap-1 text-[11px] font-semibold text-[#526158]">
-                  {canAccess(ROUTES.admin.auditLog, pengguna.role) && (
-                    <Link
-                      to={ROUTES.admin.auditLog}
-                      className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 hover:bg-[#E8F7F1] hover:text-[#09A46E] transition-colors"
-                    >
-                      <FileText size={12} />
-                      <span>Audit Log</span>
-                    </Link>
-                  )}
-                  {canAccess(ROUTES.admin.pengaturan, pengguna.role) && (
-                    <Link
-                      to={ROUTES.admin.pengaturan}
-                      className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 hover:bg-[#E8F7F1] hover:text-[#09A46E] transition-colors"
-                    >
-                      <Settings size={12} />
-                      <span>Pengaturan</span>
-                    </Link>
-                  )}
-                  <Link
-                    to={ROUTES.home}
-                    className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 hover:bg-[#E8F7F1] hover:text-[#09A46E] transition-colors"
-                  >
-                    <Globe size={12} />
-                    <span>Portal Publik</span>
-                  </Link>
-                </div>
-
-                <span className="hidden h-3.5 w-px bg-[#DCE3DE] sm:inline-block" />
-
-                <p className="text-[11px] font-medium text-[#7A857F]">
-                  © {new Date().getFullYear()} {siteTitle}
-                </p>
-              </div>
+              {/* Kanan: Hak Cipta */}
+              <p className="shrink-0 text-[11px] font-medium text-[#7A857F]">
+                © {new Date().getFullYear()} {siteTitle}
+              </p>
             </div>
           </footer>
         </main>

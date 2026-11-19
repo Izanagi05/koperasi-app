@@ -167,6 +167,7 @@ Route::get('admin/users/{id}', [PenggunaController::class, 'show'])->middleware(
 Route::put('admin/users/{id}', [PenggunaController::class, 'update'])->middleware('role:admin,ketua,sekretaris');
 Route::patch('admin/users/{id}', [PenggunaController::class, 'update'])->middleware('role:admin,ketua,sekretaris');
 Route::patch('admin/users/{id}/status', [PenggunaController::class, 'updateStatus'])->middleware('role:admin,ketua,sekretaris');
+Route::patch('admin/users/{id}/role', [PenggunaController::class, 'updateRole'])->middleware('role:admin,ketua');
 Route::delete('admin/users/{id}', [PenggunaController::class, 'destroy'])->middleware('role:admin,ketua');
 
 // KEANGGOTAAN

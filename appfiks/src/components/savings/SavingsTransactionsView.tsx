@@ -38,6 +38,7 @@ import PageHeader from "@/components/common/PageHeader";
 import { Field, TextInput } from "@/components/common/Field";
 import { useNotice } from "@/hooks/useNotice";
 import { fmtDate, rp } from "@/utils/format";
+import { matchesPublicId } from "@/utils/identifier";
 import { resolveImageUrl, DEFAULT_IMAGE_FALLBACK } from "@/utils/imageUrl";
 import type { SimpananTransaksi } from "@/types";
 
@@ -331,10 +332,12 @@ export default function SavingsTransactionsView({
     });
   }, [simpananList, anggotaList, jenisSimpananList]);
 
-  // Buka detail jika openDetailId diprovide dari route
+  // Buka detail jika openDetailId diprovide dari route (mendukung public slug / kode / ID)
   useEffect(() => {
     if (openDetailId && allNormalizedRows.length > 0) {
-      const found = allNormalizedRows.find((r) => String(r.id) === String(openDetailId));
+      const found = allNormalizedRows.find((r) =>
+        matchesPublicId(openDetailId, r.id, r.referenceNumber, r.raw.id_transaksi_simpanan),
+      );
       if (found) setDetailRow(found);
     }
   }, [openDetailId, allNormalizedRows]);
@@ -356,17 +359,33 @@ export default function SavingsTransactionsView({
   const netByRow = (r: NormalizedSavingsRow) =>
     r.transactionKind === "tarik" ? -r.amount : r.amount;
 
-  const totalPokok = verifiedRows
-    .filter((r) => r.typeCode === "POKOK" && !r.isRejected)
-    .reduce((sum, r) => sum + netByRow(r), 0);
-
-  const totalWajib = verifiedRows
-    .filter((r) => r.typeCode === "WAJIB" && !r.isRejected)
-    .reduce((sum, r) => sum + netByRow(r), 0);
-
   const totalAllConfirmed = verifiedRows
     .filter((r) => !r.isRejected)
     .reduce((sum, r) => sum + netByRow(r), 0);
+
+  const [showAllJenisCards, setShowAllJenisCards] = useState(false);
+  const MAX_VISIBLE_JENIS_CARDS = 2;
+
+  const savingsTypeSummaries = useMemo(() => {
+    return availableSavingsTypes.map((type) => {
+      const code = (type.code || "").toUpperCase();
+      const matchedTx = verifiedRows.filter(
+        (r) => !r.isRejected && (r.typeCode === code || String(r.typeId) === String(type.id)),
+      );
+      const totalAmount = matchedTx.reduce((sum, r) => sum + netByRow(r), 0);
+      return {
+        ...type,
+        code,
+        totalAmount,
+        transactionCount: matchedTx.length,
+      };
+    });
+  }, [availableSavingsTypes, verifiedRows]);
+
+  const visibleJenisSummaries = showAllJenisCards
+    ? savingsTypeSummaries
+    : savingsTypeSummaries.slice(0, MAX_VISIBLE_JENIS_CARDS);
+  const hiddenJenisCount = Math.max(0, savingsTypeSummaries.length - MAX_VISIBLE_JENIS_CARDS);
 
   // Filter jenis simpanan dinamis dari data jenisSimpanan untuk BaseTable
   const tableFilters: BaseTableFilter[] = useMemo(() => {
@@ -789,37 +808,79 @@ export default function SavingsTransactionsView({
 
       {notice}
 
-      {/* KPI StatCards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <StatCard
-          label="Total Simpanan Sah"
-          value={rp(totalAllConfirmed)}
-          subValue="Akumulasi seluruh transaksi diterima"
-          variant="highlight"
-          icon={<IconSavings size={22} />}
-        />
-        <StatCard
-          label="Simpanan Pokok Terkumpul"
-          value={rp(totalPokok)}
-          subValue="Modal dasar kepemilikan anggota"
-          icon={<IconShield size={22} />}
-        />
-        <StatCard
-          label="Simpanan Wajib Terkumpul"
-          value={rp(totalWajib)}
-          subValue={`Akumulasi setoran rutin (@${rp(monthlySavingsAmount)})`}
-          icon={<IconTrendingUp size={22} />}
-        />
-        <StatCard
-          label="Antrean Verifikasi"
-          value={pendingRows.length}
-          subValue={
-            pendingRows.length > 0
-              ? `${pendingRows.length} setoran menunggu persetujuan`
-              : "Semua setoran terverifikasi"
-          }
-          icon={<IconClock size={22} />}
-        />
+      {/* KPI StatCards & Dynamic Jenis Simpanan Cards (Dibatasi + Lihat Semua) */}
+      <div className="space-y-3">
+        <div className="flex items-center justify-between">
+          <span className="text-xs font-bold uppercase tracking-wider text-[#526158]">
+            Ringkasan Akumulasi Simpanan ({savingsTypeSummaries.length} Jenis Simpanan)
+          </span>
+          {savingsTypeSummaries.length > MAX_VISIBLE_JENIS_CARDS && (
+            <button
+              type="button"
+              onClick={() => setShowAllJenisCards((prev) => !prev)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-[#DCE3DE] hover:border-[#09A46E] text-xs font-bold text-[#09A46E] shadow-2xs transition-all cursor-pointer"
+            >
+              {showAllJenisCards
+                ? "Sembunyikan Sebagian ↑"
+                : `Lihat Semua Jenis (${savingsTypeSummaries.length}) ↓`}
+            </button>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+          <StatCard
+            label="Total Simpanan Sah"
+            value={rp(totalAllConfirmed)}
+            subValue="Akumulasi seluruh transaksi diterima"
+            variant="highlight"
+            icon={<IconSavings size={22} />}
+          />
+
+          {visibleJenisSummaries.map((type) => (
+            <StatCard
+              key={type.id}
+              label={`Total ${type.name}`}
+              value={rp(type.totalAmount)}
+              subValue={
+                type.code === "WAJIB"
+                  ? `${type.transactionCount} transaksi (@${rp(monthlySavingsAmount)})`
+                  : `${type.transactionCount} transaksi diterima`
+              }
+              icon={
+                type.code === "POKOK" ? (
+                  <IconShield size={22} />
+                ) : type.code === "WAJIB" ? (
+                  <IconTrendingUp size={22} />
+                ) : (
+                  <IconSimpanan size={22} />
+                )
+              }
+            />
+          ))}
+
+          <StatCard
+            label="Antrean Verifikasi"
+            value={pendingRows.length}
+            subValue={
+              pendingRows.length > 0
+                ? `${pendingRows.length} setoran menunggu persetujuan`
+                : "Semua setoran terverifikasi"
+            }
+            icon={<IconClock size={22} />}
+          />
+        </div>
+
+        {!showAllJenisCards && hiddenJenisCount > 0 && (
+          <div className="flex justify-center pt-1">
+            <button
+              type="button"
+              onClick={() => setShowAllJenisCards(true)}
+              className="text-xs font-semibold text-[#526158] hover:text-[#09A46E] bg-[#F8FAF7] hover:bg-[#E8F7F1] px-4 py-1.5 rounded-full border border-[#DCE3DE] transition-colors cursor-pointer"
+            >
+              + Tampilkan {hiddenJenisCount} jenis simpanan lainnya ({savingsTypeSummaries.slice(MAX_VISIBLE_JENIS_CARDS).map((j) => j.name).join(", ")})
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Main Navigation Tabs: Mutasi Sah vs Antrean Verifikasi */}
@@ -1003,11 +1064,10 @@ export default function SavingsTransactionsView({
                     key={preset}
                     type="button"
                     onClick={() => setEditAmount(preset)}
-                    className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold transition-colors cursor-pointer ${
-                      editAmount === preset
-                        ? "bg-[#09A46E] text-white border-[#09A46E]"
-                        : "bg-[#F8FAF7] text-[#17211C] border-[#DCE3DE] hover:border-[#09A46E]"
-                    }`}
+                    className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold transition-colors cursor-pointer ${editAmount === preset
+                      ? "bg-[#09A46E] text-white border-[#09A46E]"
+                      : "bg-[#F8FAF7] text-[#17211C] border-[#DCE3DE] hover:border-[#09A46E]"
+                      }`}
                   >
                     {rp(preset)}
                   </button>

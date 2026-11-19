@@ -376,6 +376,7 @@ export const payPinjamanInstallment = createAsyncThunk<
     amount?: number;
     date: string;
     method?: string;
+    notes?: string;
   },
   PinjamanThunkConfig
 >(

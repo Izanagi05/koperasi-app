@@ -20,6 +20,7 @@ import PageHeader, { Card } from "@/components/common/PageHeader";
 import DataTable, { type Column } from "@/components/common/DataTable";
 import { Field, SelectInput, MoneyInput } from "@/components/common/Field";
 import { fmtDate, rp } from "@/utils/format";
+import { toPublicId } from "@/utils/identifier";
 import type { Anggota, SimpananAccount } from "@/types";
 
 export default function AdminSimpananRekeningIndexPage() {
@@ -69,10 +70,10 @@ export default function AdminSimpananRekeningIndexPage() {
     setIsRefreshing(true);
     try {
       await Promise.all([
-        dispatch(fetchSimpananAccounts({ all: true, force })).unwrap().catch(() => {}),
-        dispatch(fetchSimpanan({ force })).unwrap().catch(() => {}),
-        dispatch(fetchAnggota({ force })).unwrap().catch(() => {}),
-        dispatch(fetchJenisSimpanan({ force })).unwrap().catch(() => {}),
+        dispatch(fetchSimpananAccounts({ all: true, force })).unwrap().catch(() => { }),
+        dispatch(fetchSimpanan({ force })).unwrap().catch(() => { }),
+        dispatch(fetchAnggota({ force })).unwrap().catch(() => { }),
+        dispatch(fetchJenisSimpanan({ force })).unwrap().catch(() => { }),
       ]);
     } finally {
       setIsRefreshing(false);
@@ -372,8 +373,13 @@ export default function AdminSimpananRekeningIndexPage() {
             <button
               type="button"
               onClick={() => {
-                const targetId = memberId ? String(memberId) : String(acc.id_simpanan ?? acc.id);
-                navigate(ROUTES.admin.simpanan.rekening.detail.replace(":id", targetId));
+                const rawTargetId = memberId ?? acc.id_simpanan ?? acc.id;
+                const targetCode =
+                  (acc.anggota as any)?.nomor_anggota ||
+                  acc.nomor_rekening_simpanan ||
+                  "rek";
+                const slug = toPublicId(rawTargetId, targetCode);
+                navigate(ROUTES.admin.simpanan.rekening.detail.replace(":id", slug));
               }}
               title="Lihat Mutasi & Detail"
               className="p-1.5 text-xs text-[#09A46E] hover:bg-[#EAF5EF] rounded-lg transition"
@@ -524,11 +530,10 @@ export default function AdminSimpananRekeningIndexPage() {
             <button
               type="button"
               onClick={() => setActiveTab("rekening")}
-              className={`flex items-center gap-2 px-3.5 py-1.5 text-xs font-semibold rounded-lg transition ${
-                activeTab === "rekening"
-                  ? "bg-white text-[#09A46E] shadow-sm"
-                  : "text-[#526158] hover:text-[#17211C]"
-              }`}
+              className={`flex items-center gap-2 px-3.5 py-1.5 text-xs font-semibold rounded-lg transition ${activeTab === "rekening"
+                ? "bg-white text-[#09A46E] shadow-sm"
+                : "text-[#526158] hover:text-[#17211C]"
+                }`}
             >
               <BookOpen className="w-4 h-4" />
               Buku Rekening Simpanan ({accounts.length})
@@ -536,11 +541,10 @@ export default function AdminSimpananRekeningIndexPage() {
             <button
               type="button"
               onClick={() => setActiveTab("rekap")}
-              className={`flex items-center gap-2 px-3.5 py-1.5 text-xs font-semibold rounded-lg transition ${
-                activeTab === "rekap"
-                  ? "bg-white text-[#09A46E] shadow-sm"
-                  : "text-[#526158] hover:text-[#17211C]"
-              }`}
+              className={`flex items-center gap-2 px-3.5 py-1.5 text-xs font-semibold rounded-lg transition ${activeTab === "rekap"
+                ? "bg-white text-[#09A46E] shadow-sm"
+                : "text-[#526158] hover:text-[#17211C]"
+                }`}
             >
               <Users className="w-4 h-4" />
               Rekapitulasi Anggota ({activeAnggota.length})
@@ -606,10 +610,13 @@ export default function AdminSimpananRekeningIndexPage() {
                   : "Belum ada rekening simpanan yang sesuai dengan filter."
               }
               onRowClick={(acc) => {
-                const targetId = acc.id_anggota
-                  ? String(acc.id_anggota)
-                  : String(acc.id_simpanan ?? acc.id);
-                navigate(ROUTES.admin.simpanan.rekening.detail.replace(":id", targetId));
+                const rawTargetId = acc.id_anggota ?? acc.id_simpanan ?? acc.id;
+                const targetCode =
+                  (acc.anggota as any)?.nomor_anggota ||
+                  acc.nomor_rekening_simpanan ||
+                  "rek";
+                const slug = toPublicId(rawTargetId, targetCode);
+                navigate(ROUTES.admin.simpanan.rekening.detail.replace(":id", slug));
               }}
             />
           ) : (
@@ -618,18 +625,15 @@ export default function AdminSimpananRekeningIndexPage() {
               columns={columnsRekap}
               rowKey={(m) => String(m.id ?? (m as any).id_anggota)}
               searchText={(m) =>
-                `${m.memberNumber || (m as any).nomor_anggota || ""} ${
-                  m.fullName || (m as any).nama_lengkap || ""
+                `${m.memberNumber || (m as any).nomor_anggota || ""} ${m.fullName || (m as any).nama_lengkap || ""
                 }`
               }
-              onRowClick={(m) =>
-                navigate(
-                  ROUTES.admin.simpanan.rekening.detail.replace(
-                    ":id",
-                    String(m.id ?? (m as any).id_anggota)
-                  )
-                )
-              }
+              onRowClick={(m) => {
+                const rawId = m.id ?? (m as any).id_anggota;
+                const code = m.memberNumber || (m as any).nomor_anggota || "ang";
+                const slug = toPublicId(rawId, code);
+                navigate(ROUTES.admin.simpanan.rekening.detail.replace(":id", slug));
+              }}
               emptyTitle="Tidak Ada Anggota Aktif"
             />
           )}

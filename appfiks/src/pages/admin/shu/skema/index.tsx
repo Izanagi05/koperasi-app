@@ -11,6 +11,7 @@ import StatusBadge from "@/components/common/StatusBadge";
 import { Field, FormError, TextArea, TextInput } from "@/components/common/Field";
 import { useNotice } from "@/hooks/useNotice";
 import { validateScheme } from "@/services/shuEngine";
+import { toPublicId } from "@/utils/identifier";
 import type { ShuScheme } from "@/types/cooperative-modules";
 import { useAppDispatch } from "@/store/hooks";
 import { createShuScheme, updateShuScheme } from "@/store/slices/shuSlice";
@@ -56,7 +57,7 @@ export default function AdminShuSkemaIndexPage() {
     <div className="space-y-6">
       <PageHeader title="Skema Pembagian SHU" description="Skema tahun yang berbeda tidak boleh dicampur. Skema alternatif dari lembar lain disimpan sebagai DRAF sampai dikonfirmasi koperasi." actions={canEdit && <Button size="sm" onClick={() => { setError(""); setForm(blank()); }} className="flex items-center gap-1.5"><IconPlus size={16} />Skema Baru</Button>} />
       {notice}
-      <Card><DataTable rows={safeSchemes} columns={columns} rowKey={(s) => s.id} onRowClick={(s) => navigate(ROUTES.admin.shu.skema.detail.replace(":id", s.id))} /></Card>
+      <Card><DataTable rows={safeSchemes} columns={columns} rowKey={(s) => s.id} onRowClick={(s) => navigate(ROUTES.admin.shu.skema.detail.replace(":id", toPublicId(s.id, s.code)))} /></Card>
       <Modal isOpen={!!form} onClose={() => setForm(null)} title={form?.id ? "Ubah Skema" : "Skema Baru"} maxWidth="md">
         {form && (<div className="space-y-3 text-xs">
           <div className="grid grid-cols-3 gap-3"><Field label="Kode"><TextInput value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} /></Field><Field label="Tahun Buku"><TextInput type="number" value={form.fiscalYear} onChange={(e) => setForm({ ...form, fiscalYear: Number(e.target.value) })} /></Field><Field label="Basis"><TextInput value={form.allocationBasis} onChange={(e) => setForm({ ...form, allocationBasis: e.target.value })} /></Field></div>

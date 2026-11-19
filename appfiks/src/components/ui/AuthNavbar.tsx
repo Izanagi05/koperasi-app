@@ -11,7 +11,6 @@ import {
   Menu,
   Search,
   Settings,
-  ShieldCheck,
   Users,
   Wallet,
 } from "lucide-react";
@@ -101,24 +100,58 @@ export default function AuthNavbar({
     return undefined;
   };
 
-  // MENU BERDASARKAN HAK AKSES
-  const visibleMenuItems = ADMIN_MENU.filter((item) =>
-    canAccess(item.to, pengguna.role),
-  );
+  const isSystemRoute = (path: string) =>
+    [
+      ROUTES.admin.pengaturan,
+      ROUTES.admin.peran,
+      ROUTES.admin.hakAkses,
+      ROUTES.admin.auditLog,
+      "/admin/sistem",
+    ].some((p) => path === p || path.startsWith(`${p}/`));
 
-  const currentItem = [...ADMIN_MENU]
-    .filter((item) => {
+  // MENU BERDASARKAN HAK AKSES
+  const visibleMenuItems = ADMIN_MENU.filter((item) => {
+    if (item.label === "Sistem") {
       return (
-        location.pathname === item.to ||
-        location.pathname.startsWith(`${item.to}/`)
+        !pengguna ||
+        canAccess(ROUTES.admin.pengaturan, pengguna.role) ||
+        canAccess(ROUTES.admin.auditLog, pengguna.role) ||
+        canAccess(ROUTES.admin.peran, pengguna.role) ||
+        canAccess(ROUTES.admin.hakAkses, pengguna.role)
       );
-    })
-    .sort((a, b) => b.to.length - a.to.length)[0];
+    }
+    return !pengguna || canAccess(item.to, pengguna.role);
+  }).map((item) => {
+    if (item.label === "Sistem" && pengguna) {
+      const targetTo = canAccess(ROUTES.admin.pengaturan, pengguna.role)
+        ? ROUTES.admin.pengaturan
+        : canAccess(ROUTES.admin.auditLog, pengguna.role)
+        ? ROUTES.admin.auditLog
+        : item.to;
+      return { ...item, to: targetTo };
+    }
+    return item;
+  });
+
+  const isSistemActive = isSystemRoute(location.pathname);
+
+  const currentItem = isSistemActive
+    ? visibleMenuItems.find((m) => m.label === "Sistem")
+    : [...visibleMenuItems]
+        .filter((item) => {
+          return (
+            location.pathname === item.to ||
+            location.pathname.startsWith(`${item.to}/`)
+          );
+        })
+        .sort((a, b) => b.to.length - a.to.length)[0];
 
   const currentTitle =
     currentItem?.label ??
     (location.pathname === ROUTES.admin.dashboard.root
       ? "Dashboard Eksekutif"
+      : isSistemActive
+      ? "Sistem"
       : "Panel Pengurus");
 
   // ICON MENU
@@ -138,11 +171,13 @@ export default function AuthNavbar({
     }
     if (to.includes("konten")) return <Globe size={14} />;
     if (
-      to.includes("audit") ||
+      to.includes("pengaturan") ||
+      to.includes("sistem") ||
+      to.includes("peran") ||
       to.includes("hak-akses") ||
-      to.includes("peran")
+      to.includes("audit")
     ) {
-      return <ShieldCheck size={14} />;
+      return <Settings size={14} />;
     }
     return <Settings size={14} />;
   };
@@ -211,9 +246,11 @@ export default function AuthNavbar({
           <span className="sr-only">{currentTitle}</span>
 
           {visibleMenuItems.map((item) => {
-            const isActive =
-              location.pathname === item.to ||
-              location.pathname.startsWith(`${item.to}/`);
+            const isSistem = item.label === "Sistem";
+            const isActive = isSistem
+              ? isSistemActive
+              : location.pathname === item.to ||
+                location.pathname.startsWith(`${item.to}/`);
             const badgeCount = getBadgeCount(item.to);
 
             return (

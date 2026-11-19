@@ -17,13 +17,13 @@ class PembayaranPinjamanController extends Controller
     public function index(Request $request): JsonResponse
     {
         try {
-            $perPage = min(max((int) $request->query('per_page', 15), 1), 100);
+            $perPage = $this->resolvePerPage($request, 200, 1000);
             $currentUser = auth('api')->user();
             $roleName = strtolower(trim($currentUser?->peran?->nama ?? ''));
             $isPengelola = in_array($roleName, ['admin', 'bendahara', 'ketua', 'pengawas'], true);
 
             $query = PembayaranPinjaman::query()
-                ->with(['pinjaman.anggota'])
+                ->with(['pinjaman.anggota', 'detail'])
                 ->orderBy('id_pembayaran_pinjaman', 'desc');
 
             if (!$isPengelola && $currentUser) {
@@ -31,6 +31,12 @@ class PembayaranPinjamanController extends Controller
                 $query->whereHas('pinjaman', function ($q) use ($idAnggota) {
                     $q->where('id_anggota', $idAnggota ?: 0);
                 });
+            } else {
+                $rawLoanId = $request->input('id_pinjaman') ?? $request->input('loanId');
+                if ($rawLoanId) {
+                    $resolvedLoanId = $this->resolveEntityId($rawLoanId, 'pinjaman', 'id_pinjaman', ['nomor_pengajuan']);
+                    $query->where('id_pinjaman', $resolvedLoanId);
+                }
             }
 
             $items = $query->paginate($perPage);
@@ -47,22 +53,33 @@ class PembayaranPinjamanController extends Controller
         try {
             $user = auth('api')->user();
 
-            // Normalisasi payload camelCase dari FE ke snake_case BE
+            // Normalisasi payload camelCase dari FE ke snake_case BE (mendukung public slug / kode unik)
             $mergeData = [];
-            if (!$request->filled('id_pinjaman') && $request->filled('loanId')) {
-                $mergeData['id_pinjaman'] = (int) $request->input('loanId');
+            $rawLoanId = $request->input('id_pinjaman') ?? $request->input('loanId');
+            if ($rawLoanId) {
+                $mergeData['id_pinjaman'] = $this->resolveEntityId($rawLoanId, 'pinjaman', 'id_pinjaman', ['nomor_pengajuan']);
             }
-            if (!$request->filled('id_angsuran') && $request->filled('installmentId')) {
-                $mergeData['id_angsuran'] = (int) $request->input('installmentId');
+            $rawInstId = $request->input('id_angsuran') ?? $request->input('installmentId');
+            if ($rawInstId) {
+                $mergeData['id_angsuran'] = $this->resolveEntityId($rawInstId, 'angsuran_pinjaman', 'id_angsuran');
             }
             if (!$request->filled('nominal') && $request->filled('amount')) {
                 $mergeData['nominal'] = $request->input('amount');
+            } elseif (!$request->filled('nominal') && !empty($mergeData['id_angsuran'])) {
+                $targetAngsuran = DB::table('angsuran_pinjaman')->where('id_angsuran', $mergeData['id_angsuran'])->first();
+                if ($targetAngsuran) {
+                    $mergeData['nominal'] = (float) ($targetAngsuran->sisa_tagihan ?? $targetAngsuran->total_tagihan ?? 0);
+                }
             }
             if (!$request->filled('tanggal_pembayaran') && ($request->filled('date') || $request->filled('paymentDate'))) {
                 $mergeData['tanggal_pembayaran'] = $request->input('date') ?? $request->input('paymentDate');
+            } elseif (!$request->filled('tanggal_pembayaran')) {
+                $mergeData['tanggal_pembayaran'] = now()->toDateString();
             }
             if (!$request->filled('metode_pembayaran') && ($request->filled('method') || $request->filled('paymentMethod'))) {
                 $mergeData['metode_pembayaran'] = $request->input('method') ?? $request->input('paymentMethod');
+            } elseif (!$request->filled('metode_pembayaran')) {
+                $mergeData['metode_pembayaran'] = 'TUNAI';
             }
             if (!$request->filled('catatan') && $request->filled('notes')) {
                 $mergeData['catatan'] = $request->input('notes');
@@ -100,6 +117,23 @@ class PembayaranPinjamanController extends Controller
                 if (!$angsuranCocok) {
                     throw ValidationException::withMessages([
                         'id_angsuran' => ['Angsuran yang dipilih tidak sesuai dengan pinjaman ini.'],
+                    ]);
+                }
+            }
+
+            // Guard hak akses: anggota hanya boleh membayar pinjamannya sendiri
+            $roleName = strtolower(trim($user?->peran?->nama ?? ''));
+            $isPengelola = in_array($roleName, ['admin', 'bendahara', 'ketua', 'pengawas'], true);
+            if (!$isPengelola && $user) {
+                $idAnggota = $user->anggota?->id_anggota;
+                $isMine = Pinjaman::query()
+                    ->where('id_pinjaman', $validated['id_pinjaman'])
+                    ->where('id_anggota', $idAnggota ?: 0)
+                    ->exists();
+
+                if (!$isMine) {
+                    throw ValidationException::withMessages([
+                        'id_pinjaman' => ['Anda hanya dapat melakukan pembayaran untuk pinjaman milik Anda sendiri.'],
                     ]);
                 }
             }
@@ -251,9 +285,10 @@ class PembayaranPinjamanController extends Controller
         }
     }
 
-    public function show(int $id_pembayaran_pinjaman): JsonResponse
+    public function show(int|string $id_pembayaran_pinjaman): JsonResponse
     {
         try {
+            $id_pembayaran_pinjaman = $this->resolveEntityId($id_pembayaran_pinjaman, 'pembayaran_pinjaman', 'id_pembayaran_pinjaman', ['nomor_kwitansi']);
             $currentUser = auth('api')->user();
             $roleName = strtolower(trim($currentUser?->peran?->nama ?? ''));
             $isPengelola = in_array($roleName, ['admin', 'bendahara', 'ketua', 'pengawas'], true);
@@ -281,9 +316,10 @@ class PembayaranPinjamanController extends Controller
         }
     }
 
-    public function update(Request $request, int $id_pembayaran_pinjaman): JsonResponse
+    public function update(Request $request, int|string $id_pembayaran_pinjaman): JsonResponse
     {
         try {
+            $id_pembayaran_pinjaman = $this->resolveEntityId($id_pembayaran_pinjaman, 'pembayaran_pinjaman', 'id_pembayaran_pinjaman', ['nomor_kwitansi']);
             $user = auth('api')->user();
             $roleName = strtolower(trim($user?->peran?->nama ?? ''));
             if (!in_array($roleName, ['admin', 'ketua', 'bendahara'], true)) {
@@ -330,9 +366,10 @@ class PembayaranPinjamanController extends Controller
         }
     }
 
-    public function destroy(int $id_pembayaran_pinjaman): JsonResponse
+    public function destroy(int|string $id_pembayaran_pinjaman): JsonResponse
     {
         try {
+            $id_pembayaran_pinjaman = $this->resolveEntityId($id_pembayaran_pinjaman, 'pembayaran_pinjaman', 'id_pembayaran_pinjaman', ['nomor_kwitansi']);
             $item = PembayaranPinjaman::query()->find($id_pembayaran_pinjaman);
             if (!$item) {
                 return $this->failure('Data pembayaran pinjaman tidak ditemukan.', null, 404);

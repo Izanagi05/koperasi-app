@@ -11,6 +11,7 @@ import { Field, FormError, MoneyInput, SelectInput } from "@/components/common/F
 import { useNotice } from "@/hooks/useNotice";
 import { buildProfitAndLoss } from "@/services/accountingEngine";
 import { rp } from "@/utils/format";
+import { toPublicId } from "@/utils/identifier";
 import type { AnggotaBasis } from "@/services/shuEngine";
 import type { ShuCalculation } from "@/types/cooperative-modules";
 import { useAppDispatch } from "@/store/hooks";
@@ -75,7 +76,7 @@ export default function AdminShuPerhitunganIndexPage() {
       const calculation = await dispatch(calculateShu({ periodId, schemeId, taxAndAdjustments: tax, members: bases })).unwrap();
       notify(`Perhitungan versi ${calculation.version} dibuat (DRAF).`);
       setOpen(false);
-      navigate(ROUTES.admin.shu.perhitungan.detail.replace(":id", calculation.id));
+      navigate(ROUTES.admin.shu.perhitungan.detail.replace(":id", toPublicId(calculation.id, `shu-v${calculation.version}`)));
     } catch (error) {
       setError(typeof error === "string" ? error : "Gagal menghitung SHU.");
     }
@@ -102,7 +103,7 @@ export default function AdminShuPerhitunganIndexPage() {
           rows={safeCalculations.slice().sort((a, b) => b.version - a.version)}
           columns={columns}
           rowKey={(c) => c.id}
-          onRowClick={(c) => navigate(ROUTES.admin.shu.perhitungan.detail.replace(":id", c.id))}
+          onRowClick={(c) => navigate(ROUTES.admin.shu.perhitungan.detail.replace(":id", toPublicId(c.id, `shu-v${c.version}`)))}
           onRefresh={async () => {
             const targetPeriod = openable[0] || safePeriods[0];
             if (targetPeriod?.id) {

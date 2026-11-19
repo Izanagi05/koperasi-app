@@ -7,6 +7,89 @@ Rujukan requirement memakai ID di `PRD.md` v2.0 (REQ-*, AC-*).
 
 ## [Unreleased]
 
+### Ditambahkan & Diperbaiki (Monitoring Pengajuan Pinjaman, Pembayaran Angsuran Interaktif, & Kelengkapan Riwayat Transaksi Anggota)
+
+- **Monitoring Status Pengajuan Pinjaman Anggota (`pages/anggota/pinjaman/index.tsx`, `pinjamanSlice.ts`, `pinjamanApi.ts`):**
+  - **Akar Masalah:** Pinjaman berstatus pengajuan (`diajukan` dan `disetujui`) tidak muncul karena filter lama hanya mencari status `ACTIVE` / `EXTENDED`, properti kepemilikan mengacu ke `l.memberId` bukan `l.id_anggota`, serta tidak adanya pemanggilan `fetchPinjamanSaya` saat komponen dimount.
+  - **Fitur Baru & Perbaikan:**
+    - Memuat data secara otomatis saat mount (`fetchJenisPinjaman()`, `fetchPinjamanSaya({ force: true })`, `fetchAnggota()`, `fetchSimpanan()`).
+    - Mengkategorisasikan pinjaman secara tangguh menjadi `pendingPinjaman` (proses pengajuan/persetujuan/antrean pencairan), `activePinjaman` (aktif berjalan), dan `completedPinjaman` (riwayat lunas/ditolak/batal).
+    - Menampilkan kartu monitoring **Status Pengajuan Pinjaman** dengan visual **Stepper Progress 4 Tahap**:
+      1. *Tahap 1: Pengajuan Dikirim* (Selesai ✓)
+      2. *Tahap 2: Peninjauan Bendahara* (✓ Selesai jika disetujui; ⏳ Sedang Ditinjau jika diajukan)
+      3. *Tahap 3: Persetujuan Ketua* (✓ Selesai jika disetujui; ⏳ Menunggu jika masih tahap 1)
+      4. *Tahap 4: Pencairan Dana Kas* (💰 Dalam Antrean Pencairan oleh Bendahara jika disetujui)
+    - Melengkapi kartu dengan rincian nomor pengajuan, tanggal, jenis produk, pokok pengajuan, tenor, estimasi angsuran pokok bulanan, rencana penggunaan, serta tombol *Batalkan Pengajuan* jika masih berstatus `diajukan`.
+- **Monitoring & Pembayaran Angsuran Pinjaman Interaktif (`pages/anggota/pinjaman/index.tsx`, `PembayaranPinjamanController.php`):**
+  - **Normalisasi Jadwal Angsuran:** Menormalisasi siklus periode 3 bulanan dan daftar angsuran bulanan dari relasi backend (`periode[].angsuran`) menjadi struktur siap render lengkap dengan nomor bulan, periode, tanggal jatuh tempo, total tagihan, jumlah dibayar, sisa tagihan, dan status `PAID` / `UPCOMING`.
+  - **Filter Jadwal Angsuran:** Menyediakan filter tab interaktif (`Semua`, `Belum Lunas`, `Lunas`) baik pada tampilan desktop (DataTable) maupun mobile card view.
+  - **Modal Interaktif Pembayaran Angsuran:**
+    - Tombol *Bayar Angsuran* membuka modal rincian angsuran terpilih (bulan ke-X, jatuh tempo, sisa tagihan).
+    - Fleksibilitas pembayaran: input nominal bebas (bisa melunasi seluruh sisa tagihan atau bayar cicilan sebagian).
+    - Tiga opsi metode pembayaran yang ramah anggota:
+      - `TUNAI`: Bayar langsung di loket kasir kantor koperasi.
+      - `TRANSFER BANK`: Menampilkan informasi rekening resmi penampungan koperasi (Nama Bank, Nomor Rekening, dan Atas Nama) secara dinamis dari pengaturan sistem.
+      - `QRIS`: Menampilkan gambar QRIS Universal resmi koperasi secara dinamis lengkap dengan tautan unduh QRIS.
+    - Catatan/referensi pembayaran opsional.
+    - Re-fetch otomatis setelah pembayaran sukses (`fetchPinjamanSaya`, `fetchCashTransaksi`, `fetchKeuanganOverview`).
+  - **Backend Fallback & Guard Otorisasi (`PembayaranPinjamanController::store`):**
+    - Fallback otomatis nominal pembayaran dari `sisa_tagihan` / `total_tagihan` pada `angsuran_pinjaman` jika tidak dikirim.
+    - Fallback tanggal pembayaran ke `now()->toDateString()` dan metode pembayaran ke `'TUNAI'` jika null.
+    - Guard hak akses kepemilikan: anggota hanya diizinkan membayar pinjaman miliknya sendiri (mencegah pembayaran liar, validasi 422/403).
+- **Kelengkapan Seluruh Riwayat Transaksi Finansial Anggota (`pages/anggota/riwayat-transaksi.tsx`):**
+  - **Akar Masalah:** Data transaksi pinjaman sebelumnya berusaha menyaring tabel kas pengurus `transaksi_keuangan` (`cashTransaksi`) yang tidak dapat diakses oleh anggota biasa, filter anggota `s.memberId === anggotaId` gagal karena ID fallback `"MEM-001"`, dan tidak adanya pemanggilan fetch data saat mount.
+  - **Agregasi 3 Sumber Transaksi Riil Anggota:**
+    1. *Transaksi Simpanan* (`transaksi_simpanan`): seluruh setoran dan penarikan Simpanan Pokok, Wajib, dan Sukarela.
+    2. *Pencairan Pinjaman* (`pinjaman.pencairan`): dana modal pinjaman yang masuk (Inflow) ke rekening anggota.
+    3. *Pembayaran Angsuran Pinjaman* (`pinjaman.pembayaran`): dana cicilan yang dibayarkan keluar (Outflow) oleh anggota.
+  - **Stat Cards Ringkasan Finansial Anggota:**
+    - *Total Riwayat Transaksi* (akumulasi jumlah transaksi mutasi).
+    - *Total Dana Masuk (Inflow)* (akumulasi setoran simpanan + pencairan modal pinjaman).
+    - *Total Dana Keluar (Outflow)* (akumulasi penarikan simpanan + pembayaran angsuran).
+  - **Filter Kategori Terpadu:** Tab filter cepat `Semua Transaksi`, `Simpanan`, dan `Pinjaman & Cicilan` dengan pencarian teks no. bukti, keterangan, atau petugas.
+- **Verifikasi Terminal Bebas Regresi (GEMINI.md §12 & §13):**
+  - `php -l api/app/Http/Controllers/Pinjaman/PembayaranPinjamanController.php`: Lulus 100% (No syntax errors detected).
+  - `npm --prefix appfiks run build`: Lulus 100% (`tsc -b && vite build` sukses dalam 6.36s, 0 errors).
+
+### Diubah & Disederhanakan (Penyatuan Menu Navigasi Utama 'Sistem' & Sub-Menu Sidebar/Dock)
+
+- **Penyatuan Menu Sistem pada Navigasi Utama Pengurus (`navigation.ts`, `routes.ts`, `access.ts`, `admin.routes.ts`, `AuthNavbar.tsx`, `SectionNav.tsx`, `AdminSidebar.tsx`):**
+  - **Menu Utama Ringkas:** Menyatukan 4 item terpisah (*Peran*, *Hak Akses*, *Audit Log*, dan *Pengaturan*) pada bilah navigasi atas pengurus (`ADMIN_MENU`) menjadi 1 menu utama elegan bernama **"Sistem"** (`ROUTES.admin.sistem` -> `/admin/pengaturan`).
+  - **Sub-Menu Sidebar & Dock Terpadu:**
+    - Pada bilah samping kiri / vertical icon dock desktop (`SectionNav.tsx`) dan mobile drawer sidebar (`AdminSidebar.tsx`), saat pengurus membuka modul Sistem, ditampilkan 4 sub-fitur lengkap dengan ikon masing-masing:
+      1. **Pengaturan** (Master Settings, Rekening Bank Penampungan, QRIS Universal, Aturan Simpan Pinjam, dll.)
+      2. **Peran** (Role Management & Hirarki Akun)
+      3. **Hak Akses** (Permission Matrix & Kewenangan)
+      4. **Audit Log** (Jejak Rekam Aktivitas & Akuntabilitas)
+    - Pada perangkat mobile, sub-menu pill bar di atas halaman otomatis menampilkan keempat sub-fitur ini secara horizontal scrollable.
+  - **Otorisasi Role Dinamis:** Mengatur rute target menu secara cerdas melalui `canAccess`: peran `pengawas` (yang hanya memiliki hak audit) otomatis diarahkan ke halaman Audit Log saat mengklik menu Sistem, sedangkan `ketua` dan `admin` diarahkan ke Pusat Pengaturan dengan akses penuh ke keempat sub-fitur.
+- **Verifikasi Terminal Bebas Regresi (GEMINI.md §12 & §13):**
+  - `npm --prefix appfiks run build`: Lulus 100% (`tsc -b && vite build` sukses dalam 4.14s, 0 errors).
+
+### Diubah, Ditambahkan & Keamanan (Konsolidasi Menu Modul Admin, Kartu Jenis Simpanan Collapsible, Public Slug Identifier & POST Query Body Synchronization)
+
+- **Konsolidasi Modul Keanggotaan & Pengguna Menjadi "Anggota & Akun" (`navigation.ts`, `SectionNav.tsx`, `admin.routes.ts`, `MemberAccountModal.tsx`, `MemberManagementTables.tsx`, `pages/admin/keanggotaan/index.tsx`, `anggota-aktif.tsx`, `detail.tsx`):**
+  - Menghapus submenu redundan `pages/admin/keanggotaan/verifikasi.tsx` karena proses verifikasi calon anggota dan pembayaran SP sudah terintegrasi penuh di halaman Ringkasan Keanggotaan (`pages/admin/keanggotaan/index.tsx`).
+  - Menggabungkan menu **Keanggotaan** dan **Pengguna** menjadi **"Anggota & Akun"** untuk menghindari duplikasi data antara profil anggota dan akun login.
+  - Membuat komponen `MemberAccountModal.tsx` yang memungkinkan pengurus melakukan **Reset Password**, **Ubah Email Login**, **Ubah Peran**, **Nonaktifkan / Aktifkan Akun Login**, atau **Membuatkan Akun Login Baru** langsung dari tabel anggota maupun halaman profil detail anggota (`detail.tsx`), dilengkapi tab *"Akun & Pengurus"* (`PenggunaView`) di halaman Anggota & Akun.
+  - Menyederhanakan navigasi kelompok Sistem (`SectionNav.tsx`) sehingga hanya memuat **Peran**, **Hak Akses**, **Audit Log**, dan **Pengaturan**.
+- **Konsolidasi Modul Simpanan & Pembatasan Kartu Jenis Simpanan Dinamis (`pages/anggota/simpanan/index.tsx`, `pages/admin/simpanan/index.tsx`, `SavingsTransactionsView.tsx`):**
+  - Menyatukan halaman manajemen transaksi & verifikasi simpanan (`SavingsTransactionsView`) langsung ke dalam halaman utama Ringkasan Simpanan (`pages/admin/simpanan/index.tsx`), serta menghapus submenu redundan *Transaksi*.
+  - Pada halaman simpanan anggota (`pages/anggota/simpanan/index.tsx`) dan ringkasan simpanan admin (`SavingsTransactionsView.tsx`), kartu rincian saldo per jenis simpanan (`jenis_simpanan`) dibatasi maksimal 2 kartu pada tampilan awal dan dilengkapi tombol toggle **"Lihat Semua Jenis (N) ↓"** / **"Sembunyikan Sebagian ↑"** agar tampilan tetap ringkas saat jenis simpanan bertambah banyak.
+- **Konsolidasi Modul Pinjaman (`pages/admin/pinjaman/angsuran.tsx`, `pembayaran/index.tsx`, `pembayaran/detail.tsx`, `detail.tsx`, `navigation.ts`, `admin.routes.ts`):**
+  - Menghapus submenu `pengajuan.tsx` dan `persetujuan.tsx` karena pengajuan serta persetujuan 2 tahap (Bendahara & Ketua / Admin) dilakukan langsung di halaman Ringkasan Pinjaman (`pages/admin/pinjaman/index.tsx`).
+  - Menghapus submenu `aturan.tsx` karena aturan minimal/maksimal pinjaman sudah terpusat di Pengaturan Utama (`pages/admin/pengaturan.tsx`) dan Master Jenis Pinjaman (`pages/admin/pinjaman/jenis.tsx`).
+  - Menyatukan menu **Angsuran** dan **Pembayaran** menjadi satu halaman terpadu **"Angsuran & Pembayaran Pinjaman"** (`pages/admin/pinjaman/angsuran.tsx`) dengan 2 tab: *Jadwal & Tagihan Angsuran* (pencatatan bayar angsuran langsung dari jadwal tagihan) dan *Riwayat Pembayaran & Kwitansi* (pencarian bukti/referensi pembayaran dan modal kwitansi).
+- **Keamanan Identifier (Non-Guessable Public Slug), Sinkronisasi `per_page`, & POST Body Query (`utils/identifier.ts`, `Controller.php`, `routes/api.php`, seluruh Controller & API Service FE):**
+  - **Non-Guessable Public Slug (`toPublicId` / `encodePublicId` & `decodePublicId` / `resolveEntityId`):** Mengganti penggunaan ID numerik sekuensial mentah (`1`, `2`, `12`) pada URL halaman detail dan parameter endpoint dengan public slug terenkapsulasi (kombinasi prefix kode bisnis + token XOR `384917` + checksum 16-bit dalam base36, contoh: `ang-202610-0001-8904-0quu`, `pjm-2026-0001-8904-0quu`).
+  - **POST Request Body untuk Query Spesifik (Tanpa Query String `?variabel=blabla`):** Menambahkan rute `POST /api/anggota/query`, `POST /api/admin/users/query`, `POST /api/simpanan/query`, `POST /api/simpanan/ringkasan-anggota`, `POST /api/transaksi-simpanan/query`, `POST /api/pinjaman/query`, `POST /api/pencairan-pinjaman/query`, `POST /api/pembayaran-pinjaman/query`, dan `POST /api/transaksi-keuangan/query` sehingga filter dan parameter spesifik dikirim melalui JSON request body.
+  - **Sinkronisasi `per_page` FE & BE (`resolvePerPage`):** Menambahkan helper `resolvePerPage($request, 200, 1000)` di base `Controller.php` dan menerapkannya pada seluruh controller daftar data serta menyertakan eager-loading `periode.angsuran`, `pembayaran`, dan `pencairan` pada `PinjamanController`, sehingga data tabel frontend tidak pernah terpotong secara diam-diam di 15 baris.
+- **Verifikasi Terminal Bebas Regresi (GEMINI.md §12 & §13):**
+  - `php -l` pada seluruh 41 file controller di `api/app/Http/Controllers` dan `api/routes/api.php`: Lulus 100% (0 syntax errors).
+  - `php api/artisan route:list --path=query` & `--path=ringkasan-anggota`: Lulus (9 endpoint POST query terdaftar).
+  - Uji eksekusi HTTP kernel langsung terhadap seluruh endpoint `POST /api/.../query`, `POST /api/simpanan/ringkasan-anggota`, dan `GET /api/{modul}/{public_slug}`: Lulus 100% (HTTP 200 OK).
+  - `npm --prefix appfiks run build`: Lulus 100% (`tsc -b && vite build` sukses dalam 5.37s, 0 errors).
+
 ### Diperbaiki & Diubah (Penyelarasan Seluruh Modul Tabel ke Template BaseTable / DataTable Terpadu)
 
 - **Standardisasi & Penyeragaman Seluruh Modul Tabel (`BaseTable.tsx`, `DataTable.tsx`):**

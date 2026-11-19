@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/Button";
 import { IconPlus, IconCheck } from "@/components/ui/Icons";
 import { useNotice } from "@/hooks/useNotice";
 import { fmtDate } from "@/utils/format";
+import { toPublicId } from "@/utils/identifier";
 import type { Anggota } from "@/types";
 
 export default function AdminKeanggotaanCalonPage() {
@@ -154,7 +155,12 @@ export default function AdminKeanggotaanCalonPage() {
             `${m.nomor_register || ""} ${m.nomor_anggota || ""} ${m.nama_lengkap || m.fullName || ""} ${m.nik || ""}`
           }
           onRowClick={(m) =>
-            navigate(ROUTES.admin.keanggotaan.detail.replace(":id", String(m.id_anggota || m.id)))
+            navigate(
+              ROUTES.admin.keanggotaan.detail.replace(
+                ":id",
+                toPublicId(m.id_anggota || m.id, m.nomor_register || m.nomor_anggota),
+              ),
+            )
           }
           emptyTitle="Tidak Ada Calon Anggota Menunggu"
           onRefresh={handleRefresh}
@@ -167,9 +173,8 @@ export default function AdminKeanggotaanCalonPage() {
         onClose={() => setDialog(null)}
         title="Terima & Aktifkan Anggota (Level 1)"
         confirmLabel="Terima Setoran & Aktifkan"
-        message={`Pastikan setoran awal Simpanan Pokok Rp 100.000 dari ${
-          dialog?.m.nama_lengkap || dialog?.m.fullName
-        } (Tiket: ${dialog?.m.nomor_register || dialog?.m.nomor_anggota}) telah diterima tunai atau diverifikasi via QRIS/Transfer. Anggota akan langsung berstatus Aktif (Level 1) dan tercatat ke kas.`}
+        message={`Pastikan setoran awal Simpanan Pokok Rp 100.000 dari ${dialog?.m.nama_lengkap || dialog?.m.fullName
+          } (Tiket: ${dialog?.m.nomor_register || dialog?.m.nomor_anggota}) telah diterima tunai atau diverifikasi via QRIS/Transfer. Anggota akan langsung berstatus Aktif (Level 1) dan tercatat ke kas.`}
         onConfirm={async () => {
           if (!dialog) return;
           try {

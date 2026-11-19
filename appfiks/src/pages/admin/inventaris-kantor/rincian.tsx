@@ -15,6 +15,7 @@ import {
   type DataPenyusutanInventaris,
 } from "@/services/operasional/inventaris";
 import { fmtDate, rp } from "@/utils/format";
+import { matchesPublicId } from "@/utils/identifier";
 
 function labelStatusInventaris(status: string) {
   const daftarLabel: Record<string, string> = {
@@ -34,7 +35,7 @@ export default function AdminInventarisKantorRincianPage() {
   const daftarInventaris = (Array.isArray(aset.semuaAset) ? aset.semuaAset : []).map(normalisasiDataInventaris);
   const daftarPenyusutan = (Array.isArray(aset.daftarPenyusutan) ? aset.daftarPenyusutan : []).map(normalisasiDataPenyusutan);
   const daftarPeriode = (Array.isArray(akuntansi.periods) ? akuntansi.periods : []).map(normalisasiPeriodeAkuntansi);
-  const inventaris = daftarInventaris.find((baris) => baris.id === id);
+  const inventaris = daftarInventaris.find((baris) => matchesPublicId(id, baris.id, baris.kode));
 
   if (!inventaris) {
     return (

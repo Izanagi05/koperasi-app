@@ -17,7 +17,7 @@ class JenisSimpananController extends Controller
     public function index(Request $request): JsonResponse
     {
         try {
-            $perPage = min(max((int) $request->query('per_page', 15), 1), 100);
+            $perPage = $this->resolvePerPage($request, 200, 1000);
             $items = JenisSimpanan::query()->orderBy('id_jenis_simpanan', 'desc')->paginate($perPage);
             return $this->success('Data jenis simpanan berhasil diambil.', $items);
         } catch (ValidationException $e) {

@@ -73,6 +73,8 @@ export const MemberSavingsPage: React.FC = () => {
   const [filterType, setFilterType] = useState<string>('ALL')
   const [searchQuery, setSearchQuery] = useState('')
   const [previewImageModal, setPreviewImageModal] = useState<string | null>(null)
+  const [showAllJenisCards, setShowAllJenisCards] = useState(false)
+  const MAX_VISIBLE_JENIS_CARDS = 2
 
   const memberSavingsHistory = savings.filter((s) => {
     const sMemberId = String(s.memberId ?? s.id_anggota ?? '')
@@ -219,6 +221,44 @@ export const MemberSavingsPage: React.FC = () => {
   // Sisa kewajiban resmi Simpanan Pokok (TIDAK terpengaruh transaksi pending)
   const remainingPokok = Math.max(0, targetPokok - paidPokok)
   const isPokokLunas = paidPokok >= targetPokok && targetPokok > 0
+
+  // Daftar ringkasan dinamis per Jenis Simpanan
+  const activeJenisTypes = jenisSimpananList.length > 0
+    ? jenisSimpananList.filter((j) => j.status_aktif !== false)
+    : [
+        { id_jenis_simpanan: 1, kode: 'POKOK', nama: 'Simpanan Pokok', nominal_standar: targetPokok, wajib_dibayar: true, status_aktif: true },
+        { id_jenis_simpanan: 2, kode: 'WAJIB', nama: 'Simpanan Wajib', nominal_standar: monthlySavingsAmount, wajib_dibayar: true, status_aktif: true },
+        { id_jenis_simpanan: 3, kode: 'SUKARELA', nama: 'Simpanan Sukarela', nominal_standar: 0, wajib_dibayar: false, status_aktif: true },
+      ]
+
+  const jenisCardsData = activeJenisTypes.map((jenis) => {
+    const code = String(jenis.kode || '').toUpperCase()
+    const name = jenis.nama || code
+    const verifiedTx = verifiedSavingsHistory.filter((s) => getRowTypeCode(s) === code)
+    const rawAmount = verifiedTx.reduce((sum, s) => {
+      const amt = Number(s.amount || s.nominal || 0)
+      return s.jenis_transaksi === 'tarik' ? sum - amt : sum + amt
+    }, 0)
+    const amount = code === 'POKOK' ? paidPokok : rawAmount
+    const pendingAmt = pendingDeposits
+      .filter((s) => getRowTypeCode(s) === code && s.jenis_transaksi !== 'tarik')
+      .reduce((sum, s) => sum + Number(s.amount || s.nominal || 0), 0)
+
+    return {
+      id: String(jenis.id_jenis_simpanan ?? code),
+      code,
+      name,
+      amount,
+      pendingAmt,
+      txCount: verifiedTx.length,
+      standardAmount: Number(jenis.nominal_standar || 0),
+    }
+  })
+
+  const visibleJenisCards = showAllJenisCards
+    ? jenisCardsData
+    : jenisCardsData.slice(0, MAX_VISIBLE_JENIS_CARDS)
+  const hiddenJenisCount = Math.max(0, jenisCardsData.length - MAX_VISIBLE_JENIS_CARDS)
 
   const filterOptions = [
     { key: 'ALL', label: 'Semua' },
@@ -517,96 +557,158 @@ export const MemberSavingsPage: React.FC = () => {
         </div>
       )}
 
-      {/* KPI Cards */}
-      <div className={`grid grid-cols-1 sm:grid-cols-2 ${pendingDeposits.length > 0 ? 'lg:grid-cols-4' : 'lg:grid-cols-3'} gap-4 sm:gap-5`}>
-        <StatCard
-          label="Total Simpanan Sah"
-          value={`Rp${summary.total.toLocaleString('id-ID')}`}
-          subValue={
-            pendingSummary.total > 0
-              ? `Sah diverifikasi (Antrean: +Rp${pendingSummary.total.toLocaleString('id-ID')})`
-              : "Seluruh simpanan telah diverifikasi Bendahara"
-          }
-          trend={
-            pendingSummary.total > 0
-              ? { text: `Antrean verifikasi: Rp${pendingSummary.total.toLocaleString('id-ID')}`, isPositive: false }
-              : undefined
-          }
-          icon={<IconSavings size={22} />}
-          variant="highlight"
-        />
+      {/* KPI Cards & Dynamic Jenis Simpanan Cards (Dibatasi + Lihat Semua) */}
+      <div className="space-y-3">
+        <div className="flex items-center justify-between">
+          <span className="text-xs font-bold uppercase tracking-wider text-[#526158]">
+            Ringkasan Saldo Simpanan ({jenisCardsData.length} Jenis Simpanan)
+          </span>
+          {jenisCardsData.length > MAX_VISIBLE_JENIS_CARDS && (
+            <button
+              type="button"
+              onClick={() => setShowAllJenisCards((prev) => !prev)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-[#DCE3DE] hover:border-[#09A46E] text-xs font-bold text-[#09A46E] shadow-2xs transition-all cursor-pointer"
+            >
+              {showAllJenisCards
+                ? "Sembunyikan Sebagian ↑"
+                : `Lihat Semua Jenis (${jenisCardsData.length}) ↓`}
+            </button>
+          )}
+        </div>
 
-        {pendingDeposits.length > 0 && (
-          <div className="p-5 sm:p-6 rounded-2xl bg-gradient-to-br from-amber-500/10 via-amber-50 to-orange-50/50 border-2 border-amber-300 shadow-xs flex flex-col justify-between relative overflow-hidden">
-            <div className="flex items-center justify-between gap-2 mb-2">
-              <span className="text-xs font-bold text-amber-950 uppercase tracking-wider flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-amber-500 animate-ping" />
-                Dana Dalam Antrean
-              </span>
-              <span className="px-2 py-0.5 rounded-full bg-amber-200 text-amber-950 font-bold text-[10px]">
-                {pendingDeposits.length} Pending
-              </span>
-            </div>
+        <div className={`grid grid-cols-1 sm:grid-cols-2 ${pendingDeposits.length > 0 ? 'lg:grid-cols-4' : 'lg:grid-cols-3'} gap-4 sm:gap-5`}>
+          <StatCard
+            label="Total Simpanan Sah"
+            value={`Rp${summary.total.toLocaleString('id-ID')}`}
+            subValue={
+              pendingSummary.total > 0
+                ? `Sah diverifikasi (Antrean: +Rp${pendingSummary.total.toLocaleString('id-ID')})`
+                : "Seluruh simpanan telah diverifikasi Bendahara"
+            }
+            trend={
+              pendingSummary.total > 0
+                ? { text: `Antrean verifikasi: Rp${pendingSummary.total.toLocaleString('id-ID')}`, isPositive: false }
+                : undefined
+            }
+            icon={<IconSavings size={22} />}
+            variant="highlight"
+          />
 
-            <div>
-              <div className="text-2xl sm:text-3xl font-extrabold text-amber-950 font-mono tracking-tight">
-                +Rp{pendingSummary.total.toLocaleString('id-ID')}
+          {pendingDeposits.length > 0 && (
+            <div className="p-5 sm:p-6 rounded-2xl bg-gradient-to-br from-amber-500/10 via-amber-50 to-orange-50/50 border-2 border-amber-300 shadow-xs flex flex-col justify-between relative overflow-hidden">
+              <div className="flex items-center justify-between gap-2 mb-2">
+                <span className="text-xs font-bold text-amber-950 uppercase tracking-wider flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-amber-500 animate-ping" />
+                  Dana Dalam Antrean
+                </span>
+                <span className="px-2 py-0.5 rounded-full bg-amber-200 text-amber-950 font-bold text-[10px]">
+                  {pendingDeposits.length} Pending
+                </span>
               </div>
-              {pendingSummary.totalTarik > 0 && (
-                <div className="text-[11px] font-semibold text-rose-700 mt-0.5">
-                  Antrean penarikan: -Rp{pendingSummary.totalTarik.toLocaleString('id-ID')}
-                </div>
-              )}
-            </div>
 
-            <div className="mt-3 pt-2.5 border-t border-amber-200/80 flex items-center justify-between text-[11px]">
-              <span className="text-amber-800 font-medium">Menunggu ACC Bendahara</span>
-              <button
-                type="button"
-                onClick={() => setFilterType('PENDING')}
-                className="font-bold text-amber-900 hover:text-amber-950 underline cursor-pointer"
-              >
-                Lihat Rincian →
-              </button>
+              <div>
+                <div className="text-2xl sm:text-3xl font-extrabold text-amber-950 font-mono tracking-tight">
+                  +Rp{pendingSummary.total.toLocaleString('id-ID')}
+                </div>
+                {pendingSummary.totalTarik > 0 && (
+                  <div className="text-[11px] font-semibold text-rose-700 mt-0.5">
+                    Antrean penarikan: -Rp{pendingSummary.totalTarik.toLocaleString('id-ID')}
+                  </div>
+                )}
+              </div>
+
+              <div className="mt-3 pt-2.5 border-t border-amber-200/80 flex items-center justify-between text-[11px]">
+                <span className="text-amber-800 font-medium">Menunggu ACC Bendahara</span>
+                <button
+                  type="button"
+                  onClick={() => setFilterType('PENDING')}
+                  className="font-bold text-amber-900 hover:text-amber-950 underline cursor-pointer"
+                >
+                  Lihat Rincian →
+                </button>
+              </div>
             </div>
+          )}
+
+          {visibleJenisCards.map((item) => {
+            if (item.code === 'POKOK') {
+              return (
+                <StatCard
+                  key={item.id}
+                  label={`${item.name} Sah`}
+                  value={`Rp${item.amount.toLocaleString('id-ID')}`}
+                  subValue={
+                    isPokokLunas
+                      ? 'Lunas Penuh (Sah)'
+                      : item.pendingAmt > 0
+                        ? `Sisa tagihan: Rp${remainingPokok.toLocaleString('id-ID')} (Antrean: Rp${item.pendingAmt.toLocaleString('id-ID')})`
+                        : `Sisa yang harus dibayarkan: Rp${remainingPokok.toLocaleString('id-ID')}`
+                  }
+                  trend={
+                    isPokokLunas
+                      ? { text: `Lunas penuh (Target Rp${targetPokok.toLocaleString('id-ID')} terpenuhi)`, isPositive: true }
+                      : item.pendingAmt > 0
+                        ? { text: `Menunggu ACC: Rp${item.pendingAmt.toLocaleString('id-ID')}`, isPositive: true }
+                        : { text: `Target kewajiban: Rp${targetPokok.toLocaleString('id-ID')}`, isPositive: false }
+                  }
+                  icon={<IconShield size={22} />}
+                />
+              )
+            }
+
+            if (item.code === 'WAJIB') {
+              return (
+                <StatCard
+                  key={item.id}
+                  label={`${item.name} Sah`}
+                  value={`Rp${item.amount.toLocaleString('id-ID')}`}
+                  subValue={
+                    item.pendingAmt > 0
+                      ? `Terverifikasi • Antrean: Rp${item.pendingAmt.toLocaleString('id-ID')}`
+                      : `Setoran rutin Rp${monthlySavingsAmount.toLocaleString('id-ID')}/bulan`
+                  }
+                  trend={
+                    item.pendingAmt > 0
+                      ? { text: `Pending ACC: Rp${item.pendingAmt.toLocaleString('id-ID')}`, isPositive: true }
+                      : undefined
+                  }
+                  icon={<IconTrendingUp size={22} />}
+                />
+              )
+            }
+
+            return (
+              <StatCard
+                key={item.id}
+                label={`${item.name} Sah`}
+                value={`Rp${item.amount.toLocaleString('id-ID')}`}
+                subValue={
+                  item.pendingAmt > 0
+                    ? `${item.txCount} transaksi sah • Antrean: Rp${item.pendingAmt.toLocaleString('id-ID')}`
+                    : `${item.txCount} transaksi terverifikasi`
+                }
+                trend={
+                  item.pendingAmt > 0
+                    ? { text: `Pending ACC: Rp${item.pendingAmt.toLocaleString('id-ID')}`, isPositive: true }
+                    : undefined
+                }
+                icon={<IconSavings size={22} />}
+              />
+            )
+          })}
+        </div>
+
+        {!showAllJenisCards && hiddenJenisCount > 0 && (
+          <div className="flex justify-center pt-1">
+            <button
+              type="button"
+              onClick={() => setShowAllJenisCards(true)}
+              className="text-xs font-semibold text-[#526158] hover:text-[#09A46E] bg-[#F8FAF7] hover:bg-[#E8F7F1] px-4 py-1.5 rounded-full border border-[#DCE3DE] transition-colors cursor-pointer"
+            >
+              + Tampilkan {hiddenJenisCount} jenis simpanan lainnya ({jenisCardsData.slice(MAX_VISIBLE_JENIS_CARDS).map((j) => j.name).join(', ')})
+            </button>
           </div>
         )}
-
-        <StatCard
-          label="Simpanan Pokok Sah"
-          value={`Rp${paidPokok.toLocaleString('id-ID')}`}
-          subValue={
-            isPokokLunas
-              ? 'Lunas Penuh (Sah)'
-              : pendingSummary.pokok > 0
-                ? `Sisa tagihan: Rp${remainingPokok.toLocaleString('id-ID')} (Antrean: Rp${pendingSummary.pokok.toLocaleString('id-ID')})`
-                : `Sisa yang harus dibayarkan: Rp${remainingPokok.toLocaleString('id-ID')}`
-          }
-          trend={
-            isPokokLunas
-              ? { text: `Lunas penuh (Target Rp${targetPokok.toLocaleString('id-ID')} terpenuhi)`, isPositive: true }
-              : pendingSummary.pokok > 0
-                ? { text: `Menunggu ACC: Rp${pendingSummary.pokok.toLocaleString('id-ID')}`, isPositive: true }
-                : { text: `Target kewajiban: Rp${targetPokok.toLocaleString('id-ID')}`, isPositive: false }
-          }
-          icon={<IconShield size={22} />}
-        />
-
-        <StatCard
-          label="Simpanan Wajib Sah"
-          value={`Rp${summary.wajib.toLocaleString('id-ID')}`}
-          subValue={
-            pendingSummary.wajib > 0
-              ? `Terverifikasi • Antrean: Rp${pendingSummary.wajib.toLocaleString('id-ID')}`
-              : `Setoran rutin Rp${monthlySavingsAmount.toLocaleString('id-ID')}/bulan`
-          }
-          trend={
-            pendingSummary.wajib > 0
-              ? { text: `Pending ACC: Rp${pendingSummary.wajib.toLocaleString('id-ID')}`, isPositive: true }
-              : undefined
-          }
-          icon={<IconTrendingUp size={22} />}
-        />
       </div>
 
       {/* Daftar Riwayat Simpanan */}
@@ -771,9 +873,8 @@ export const MemberSavingsPage: React.FC = () => {
                       const isTarik = s.jenis_transaksi === 'tarik';
                       const amount = Number(s.amount || s.nominal || 0);
                       return (
-                        <div className={`font-mono font-bold text-sm text-right whitespace-nowrap ${
-                          isPending ? 'text-amber-800' : isTarik ? 'text-rose-600' : 'text-[#075D20]'
-                        }`}>
+                        <div className={`font-mono font-bold text-sm text-right whitespace-nowrap ${isPending ? 'text-amber-800' : isTarik ? 'text-rose-600' : 'text-[#075D20]'
+                          }`}>
                           <div>
                             {isTarik ? `-Rp${amount.toLocaleString('id-ID')}` : `+Rp${amount.toLocaleString('id-ID')}`}
                           </div>
@@ -809,8 +910,8 @@ export const MemberSavingsPage: React.FC = () => {
                   <div
                     key={s.id || s.id_transaksi_simpanan}
                     className={`p-4 rounded-xl border ${isPending
-                        ? 'border-amber-300 bg-amber-50/80 border-l-4 border-l-amber-500 shadow-2xs'
-                        : 'border-[#DCE3DE] bg-[#F8FAF7]/80'
+                      ? 'border-amber-300 bg-amber-50/80 border-l-4 border-l-amber-500 shadow-2xs'
+                      : 'border-[#DCE3DE] bg-[#F8FAF7]/80'
                       } space-y-2`}
                   >
                     <div className="flex items-center justify-between">
@@ -860,10 +961,10 @@ export const MemberSavingsPage: React.FC = () => {
                       </span>
                       <div className="text-right">
                         <span className={`font-mono font-bold text-sm block ${isPending
-                            ? 'text-amber-800'
-                            : isTarik
-                              ? 'text-rose-600'
-                              : 'text-[#075D20]'
+                          ? 'text-amber-800'
+                          : isTarik
+                            ? 'text-rose-600'
+                            : 'text-[#075D20]'
                           }`}>
                           {isTarik ? `-Rp${amount.toLocaleString('id-ID')}` : `+Rp${amount.toLocaleString('id-ID')}`}
                         </span>

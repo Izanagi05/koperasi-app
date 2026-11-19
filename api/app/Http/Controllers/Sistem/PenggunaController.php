@@ -28,13 +28,17 @@ class PenggunaController extends Controller
 
         return [
             'id' => (string) $user->id,
+            'public_id' => $this->encodePublicId($user->id, 'usr'),
             'name' => $user->name,
             'username' => $emailPrefix,
             'email' => $user->email,
             'role' => $roleName,
             'id_peran' => $user->id_peran,
             'isActive' => $user->status === 'aktif',
+            'status' => $user->status,
             'memberId' => $user->anggota ? (string) $user->anggota->id_anggota : null,
+            'memberNumber' => $user->anggota?->nomor_anggota,
+            'memberStatus' => $user->anggota?->status_keanggotaan,
             'source' => 'REGISTERED',
             'created_at' => $user->created_at?->toIso8601String(),
         ];
@@ -84,6 +88,7 @@ class PenggunaController extends Controller
     public function show(int|string $id): JsonResponse
     {
         try {
+            $id = $this->resolveEntityId($id, 'users', 'id', ['email']);
             $user = User::query()->with(['peran', 'anggota'])->find($id);
 
             if (!$user) {
@@ -172,6 +177,7 @@ class PenggunaController extends Controller
     public function update(Request $request, int|string $id): JsonResponse
     {
         try {
+            $id = $this->resolveEntityId($id, 'users', 'id', ['email']);
             $currentUser = auth('api')->user();
             $user = User::query()->with(['peran', 'anggota'])->find($id);
 
@@ -250,6 +256,7 @@ class PenggunaController extends Controller
     public function updateStatus(Request $request, int|string $id): JsonResponse
     {
         try {
+            $id = $this->resolveEntityId($id, 'users', 'id', ['email']);
             $currentUser = auth('api')->user();
             $user = User::query()->with(['peran', 'anggota'])->find($id);
 
@@ -290,6 +297,7 @@ class PenggunaController extends Controller
     public function destroy(Request $request, int|string $id): JsonResponse
     {
         try {
+            $id = $this->resolveEntityId($id, 'users', 'id', ['email']);
             $currentUser = auth('api')->user();
             $user = User::query()->with(['peran', 'anggota'])->find($id);
 

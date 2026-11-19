@@ -24,7 +24,7 @@ class TransaksiSimpananController extends Controller
     public function index(Request $request): JsonResponse
     {
         try {
-            $perPage = min(max((int) $request->query('per_page', 50), 1), 200);
+            $perPage = $this->resolvePerPage($request, 200, 1000);
 
             $query = TransaksiSimpanan::query()
                 ->with([
@@ -52,14 +52,15 @@ class TransaksiSimpananController extends Controller
                     $myId = $this->getIdAnggota($currentUser);
                     $query->where('id_anggota', $myId ?: -1);
                 } else {
-                    $memberId = $request->query('memberId') ?? $request->query('id_anggota');
+                    $memberId = $request->input('memberId') ?? $request->input('id_anggota');
                     if ($memberId) {
-                        $query->where('id_anggota', (int) $memberId);
+                        $resolvedMemberId = $this->resolveEntityId($memberId, 'anggota', 'id_anggota', ['nomor_anggota', 'nik']);
+                        $query->where('id_anggota', $resolvedMemberId);
                     }
                 }
             }
 
-            $type = $request->query('type') ?? $request->query('kode');
+            $type = $request->input('type') ?? $request->input('kode');
             if ($type) {
                 $query->whereHas('simpanan.jenisSimpanan', function ($q) use ($type) {
                     $q->whereRaw('UPPER(kode) = ?', [strtoupper((string) $type)])
@@ -67,12 +68,16 @@ class TransaksiSimpananController extends Controller
                 });
             }
 
+            if ($request->filled('status')) {
+                $query->where('status', (string) $request->input('status'));
+            }
+
             if ($request->filled('from')) {
-                $query->whereDate('tanggal_pembayaran', '>=', (string) $request->query('from'));
+                $query->whereDate('tanggal_pembayaran', '>=', (string) $request->input('from'));
             }
 
             if ($request->filled('to')) {
-                $query->whereDate('tanggal_pembayaran', '<=', (string) $request->query('to'));
+                $query->whereDate('tanggal_pembayaran', '<=', (string) $request->input('to'));
             }
 
             $items = $query
@@ -481,9 +486,10 @@ class TransaksiSimpananController extends Controller
         );
     }
 
-    public function show(int $id_transaksi_simpanan): JsonResponse
+    public function show(int|string $id_transaksi_simpanan): JsonResponse
     {
         try {
+            $id_transaksi_simpanan = $this->resolveEntityId($id_transaksi_simpanan, 'transaksi_simpanan', 'id_transaksi_simpanan', ['nomor_referensi']);
             $item = TransaksiSimpanan::query()
                 ->with(['simpanan.jenisSimpanan', 'anggota.pengguna.peran', 'transaksiKeuangan'])
                 ->find($id_transaksi_simpanan);
@@ -508,9 +514,10 @@ class TransaksiSimpananController extends Controller
         }
     }
 
-    public function update(Request $request, int $id_transaksi_simpanan): JsonResponse
+    public function update(Request $request, int|string $id_transaksi_simpanan): JsonResponse
     {
         try {
+            $id_transaksi_simpanan = $this->resolveEntityId($id_transaksi_simpanan, 'transaksi_simpanan', 'id_transaksi_simpanan', ['nomor_referensi']);
             $currentUser = auth('api')->user();
             if ($currentUser) {
                 $roleName = strtolower(trim($currentUser->peran?->nama ?? ''));
@@ -833,9 +840,10 @@ class TransaksiSimpananController extends Controller
         }
     }
 
-    public function destroy(int $id_transaksi_simpanan): JsonResponse
+    public function destroy(int|string $id_transaksi_simpanan): JsonResponse
     {
         try {
+            $id_transaksi_simpanan = $this->resolveEntityId($id_transaksi_simpanan, 'transaksi_simpanan', 'id_transaksi_simpanan', ['nomor_referensi']);
             $item = TransaksiSimpanan::query()->find($id_transaksi_simpanan);
             if (!$item) {
                 return $this->failure('Data transaksi simpanan tidak ditemukan.', null, 404);

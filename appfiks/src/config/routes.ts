@@ -189,6 +189,7 @@ konten: {
       detail: "/admin/pengguna/:id",
     },
     
+    sistem: "/admin/pengaturan",
     peran: "/admin/peran",
     hakAkses: "/admin/hak-akses",
     auditLog: "/admin/audit-log",

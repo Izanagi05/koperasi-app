@@ -870,82 +870,82 @@ export default function Dashboard() {
           />
         ) : (
           <>
-            {/* Desktop / Tablet Table View via Template DataTable */}
-            <div className="hidden sm:block">
-              <DataTable
-                rows={anggotaSimpananHistory}
-                columns={[
-                  {
-                    key: "ref",
-                    header: "No. Bukti",
-                    render: (s) => (
-                      <span className="font-mono text-xs text-[#09A46E] font-semibold">
-                        {s.referenceNumber}
-                      </span>
-                    ),
-                  },
-                  {
-                    key: "type",
-                    header: "Jenis",
-                    render: (s) => {
-                      const isPokok = s.typeCode.includes("POKOK");
-                      const isWajib = s.typeCode.includes("WAJIB");
-                      const typeLabel = isPokok
-                        ? "Simpanan Pokok"
-                        : isWajib
-                          ? "Simpanan Wajib"
-                          : s.typeCode || "Simpanan";
-                      return (
-                        <Badge
-                          variant={isPokok ? "emerald" : isWajib ? "info" : "neutral"}
-                          size="sm"
-                        >
-                          {typeLabel}
-                        </Badge>
-                      );
-                    },
-                  },
-                  {
-                    key: "status",
-                    header: "Status",
-                    render: (s) => (
-                      s.isPending ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
-                          <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
-                          Menunggu ACC
+                          {/* Desktop / Tablet Table View via Template DataTable */}
+                          <div className="hidden sm:block">
+                            <DataTable
+                              rows={anggotaSimpananHistory}
+                              columns={[
+                                {
+                                  key: "ref",
+                                  header: "No. Bukti",
+                                  render: (s) => (
+                                    <span className="font-mono text-xs text-[#09A46E] font-semibold">
+                                      {s.referenceNumber}
+                                    </span>
+                                  ),
+                                },
+                                {
+                                  key: "type",
+                                  header: "Jenis",
+                                  render: (s) => {
+                                    const isPokok = s.typeCode.includes("POKOK");
+                                    const isWajib = s.typeCode.includes("WAJIB");
+                                    const typeLabel = isPokok
+                                      ? "Simpanan Pokok"
+                                      : isWajib
+                                        ? "Simpanan Wajib"
+                                        : s.typeCode || "Simpanan";
+                                    return (
+                                      <Badge
+                                        variant={isPokok ? "emerald" : isWajib ? "info" : "neutral"}
+                                        size="sm"
+                                      >
+                                        {typeLabel}
+                                      </Badge>
+                                    );
+                                  },
+                                },
+                                {
+                                  key: "status",
+                                  header: "Status",
+                                  render: (s) => (
+                                    s.isPending ? (
+                                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                                        <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
+                                        Menunggu ACC
+                                      </span>
+                                    ) : s.isAccepted ? (
+                                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                                        ✓ Sah
+                                      </span>
+                                    ) : (
+                                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-200">
+                                        ✕ Ditolak
+                                      </span>
+                                    )
+                                  ),
+                                },
+                                {
+                                  key: "date",
+                                  header: "Tanggal",
+                                  render: (s) => <span className="text-xs text-[#526158]">{s.transactionDate}</span>,
+                                },
+                                {
+                                  key: "recordedBy",
+                                  header: "Petugas",
+                                  render: (s) => <span className="text-xs text-[#526158]">{s.recordedBy}</span>,
+                                },
+                                {
+                                  key: "amount",
+                                  header: "Nominal",
+                                  align: "right",
+                                  render: (s) => {
+                                    const isTarik = s.jenisTransaksi === "tarik";
+                                    return (
+                                      <span className={`font-bold font-mono tabular-nums ${isTarik ? "text-rose-600" : s.isPending ? "text-amber-700" : "text-[#17211C]"}`}>
+                                        {isTarik ? "-" : "+"}Rp{s.amount.toLocaleString("id-ID")}
                         </span>
-                      ) : s.isAccepted ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
-                          ✓ Sah
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-200">
-                          ✕ Ditolak
-                        </span>
-                      )
-                    ),
-                  },
-                  {
-                    key: "date",
-                    header: "Tanggal",
-                    render: (s) => <span className="text-xs text-[#526158]">{s.transactionDate}</span>,
-                  },
-                  {
-                    key: "recordedBy",
-                    header: "Petugas",
-                    render: (s) => <span className="text-xs text-[#526158]">{s.recordedBy}</span>,
-                  },
-                  {
-                    key: "amount",
-                    header: "Nominal",
-                    align: "right",
-                    render: (s) => {
-                      const isTarik = s.jenisTransaksi === "tarik";
-                      return (
-                        <span className={`font-bold font-mono tabular-nums ${isTarik ? "text-rose-600" : s.isPending ? "text-amber-700" : "text-[#17211C]"}`}>
-                          {isTarik ? "-" : "+"}Rp{s.amount.toLocaleString("id-ID")}
-                        </span>
-                      );
+                );
                     },
                   },
                 ]}
@@ -970,11 +970,10 @@ export default function Dashboard() {
                 return (
                   <div
                     key={s.id}
-                    className={`p-3.5 rounded-xl border transition-all flex items-center justify-between gap-3 ${
-                      s.isPending
+                    className={`p-3.5 rounded-xl border transition-all flex items-center justify-between gap-3 ${s.isPending
                         ? "border-amber-200 bg-amber-50/50"
                         : "border-[#DCE3DE] bg-[#F8FAF7]/80"
-                    }`}
+                      }`}
                   >
                     <div className="space-y-1">
                       <div className="flex items-center gap-2">

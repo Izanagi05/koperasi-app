@@ -4,6 +4,7 @@ import type {
   AnggotaStatusHistory,
   KeanggotaanVerificationRecord,
 } from "../../types/cooperative-modules";
+import { toPublicId } from "../../utils/identifier";
 import { apiRequest } from "./client";
 
 export interface CreateAnggotaDto {
@@ -61,9 +62,10 @@ export interface VerifyAnggotaDocumentDto {
 
 export interface AnggotaListQuery {
   search?: string;
-  status?: Anggota["status"];
+  status?: Anggota["status"] | string;
   page?: number;
   limit?: number;
+  per_page?: number;
 }
 
 export interface AkunAnggotaDto {
@@ -113,24 +115,29 @@ function handleServiceError(error: unknown, fallback: string): never {
 export const anggotaApi = {
   list: async (query?: AnggotaListQuery): Promise<Anggota[]> => {
     try {
-      const params = new URLSearchParams();
-
-      if (query?.search) params.set("search", query.search);
-      if (query?.status) params.set("status", query.status);
-      if (query?.page) params.set("page", String(query.page));
-      if (query?.limit) params.set("limit", String(query.limit));
-
-      const response = await apiRequest<ApiResponse<Anggota[]>>(
-        `/anggota${params.toString() ? `?${params.toString()}` : ""}`,
+      const hasCriteria = Boolean(
+        query?.search || query?.status || query?.page || query?.limit || query?.per_page,
       );
 
-      const anggota = response.data?.data;
+      const response = hasCriteria
+        ? await apiRequest<ApiResponse<Anggota[]>>("/anggota/query", {
+            method: "POST",
+            body: {
+              search: query?.search,
+              status: query?.status,
+              page: query?.page,
+              per_page: query?.per_page ?? query?.limit ?? 200,
+            },
+          })
+        : await apiRequest<ApiResponse<Anggota[]>>("/anggota");
+
+      const anggota = (response.data as any)?.data ?? response.data;
 
       if (anggota === undefined) {
         throw new Error("Respons data anggota dari server tidak valid.");
       }
 
-      return anggota;
+      return Array.isArray(anggota) ? anggota : [];
     } catch (error) {
       handleServiceError(error, "Gagal mengambil data anggota.");
     }
@@ -138,8 +145,9 @@ export const anggotaApi = {
 
   get: async (anggotaId: string): Promise<Anggota> => {
     try {
+      const publicId = toPublicId(anggotaId, "mbr");
       const response = await apiRequest<{ data: Anggota }>(
-        `/anggota/${encodeURIComponent(anggotaId)}`,
+        `/anggota/${encodeURIComponent(publicId)}`,
       );
 
       return response.data;
@@ -231,8 +239,9 @@ export const anggotaApi = {
     payment: { receiptNumber: string; date: string },
   ): Promise<Anggota> => {
     try {
+      const publicId = toPublicId(anggotaId, "mbr");
       const response = await apiRequest<{ data: Anggota }>(
-        `/anggota/${encodeURIComponent(anggotaId)}/activation`,
+        `/anggota/${encodeURIComponent(publicId)}/activation`,
         {
           method: "POST",
           body: payment,
@@ -247,8 +256,9 @@ export const anggotaApi = {
 
   documents: async (anggotaId: string): Promise<AnggotaDocument[]> => {
     try {
+      const publicId = toPublicId(anggotaId, "mbr");
       const response = await apiRequest<{ data: AnggotaDocument[] }>(
-        `/anggota/${encodeURIComponent(anggotaId)}/documents`,
+        `/anggota/${encodeURIComponent(publicId)}/documents`,
       );
 
       return response.data;
@@ -262,8 +272,9 @@ export const anggotaApi = {
     data: FormData,
   ): Promise<AnggotaDocument> => {
     try {
+      const publicId = toPublicId(anggotaId, "mbr");
       const response = await apiRequest<{ data: AnggotaDocument }>(
-        `/anggota/${encodeURIComponent(anggotaId)}/documents`,
+        `/anggota/${encodeURIComponent(publicId)}/documents`,
         {
           method: "POST",
           body: data,
@@ -285,8 +296,9 @@ export const anggotaApi = {
     },
   ): Promise<AnggotaDocument> => {
     try {
+      const publicId = toPublicId(anggotaId, "mbr");
       const response = await apiRequest<{ data: AnggotaDocument }>(
-        `/anggota/${encodeURIComponent(anggotaId)}/documents/${encodeURIComponent(documentId)}/verification`,
+        `/anggota/${encodeURIComponent(publicId)}/documents/${encodeURIComponent(documentId)}/verification`,
         {
           method: "POST",
           body: data,
@@ -303,9 +315,10 @@ export const anggotaApi = {
     anggotaId: string,
   ): Promise<KeanggotaanVerificationRecord[]> => {
     try {
+      const publicId = toPublicId(anggotaId, "mbr");
       const response = await apiRequest<{
         data: KeanggotaanVerificationRecord[];
-      }>(`/anggota/${encodeURIComponent(anggotaId)}/verifications`);
+      }>(`/anggota/${encodeURIComponent(publicId)}/verifications`);
 
       return response.data;
     } catch (error) {
@@ -317,9 +330,10 @@ export const anggotaApi = {
     anggotaId: string,
   ): Promise<AnggotaStatusHistory[]> => {
     try {
+      const publicId = toPublicId(anggotaId, "mbr");
       const response = await apiRequest<{
         data: AnggotaStatusHistory[];
-      }>(`/anggota/${encodeURIComponent(anggotaId)}/status-history`);
+      }>(`/anggota/${encodeURIComponent(publicId)}/status-history`);
 
       return response.data;
     } catch (error) {
@@ -344,6 +358,7 @@ export const anggotaApi = {
     message?: string;
   }> => {
     try {
+      const publicId = toPublicId(anggotaId, "mbr");
       const response = await apiRequest<{
         message?: string;
         data: {
@@ -354,7 +369,7 @@ export const anggotaApi = {
           total_dikembalikan: number;
           rincian_simpanan?: Record<string, number>;
         };
-      }>(`/anggota/${encodeURIComponent(anggotaId)}`, {
+      }>(`/anggota/${encodeURIComponent(publicId)}`, {
         method: "DELETE",
         body: options,
       });

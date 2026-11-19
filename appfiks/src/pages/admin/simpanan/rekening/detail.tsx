@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/Button";
 import PageHeader, { Card } from "@/components/common/PageHeader";
 import DataTable, { type Column } from "@/components/common/DataTable";
 import { fmtDate, rp } from "@/utils/format";
+import { matchesPublicId } from "@/utils/identifier";
 import { fetchSimpanan, fetchSimpananAccounts, fetchJenisSimpanan } from "@/store/slices/simpananSlice";
 import { fetchAnggota } from "@/store/slices/anggotaSlice";
 import type { SimpananTransaksi } from "@/types";
@@ -47,21 +48,32 @@ export default function AdminSimpananRekeningDetailPage() {
     }
   }, [dispatch, anggotaList.length, simpananList.length, accounts.length]);
 
-  // Resolusi Anggota: id bisa berupa id_anggota ATAU id_simpanan ATAU no_rekening
+  // Resolusi Anggota: id bisa berupa public slug, id_anggota, id_simpanan, atau no_rekening
   const member = useMemo(() => {
     if (!id) return null;
 
-    // 1. Cek langsung ke daftar anggota
-    const byAnggotaId = anggotaList.find(
-      (x) => String(x.id ?? (x as any).id_anggota) === String(id)
+    // 1. Cek langsung ke daftar anggota (mendukung public slug & nomor_anggota)
+    const byAnggotaId = anggotaList.find((x) =>
+      matchesPublicId(
+        id,
+        x.id,
+        (x as any).id_anggota,
+        x.memberNumber,
+        (x as any).nomor_anggota,
+      )
     );
     if (byAnggotaId) return byAnggotaId;
 
-    // 2. Cek apakah id adalah id_simpanan atau no_rekening
-    const matchedAccount = accounts.find(
-      (a) =>
-        String(a.id_simpanan ?? a.id) === String(id) ||
-        String(a.nomor_rekening_simpanan) === String(id)
+    // 2. Cek apakah id adalah public slug / id_simpanan / no_rekening
+    const matchedAccount = accounts.find((a) =>
+      matchesPublicId(
+        id,
+        a.id_simpanan,
+        a.id,
+        a.nomor_rekening_simpanan,
+        a.id_anggota,
+        (a.anggota as any)?.nomor_anggota,
+      )
     );
     if (matchedAccount) {
       const accMemberId = matchedAccount.id_anggota ?? (matchedAccount.anggota as any)?.id_anggota;

@@ -24,7 +24,7 @@ class AnggotaController extends Controller
     public function index(Request $request): JsonResponse
     {
         try {
-            $perPage = min(max((int) $request->query('per_page', 15), 1), 100);
+            $perPage = $this->resolvePerPage($request, 200, 1000);
 
             $currentUser = auth('api')->user();
             $roleName = strtolower(trim($currentUser?->peran?->nama ?? ''));
@@ -41,6 +41,31 @@ class AnggotaController extends Controller
             if (!$isPengelola && $currentUser) {
                 $idAnggota = $currentUser->anggota?->id_anggota;
                 $query->where('id_anggota', $idAnggota ?: 0);
+            } else {
+                if ($request->filled('status') || $request->filled('status_keanggotaan')) {
+                    $statusVal = strtolower(trim((string) ($request->input('status_keanggotaan') ?? $request->input('status'))));
+                    $statusMap = [
+                        'active' => 'aktif',
+                        'pending_verification' => 'menunggu_verifikasi',
+                        'payment_pending' => 'menunggu_sp',
+                        'inactive' => 'keluar',
+                    ];
+                    $resolvedStatus = $statusMap[$statusVal] ?? $statusVal;
+                    if (in_array($resolvedStatus, ['menunggu_verifikasi', 'menunggu_revisi', 'menunggu_sp', 'aktif', 'keluar'], true)) {
+                        $query->where('status_keanggotaan', $resolvedStatus);
+                    }
+                }
+
+                if ($request->filled('search')) {
+                    $search = trim((string) $request->input('search'));
+                    $query->where(function ($q) use ($search) {
+                        $q->where('nama_lengkap', 'ILIKE', "%{$search}%")
+                          ->orWhere('nomor_anggota', 'ILIKE', "%{$search}%")
+                          ->orWhere('nik', 'ILIKE', "%{$search}%")
+                          ->orWhere('email', 'ILIKE', "%{$search}%")
+                          ->orWhere('nomor_telepon', 'ILIKE', "%{$search}%");
+                    });
+                }
             }
 
             $items = $query
@@ -73,6 +98,7 @@ class AnggotaController extends Controller
                 $spSetor = (float) ($anggota->total_sp_setor ?? 0);
                 $spTarik = (float) ($anggota->total_sp_tarik ?? 0);
                 $anggota->setAttribute('total_sp_kalkulasi', max(0.0, $spSetor - $spTarik));
+                $anggota->setAttribute('public_id', $this->encodePublicId($anggota->id_anggota, $anggota->nomor_anggota));
 
                 $setor = (float) ($anggota->total_setor ?? 0);
                 $tarik = (float) ($anggota->total_tarik ?? 0);
@@ -94,9 +120,10 @@ class AnggotaController extends Controller
      * Terima pendaftaran online dan aktifkan anggota (Level 1).
      * Mencatat Simpanan Pokok awal Rp 100.000 dengan status diterima.
      */
-    public function terimaDanAktifkan(Request $request, int $id_anggota): JsonResponse
+    public function terimaDanAktifkan(Request $request, int|string $id_anggota): JsonResponse
     {
         try {
+            $id_anggota = $this->resolveEntityId($id_anggota, 'anggota', 'id_anggota', ['nomor_anggota', 'nik']);
             $anggota = Anggota::query()->find($id_anggota);
             if (!$anggota) {
                 return $this->failure('Data anggota tidak ditemukan.', null, 404);
@@ -426,15 +453,21 @@ public function verifikasiOlehSekretaris(Request $request): JsonResponse
             return $this->failure('Hanya Sekretaris, Ketua, atau Admin yang berhak memverifikasi administrasi pendaftaran anggota.', null, 403);
         }
 
+        $rawIdAnggota = $request->input('id_anggota') ?? $request->input('memberId');
+        $resolvedIdAnggota = $rawIdAnggota ? $this->resolveEntityId($rawIdAnggota, 'anggota', 'id_anggota', ['nomor_anggota', 'nik']) : null;
+        if ($resolvedIdAnggota) {
+            $request->merge(['id_anggota' => $resolvedIdAnggota]);
+        }
+
         $validated = $request->validate([
             'id_anggota' => ['nullable', 'integer', 'exists:anggota,id_anggota'],
-            'memberId' => ['nullable', 'integer', 'exists:anggota,id_anggota'],
+            'memberId' => ['nullable'],
             'notes' => ['nullable', 'string'],
             'status' => ['nullable', 'string', Rule::in(['menunggu_sp', 'menunggu_revisi', 'APPROVED', 'REJECTED', 'REVISION_REQUIRED'])],
             'decision' => ['nullable', 'string'],
         ]);
 
-        $idAnggota = $validated['id_anggota'] ?? $validated['memberId'] ?? $request->input('id_anggota') ?? $request->input('memberId');
+        $idAnggota = $validated['id_anggota'] ?? $resolvedIdAnggota;
         if (!$idAnggota) {
             return $this->failure('ID anggota wajib diisi.', null, 422);
         }
@@ -941,9 +974,10 @@ public function tambahAnggotaLama(Request $request): JsonResponse
     }
 }
 
-    public function show(int $id_anggota): JsonResponse
+    public function show(int|string $id_anggota): JsonResponse
     {
         try {
+            $id_anggota = $this->resolveEntityId($id_anggota, 'anggota', 'id_anggota', ['nomor_anggota', 'nik']);
             $currentUser = auth('api')->user();
             $roleName = strtolower(trim($currentUser?->peran?->nama ?? ''));
             $isPengelola = in_array($roleName, ['admin', 'sekretaris', 'bendahara', 'ketua', 'pengawas'], true);
@@ -966,6 +1000,7 @@ public function tambahAnggotaLama(Request $request): JsonResponse
             if (!$item) {
                 return $this->failure('Data anggota tidak ditemukan.', null, 404);
             }
+            $item->setAttribute('public_id', $this->encodePublicId($item->id_anggota, $item->nomor_anggota));
             return $this->success('Data anggota berhasil diambil.', $item);
         } catch (ValidationException $e) {
             return $this->failure('Validasi gagal.', $e->errors(), 422);
@@ -977,7 +1012,9 @@ public function tambahAnggotaLama(Request $request): JsonResponse
     public function update(Request $request): JsonResponse
     {
         try {
-            $id_anggota = (int) ($request->input('id_anggota') ?? $request->route('id_anggota'));
+            $rawId = $request->input('id_anggota') ?? $request->route('id_anggota');
+            $id_anggota = $this->resolveEntityId($rawId, 'anggota', 'id_anggota', ['nomor_anggota', 'nik']);
+            $request->merge(['id_anggota' => $id_anggota]);
             $item = Anggota::query()->find($id_anggota);
             if (!$item) {
                 return $this->failure('Data anggota tidak ditemukan.', null, 404);
@@ -1073,9 +1110,10 @@ public function tambahAnggotaLama(Request $request): JsonResponse
         return $currentPath;
     }
 
-    public function destroy(Request $request, int $id_anggota): JsonResponse
+    public function destroy(Request $request, int|string $id_anggota): JsonResponse
     {
         try {
+            $id_anggota = $this->resolveEntityId($id_anggota, 'anggota', 'id_anggota', ['nomor_anggota', 'nik']);
             $currentUser = auth('api')->user();
             $roleName = strtolower(trim($currentUser?->peran?->nama ?? ''));
             if (!in_array($roleName, ['admin', 'ketua', 'bendahara', 'sekretaris'], true)) {
@@ -1234,8 +1272,9 @@ public function tambahAnggotaLama(Request $request): JsonResponse
     /**
      * Alirkan berkas foto KTP (mendukung disk local, disk public, data URI base64, dan URL eksternal)
      */
-    public function streamFotoKtp(int $id_anggota)
+    public function streamFotoKtp(int|string $id_anggota)
     {
+        $id_anggota = $this->resolveEntityId($id_anggota, 'anggota', 'id_anggota', ['nomor_anggota', 'nik']);
         $currentUser = auth('api')->user();
         if ($currentUser) {
             $roleName = strtolower(trim($currentUser->peran?->nama ?? ''));
@@ -1305,8 +1344,9 @@ public function tambahAnggotaLama(Request $request): JsonResponse
     /**
      * Daftar dokumen anggota (disintesis dari anggota.foto_ktp & log_audit tanpa tabel baru).
      */
-    public function documents(int $id_anggota): JsonResponse
+    public function documents(int|string $id_anggota): JsonResponse
     {
+        $id_anggota = $this->resolveEntityId($id_anggota, 'anggota', 'id_anggota', ['nomor_anggota', 'nik']);
         $anggota = Anggota::query()->find($id_anggota);
         if (!$anggota) {
             return $this->failure('Data anggota tidak ditemukan.', null, 404);
@@ -1340,8 +1380,9 @@ public function tambahAnggotaLama(Request $request): JsonResponse
     /**
      * Unggah / perbarui dokumen KTP anggota.
      */
-    public function uploadDocument(Request $request, int $id_anggota): JsonResponse
+    public function uploadDocument(Request $request, int|string $id_anggota): JsonResponse
     {
+        $id_anggota = $this->resolveEntityId($id_anggota, 'anggota', 'id_anggota', ['nomor_anggota', 'nik']);
         $anggota = Anggota::query()->find($id_anggota);
         if (!$anggota) {
             return $this->failure('Data anggota tidak ditemukan.', null, 404);
@@ -1375,8 +1416,9 @@ public function tambahAnggotaLama(Request $request): JsonResponse
     /**
      * Verifikasi dokumen anggota (terima -> menunggu_sp, tolak -> menunggu_revisi).
      */
-    public function verifyDocument(Request $request, int $id_anggota, string $docId): JsonResponse
+    public function verifyDocument(Request $request, int|string $id_anggota, string $docId): JsonResponse
     {
+        $id_anggota = $this->resolveEntityId($id_anggota, 'anggota', 'id_anggota', ['nomor_anggota', 'nik']);
         $status = strtoupper(trim((string) $request->input('status', 'ACCEPTED')));
         $notes = $request->input('notes');
         $request->merge([
@@ -1407,8 +1449,9 @@ public function tambahAnggotaLama(Request $request): JsonResponse
     /**
      * Riwayat verifikasi anggota dari log_audit.
      */
-    public function verifications(int $id_anggota): JsonResponse
+    public function verifications(int|string $id_anggota): JsonResponse
     {
+        $id_anggota = $this->resolveEntityId($id_anggota, 'anggota', 'id_anggota', ['nomor_anggota', 'nik']);
         $anggota = Anggota::query()->find($id_anggota);
         if (!$anggota) {
             return $this->failure('Data anggota tidak ditemukan.', null, 404);
@@ -1439,8 +1482,9 @@ public function tambahAnggotaLama(Request $request): JsonResponse
     /**
      * Riwayat perubahan status keanggotaan dari log_audit & timestamp anggota.
      */
-    public function statusHistory(int $id_anggota): JsonResponse
+    public function statusHistory(int|string $id_anggota): JsonResponse
     {
+        $id_anggota = $this->resolveEntityId($id_anggota, 'anggota', 'id_anggota', ['nomor_anggota', 'nik']);
         $anggota = Anggota::query()->find($id_anggota);
         if (!$anggota) {
             return $this->failure('Data anggota tidak ditemukan.', null, 404);

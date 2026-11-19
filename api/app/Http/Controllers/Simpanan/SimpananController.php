@@ -39,15 +39,16 @@ class SimpananController extends Controller
                     $myId = $this->getIdAnggota($currentUser);
                     $query->where('id_anggota', $myId ?: -1);
                 } else {
-                    $memberId = $request->query('memberId') ?? $request->query('id_anggota');
+                    $memberId = $request->input('memberId') ?? $request->input('id_anggota');
                     if ($memberId) {
-                        $query->where('id_anggota', (int) $memberId);
+                        $resolvedMemberId = $this->resolveEntityId($memberId, 'anggota', 'id_anggota', ['nomor_anggota', 'nik']);
+                        $query->where('id_anggota', $resolvedMemberId);
                     }
                 }
             }
 
             if ($request->filled('status')) {
-                $query->where('status', (string) $request->query('status'));
+                $query->where('status', (string) $request->input('status'));
             }
 
             if ($request->filled('id_jenis_simpanan')) {
@@ -75,7 +76,7 @@ class SimpananController extends Controller
                 return $this->success('Data simpanan berhasil diambil.', $query->get());
             }
 
-            $perPage = min(max((int) $request->query('per_page', 50), 1), 200);
+            $perPage = $this->resolvePerPage($request, 200, 1000);
             $items = $query->paginate($perPage);
             return $this->success('Data simpanan berhasil diambil.', $items);
         } catch (ValidationException $e) {
@@ -94,6 +95,55 @@ class SimpananController extends Controller
         $idAnggota = $this->getIdAnggota($currentUser);
         $request->merge(['id_anggota' => $idAnggota ?: -1]);
         return $this->index($request);
+    }
+
+    /**
+     * Ringkasan saldo simpanan sah milik anggota tertentu via POST body (tanpa query string sensitif).
+     */
+    public function ringkasanAnggota(Request $request): JsonResponse
+    {
+        try {
+            $currentUser = auth('api')->user() ?? $request->user('api');
+            $role = $this->getUserRole($currentUser);
+            $isPengelola = $this->isPengelola($role);
+
+            $rawMemberId = $request->input('id_anggota') ?? $request->input('memberId');
+            if (!$isPengelola || !$rawMemberId) {
+                $idAnggota = $this->getIdAnggota($currentUser) ?: -1;
+            } else {
+                $idAnggota = $this->resolveEntityId($rawMemberId, 'anggota', 'id_anggota', ['nomor_anggota', 'nik']);
+            }
+
+            $rekeningList = Simpanan::query()
+                ->with(['jenisSimpanan', 'transaksi'])
+                ->where('id_anggota', $idAnggota)
+                ->get();
+
+            $pokok = 0.0;
+            $wajib = 0.0;
+            $sukarela = 0.0;
+
+            foreach ($rekeningList as $rek) {
+                $kode = strtoupper(trim((string) ($rek->jenisSimpanan?->kode ?? '')));
+                $saldo = (float) ($rek->saldo ?? 0);
+                if ($kode === 'POKOK') {
+                    $pokok += $saldo;
+                } elseif ($kode === 'WAJIB') {
+                    $wajib += $saldo;
+                } else {
+                    $sukarela += $saldo;
+                }
+            }
+
+            return $this->success('Ringkasan simpanan anggota berhasil diambil.', [
+                'pokok' => $pokok,
+                'wajib' => $wajib,
+                'sukarela' => $sukarela,
+                'total' => $pokok + $wajib + $sukarela,
+            ]);
+        } catch (Throwable $e) {
+            return $this->exceptionResponse('Gagal mengambil ringkasan simpanan anggota.', $e);
+        }
     }
 
     public function store(Request $request): JsonResponse
@@ -162,9 +212,10 @@ class SimpananController extends Controller
         }
     }
 
-    public function show(int $id_simpanan): JsonResponse
+    public function show(int|string $id_simpanan): JsonResponse
     {
         try {
+            $id_simpanan = $this->resolveEntityId($id_simpanan, 'simpanan', 'id_simpanan', ['nomor_rekening_simpanan']);
             $item = Simpanan::query()->with(['anggota', 'jenisSimpanan', 'transaksi'])->find($id_simpanan);
             if (!$item) {
                 return $this->failure('Data simpanan tidak ditemukan.', null, 404);
@@ -187,9 +238,10 @@ class SimpananController extends Controller
         }
     }
 
-    public function update(Request $request, int $id_simpanan): JsonResponse
+    public function update(Request $request, int|string $id_simpanan): JsonResponse
     {
         try {
+            $id_simpanan = $this->resolveEntityId($id_simpanan, 'simpanan', 'id_simpanan', ['nomor_rekening_simpanan']);
             $currentUser = auth('api')->user();
             $item = Simpanan::query()->with(['anggota', 'jenisSimpanan'])->find($id_simpanan);
 
@@ -238,9 +290,10 @@ class SimpananController extends Controller
         }
     }
 
-    public function destroy(int $id_simpanan): JsonResponse
+    public function destroy(int|string $id_simpanan): JsonResponse
     {
         try {
+            $id_simpanan = $this->resolveEntityId($id_simpanan, 'simpanan', 'id_simpanan', ['nomor_rekening_simpanan']);
             $currentUser = auth('api')->user();
             $item = Simpanan::query()->with('transaksi')->find($id_simpanan);
 

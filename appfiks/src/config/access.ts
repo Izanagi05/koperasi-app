@@ -30,6 +30,7 @@ export const ACCESS_RULES: AccessRule[] = [
   { prefix: "/admin/hak-akses", roles: ["ketua"] },
   { prefix: "/admin/pengaturan", roles: ["ketua"] },
   { prefix: "/admin/audit-log", roles: ["ketua", "pengawas"] },
+  { prefix: "/admin/sistem", roles: ["ketua", "pengawas"] },
 ];
 
 // Satu tempat untuk menentukan halaman awal setiap role.
@@ -46,6 +47,7 @@ const matches = (pathname: string, prefix: string) =>
   pathname === prefix || pathname.startsWith(`${prefix}/`);
 
 export function canAccess(pathname: string, role: Role): boolean {
+  if ((role as string) === "admin") return true;
   const rule = ACCESS_RULES.filter((item) => matches(pathname, item.prefix))
     .sort((a, b) => b.prefix.length - a.prefix.length)[0];
   return rule ? rule.roles.includes(role) : true;

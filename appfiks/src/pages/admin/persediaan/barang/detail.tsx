@@ -7,6 +7,7 @@ import { StatCard } from "@/components/ui/StatCard";
 import PageHeader, { Card } from "@/components/common/PageHeader";
 import DataTable, { type Column } from "@/components/common/DataTable";
 import { fmtDate, rp } from "@/utils/format";
+import { matchesPublicId } from "@/utils/identifier";
 import type { PersediaanMovement } from "@/types/cooperative-modules";
 import { useAppDispatch } from "@/store/hooks";
 import { fetchPersediaanCategories, fetchPersediaanItems, fetchPersediaanMovements } from "@/store/slices/persediaanSlice";
@@ -24,7 +25,7 @@ export default function AdminPersediaanBarangDetailPage() {
     void dispatch(fetchPersediaanMovements());
   }, [dispatch]);
 
-  const item = persediaan.items.find((i) => i.id === id);
+  const item = persediaan.items.find((i) => matchesPublicId(id, i.id, i.code));
   if (!item) {
     if (persediaan.loadingItems || (!persediaan.itemsLoaded && !persediaan.error)) {
       return <div className="py-10 text-center text-sm text-gray-500">Memuat data barang...</div>;

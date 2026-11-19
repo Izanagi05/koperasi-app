@@ -10,6 +10,7 @@ import ConfirmModal from "@/components/common/ConfirmModal";
 import JournalFormModal from "@/components/accounting/JournalFormModal";
 import { useNotice } from "@/hooks/useNotice";
 import { fmtDate, rp } from "@/utils/format";
+import { matchesPublicId } from "@/utils/identifier";
 import { useAppDispatch } from "@/store/hooks";
 import { cancelGeneralJournal, postGeneralJournal } from "@/store/slices/akuntansiSlice";
 
@@ -25,7 +26,7 @@ export default function AdminAkuntansiJurnalDetailPage() {
   const safePeriods = Array.isArray(akuntansi.periods) ? akuntansi.periods : [];
   const safeAccounts = Array.isArray(akuntansi.accounts) ? akuntansi.accounts : [];
 
-  const j = safeJournals.find((x) => String(x.id) === String(id));
+  const j = safeJournals.find((x) => matchesPublicId(id, x.id, x.number));
   if (!j) return <EmptyState title="Jurnal Tidak Ditemukan" description="Jurnal mungkin sudah dihapus atau ID salah." action={<Link to={ROUTES.admin.akuntansi.jurnal.root} className="text-[#09A46E] font-semibold text-sm">← Kembali ke daftar jurnal</Link>} />;
 
   const canEdit = can("accounting.manage");

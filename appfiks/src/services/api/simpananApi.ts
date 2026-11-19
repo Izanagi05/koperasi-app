@@ -3,6 +3,7 @@ import type {
   SimpananAccount,
   SimpananRule,
 } from "../../types/cooperative-modules";
+import { toPublicId } from "../../utils/identifier";
 import { apiRequest } from "./client";
 
 export interface SimpananListQuery {
@@ -114,24 +115,34 @@ export const simpananApi = {
     query?: SimpananListQuery,
   ): Promise<SimpananTransaksi[]> => {
     try {
-      const params = new URLSearchParams();
-
-      if (query?.memberId) params.set("memberId", query.memberId);
-      if (query?.type) params.set("type", query.type);
-      if (query?.from) params.set("from", query.from);
-      if (query?.to) params.set("to", query.to);
-      const response = await apiRequest<
-        ApiResponse<ApiPaginatedData<SimpananTransaksi[]>>
-      >(
-        `/transaksi-simpanan${params.toString() ? `?${params.toString()}` : ""}`,
+      const hasCriteria = Boolean(
+        query?.memberId || query?.type || query?.from || query?.to,
       );
+
+      const response = hasCriteria
+        ? await apiRequest<ApiResponse<ApiPaginatedData<SimpananTransaksi[]>>>(
+            "/transaksi-simpanan/query",
+            {
+              method: "POST",
+              body: {
+                memberId: query?.memberId ? toPublicId(query.memberId, "mbr") : undefined,
+                type: query?.type,
+                from: query?.from,
+                to: query?.to,
+                per_page: 200,
+              },
+            },
+          )
+        : await apiRequest<ApiResponse<ApiPaginatedData<SimpananTransaksi[]>>>(
+            "/transaksi-simpanan",
+          );
       const transaksi = (response.data as any)?.data ?? response.data;
 
       if (transaksi === undefined) {
         throw new Error("Respons data transaksi simpanan dari server tidak valid.");
       }
 
-      return transaksi;
+      return Array.isArray(transaksi) ? transaksi : [];
     } catch (error) {
       handleServiceError(error, "Gagal mengambil data transaksi simpanan.");
     }
@@ -312,8 +323,9 @@ submitDeposit: async (data: {
   rejectionReason?: string,
 ): Promise<any> => {
   try {
+    const publicId = toPublicId(id, "trx");
     const response = await apiRequest<any>(
-      `/transaksi-simpanan/${encodeURIComponent(id)}`,
+      `/transaksi-simpanan/${encodeURIComponent(publicId)}`,
       {
         method: "PUT",
         body: {
@@ -355,8 +367,9 @@ submitDeposit: async (data: {
     },
   ): Promise<SimpananTransaksi> => {
     try {
+      const publicId = toPublicId(id, "trx");
       const response = await apiRequest<any>(
-        `/transaksi-simpanan/${encodeURIComponent(id)}`,
+        `/transaksi-simpanan/${encodeURIComponent(publicId)}`,
         {
           method: "PUT",
           body: data,
@@ -383,11 +396,17 @@ submitDeposit: async (data: {
   ): Promise<AnggotaSimpananSummary> => {
     try {
       const response = await apiRequest<
-        ApiResponse<ApiPaginatedData<AnggotaSimpananSummary>>
+        ApiResponse<AnggotaSimpananSummary>
       >(
-        `/simpanan?id_anggota=${encodeURIComponent(anggotaId)}`,
+        "/simpanan/ringkasan-anggota",
+        {
+          method: "POST",
+          body: {
+            id_anggota: toPublicId(anggotaId, "mbr"),
+          },
+        },
       );
-      const ringkasan = response.data?.data;
+      const ringkasan = (response.data as any)?.data ?? response.data;
 
       if (ringkasan === undefined) {
         throw new Error("Respons ringkasan simpanan dari server tidak valid.");
@@ -403,17 +422,20 @@ submitDeposit: async (data: {
     query?: SimpananAccountListQuery,
   ): Promise<SimpananAccount[]> => {
     try {
-      const params = new URLSearchParams();
-
-      if (query?.memberId) params.set("id_anggota", String(query.memberId));
-      if (query?.status) params.set("status", String(query.status));
-      if (query?.search) params.set("search", String(query.search));
-      if (query?.jenis) params.set("jenis", String(query.jenis));
-      if (query?.id_jenis_simpanan) params.set("id_jenis_simpanan", String(query.id_jenis_simpanan));
-      if (query?.all !== false) params.set("all", "1");
-
       const response = await apiRequest<unknown>(
-        `/simpanan${params.toString() ? `?${params.toString()}` : ""}`,
+        "/simpanan/query",
+        {
+          method: "POST",
+          body: {
+            id_anggota: query?.memberId ? toPublicId(query.memberId, "mbr") : undefined,
+            status: query?.status,
+            search: query?.search,
+            jenis: query?.jenis,
+            id_jenis_simpanan: query?.id_jenis_simpanan,
+            all: query?.all !== false,
+            per_page: 200,
+          },
+        },
       );
       return getResponseList<SimpananAccount>(response);
     } catch (error) {
@@ -425,8 +447,9 @@ submitDeposit: async (data: {
     id: number | string,
   ): Promise<SimpananAccount> => {
     try {
+      const publicId = toPublicId(id, "simp");
       const response = await apiRequest<unknown>(
-        `/simpanan/${encodeURIComponent(id)}`,
+        `/simpanan/${encodeURIComponent(publicId)}`,
       );
       return getResponseData<SimpananAccount>(response);
     } catch (error) {
@@ -456,8 +479,9 @@ submitDeposit: async (data: {
     data: UpdateSimpananAccountDto,
   ): Promise<SimpananAccount> => {
     try {
+      const publicId = toPublicId(id, "simp");
       const response = await apiRequest<unknown>(
-        `/simpanan/${encodeURIComponent(id)}`,
+        `/simpanan/${encodeURIComponent(publicId)}`,
         {
           method: "PUT",
           body: data,
@@ -473,8 +497,9 @@ submitDeposit: async (data: {
     id: number | string,
   ): Promise<void> => {
     try {
+      const publicId = toPublicId(id, "simp");
       await apiRequest<unknown>(
-        `/simpanan/${encodeURIComponent(id)}`,
+        `/simpanan/${encodeURIComponent(publicId)}`,
         {
           method: "DELETE",
         },

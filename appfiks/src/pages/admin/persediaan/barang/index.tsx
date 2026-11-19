@@ -10,6 +10,7 @@ import DataTable, { type Column } from "@/components/common/DataTable";
 import { Field, FormError, MoneyInput, SelectInput, TextInput } from "@/components/common/Field";
 import { useNotice } from "@/hooks/useNotice";
 import { rp } from "@/utils/format";
+import { toPublicId } from "@/utils/identifier";
 import type { MerchandiseItem } from "@/types/cooperative-modules";
 import { useAppDispatch } from "@/store/hooks";
 import { useEffect, useState } from "react";
@@ -104,7 +105,7 @@ export default function AdminPersediaanBarangIndexPage() {
               dispatch(fetchPersediaanItems()),
             ]);
           }}
-          onRowClick={(i) => navigate(ROUTES.admin.persediaan.barang.detail.replace(":id", i.id))}
+          onRowClick={(i) => navigate(ROUTES.admin.persediaan.barang.detail.replace(":id", toPublicId(i.id, i.code)))}
         />
       </Card>
 

@@ -18,7 +18,7 @@ class BarangController extends Controller
     public function index(Request $request): JsonResponse
     {
         try {
-            $perPage = min(max((int) $request->query('per_page', 50), 1), 200);
+            $perPage = $this->resolvePerPage($request, 200, 1000);
             $query = Barang::query()->with(['kategori', 'detailPembelian']);
             if ($request->has('activeOnly') && filter_var($request->query('activeOnly'), FILTER_VALIDATE_BOOLEAN)) {
                 $query->where('aktif', true);

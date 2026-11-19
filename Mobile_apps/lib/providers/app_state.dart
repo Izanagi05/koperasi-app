@@ -113,7 +113,7 @@ class AppState extends ChangeNotifier {
           _userRole = (userData['role'] ?? 'anggota').toString().toLowerCase();
           _officerData = userData['officer'] as Map<String, dynamic>?;
           _userAccountKey = _deriveUserAccountKey(userData);
-          final memberObj = userData['member'] as Map<String, dynamic>?;
+          final memberObj = (userData['anggota'] ?? userData['member']) as Map<String, dynamic>?;
           _member = MemberProfile.fromApi(user: userData, member: memberObj);
         }
 
@@ -407,7 +407,7 @@ class AppState extends ChangeNotifier {
         _userRole = (user['role'] ?? _userRole).toString().toLowerCase();
         _officerData = user['officer'] as Map<String, dynamic>? ?? _officerData;
         _userAccountKey = _deriveUserAccountKey(user, _userAccountKey);
-        final memberObj = user['member'] as Map<String, dynamic>?;
+        final memberObj = (user['anggota'] ?? user['member']) as Map<String, dynamic>?;
 
         if (isOfficer) {
           // Untuk Pengurus (Ketua, Sekretaris, Bendahara, Pengawas):
@@ -420,11 +420,12 @@ class AppState extends ChangeNotifier {
           _loanHistory.clear();
           _savingsHistory.clear();
         } else {
-          final memberId = memberObj?['id']?.toString() ?? user['id']?.toString() ?? '1';
+          final memberId =
+              (memberObj?['id_anggota'] ?? memberObj?['id'] ?? user['id'] ?? '1').toString();
 
           // 1. Rangkuman Simpanan Pokok, Wajib & Sukarela Realtime dari Database
           final savingsSummary = await _api.getSavingsSummary(memberId);
-          _myShuReport = await _api.getMyShu();
+          _myShuReport = await _api.getMyShu(memberId: memberId);
 
           // 2. Perbarui Profil Anggota Realtime
           _member = MemberProfile.fromApi(
@@ -546,6 +547,7 @@ class AppState extends ChangeNotifier {
 
   Future<bool> login(String nikOrEmail, [String password = 'password123']) async {
     _isSyncingWithApi = true;
+    _apiSyncError = null;
     notifyListeners();
 
     try {
@@ -571,7 +573,7 @@ class AppState extends ChangeNotifier {
           _userRole = (userObj['role'] ?? 'anggota').toString().toLowerCase();
           _officerData = userObj['officer'] as Map<String, dynamic>?;
           _userAccountKey = _deriveUserAccountKey(userObj, nikOrEmail);
-          final memberObj = userObj['member'] as Map<String, dynamic>?;
+          final memberObj = (userObj['anggota'] ?? userObj['member']) as Map<String, dynamic>?;
           _member = MemberProfile.fromApi(user: userObj, member: memberObj);
         } else {
           _userAccountKey = _deriveUserAccountKey(null, nikOrEmail);
@@ -604,9 +606,12 @@ class AppState extends ChangeNotifier {
         _isSyncingWithApi = false;
         notifyListeners();
         return true;
+      } else {
+        _apiSyncError = res['message']?.toString();
       }
     } catch (e) {
       debugPrint('AppState.login error: $e');
+      _apiSyncError = e.toString();
     }
 
     _isSyncingWithApi = false;
@@ -847,7 +852,7 @@ class AppState extends ChangeNotifier {
           _userRole = (userObj['role'] ?? 'anggota').toString().toLowerCase();
           _officerData = userObj['officer'] as Map<String, dynamic>?;
           _userAccountKey = _deriveUserAccountKey(userObj, socialEmail);
-          final memberObj = userObj['member'] as Map<String, dynamic>?;
+          final memberObj = (userObj['anggota'] ?? userObj['member']) as Map<String, dynamic>?;
           _member = MemberProfile.fromApi(user: userObj, member: memberObj);
         }
 
@@ -1063,66 +1068,51 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  // Setoran Simpanan Dinamis (Pokok, Wajib, Sukarela)
-  Future<void> submitDepositTransaction({
+  // Setoran Simpanan Dinamis (Pokok, Wajib, Sukarela) -> terhubung langsung ke API Backend
+  Future<Map<String, dynamic>> submitDepositTransaction({
     required int amount,
     required SavingsType type,
     required PaymentChannel method,
     String? proofImage,
   }) async {
-    if (_member == null) return;
-    final now = DateTime.now();
-    final dateStr =
-        '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
-
-    final prefix = type == SavingsType.pokok ? 'POK' : (type == SavingsType.wajib ? 'WJB' : 'SUK');
-    final newTx = SavingsTransaction(
-      id: 'SAV-$prefix-${now.millisecondsSinceEpoch.toString().substring(8)}',
-      date: dateStr,
-      type: type,
-      amount: amount,
-      method: method,
-      referenceNumber: '$prefix-${now.millisecondsSinceEpoch.toString().substring(7)}',
-      status: 'CONFIRMED',
-      proofImageUrl: proofImage,
-      note: 'Setoran Simpanan ${type == SavingsType.pokok ? "Pokok" : (type == SavingsType.wajib ? "Wajib" : "Sukarela")} Mobile',
-    );
-
-    _savingsHistory.insert(0, newTx);
-    if (type == SavingsType.pokok) {
-      _member!.simpananPokok += amount;
-    } else if (type == SavingsType.wajib) {
-      _member!.simpananWajib += amount;
-    } else {
-      _member!.simpananSukarela += amount;
+    if (_member == null) {
+      return {'success': false, 'message': 'Data anggota belum dimuat.'};
     }
-    notifyListeners();
 
-    // Kirim langsung ke backend API
+    String methodStr = 'TRANSFER BANK';
+    if (method == PaymentChannel.agenBrilink) methodStr = 'BRILINK';
+    if (method == PaymentChannel.kasKeliling) methodStr = 'TUNAI';
+
+    String typeStr = 'SUKARELA';
+    if (type == SavingsType.pokok) typeStr = 'POKOK';
+    if (type == SavingsType.wajib) typeStr = 'WAJIB';
+
     try {
-      String methodStr = 'TRANSFER_BANK';
-      if (method == PaymentChannel.agenBrilink) methodStr = 'QRIS';
-      if (method == PaymentChannel.kasKeliling) methodStr = 'TUNAI';
-
-      String typeStr = 'SUKARELA';
-      if (type == SavingsType.pokok) typeStr = 'POKOK';
-      if (type == SavingsType.wajib) typeStr = 'WAJIB';
-
-      await _api.submitDeposit(
+      final res = await _api.submitDeposit(
         type: typeStr,
         amount: amount,
         paymentMethod: methodStr,
-        proofImageUrl: proofImage ?? 'https://images.unsplash.com/photo-1554415707-9e49017a1430?w=400',
+        proofImageUrl: proofImage,
         notes: 'Setoran $typeStr via Mobile Apps',
+        memberId: _member!.id,
       );
+      if (res['success'] == true) {
+        await fetchUserDataFromApi();
+      }
+      return res;
     } catch (e) {
       debugPrint('submitDepositTransaction API error: $e');
+      return {'success': false, 'message': 'Gagal mengirim setoran: $e'};
     }
   }
 
   // Setoran Simpanan Sukarela Dinamis (Koneksi Backend)
-  Future<void> submitVoluntaryDeposit(int amount, PaymentChannel method, {String? proofImage}) async {
-    await submitDepositTransaction(
+  Future<Map<String, dynamic>> submitVoluntaryDeposit(
+    int amount,
+    PaymentChannel method, {
+    String? proofImage,
+  }) async {
+    return submitDepositTransaction(
       amount: amount,
       type: SavingsType.sukarela,
       method: method,
@@ -1131,50 +1121,43 @@ class AppState extends ChangeNotifier {
   }
 
   // Pembayaran Angsuran Pinjaman Dinamis (Koneksi Backend)
-  Future<void> payInstallment(int monthIndex, int amount, {String? receiptNumber, String? proofDataUri}) async {
-    if (_activeLoan == null) return;
+  Future<Map<String, dynamic>> payInstallment(
+    int monthIndex,
+    int amount, {
+    String? receiptNumber,
+    String? proofDataUri,
+    String paymentMethod = 'TRANSFER BANK',
+  }) async {
+    if (_activeLoan == null) {
+      return {'success': false, 'message': 'Tidak ada pinjaman aktif yang ditemukan.'};
+    }
 
     final loanId = _activeLoan!.id;
-
-    for (var inst in _activeLoan!.installments) {
+    int? installmentId;
+    for (final inst in _activeLoan!.installments) {
       if (inst.monthIndex == monthIndex) {
-        inst.status = InstallmentStatus.paid;
-        inst.paidAt = DateTime.now().toString().substring(0, 16);
-        inst.receiptNumber =
-            receiptNumber ?? 'REC-${DateTime.now().millisecondsSinceEpoch.toString().substring(7)}';
+        installmentId = inst.installmentId;
+        break;
       }
     }
 
-    _activeLoan!.remainingBalance =
-        (_activeLoan!.remainingBalance - amount).clamp(0, 999999999);
-
-    final isAllPaid = _activeLoan!.installments
-        .every((i) => i.status == InstallmentStatus.paid);
-
-    if (isAllPaid) {
-      _activeLoan!.status = LoanStatus.paidOff;
-      _loanHistory.insert(0, _activeLoan!);
-      _activeLoan = null;
-    }
-
-    notifyListeners();
-
-    // Kirim langsung ke backend API
     try {
       final res = await _api.submitPayment(
         loanId: loanId,
+        installmentId: installmentId,
         amount: amount,
         monthNumber: monthIndex,
-        method: 'BANK_TRANSFER',
-        proofImageUrl: proofDataUri ?? 'https://images.unsplash.com/photo-1554415707-9e49017a1430?w=400',
+        method: paymentMethod,
+        proofImageUrl: proofDataUri,
         notes: 'Pembayaran Angsuran Bulan ke-$monthIndex via Mobile Apps',
       );
       if (res['success'] == true) {
-        // Ambil data terbaru dari backend sehingga benar-benar sinkron permanen
         await fetchUserDataFromApi();
       }
+      return res;
     } catch (e) {
       debugPrint('payInstallment API error: $e');
+      return {'success': false, 'message': 'Gagal mengirim pembayaran: $e'};
     }
   }
 
@@ -1271,68 +1254,37 @@ class AppState extends ChangeNotifier {
     );
   }
 
-  // Pengajuan Pinjaman Modal Baru
-  void submitLoanApplication(
+  // Pengajuan Pinjaman Modal Baru -> terhubung langsung ke API Backend
+  Future<Map<String, dynamic>> submitLoanApplication(
     String businessName,
     String sector,
     int amount,
     int tenure, {
     AiBusinessAnalysis? analysis,
-  }) {
-    final monthlyInst = ((amount + 30000) / tenure).round();
-    final now = DateTime.now();
+    int? loanTypeId,
+    String skemaPembayaran = 'tetap',
+  }) async {
+    if (_member == null) {
+      return {'success': false, 'message': 'Data anggota belum dimuat.'};
+    }
 
-    final newLoan = LoanRecord(
-      id: 'LOAN-${now.millisecondsSinceEpoch.toString().substring(8)}',
-      loanNumber: 'PJM-PURNA-${now.millisecondsSinceEpoch.toString().substring(8)}',
-      businessName: businessName,
-      businessSector: sector,
-      principalAmount: amount,
-      tenureMonths: tenure,
-      adminFee: 30000,
-      monthlyInstallment: monthlyInst,
-      remainingBalance: amount,
-      disbursedDate:
-          '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}',
-      status: LoanStatus.submitted,
-      installments: List.generate(
-        tenure,
-        (i) => LoanInstallment(
-          monthIndex: i + 1,
-          nominal: monthlyInst,
-          dueDate:
-              '${now.year}-${(now.month + i + 1).toString().padLeft(2, '0')}-10',
-          status: i == 0 ? InstallmentStatus.due : InstallmentStatus.upcoming,
-        ),
-      ),
-      aiProposalSummary: analysis != null
-          ? {
-              'feasibilityScore': analysis.feasibilityScore,
-              'projectedMonthlyRevenue': analysis.projectedMonthlyRevenue,
-              'projectedNetProfit': analysis.projectedNetProfit,
-              'recommendation': analysis.scoreLabel,
-              'installmentCoverageRatio':
-                  '${(analysis.projectedNetProfit / monthlyInst).toStringAsFixed(2)}x',
-            }
-          : null,
-    );
-
-    _activeLoan = newLoan;
-    notifyListeners();
-
-    // Kirim langsung ke backend API
     try {
-      if (_member != null) {
-        _api.applyLoan(
-          memberId: _member!.id,
-          principalAmount: amount,
-          tenorMonths: tenure,
-          purpose: businessName,
-          fundSource: 'BANK',
-        );
+      final res = await _api.applyLoan(
+        memberId: _member!.id,
+        principalAmount: amount,
+        tenorMonths: tenure,
+        purpose: '$businessName ($sector)',
+        fundSource: 'BANK',
+        loanTypeId: loanTypeId,
+        skemaPembayaran: skemaPembayaran,
+      );
+      if (res['success'] == true) {
+        await fetchUserDataFromApi();
       }
+      return res;
     } catch (e) {
       debugPrint('submitLoanApplication API error: $e');
+      return {'success': false, 'message': 'Gagal mengirim pengajuan pinjaman: $e'};
     }
   }
 

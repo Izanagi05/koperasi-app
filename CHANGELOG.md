@@ -7,6 +7,18 @@ Rujukan requirement memakai ID di `PRD.md` v2.0 (REQ-*, AC-*).
 
 ## [Unreleased]
 
+### Ditambahkan & Diperbaiki (Sinkronisasi & Penyambungan Aplikasi Mobile Flutter `Mobile_apps/` ke Backend Laravel `api/`)
+
+- **Penyambungan Endpoint, Envelope & Model Aplikasi Mobile (`Mobile_apps/lib/services/api_service.dart`, `Mobile_apps/lib/models/member_model.dart`, `Mobile_apps/lib/models/savings_model.dart`, `Mobile_apps/lib/models/loan_model.dart`, `Mobile_apps/lib/models/cms_model.dart`):**
+  - Menyelaraskan seluruh endpoint HTTP `ApiService` dengan rute resmi `api/routes/api.php` (tanpa `/v1`): `GET /cms/content`, `POST /auth/register-anggota` (dengan `nama_lengkap`, `nik`, `nomor_telepon`, `alamat`, `password`, `password_confirmation`, `foto_ktp`), `POST /auth/login`, `GET /auth/me`, `PUT /auth/profile`, `PUT /auth/change-password`, `GET /transaksi-simpanan/saya`, `POST /transaksi-simpanan`, `GET /jenis-pinjaman`, `GET /pinjaman` + `GET /pinjaman/{id}`, `POST /pinjaman/storeDariAnggota`, `POST /pembayaran-pinjaman`, `GET /hasil-shu-penerima`, serta rute operasional pengurus (`keuangan/overview`, `anggota`, `anggota/verifikasiAnggota`, `anggota/{id}/terima-dan-aktifkan`, `pinjaman/{id}/setujui|tolak`, `pencairan-pinjaman`, `inventaris-aset`, `log-audit`, `cms/admin/*`).
+  - Menambahkan helper parsing terstandar (`_isOk`, `_extractData`, `_extractList`, `_extractErrorMessage`) agar kompatibel dengan envelope standar Laravel (`{ status: true, message, data, error }`), object paginator (`data.data`), dan CMS (`{ success: true, data }`), serta memperbarui default IP LAN perangkat fisik ke `192.168.1.182:8000/api`.
+  - Memperbarui factory parser `MemberProfile.fromApi`, `SavingsTransaction.fromJson`, `LoanRecord.fromJson`, `LoanInstallment.fromJson`, dan `CmsServiceItem.fromJson` untuk membaca kolom skema PostgreSQL bahasa Indonesia (`anggota`, `status_keanggotaan`, `total_simpanan_pokok`, `id_transaksi_simpanan`, `nominal`, `id_pinjaman`, `periode[].angsuran[]`, `desc`/`tag`).
+- **Sinkronisasi State & Alur Pengguna Nyata (`Mobile_apps/lib/providers/app_state.dart`, `Mobile_apps/lib/screens/auth/register_screen.dart`, `Mobile_apps/lib/screens/auth/login_screen.dart`, `Mobile_apps/lib/screens/savings/deposit_screen.dart`, `Mobile_apps/lib/screens/loans/apply_loan_screen.dart`, `Mobile_apps/lib/screens/loans/pay_installment_screen.dart`):**
+  - Menghapus update optimistik palsu pada `submitDepositTransaction`, `payInstallment`, dan `submitLoanApplication`; ketiganya kini menunggu respons server backend dan hanya menyegarkan state dari API bila berhasil.
+  - Memperbarui validasi pendaftaran `RegisterScreen` menjadi minimal 8 karakter dan wajib melampirkan foto e-KTP sesuai kontrak `AuthController::registerAnggota`, serta menampilkan pesan error asli backend pada `LoginScreen`.
+  - Membuka akses `DepositScreen` khusus `Simpanan Pokok` bagi calon anggota berstatus `menunggu_sp` (`isStep3PaymentPending`) agar alur estafet pendaftaran → verifikasi berkas → setoran awal SP berjalan penuh di mobile.
+  - **Verifikasi Terminal:** `C:\flutter\bin\flutter.bat analyze --no-fatal-warnings --no-fatal-infos Mobile_apps` lulus (exit code 0, 0 error Dart) dan uji kontrak HTTP internal terhadap `api/` untuk `/cms/content`, `/auth/login`, `/auth/me`, `/transaksi-simpanan/saya`, `/pinjaman`, `/jenis-pinjaman`, dan `/hasil-shu-penerima` semuanya mengembalikan HTTP 200.
+
 ### Diperbaiki (Perbaikan Error Duplikasi Import `resolveImageUrl` Pasca-Merge `iza2` pada Keanggotaan & Simpanan)
 
 - **Penghapusan Duplikasi Import `resolveImageUrl` (`appfiks/src/components/members/MemberVerificationModal.tsx`, `appfiks/src/components/savings/SavingsTransactionsView.tsx`):**

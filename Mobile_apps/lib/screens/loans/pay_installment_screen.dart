@@ -100,21 +100,34 @@ class _PayInstallmentScreenState extends State<PayInstallmentScreen> {
 
   void _confirmPayment(int monthIndex, int amount) async {
     setState(() => _isSubmitting = true);
-    await Future.delayed(const Duration(milliseconds: 700));
 
-    await widget.appState.payInstallment(
+    final methodStr = _paymentMethod == 0
+        ? 'TRANSFER BANK'
+        : (_paymentMethod == 1 ? 'BRILINK' : 'TUNAI');
+
+    final res = await widget.appState.payInstallment(
       monthIndex,
       amount,
       receiptNumber: _ocrResult?.referenceNumber,
       proofDataUri: _receiptDataUri,
+      paymentMethod: methodStr,
     );
 
-    if (mounted) {
-      setState(() => _isSubmitting = false);
+    if (!mounted) return;
+    setState(() => _isSubmitting = false);
+
+    if (res['success'] == true) {
       Navigator.pop(context);
       TopNotification.success(
         context,
-        'Pembayaran Angsuran ke-$monthIndex sebesar ${_formatRupiah(amount)} Berhasil Diverifikasi!',
+        res['message']?.toString() ??
+            'Pembayaran Angsuran ke-$monthIndex sebesar ${_formatRupiah(amount)} berhasil dikirim!',
+      );
+    } else {
+      TopNotification.error(
+        context,
+        res['message']?.toString() ?? 'Pembayaran angsuran gagal diproses.',
+        title: 'Pembayaran Gagal',
       );
     }
   }

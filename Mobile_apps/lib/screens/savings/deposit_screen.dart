@@ -42,7 +42,9 @@ class _DepositScreenState extends State<DepositScreen> {
   @override
   void initState() {
     super.initState();
-    _selectedType = widget.initialType;
+    _selectedType = (widget.appState.member?.isStep3PaymentPending == true)
+        ? SavingsType.pokok
+        : widget.initialType;
     _amount = _getDefaultNominal(_selectedType);
   }
 
@@ -219,13 +221,25 @@ class _DepositScreenState extends State<DepositScreen> {
   }
 
   void _confirmDeposit() async {
+    final member = widget.appState.member;
+    final bool isStep3WaitingSp = member?.isStep3PaymentPending == true;
     if (widget.appState.isCalon) {
-      TopNotification.warning(
-        context,
-        'Akun Anda masih berstatus Calon Anggota. Aktivasi setoran awal Simpanan Pokok harus dilakukan di kantor Koperasi saat verifikasi berkas.',
-        title: 'Verifikasi Diperlukan',
-      );
-      return;
+      if (!isStep3WaitingSp) {
+        TopNotification.warning(
+          context,
+          'Berkas pendaftaran Anda masih menunggu verifikasi administrasi dari Sekretariat Koperasi sebelum dapat menyetor Simpanan Pokok.',
+          title: 'Verifikasi Diperlukan',
+        );
+        return;
+      }
+      if (_selectedType != SavingsType.pokok) {
+        TopNotification.warning(
+          context,
+          'Calon Anggota hanya dapat menyetor Simpanan Pokok awal (min Rp 100.000) untuk mengaktifkan keanggotaan penuh.',
+          title: 'Pilih Simpanan Pokok',
+        );
+        return;
+      }
     }
 
     if (_amount < 10000) {
@@ -236,26 +250,33 @@ class _DepositScreenState extends State<DepositScreen> {
     }
 
     setState(() => _isSubmitting = true);
-    await Future.delayed(const Duration(milliseconds: 600));
 
-    await widget.appState.submitDepositTransaction(
+    final res = await widget.appState.submitDepositTransaction(
       amount: _amount,
       type: _selectedType,
       method: _method,
       proofImage: _receiptDataUri,
     );
 
-    if (mounted) {
-      setState(() => _isSubmitting = false);
-      Navigator.pop(context);
+    if (!mounted) return;
+    setState(() => _isSubmitting = false);
 
+    if (res['success'] == true) {
+      Navigator.pop(context);
       String typeLabel = 'Sukarela';
       if (_selectedType == SavingsType.wajib) typeLabel = 'Wajib';
       if (_selectedType == SavingsType.pokok) typeLabel = 'Pokok';
 
       TopNotification.success(
         context,
-        'Setoran Simpanan $typeLabel ${_formatRupiah(_amount)} Berhasil Dibukukan!',
+        res['message']?.toString() ??
+            'Ajuan Setoran Simpanan $typeLabel ${_formatRupiah(_amount)} berhasil dikirim dan menunggu verifikasi Bendahara.',
+      );
+    } else {
+      TopNotification.error(
+        context,
+        res['message']?.toString() ?? 'Setoran gagal dikirim ke server.',
+        title: 'Setoran Gagal',
       );
     }
   }

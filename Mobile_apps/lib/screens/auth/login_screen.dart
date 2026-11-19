@@ -54,7 +54,8 @@ class _LoginScreenState extends State<LoginScreen> {
         if (mounted) {
           setState(() {
             _isLoading = false;
-            _errorMessage = 'Email/NIK atau kata sandi tidak cocok dengan data database koperasi.';
+            _errorMessage = widget.appState?.apiSyncError ??
+                'Email/NIK atau kata sandi tidak cocok dengan data database koperasi.';
           });
         }
         return;

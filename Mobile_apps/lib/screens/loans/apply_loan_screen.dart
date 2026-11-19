@@ -94,9 +94,8 @@ class _ApplyLoanScreenState extends State<ApplyLoanScreen> {
       return;
     }
     setState(() => _isSubmitting = true);
-    await Future.delayed(const Duration(milliseconds: 700));
 
-    widget.appState.submitLoanApplication(
+    final res = await widget.appState.submitLoanApplication(
       _businessNameController.text.trim(),
       _selectedSector,
       _capitalAmount,
@@ -104,12 +103,21 @@ class _ApplyLoanScreenState extends State<ApplyLoanScreen> {
       analysis: _aiAnalysis,
     );
 
-    if (mounted) {
-      setState(() => _isSubmitting = false);
+    if (!mounted) return;
+    setState(() => _isSubmitting = false);
+
+    if (res['success'] == true) {
       Navigator.pop(context);
       TopNotification.success(
         context,
-        'Pengajuan Pinjaman Modal Usaha & Proposal AI berhasil dikirim ke Pengurus!',
+        res['message']?.toString() ??
+            'Pengajuan Pinjaman Modal Usaha berhasil dikirim ke Pengurus!',
+      );
+    } else {
+      TopNotification.error(
+        context,
+        res['message']?.toString() ?? 'Pengajuan pinjaman gagal diproses server.',
+        title: 'Pengajuan Gagal',
       );
     }
   }

@@ -16,7 +16,7 @@ import {
   Wallet,
 } from "lucide-react";
 
-import { ADMIN_MENU } from "@/config/navigation";
+import { ADMIN_MENU, SYSTEM_NAV_ITEMS } from "@/config/navigation";
 import { canAccess } from "@/config/access";
 import { ROUTES } from "@/config/routes";
 import { useAppSelector } from "@/store/hooks";
@@ -101,18 +101,29 @@ export default function AuthNavbar({
     return undefined;
   };
 
-  // MENU BERDASARKAN HAK AKSES
-  const visibleMenuItems = ADMIN_MENU.filter((item) =>
-    canAccess(item.to, pengguna.role),
-  );
-
-  const currentItem = [...ADMIN_MENU]
-    .filter((item) => {
-      return (
-        location.pathname === item.to ||
-        location.pathname.startsWith(`${item.to}/`)
+  // MENU BERDASARKAN HAK AKSES (untuk menu "Sistem", arahkan ke sub-menu pertama yang dapat diakses)
+  const visibleMenuItems = ADMIN_MENU.map((item) => {
+    if (item.matchPrefixes && item.matchPrefixes.length > 0) {
+      const firstAllowed = SYSTEM_NAV_ITEMS.find((sub) =>
+        canAccess(sub.to, pengguna.role),
       );
-    })
+      if (!firstAllowed) return null;
+      return { ...item, to: firstAllowed.to };
+    }
+    return canAccess(item.to, pengguna.role) ? item : null;
+  }).filter((item): item is NonNullable<typeof item> => item !== null);
+
+  const isNavItemActive = (item: (typeof visibleMenuItems)[number]) => {
+    const prefixes = item.matchPrefixes?.length ? item.matchPrefixes : [item.to];
+    return prefixes.some(
+      (prefix) =>
+        location.pathname === prefix ||
+        location.pathname.startsWith(`${prefix}/`),
+    );
+  };
+
+  const currentItem = [...visibleMenuItems]
+    .filter((item) => isNavItemActive(item))
     .sort((a, b) => b.to.length - a.to.length)[0];
 
   const currentTitle =
@@ -122,7 +133,8 @@ export default function AuthNavbar({
       : "Panel Pengurus");
 
   // ICON MENU
-  const getMenuIcon = (to: string) => {
+  const getMenuIcon = (to: string, label?: string) => {
+    if (label === "Sistem") return <Settings size={14} />;
     if (to.includes("dashboard")) return <LayoutGrid size={14} />;
     if (to.includes("keanggotaan") || to.includes("pengguna")) {
       return <Users size={14} />;
@@ -211,14 +223,12 @@ export default function AuthNavbar({
           <span className="sr-only">{currentTitle}</span>
 
           {visibleMenuItems.map((item) => {
-            const isActive =
-              location.pathname === item.to ||
-              location.pathname.startsWith(`${item.to}/`);
+            const isActive = isNavItemActive(item);
             const badgeCount = getBadgeCount(item.to);
 
             return (
               <NavLink
-                key={item.to}
+                key={item.label}
                 to={item.to}
                 className={`px-2.5 xl:px-3.5 py-1.5 xl:py-2 rounded-full text-[11px] xl:text-xs font-semibold transition-all duration-200 cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
                   isActive
@@ -231,7 +241,7 @@ export default function AuthNavbar({
                     isActive ? "text-white" : "text-[#09A46E]/80"
                   }
                 >
-                  {getMenuIcon(item.to)}
+                  {getMenuIcon(item.to, item.label)}
                 </span>
                 <span>{item.label}</span>
                 {badgeCount ? (

@@ -1,7 +1,20 @@
 // AnggotaStatus import removed - not needed here
 import { ROUTES } from "./routes";
 
-export type NavItem = { label: string; to: string };
+export type NavItem = {
+  label: string;
+  to: string;
+  /** Prefix/rute anak untuk menandai menu induk aktif di Navbar */
+  matchPrefixes?: string[];
+};
+
+export const SYSTEM_NAV_ITEMS: NavItem[] = [
+  { label: "Pengguna", to: ROUTES.admin.pengguna.root },
+  { label: "Peran", to: ROUTES.admin.peran },
+  { label: "Hak Akses", to: ROUTES.admin.hakAkses },
+  { label: "Audit Log", to: ROUTES.admin.auditLog },
+  { label: "Pengaturan", to: ROUTES.admin.pengaturan },
+];
 
 export const ADMIN_MENU: NavItem[] = [
   { label: "Dashboard", to: ROUTES.admin.dashboard.root },
@@ -10,16 +23,16 @@ export const ADMIN_MENU: NavItem[] = [
   { label: "Pinjaman", to: ROUTES.admin.pinjaman.root },
   { label: "Keuangan", to: ROUTES.admin.keuangan.root },
   { label: "Persediaan", to: ROUTES.admin.persediaan.root },
-  { label: "Inventaris Kantor", to: ROUTES.admin.inventarisKantor.root },
+  { label: "Inventaris", to: ROUTES.admin.inventarisKantor.root },
   { label: "Akuntansi", to: ROUTES.admin.akuntansi.root },
   { label: "Laporan", to: ROUTES.admin.laporan.root },
   { label: "SHU", to: ROUTES.admin.shu.root },
   { label: "Konten", to: ROUTES.admin.konten.root },
-  { label: "Pengguna", to: ROUTES.admin.pengguna.root },
-  { label: "Peran", to: ROUTES.admin.peran },
-  { label: "Hak Akses", to: ROUTES.admin.hakAkses },
-  { label: "Audit Log", to: ROUTES.admin.auditLog },
-  { label: "Pengaturan", to: ROUTES.admin.pengaturan },
+  {
+    label: "Sistem",
+    to: ROUTES.admin.pengguna.root,
+    matchPrefixes: SYSTEM_NAV_ITEMS.map((item) => item.to),
+  },
 ];
 
 export const MEMBER_MENU: Record<'calon' | 'anggota', NavItem[]> = {

@@ -337,6 +337,8 @@
   - Memperbaiki crash `TypeError: Cannot read properties of undefined (reading 'label')` pada `getRoleBadgeLabel(role)` di `rbac.ts` untuk akun dengan peran `admin`.
   - Menambahkan endpoint `PATCH /api/admin/users/{id}/role` (`PenggunaController::updateRole`) dengan `Peran::idByName()` & `AuditLogService::record()`, dropdown ubah peran di modal `UsersView.tsx`, serta modal daftar akun per peran di `peran.tsx`.
   - Verifikasi mandiri: `php -l` lulus, `php api/artisan route:list --path=api/admin/users` lulus, dan `npm --prefix appfiks run build` lulus (`built in 1.69s`).
+- [x] **Penyesuaian Navbar Atas & Sidebar Kiri Panel Pengurus — Eliminasi Duplikasi Menu (`config/navigation.ts`, `AuthNavbar.tsx`, `SectionNav.tsx`, `AdminSidebar.tsx`):**
+  - Mengkonsolidasikan 5 menu Sistem yang sebelumnya muncul ganda di Navbar dan Sidebar (`Pengguna`, `Peran`, `Hak Akses`, `Audit Log`, `Pengaturan`) menjadi 1 menu induk `"Sistem"` di Navbar atas dengan sub-menu penuh di Sidebar kiri (`SectionNav`) dan mobile drawer (`AdminSidebar`), memfilter sub-menu `SectionNav` dengan `canAccess`, serta melengkapi ikon `Laporan` dan `Perhitungan`.
 - [x] **Penyelarasan Desain & Palet Warna Footer Pengurus & Landing Page Minimalis Tanpa Link (`AdminLayout.tsx`, `Footer.tsx`):**
   - Merombak footer dashboard pengurus menjadi Floating Bento Footer Card minimalis berisi logo resmi koperasi dari CMS, nama koperasi, badge `UU No. 25/1992`, dan hak cipta tanpa tautan navigasi berlebih, serta menyederhanakan footer Landing Page (`Footer.tsx`) menjadi logo, legalitas terverifikasi, info sekretariat, dan hak cipta tanpa daftar link.
   - Verifikasi mandiri: `npm --prefix appfiks run build` sukses 0 galat.

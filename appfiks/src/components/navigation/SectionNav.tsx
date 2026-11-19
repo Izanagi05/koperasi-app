@@ -5,6 +5,7 @@ import {
   BookOpen,
   Boxes,
   Building2,
+  Calculator,
   CalendarCheck,
   CheckCircle2,
   Coins,
@@ -29,7 +30,7 @@ import {
   Users,
   Wallet,
 } from "lucide-react";
-import { SECTION_NAV } from "@/config/navigation";
+import { SECTION_NAV, SYSTEM_NAV_ITEMS } from "@/config/navigation";
 import { ROUTES } from "@/config/routes";
 import { canAccess } from "@/config/access";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
@@ -88,11 +89,14 @@ const getSectionIcon = (label: string) => {
     case "Penjualan":
       return <ShoppingCart size={17} />;
     case "Rekap":
+    case "Laporan":
     case "PHU":
     case "Neraca":
     case "Arus Kas":
     case "Neraca Saldo":
       return <FileSpreadsheet size={17} />;
+    case "Perhitungan":
+      return <Calculator size={17} />;
     case "Riwayat Transaksi":
     case "Akun":
     case "Saldo Awal":
@@ -144,13 +148,9 @@ export default function SectionNav({ onOpenProfile }: SectionNavProps) {
     (item) => pathname === item.prefix || pathname.startsWith(`${item.prefix}/`),
   );
 
-  const systemNavItems = [
-    { label: "Pengguna", to: ROUTES.admin.pengguna.root },
-    { label: "Peran", to: ROUTES.admin.peran },
-    { label: "Hak Akses", to: ROUTES.admin.hakAkses },
-    { label: "Audit Log", to: ROUTES.admin.auditLog },
-    { label: "Pengaturan", to: ROUTES.admin.pengaturan },
-  ].filter((item) => !pengguna || canAccess(item.to, pengguna.role));
+  const systemNavItems = SYSTEM_NAV_ITEMS.filter(
+    (item) => !pengguna || canAccess(item.to, pengguna.role),
+  );
 
   const isSystemPage = systemNavItems.some(
     (item) => pathname === item.to || pathname.startsWith(`${item.to}/`),
@@ -216,7 +216,7 @@ export default function SectionNav({ onOpenProfile }: SectionNavProps) {
         : "Menu";
 
   const navItemsToRender = section
-    ? section.items
+    ? section.items.filter((item) => !pengguna || canAccess(item.to, pengguna.role))
     : isSystemPage
       ? systemNavItems
       : [];

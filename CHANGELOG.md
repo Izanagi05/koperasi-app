@@ -7,6 +7,13 @@ Rujukan requirement memakai ID di `PRD.md` v2.0 (REQ-*, AC-*).
 
 ## [Unreleased]
 
+### Diubah (Penyesuaian Navbar Atas & Sidebar Kiri Panel Pengurus — Eliminasi Duplikasi Menu Sistem)
+
+- **Konsolidasi 5 Menu Sistem Duplikat dari Navbar ke Sidebar (`appfiks/src/config/navigation.ts`, `appfiks/src/components/ui/AuthNavbar.tsx`, `appfiks/src/components/navigation/SectionNav.tsx`, `appfiks/src/components/navigation/AdminSidebar.tsx`):**
+  - Menggabungkan 5 tombol yang sebelumnya muncul ganda di Navbar atas dan Sidebar kiri (`Pengguna`, `Peran`, `Hak Akses`, `Audit Log`, `Pengaturan`) menjadi **1 menu induk `"Sistem"`** di Navbar atas (`ADMIN_MENU` menyusut dari 16 → 12 menu utama), sementara kelima sub-menunya tetap tersedia rapi di Sidebar kiri (`SectionNav.tsx`) dan mobile drawer (`AdminSidebar.tsx`) melalui sumber tunggal `SYSTEM_NAV_ITEMS`.
+  - Menambahkan `matchPrefixes` pada `NavItem` sehingga tombol `"Sistem"` di Navbar aktif saat membuka salah satu dari 5 rute sistem, serta otomatis mengarahkan ke sub-menu pertama yang boleh diakses role pengguna.
+  - Memfilter seluruh sub-menu `SectionNav` berdasarkan `canAccess(item.to, pengguna.role)` dan melengkapi ikon `Laporan` (`FileSpreadsheet`) serta `Perhitungan` (`Calculator`) di `SectionNav.tsx`.
+
 ### Diubah (Penyederhanaan Desain Footer Tanpa Link Navigasi — Logo, Identitas & Hak Cipta)
 
 - **Desain Footer Minimalis Tanpa Daftar Link (`appfiks/src/components/landing/Footer.tsx`, `appfiks/src/layouts/AdminLayout.tsx`):**

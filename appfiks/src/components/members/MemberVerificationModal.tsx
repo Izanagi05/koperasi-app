@@ -4,7 +4,6 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { IconCheck, IconShield } from "@/components/ui/Icons";
-import { resolveImageUrl } from "@/utils/imageUrl";
 import type { Anggota } from "@/types";
 import type { AkunKasBank } from "@/services/api";
 import { resolveImageUrl, DEFAULT_IMAGE_FALLBACK } from "@/utils/imageUrl";

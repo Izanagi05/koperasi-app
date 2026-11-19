@@ -7,6 +7,11 @@ Rujukan requirement memakai ID di `PRD.md` v2.0 (REQ-*, AC-*).
 
 ## [Unreleased]
 
+### Diperbaiki (Perbaikan Error Duplikasi Import `resolveImageUrl` Pasca-Merge `iza2` pada Keanggotaan & Simpanan)
+
+- **Penghapusan Duplikasi Import `resolveImageUrl` (`appfiks/src/components/members/MemberVerificationModal.tsx`, `appfiks/src/components/savings/SavingsTransactionsView.tsx`):**
+  - Menghapus baris import ganda `import { resolveImageUrl } from "@/utils/imageUrl";` yang masuk saat merge `iza2` (`88102e8`) dan memicu error kompilasi `TS2300: Duplicate identifier 'resolveImageUrl'` ketika membuka halaman **Keanggotaan** maupun **Transaksi Simpanan**.
+
 ### Diubah (Penyesuaian Navbar Atas & Sidebar Kiri Panel Pengurus — Eliminasi Duplikasi Menu Sistem)
 
 - **Konsolidasi 5 Menu Sistem Duplikat dari Navbar ke Sidebar (`appfiks/src/config/navigation.ts`, `appfiks/src/components/ui/AuthNavbar.tsx`, `appfiks/src/components/navigation/SectionNav.tsx`, `appfiks/src/components/navigation/AdminSidebar.tsx`):**

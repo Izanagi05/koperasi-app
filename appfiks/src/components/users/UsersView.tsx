@@ -244,50 +244,49 @@ export default function PenggunaView({
     },
     ...(canManage
       ? [
-          {
-            key: "action",
-            header: "Aksi",
-            align: "right" as const,
-            render: (u: ManagedPengguna) => (
-              <div className="flex items-center justify-end gap-2" onClick={(e) => e.stopPropagation()}>
-                {/* Tombol Edit */}
-                <button
-                  type="button"
-                  onClick={() => openEditModal(u)}
-                  className="p-1.5 rounded-lg border border-stone-200 text-stone-600 hover:bg-stone-50 hover:text-stone-900 transition-colors cursor-pointer"
-                  title="Edit Data Pengguna"
-                >
-                  <Edit2 size={13} />
-                </button>
+        {
+          key: "action",
+          header: "Aksi",
+          align: "right" as const,
+          render: (u: ManagedPengguna) => (
+            <div className="flex items-center justify-end gap-2" onClick={(e) => e.stopPropagation()}>
+              {/* Tombol Edit */}
+              <button
+                type="button"
+                onClick={() => openEditModal(u)}
+                className="p-1.5 rounded-lg border border-stone-200 text-stone-600 hover:bg-stone-50 hover:text-stone-900 transition-colors cursor-pointer"
+                title="Edit Data Pengguna"
+              >
+                <Edit2 size={13} />
+              </button>
 
-                {/* Tombol Toggle Status */}
-                <button
-                  type="button"
-                  onClick={() => setToggle(u)}
-                  className={`text-xs font-bold px-2.5 py-1 rounded-lg border transition-colors cursor-pointer ${
-                    u?.isActive
-                      ? "text-rose-700 bg-rose-50 border-rose-200 hover:bg-rose-100"
-                      : "text-emerald-700 bg-emerald-50 border-emerald-200 hover:bg-emerald-100"
+              {/* Tombol Toggle Status */}
+              <button
+                type="button"
+                onClick={() => setToggle(u)}
+                className={`text-xs font-bold px-2.5 py-1 rounded-lg border transition-colors cursor-pointer ${u?.isActive
+                  ? "text-rose-700 bg-rose-50 border-rose-200 hover:bg-rose-100"
+                  : "text-emerald-700 bg-emerald-50 border-emerald-200 hover:bg-emerald-100"
                   }`}
-                >
-                  {u?.isActive ? "Nonaktifkan" : "Aktifkan"}
-                </button>
+              >
+                {u?.isActive ? "Nonaktifkan" : "Aktifkan"}
+              </button>
 
-                {/* Tombol Hapus */}
-                {u?.id !== String(actor?.id) && (
-                  <button
-                    type="button"
-                    onClick={() => setDeleteTarget(u)}
-                    className="p-1.5 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
-                    title="Hapus Pengguna"
-                  >
-                    <Trash2 size={13} />
-                  </button>
-                )}
-              </div>
-            ),
-          },
-        ]
+              {/* Tombol Hapus */}
+              {u?.id !== String(actor?.id) && (
+                <button
+                  type="button"
+                  onClick={() => setDeleteTarget(u)}
+                  className="p-1.5 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                  title="Hapus Pengguna"
+                >
+                  <Trash2 size={13} />
+                </button>
+              )}
+            </div>
+          ),
+        },
+      ]
       : []),
   ];
 
@@ -341,11 +340,10 @@ export default function PenggunaView({
               key={key}
               type="button"
               onClick={() => setTab(key)}
-              className={`px-3 py-1.5 rounded-lg font-bold transition-all cursor-pointer ${
-                tab === key
-                  ? "bg-white text-[#17211C] shadow-2xs"
-                  : "text-[#526158] hover:text-[#17211C]"
-              }`}
+              className={`px-3 py-1.5 rounded-lg font-bold transition-all cursor-pointer ${tab === key
+                ? "bg-white text-[#17211C] shadow-2xs"
+                : "text-[#526158] hover:text-[#17211C]"
+                }`}
             >
               {label}
             </button>
@@ -656,13 +654,11 @@ export default function PenggunaView({
         title={toggle?.isActive ? "Nonaktifkan Pengguna" : "Aktifkan Pengguna"}
         message={
           toggle
-            ? `Apakah Anda yakin ingin ${
-                toggle.isActive ? "menonaktifkan" : "mengaktifkan"
-              } akun ${toggle.name}? Pengguna ${
-                toggle.isActive
-                  ? "tidak dapat masuk lagi sampai diaktifkan kembali."
-                  : "dapat masuk kembali ke sistem."
-              }`
+            ? `Apakah Anda yakin ingin ${toggle.isActive ? "menonaktifkan" : "mengaktifkan"
+            } akun ${toggle.name}? Pengguna ${toggle.isActive
+              ? "tidak dapat masuk lagi sampai diaktifkan kembali."
+              : "dapat masuk kembali ke sistem."
+            }`
             : ""
         }
         confirmLabel={toggle?.isActive ? "Nonaktifkan" : "Aktifkan"}

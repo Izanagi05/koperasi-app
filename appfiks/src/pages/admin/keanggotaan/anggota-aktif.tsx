@@ -187,28 +187,28 @@ export default function AdminKeanggotaanAnggotaAktifPage() {
     },
     ...(canManageAccounts
       ? [
-          {
-            key: "act",
-            header: "Aksi Akun",
-            align: "right" as const,
-            render: (m: Anggota) => (
-              <div
-                className="flex justify-end"
-                onClick={(e) => e.stopPropagation()}
+        {
+          key: "act",
+          header: "Aksi Akun",
+          align: "right" as const,
+          render: (m: Anggota) => (
+            <div
+              className="flex justify-end"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setAccountTarget(m)}
+                className="text-xs flex items-center gap-1"
               >
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setAccountTarget(m)}
-                  className="text-xs flex items-center gap-1"
-                >
-                  <KeyRound size={13} />
-                  Kelola Akun
-                </Button>
-              </div>
-            ),
-          },
-        ]
+                <KeyRound size={13} />
+                Kelola Akun
+              </Button>
+            </div>
+          ),
+        },
+      ]
       : []),
   ];
 
@@ -222,11 +222,10 @@ export default function AdminKeanggotaanAnggotaAktifPage() {
             <button
               type="button"
               onClick={() => setViewTab("MEMBERS")}
-              className={`flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold rounded-lg transition cursor-pointer ${
-                viewTab === "MEMBERS"
-                  ? "bg-white text-[#09A46E] shadow-xs"
-                  : "text-[#526158] hover:text-[#17211C]"
-              }`}
+              className={`flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold rounded-lg transition cursor-pointer ${viewTab === "MEMBERS"
+                ? "bg-white text-[#09A46E] shadow-xs"
+                : "text-[#526158] hover:text-[#17211C]"
+                }`}
             >
               <Users size={14} />
               <span>Anggota Aktif ({active.length})</span>
@@ -234,11 +233,10 @@ export default function AdminKeanggotaanAnggotaAktifPage() {
             <button
               type="button"
               onClick={() => setViewTab("ACCOUNTS")}
-              className={`flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold rounded-lg transition cursor-pointer ${
-                viewTab === "ACCOUNTS"
-                  ? "bg-white text-[#09A46E] shadow-xs"
-                  : "text-[#526158] hover:text-[#17211C]"
-              }`}
+              className={`flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold rounded-lg transition cursor-pointer ${viewTab === "ACCOUNTS"
+                ? "bg-white text-[#09A46E] shadow-xs"
+                : "text-[#526158] hover:text-[#17211C]"
+                }`}
             >
               <KeyRound size={14} />
               <span>Direktori Seluruh Akun & Pengurus</span>
@@ -261,7 +259,7 @@ export default function AdminKeanggotaanAnggotaAktifPage() {
                     s +
                     Number(
                       m.grand_total_simpanan ??
-                        simpananSummary(m.id_anggota || m.id).total,
+                      simpananSummary(m.id_anggota || m.id).total,
                     ),
                   0,
                 ),

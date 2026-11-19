@@ -48,6 +48,7 @@ export const CmsTabAbout: React.FC<CmsTabAboutProps> = ({
 
   const handleSaveMissionModal = (e: React.FormEvent) => {
     e.preventDefault();
+    e.stopPropagation();
     if (!missionForm.title.trim() || !missionForm.description.trim()) {
       showToast("Judul dan narasi misi wajib diisi", "error");
       return;
@@ -131,7 +132,7 @@ export const CmsTabAbout: React.FC<CmsTabAboutProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-bold text-[#17211C] mb-1">
-                Nomor & Tanggal Akta Legalitas Pendirian
+                Nomor Akta Legalitas Pendirian
               </label>
               <input
                 type="text"
@@ -139,12 +140,30 @@ export const CmsTabAbout: React.FC<CmsTabAboutProps> = ({
                 onChange={(e) =>
                   onChange({ ...about, legal_number: e.target.value })
                 }
+                placeholder="Contoh: Akta Pendirian Nomor 29"
                 className="w-full p-2.5 rounded-xl border border-[#DCE3DE] bg-[#F7F8F5] text-xs font-medium text-[#17211C] focus:outline-none focus:border-emerald-600"
               />
             </div>
             <div>
               <label className="block text-xs font-bold text-[#17211C] mb-1">
-                Lembaga Penerbit Izin / Kementerian
+                Tanggal Akta Pendirian
+              </label>
+              <input
+                type="text"
+                value={about.legal_date || ""}
+                onChange={(e) =>
+                  onChange({ ...about, legal_date: e.target.value })
+                }
+                placeholder="Contoh: 17 Mei 2023"
+                className="w-full p-2.5 rounded-xl border border-[#DCE3DE] bg-[#F7F8F5] text-xs font-medium text-[#17211C] focus:outline-none focus:border-emerald-600"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-bold text-[#17211C] mb-1">
+                Kedudukan Hukum / Wilayah Kerja
               </label>
               <input
                 type="text"
@@ -152,6 +171,21 @@ export const CmsTabAbout: React.FC<CmsTabAboutProps> = ({
                 onChange={(e) =>
                   onChange({ ...about, jurisdiction: e.target.value })
                 }
+                placeholder="Contoh: Desa Juntinyuat, Kab. Indramayu"
+                className="w-full p-2.5 rounded-xl border border-[#DCE3DE] bg-[#F7F8F5] text-xs font-medium text-[#17211C] focus:outline-none focus:border-emerald-600"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-[#17211C] mb-1">
+                Asas & Landasan Koperasi
+              </label>
+              <input
+                type="text"
+                value={about.foundation_principle || ""}
+                onChange={(e) =>
+                  onChange({ ...about, foundation_principle: e.target.value })
+                }
+                placeholder="Contoh: Pancasila, UUD 1945 & Asas Kekeluargaan"
                 className="w-full p-2.5 rounded-xl border border-[#DCE3DE] bg-[#F7F8F5] text-xs font-medium text-[#17211C] focus:outline-none focus:border-emerald-600"
               />
             </div>
@@ -176,6 +210,21 @@ export const CmsTabAbout: React.FC<CmsTabAboutProps> = ({
             recommendation="Rekomendasi: Format lanskap 16:9 untuk preview profil koperasi yang profesional."
             previewAspect="wide"
           />
+
+          <div>
+            <label className="block text-xs font-bold text-[#17211C] mb-1">
+              Keterangan / Caption Foto Profil
+            </label>
+            <input
+              type="text"
+              value={about.image_caption || ""}
+              onChange={(e) =>
+                onChange({ ...about, image_caption: e.target.value })
+              }
+              placeholder="Contoh: Legalitas Resmi Berbadan Hukum"
+              className="w-full p-2.5 rounded-xl border border-[#DCE3DE] bg-[#F7F8F5] text-xs font-medium text-[#17211C] focus:outline-none focus:border-emerald-600"
+            />
+          </div>
 
           {/* Daftar Butir Misi */}
           <div className="pt-4 border-t border-stone-200">

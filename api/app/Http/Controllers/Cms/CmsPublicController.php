@@ -91,10 +91,7 @@ private function getItemId(string $section, array $item, int $index = 0): string
      */
     public function getContent()
     {
-        $data = Cache::remember(
-            self::CACHE_KEY,
-            self::CACHE_TTL_SECONDS,
-            function () {
+        $buildContent = function () {
 
                 /*
                 |--------------------------------------------------------------------------
@@ -405,13 +402,14 @@ $officers = collect($officersData)
 
                     'faqs' => $faqs,
                 ];
-            }
-        );
+        };
+
+        $data = $buildContent();
 
         return response()->json([
             'success' => true,
             'data' => $this->formatImageUrls($data),
-        ]);
+        ])->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
     }
 
     private function absoluteImageUrl(?string $imageUrl): ?string
@@ -427,6 +425,11 @@ $officers = collect($officersData)
             'blob:',
         ])) {
             return $imageUrl;
+        }
+
+        // Path internal statis atau storage dikembalikan relatif agar selalu kompatibel lintas device/LAN
+        if (Str::startsWith($imageUrl, ['/assets/', 'assets/', '/storage/', 'storage/'])) {
+            return '/' . ltrim($imageUrl, '/');
         }
 
         $baseUrl = request() && request()->getHttpHost()

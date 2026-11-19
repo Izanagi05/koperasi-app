@@ -169,6 +169,19 @@ export default function About() {
           },
         ];
 
+  const badgeColorMap: Record<string, string> = {
+    emerald: "bg-emerald-50 text-emerald-800 border-emerald-300",
+    purple: "bg-purple-50 text-purple-800 border-purple-300",
+    blue: "bg-blue-50 text-blue-800 border-blue-300",
+    amber: "bg-amber-50 text-amber-800 border-amber-300",
+    stone: "bg-stone-50 text-stone-800 border-stone-300",
+  };
+
+  const resolveBadgeColor = (rawColor?: string, fallback?: string) => {
+    if (!rawColor) return fallback || badgeColorMap.emerald;
+    return badgeColorMap[rawColor] || rawColor;
+  };
+
   const leadershipLevel = rawOfficers.filter(
     (o) => o.role === "ketua" || o.role === "pengawas",
   );
@@ -473,9 +486,10 @@ export default function About() {
                         <div className="flex-1 min-w-0">
                           <div className="flex flex-wrap items-center gap-2 mb-1.5">
                             <span
-                              className={`text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full border ${
-                                officer.badgeColor || profile.badgeColor
-                              }`}
+                              className={`text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full border ${resolveBadgeColor(
+                                officer.badgeColor,
+                                profile.badgeColor,
+                              )}`}
                             >
                               {officer.roleTag || profile.roleTag}
                             </span>
@@ -545,9 +559,10 @@ export default function About() {
                         <div className="flex-1 min-w-0">
                           <div className="flex flex-wrap items-center gap-2 mb-1.5">
                             <span
-                              className={`text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full border ${
-                                officer.badgeColor || profile.badgeColor
-                              }`}
+                              className={`text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full border ${resolveBadgeColor(
+                                officer.badgeColor,
+                                profile.badgeColor,
+                              )}`}
                             >
                               {officer.roleTag || profile.roleTag}
                             </span>

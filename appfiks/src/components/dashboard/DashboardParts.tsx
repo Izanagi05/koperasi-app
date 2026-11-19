@@ -127,6 +127,8 @@ export function ExecutiveBentoDashboard({
   const d = useDashboardData();
 
   const currentUser = useAppSelector((s) => s.autentikasi.currentUser);
+  const cmsKonten = useAppSelector((s) => s.cms.kontenPublik);
+  const keuanganOverview = useAppSelector((s) => s.keuangan.overview);
   const cashBankAccounts = useAppSelector(
     (s) => s.keuangan.cashBankAccounts,
   );
@@ -165,7 +167,7 @@ export function ExecutiveBentoDashboard({
   }, [safeAccounts, safeTxs]);
 
   const totalSimpananTerkumpul = useMemo(() => {
-    return safeSavings.reduce((sum, s: any) => {
+    const calculated = safeSavings.reduce((sum, s: any) => {
       const st = String(s.status ?? "diterima").toLowerCase();
       if (!["diterima", "verified", "accepted"].includes(st)) return sum;
       const isTarik =
@@ -173,7 +175,10 @@ export function ExecutiveBentoDashboard({
       const amt = Number(s.amount ?? s.nominal ?? 0);
       return sum + (isTarik ? -amt : amt);
     }, 0);
-  }, [safeSavings]);
+    return calculated > 0
+      ? calculated
+      : Number(keuanganOverview?.totalSimpanan ?? 0);
+  }, [safeSavings, keuanganOverview]);
 
   const recentPaymentRows = useMemo(() => {
     if (safeTxs.length > 0) {
@@ -403,8 +408,8 @@ export function ExecutiveBentoDashboard({
                   <div className="absolute -left-6 -bottom-10 w-28 h-28 rounded-full bg-black/5 pointer-events-none" />
 
                   <div className="relative z-10 flex items-center justify-between mb-3.5 sm:mb-4">
-                    <span className="font-extrabold text-xs tracking-wider uppercase italic">
-                      BERKAH BERSAMA
+                    <span className="font-extrabold text-xs tracking-wider uppercase italic truncate pr-2">
+                      {cmsKonten?.siteTitle || "KOPERASI PEDULI BURUH MIGRAN"}
                     </span>
                     <svg
                       width="16"

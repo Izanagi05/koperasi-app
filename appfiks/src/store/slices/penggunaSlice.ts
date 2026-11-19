@@ -1,5 +1,6 @@
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 import type { ManagedPengguna } from "../../types/cooperative-extra";
+import type { PenggunaRole } from "../../types";
 import { penggunaApi } from "../../services/api/usersApi";
 
 type PenggunaState = {
@@ -42,6 +43,18 @@ export const setManagedPenggunaActive = createAsyncThunk<
   }
 });
 
+export const setManagedPenggunaRole = createAsyncThunk<
+  ManagedPengguna,
+  { id: string; role: PenggunaRole },
+  PenggunaThunkConfig
+>("pengguna/setRole", async ({ id, role }, { rejectWithValue }) => {
+  try {
+    return await penggunaApi.setRole(id, role);
+  } catch (error) {
+    return rejectWithValue(errorMessage(error));
+  }
+});
+
 const penggunaSlice = createSlice({
   name: "pengguna",
   initialState,
@@ -54,7 +67,7 @@ const penggunaSlice = createSlice({
       })
       .addCase(fetchManagedPengguna.fulfilled, (state, action) => {
         state.loading = false;
-        state.items = action.payload;
+        state.items = Array.isArray(action.payload) ? action.payload : [];
       })
       .addCase(fetchManagedPengguna.rejected, (state, action) => {
         state.loading = false;
@@ -68,6 +81,14 @@ const penggunaSlice = createSlice({
       .addCase(setManagedPenggunaActive.rejected, (state, action) => {
         state.error =
           action.payload ?? action.error.message ?? "Gagal memperbarui pengguna.";
+      })
+      .addCase(setManagedPenggunaRole.fulfilled, (state, action) => {
+        const index = state.items.findIndex((pengguna) => pengguna.id === action.payload.id);
+        if (index !== -1) state.items[index] = action.payload;
+      })
+      .addCase(setManagedPenggunaRole.rejected, (state, action) => {
+        state.error =
+          action.payload ?? action.error.message ?? "Gagal memperbarui peran pengguna.";
       });
   },
 });

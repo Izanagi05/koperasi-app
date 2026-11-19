@@ -87,8 +87,9 @@ export function hasPermission(role: PenggunaRole, permission: Permission): boole
   return ROLE_PERMISSIONS[role]?.includes(permission) ?? false
 }
 
-export function getRoleBadgeLabel(role: PenggunaRole): { label: string; color: string; desc: string } {
+export function getRoleBadgeLabel(role: PenggunaRole | string): { label: string; color: string; desc: string } {
   switch (role) {
+    case 'admin':
     case 'ketua':
       return {
         label: 'Ketua (Super Admin)',
@@ -120,6 +121,7 @@ export function getRoleBadgeLabel(role: PenggunaRole): { label: string; color: s
         desc: 'Akses Tabungan Pribadi & Pengajuan Pinjaman',
       }
     case 'calon_anggota':
+    default:
       return {
         label: 'Calon Anggota',
         color: 'bg-stone-800 text-stone-200 border-stone-600',

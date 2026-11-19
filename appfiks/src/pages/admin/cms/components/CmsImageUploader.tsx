@@ -257,7 +257,7 @@ export const CmsImageUploader: React.FC<CmsImageUploaderProps> = ({
       ) : (
         <div className="space-y-1">
           <input
-            type="url"
+            type="text"
             value={value}
             onChange={(e) => onChange(e.target.value)}
             placeholder={placeholder}

@@ -4,20 +4,25 @@ import {
   ArrowUpRight,
   BookOpen,
   Boxes,
+  Building2,
   CalendarCheck,
   CheckCircle2,
   Coins,
   FileSpreadsheet,
   FileText,
-  Globe,
+  HelpCircle,
+  Image,
+  Images,
   KeyRound,
   LayoutGrid,
   Layers,
   LogOut,
+  MapPin,
   Receipt,
   Settings,
   ShieldCheck,
   ShoppingCart,
+  Sparkles,
   TrendingUp,
   UserCheck,
   UserPlus,
@@ -34,8 +39,9 @@ const getSectionIcon = (label: string) => {
   switch (label) {
     case "Ringkasan":
     case "Ringkasan KPI & Kas":
-    case "Branding":
       return <LayoutGrid size={17} />;
+    case "Branding":
+      return <Image size={17} />;
     case "Grafik Arus Kas":
     case "Penyusutan":
       return <TrendingUp size={17} />;
@@ -97,13 +103,19 @@ const getSectionIcon = (label: string) => {
     case "Audit Log":
       return <FileText size={17} />;
     case "Hero":
+      return <Sparkles size={17} />;
     case "Tentang & Misi":
+      return <Building2 size={17} />;
     case "Pengurus":
+      return <Users size={17} />;
     case "Layanan":
+      return <Layers size={17} />;
     case "Galeri":
+      return <Images size={17} />;
     case "Kontak":
+      return <MapPin size={17} />;
     case "FAQ":
-      return <Globe size={17} />;
+      return <HelpCircle size={17} />;
     case "Potongan":
     case "Hak Akses":
       return <KeyRound size={17} />;

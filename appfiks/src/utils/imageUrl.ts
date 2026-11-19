@@ -1,6 +1,11 @@
 /**
  * Helper untuk me-resolve URL gambar/storage agar selalu valid di browser,
- * baik saat menggunakan path relatif Laravel (/storage/...), URL absolut, atau Base64.
+ * baik saat menggunakan path relatif (/storage/..., /assets/...), URL absolut, atau Base64.
+ *
+ * Mendukung akses lintas perangkat / Wi-Fi LAN (misal MacBook / HP membuka web via IP lokal):
+ * - Jika backend mengembalikan URL dengan host localhost / 127.0.0.1, di-normalize menjadi path relatif
+ *   sehingga browser meminta aset melalui host/origin yang sedang aktif (melalui reverse proxy Vite).
+ * - URL eksternal (Unsplash, CDN, dll) atau data URL (base64/blob) dipertahankan apa adanya.
  */
 
 // Fallback SVG data URI (Ikon Dokumen / Koperasi Elegan, tidak bergantung pada file eksternal)
@@ -18,7 +23,7 @@ export const DEFAULT_IMAGE_FALLBACK =
 
 export function resolveImageUrl(url?: string | null, fallback = DEFAULT_IMAGE_FALLBACK): string {
   if (!url || typeof url !== "string") return fallback;
-  const trimmed = url.trim();
+  let trimmed = url.trim();
   if (!trimmed) return fallback;
 
   // 1. Base64 data URI atau Blob URL -> Langsung kembalikan
@@ -33,9 +38,15 @@ export function resolveImageUrl(url?: string | null, fallback = DEFAULT_IMAGE_FA
   if (configuredApiUrl.startsWith("http://") || configuredApiUrl.startsWith("https://")) {
     try {
       const parsed = new URL(configuredApiUrl);
-      backendOrigin = parsed.origin;
+      if (
+        parsed.hostname !== "localhost" &&
+        parsed.hostname !== "127.0.0.1" &&
+        parsed.hostname !== "0.0.0.0"
+      ) {
+        backendOrigin = parsed.origin;
+      }
     } catch {
-      backendOrigin = configuredApiUrl.replace(/\/api\/?$/, "");
+      // fallback
     }
   }
 

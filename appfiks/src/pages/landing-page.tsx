@@ -16,8 +16,9 @@ import Services from "@/components/landing/Services";
 import TrustPillars from "@/components/landing/TrustPillars";
 import { SEOHead } from "@/components/landing/SEOHead";
 
-import { useAppDispatch } from "@/store/hooks";
+import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { ambilKontenCmsPublik } from "@/store/slices/cmsSlice";
+import { PublicLandingSkeleton } from "@/components/ui/Skeleton";
 
 type PublicPage = "home" | "login" | "register";
 
@@ -25,15 +26,18 @@ export default function LandingPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const dispatch = useAppDispatch();
+  const kontenPublik = useAppSelector((state) => state.cms.kontenPublik);
+  const memuatKontenPublik = useAppSelector(
+    (state) => state.cms.memuatKontenPublik,
+  );
 
   const [currentPath, setCurrentPath] = useState(
     location.pathname || "/",
   );
 
-  // Ambil konten CMS publik.
-  // Cache dan pencegahan request berulang ditangani oleh cmsSlice.
+  // Ambil konten CMS publik terbaru setiap kali halaman landing page dibuka.
   useEffect(() => {
-    void dispatch(ambilKontenCmsPublik());
+    void dispatch(ambilKontenCmsPublik({ paksa: true }));
   }, [dispatch]);
 
   // Sinkronisasi pathname dari React Router.
@@ -71,6 +75,10 @@ export default function LandingPage() {
         break;
     }
   };
+
+  if (memuatKontenPublik && !kontenPublik) {
+    return <PublicLandingSkeleton />;
+  }
 
   return (
     <div className="min-h-screen bg-[#F7F8F5] text-[#17211C]">

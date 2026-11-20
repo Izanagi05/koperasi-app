@@ -175,52 +175,40 @@ class _AiConsultantScreenState extends State<AiConsultantScreen> {
       appBar: AppBar(
         title: Row(
           children: [
-            KikoMascotAvatar(
-              state: KikoState.aiConsultant,
-              size: 38,
-              borderRadius: 12,
-              showBadgeDot: true,
+            InkWell(
               onTap: () => showKikoMascotSheet(
                 context,
                 initialState: KikoState.aiConsultant,
                 memberName: widget.appState.member?.fullName.split(' ').first ?? 'Anggota',
+              ),
+              borderRadius: BorderRadius.circular(10),
+              child: Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: AppColors.primaryLight,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(
+                  Icons.auto_awesome_rounded,
+                  size: 19,
+                  color: AppColors.primary,
+                ),
               ),
             ),
             const SizedBox(width: 10),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      const Flexible(
-                        child: Text(
-                          'Sahabat AI Usaha',
-                          style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w900),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          gradient: AppColors.primaryGradient,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: const Text(
-                          'AI',
-                          style: TextStyle(
-                            fontSize: 8.5,
-                            fontWeight: FontWeight.w900,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
-                    ],
+                children: const [
+                  Text(
+                    'Sahabat AI Usaha',
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900),
+                    overflow: TextOverflow.ellipsis,
                   ),
-                  const Text(
+                  Text(
                     'Konsultan Bisnis & Kas PMI Purna',
-                    style: TextStyle(fontSize: 10.5, color: AppColors.mutedText),
+                    style: TextStyle(fontSize: 10, color: AppColors.mutedText),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ],

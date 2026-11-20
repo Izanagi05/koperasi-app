@@ -20,22 +20,22 @@ class CustomBottomNavBar extends StatelessWidget {
         color: Colors.white,
         border: const Border(
           top: BorderSide(
-            color: Color(0xFFE2E8F0),
+            color: Color(0xFFE5E7EB),
             width: 1,
           ),
         ),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF0F172A).withValues(alpha: 0.06),
-            blurRadius: 16,
-            offset: const Offset(0, -4),
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 10,
+            offset: const Offset(0, -2),
           ),
         ],
       ),
       child: SafeArea(
         top: false,
         child: SizedBox(
-          height: 66,
+          height: 60,
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             children: [
@@ -63,7 +63,6 @@ class CustomBottomNavBar extends StatelessWidget {
                 icon: Icons.auto_awesome_outlined,
                 activeIcon: Icons.auto_awesome_rounded,
                 label: 'Sahabat AI',
-                isAiHighlight: true,
               ),
               _buildNavItem(
                 index: 4,
@@ -84,11 +83,10 @@ class CustomBottomNavBar extends StatelessWidget {
     required IconData activeIcon,
     required String label,
     bool hasBadge = false,
-    bool isAiHighlight = false,
   }) {
     final isSelected = currentIndex == index;
     const activeColor = AppColors.primary;
-    const inactiveColor = Color(0xFF64748B);
+    const inactiveColor = Color(0xFF94A3B8);
 
     return Expanded(
       child: InkWell(
@@ -102,68 +100,21 @@ class CustomBottomNavBar extends StatelessWidget {
               clipBehavior: Clip.none,
               alignment: Alignment.center,
               children: [
-                if (isAiHighlight)
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 220),
-                    curve: Curves.easeOutCubic,
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
-                    decoration: BoxDecoration(
-                      gradient: isSelected ? AppColors.primaryGradient : null,
-                      color: isSelected ? null : AppColors.primaryLight,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                        color: isSelected
-                            ? Colors.transparent
-                            : AppColors.primaryBorder,
-                        width: 1,
-                      ),
-                      boxShadow: isSelected
-                          ? [
-                              BoxShadow(
-                                color: AppColors.primary.withValues(alpha: 0.28),
-                                blurRadius: 10,
-                                offset: const Offset(0, 3),
-                              ),
-                            ]
-                          : [],
-                    ),
-                    child: Icon(
-                      isSelected ? activeIcon : Icons.auto_awesome_rounded,
-                      size: 20,
-                      color: isSelected ? Colors.white : AppColors.primary,
-                    ),
-                  )
-                else
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    curve: Curves.easeOutCubic,
-                    padding: EdgeInsets.symmetric(
-                      horizontal: isSelected ? 14 : 8,
-                      vertical: 5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: isSelected
-                          ? AppColors.primary.withValues(alpha: 0.12)
-                          : Colors.transparent,
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: Icon(
-                      isSelected ? activeIcon : icon,
-                      size: 22,
-                      color: isSelected ? activeColor : inactiveColor,
-                    ),
-                  ),
+                Icon(
+                  isSelected ? activeIcon : icon,
+                  size: 22,
+                  color: isSelected ? activeColor : inactiveColor,
+                ),
                 if (hasBadge && !isSelected)
                   Positioned(
-                    top: 1,
-                    right: 4,
+                    top: -1,
+                    right: -3,
                     child: Container(
-                      width: 8,
-                      height: 8,
-                      decoration: BoxDecoration(
+                      width: 7,
+                      height: 7,
+                      decoration: const BoxDecoration(
                         color: AppColors.alertRed,
                         shape: BoxShape.circle,
-                        border: Border.all(color: Colors.white, width: 1.5),
                       ),
                     ),
                   ),
@@ -176,11 +127,8 @@ class CustomBottomNavBar extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontSize: 10.5,
-                fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                color: isSelected
-                    ? activeColor
-                    : (isAiHighlight ? AppColors.primaryDark : inactiveColor),
-                letterSpacing: -0.1,
+                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                color: isSelected ? activeColor : inactiveColor,
               ),
             ),
           ],

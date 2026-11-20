@@ -7,6 +7,16 @@ Rujukan requirement memakai ID di `PRD.md` v2.0 (REQ-*, AC-*).
 
 ## [Unreleased]
 
+### Diubah (Pembaruan Visual Avatar Sahabat AI 3D Orb & Peningkatan Ikon Eye-Catching Mobile Apps)
+
+- **Penggantian Foto Maskot AI dengan 3D Glassmorphic AI Orb (`Mobile_apps/assets/images/sahabat_ai_orb.jpg`, `Mobile_apps/lib/widgets/kiko_mascot.dart`, `Mobile_apps/lib/screens/ai/ai_consultant_screen.dart`, `Mobile_apps/lib/screens/home/home_screen.dart`):**
+  - Mengganti seluruh tampilan foto maskot lama (`kiko_fintech_*.png`) pada avatar Sahabat AI, kartu AI Beranda, header chat, dan sheet info AI dengan aset baru **3D Glassmorphic Emerald & Gold Crystal AI Orb** (`sahabat_ai_orb.jpg`) berbingkai ring gradien dinamis + ikon status sudut.
+  - Mengganti preview character sheet maskot lama menjadi ringkasan kapabilitas **Sahabat AI • Asisten Cerdas Koperasi**, memperbarui judul kartu Beranda menjadi **Sahabat AI Usaha** dengan badge gradien `AI AKTIF`, mengganti emoji polos pada chip saran prompt dengan ikon vektor berwarna (`analytics_rounded`, `credit_score_rounded`, `point_of_sale_rounded`, `menu_book_rounded`), serta mengubah tombol kirim chat menjadi tombol melingkar bergradien emerald-biru.
+- **Peningkatan Ikon Bottom Navigation & 8-Grid Menu Beranda (`Mobile_apps/lib/widgets/bottom_nav_bar.dart`, `Mobile_apps/lib/screens/home/home_screen.dart`):**
+  - Memperbarui ikon `CustomBottomNavBar` (`home_outlined/rounded`, `request_quote_outlined/rounded`, `savings_outlined/rounded` menggantikan `layers`, highlight pill gradien khusus pada tab **Sahabat AI**, serta active pill indicator lembut).
+  - Mengubah 8 ikon menu cepat di Beranda (`Setoran`, `Pinjaman`, `Cicilan`, `Sahabat AI`, `Simpanan`, `Tagihan`, `Simulasi`, `Tim Desa`) dari lingkaran datar menjadi **Squircle Gradient Icon Badges** (`BorderRadius 16`) dengan ikon putih solid, bayangan lembut berwarna, dan badge petir pada **Sahabat AI**.
+  - **Verifikasi Terminal:** `C:\flutter\bin\flutter.bat analyze --no-fatal-warnings --no-fatal-infos Mobile_apps` lulus (exit code 0, 0 error Dart, 0 isu di seluruh file yang diubah).
+
 ### Ditambahkan & Diperbaiki (Sinkronisasi & Penyambungan Aplikasi Mobile Flutter `Mobile_apps/` ke Backend Laravel `api/`)
 
 - **Penyambungan Endpoint, Envelope & Model Aplikasi Mobile (`Mobile_apps/lib/services/api_service.dart`, `Mobile_apps/lib/models/member_model.dart`, `Mobile_apps/lib/models/savings_model.dart`, `Mobile_apps/lib/models/loan_model.dart`, `Mobile_apps/lib/models/cms_model.dart`):**

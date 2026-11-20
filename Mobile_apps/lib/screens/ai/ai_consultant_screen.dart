@@ -20,24 +20,32 @@ class _AiConsultantScreenState extends State<AiConsultantScreen> {
   final _scrollController = ScrollController();
   bool _isSending = false;
 
-  final List<Map<String, String>> _promptSuggestions = [
+  final List<Map<String, dynamic>> _promptSuggestions = [
     {
-      'label': '📊 Hitung Modal Usaha',
+      'label': 'Hitung Modal Usaha',
+      'icon': Icons.analytics_rounded,
+      'color': const Color(0xFF059669),
       'prompt':
           'Bantu saya hitung modal usaha warung sembako dan bibit ternak di Indramayu'
     },
     {
-      'label': '💳 Berapa Sisa Angsuran?',
+      'label': 'Sisa Angsuran',
+      'icon': Icons.credit_score_rounded,
+      'color': const Color(0xFF0284C7),
       'prompt':
           'Berapa sisa pokok pinjaman dan jadwal angsuran saya berikutnya?'
     },
     {
-      'label': '💰 Catat Kas Warung',
+      'label': 'Catat Kas Warung',
+      'icon': Icons.point_of_sale_rounded,
+      'color': const Color(0xFFD97706),
       'prompt':
           'Saya mau catat omset penjualan warung hari ini Rp 350.000 dan belanja stok Rp 200.000'
     },
     {
-      'label': '📜 Aturan Pinjaman Koperasi',
+      'label': 'Aturan Pinjaman',
+      'icon': Icons.menu_book_rounded,
+      'color': const Color(0xFF7C3AED),
       'prompt':
           'Bagaimana syarat dan bunga pinjaman modal usaha produktif bagi anggota purna PMI?'
     },
@@ -169,8 +177,9 @@ class _AiConsultantScreenState extends State<AiConsultantScreen> {
           children: [
             KikoMascotAvatar(
               state: KikoState.aiConsultant,
-              size: 34,
-              borderRadius: 10,
+              size: 38,
+              borderRadius: 12,
+              showBadgeDot: true,
               onTap: () => showKikoMascotSheet(
                 context,
                 initialState: KikoState.aiConsultant,
@@ -181,13 +190,41 @@ class _AiConsultantScreenState extends State<AiConsultantScreen> {
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                children: const [
-                  Text('Sahabat AI Usaha',
-                      style:
-                          TextStyle(fontSize: 14, fontWeight: FontWeight.w900)),
-                  Text('Konsultan Bisnis & Kas PMI Purna',
-                      style: TextStyle(fontSize: 10, color: AppColors.mutedText),
-                      overflow: TextOverflow.ellipsis),
+                children: [
+                  Row(
+                    children: [
+                      const Flexible(
+                        child: Text(
+                          'Sahabat AI Usaha',
+                          style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w900),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFF059669), Color(0xFF0EA5E9)],
+                          ),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const Text(
+                          'AI',
+                          style: TextStyle(
+                            fontSize: 8.5,
+                            fontWeight: FontWeight.w900,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const Text(
+                    'Konsultan Bisnis & Kas PMI Purna',
+                    style: TextStyle(fontSize: 10.5, color: AppColors.mutedText),
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ],
               ),
             ),
@@ -195,10 +232,21 @@ class _AiConsultantScreenState extends State<AiConsultantScreen> {
         ),
         automaticallyImplyLeading: false,
         actions: [
-          IconButton(
-            icon: const Icon(Icons.tune_rounded, color: AppColors.primary, size: 20),
-            onPressed: _showStylePickerSheet,
-            tooltip: 'Gaya Respon AI',
+          Padding(
+            padding: const EdgeInsets.only(right: 10),
+            child: InkWell(
+              onTap: _showStylePickerSheet,
+              borderRadius: BorderRadius.circular(12),
+              child: Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: AppColors.primaryLight,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppColors.primaryBorder),
+                ),
+                child: const Icon(Icons.tune_rounded, color: AppColors.primary, size: 18),
+              ),
+            ),
           ),
         ],
       ),
@@ -247,18 +295,29 @@ class _AiConsultantScreenState extends State<AiConsultantScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             child: Row(
               children: _promptSuggestions.map((item) {
+                final chipColor = item['color'] as Color;
+                final chipIcon = item['icon'] as IconData;
                 return Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 4),
                   child: ActionChip(
-                    label: Text(item['label']!),
+                    avatar: Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(
+                        color: chipColor.withValues(alpha: 0.14),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(chipIcon, size: 13, color: chipColor),
+                    ),
+                    label: Text(item['label'] as String),
                     labelStyle: const TextStyle(
-                      fontSize: 10,
+                      fontSize: 11,
                       fontWeight: FontWeight.w700,
                       color: AppColors.dark,
                     ),
                     backgroundColor: Colors.white,
-                    side: const BorderSide(color: AppColors.cardBorder),
-                    onPressed: () => _sendMessage(item['prompt']),
+                    side: BorderSide(color: chipColor.withValues(alpha: 0.25)),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                    onPressed: () => _sendMessage(item['prompt'] as String),
                   ),
                 );
               }).toList(),
@@ -288,11 +347,39 @@ class _AiConsultantScreenState extends State<AiConsultantScreen> {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  IconButton(
-                    onPressed: _isSending ? null : () => _sendMessage(),
-                    icon: const Icon(Icons.send_rounded,
-                        color: AppColors.primary),
-                    tooltip: 'Kirim Pesan',
+                  InkWell(
+                    onTap: _isSending ? null : () => _sendMessage(),
+                    borderRadius: BorderRadius.circular(22),
+                    child: Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        gradient: _isSending
+                            ? const LinearGradient(
+                                colors: [Color(0xFF94A3B8), Color(0xFFCBD5E1)],
+                              )
+                            : const LinearGradient(
+                                colors: [Color(0xFF059669), Color(0xFF0EA5E9)],
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                              ),
+                        shape: BoxShape.circle,
+                        boxShadow: _isSending
+                            ? []
+                            : [
+                                BoxShadow(
+                                  color: const Color(0xFF059669).withValues(alpha: 0.30),
+                                  blurRadius: 8,
+                                  offset: const Offset(0, 3),
+                                ),
+                              ],
+                      ),
+                      child: const Icon(
+                        Icons.send_rounded,
+                        color: Colors.white,
+                        size: 20,
+                      ),
+                    ),
                   ),
                 ],
               ),

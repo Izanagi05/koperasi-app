@@ -880,57 +880,68 @@ class _HomeScreenState extends State<HomeScreen> {
       _QuickServiceItem(
         icon: Icons.savings_rounded,
         label: 'Setoran',
-        color: const Color(0xFF09A46E),
+        color: const Color(0xFF059669),
         bgColor: const Color(0xFFE8F7F1),
-        onTap: isCalon ? () => _showCalonAccessRestrictionSheet(context, 'Setoran Simpanan') : widget.onOpenDeposit,
+        gradientColors: const [Color(0xFF10B981), Color(0xFF047857)],
+        onTap: isCalon && !(widget.member.isStep3PaymentPending)
+            ? () => _showCalonAccessRestrictionSheet(context, 'Setoran Simpanan')
+            : widget.onOpenDeposit,
       ),
       _QuickServiceItem(
-        icon: Icons.add_business_rounded,
+        icon: Icons.storefront_rounded,
         label: 'Pinjaman',
         color: const Color(0xFF0284C7),
         bgColor: const Color(0xFFE0F2FE),
+        gradientColors: const [Color(0xFF38BDF8), Color(0xFF0284C7)],
         onTap: isCalon ? () => _showCalonAccessRestrictionSheet(context, 'Pengajuan Pinjaman') : widget.onOpenApplyLoan,
       ),
       _QuickServiceItem(
-        icon: Icons.receipt_long_rounded,
+        icon: Icons.payments_rounded,
         label: 'Cicilan',
         color: const Color(0xFFD97706),
         bgColor: const Color(0xFFFEF3C7),
+        gradientColors: const [Color(0xFFFBBF24), Color(0xFFD97706)],
         onTap: isCalon ? () => _showCalonAccessRestrictionSheet(context, 'Pembayaran Angsuran') : widget.onOpenPayInstallment,
       ),
       _QuickServiceItem(
         icon: Icons.auto_awesome_rounded,
         label: 'Sahabat AI',
-        color: const Color(0xFF8B5CF6),
+        color: const Color(0xFF7C3AED),
         bgColor: const Color(0xFFEDE9FE),
+        gradientColors: const [Color(0xFF10B981), Color(0xFF0EA5E9), Color(0xFF6366F1)],
+        isFeatured: true,
         onTap: () => widget.onNavigateTab(3),
       ),
       _QuickServiceItem(
         icon: Icons.account_balance_wallet_rounded,
         label: 'Simpanan',
-        color: const Color(0xFF059669),
-        bgColor: const Color(0xFFD1FAE5),
+        color: const Color(0xFF0D9488),
+        bgColor: const Color(0xFFCCFBF1),
+        gradientColors: const [Color(0xFF2DD4BF), Color(0xFF0F766E)],
         onTap: isCalon ? () => _showCalonAccessRestrictionSheet(context, 'Buku Simpanan') : () => widget.onNavigateTab(2),
       ),
       _QuickServiceItem(
-        icon: Icons.assignment_outlined,
+        icon: Icons.receipt_long_rounded,
         label: 'Tagihan',
         color: const Color(0xFFEA580C),
         bgColor: const Color(0xFFFFEDD5),
+        gradientColors: const [Color(0xFFFB923C), Color(0xFFEA580C)],
         onTap: isCalon ? () => _showCalonAccessRestrictionSheet(context, 'Rincian Tagihan') : () => widget.onNavigateTab(1),
       ),
       _QuickServiceItem(
-        icon: Icons.calculate_outlined,
+        icon: Icons.calculate_rounded,
         label: 'Simulasi',
         color: const Color(0xFF4F46E5),
         bgColor: const Color(0xFFEEF2FF),
+        gradientColors: const [Color(0xFF818CF8), Color(0xFF4F46E5)],
         onTap: isCalon ? () => _showCalonAccessRestrictionSheet(context, 'Simulasi Pinjaman') : widget.onOpenApplyLoan,
       ),
       _QuickServiceItem(
         icon: Icons.support_agent_rounded,
         label: 'Tim Desa',
-        color: const Color(0xFF10B981),
+        color: const Color(0xFF059669),
         bgColor: const Color(0xFFECFDF5),
+        gradientColors: const [Color(0xFF34D399), Color(0xFF059669)],
         onTap: () => widget.onNavigateTab(4),
       ),
     ];
@@ -955,7 +966,7 @@ class _HomeScreenState extends State<HomeScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: items.sublist(0, 4).map((it) => _buildQuickServiceTile(it)).toList(),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 16),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: items.sublist(4, 8).map((it) => _buildQuickServiceTile(it)).toList(),
@@ -969,36 +980,74 @@ class _HomeScreenState extends State<HomeScreen> {
     return Expanded(
       child: InkWell(
         onTap: item.onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(
-                color: item.bgColor,
-                shape: BoxShape.circle,
+        borderRadius: BorderRadius.circular(18),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 2),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Container(
+                    width: 50,
+                    height: 50,
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: item.gradientColors,
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                      ),
+                      borderRadius: BorderRadius.circular(16),
+                      boxShadow: [
+                        BoxShadow(
+                          color: item.color.withValues(alpha: 0.28),
+                          blurRadius: 10,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                    child: Icon(
+                      item.icon,
+                      color: Colors.white,
+                      size: 24,
+                    ),
+                  ),
+                  if (item.isFeatured)
+                    Positioned(
+                      top: -3,
+                      right: -3,
+                      child: Container(
+                        width: 14,
+                        height: 14,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF59E0B),
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.white, width: 1.8),
+                        ),
+                        child: const Icon(
+                          Icons.bolt_rounded,
+                          size: 8,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                ],
               ),
-              child: Icon(
-                item.icon,
-                color: item.color,
-                size: 23,
+              const SizedBox(height: 7),
+              Text(
+                item.label,
+                textAlign: TextAlign.center,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: item.isFeatured ? FontWeight.w800 : FontWeight.w700,
+                  color: item.isFeatured ? const Color(0xFF0F4E3A) : const Color(0xFF334155),
+                ),
               ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              item.label,
-              textAlign: TextAlign.center,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                color: Color(0xFF334155),
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -1464,12 +1513,38 @@ class _HomeScreenState extends State<HomeScreen> {
                         children: [
                           Expanded(
                             child: Text(
-                              'Kiko • Sahabat AI Usaha',
+                              'Sahabat AI Usaha',
                               style: iOSTypography.subhead(
                                 color: AppColors.dark,
-                                weight: FontWeight.w700,
+                                weight: FontWeight.w800,
                               ),
                               overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(
+                              gradient: const LinearGradient(
+                                colors: [Color(0xFF059669), Color(0xFF0EA5E9)],
+                              ),
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: const [
+                                Icon(Icons.auto_awesome_rounded, size: 10, color: Colors.white),
+                                SizedBox(width: 3),
+                                Text(
+                                  'AI AKTIF',
+                                  style: TextStyle(
+                                    fontSize: 9,
+                                    fontWeight: FontWeight.w800,
+                                    color: Colors.white,
+                                    letterSpacing: 0.3,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ],
@@ -1940,6 +2015,8 @@ class _QuickServiceItem {
   final String label;
   final Color color;
   final Color bgColor;
+  final List<Color> gradientColors;
+  final bool isFeatured;
   final VoidCallback onTap;
 
   const _QuickServiceItem({
@@ -1947,6 +2024,8 @@ class _QuickServiceItem {
     required this.label,
     required this.color,
     required this.bgColor,
+    required this.gradientColors,
+    this.isFeatured = false,
     required this.onTap,
   });
 }

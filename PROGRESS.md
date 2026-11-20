@@ -16,7 +16,7 @@
 | Fase 5 — Hardening Pinjaman (P1) | 6 | 0 |
 | Fase 6 — Unit Usaha, Aset, Keuangan/Jurnal & SHU (P1/P2) | 9 | 1 |
 | Fase 7 — CMS & Sinkronisasi Kontrak FE–BE (P2) | 6 | 1 |
-| Penyelarasan UI/UX Koperasi Premium & Centralized Loading System | 2 | 0 |
+| Penyelarasan UI/UX Koperasi Premium & Centralized Loading System | 3 | 0 |
 | Fase 8 — Pengujian Otomatis Acceptance Criteria (AC-01..AC-11) | 0 | 5 |
 | Modular Database Seeders | 1 | 0 |
 
@@ -424,3 +424,4 @@
 - [x] CMS publik ber-cache (`CmsPublicController`) & CRUD section/koleksi admin + kompresi gambar WebP/JPEG (`CmsAdminController`, `ImageCompressionService`)
 - [x] **Suntikan Data 47 Anggota Resmi DESBUMI & 136 Transaksi Mutasi Simpanan s/d Juli 2025** (`UserSeeder.php`, `AnggotaSeeder.php`, `SimpananSeeder.php`, `AuthController.php`, `data_acc.md`): Menyuntikkan 47 anggota riil DESBUMI (`AGT-2025-001` Anisa s/d `AGT-2025-047` solihah) dengan Total Simpanan Pokok Rp 19.785.000, Total Simpanan Wajib Rp 4.510.000, dan Grand Total Simpanan Rp 24.295.000 beserta dokumentasi kredensial lengkap `data_acc.md`.
 - [x] **Penyesuaian & Penyambungan Aplikasi Mobile Flutter ke Backend Laravel PostgreSQL** (`Mobile_apps/lib/services/api_service.dart`, `Mobile_apps/lib/providers/app_state.dart`, `Mobile_apps/lib/models/*`, `Mobile_apps/lib/screens/auth/*`, `Mobile_apps/lib/screens/savings/deposit_screen.dart`, `Mobile_apps/lib/screens/loans/*`): Menyelaraskan seluruh endpoint autentikasi (`register-anggota`, `login`, `me`, `PUT profile`, `PUT change-password`), CMS (`cms/content`, `cms/admin/*`), simpanan (`simpanan/saya`, `transaksi-simpanan/saya`, `transaksi-simpanan`), pinjaman (`jenis-pinjaman`, `pinjaman`, `storeDariAnggota`, `pembayaran-pinjaman`), dan SHU (`hasil-shu-penerima`) dengan envelope Laravel `{status, message, data}`, membuka akses setor Simpanan Pokok untuk calon anggota `menunggu_sp`, serta mengganti optimistik palsu dengan verifikasi respons server nyata. Verifikasi: `flutter analyze` lulus dengan 0 error.
+- [x] **Pembaruan Visual Sahabat AI (3D Glassmorphic Orb) & Peningkatan Ikon Eye-Catching Mobile Apps** (`Mobile_apps/assets/images/sahabat_ai_orb.jpg`, `Mobile_apps/lib/widgets/kiko_mascot.dart`, `Mobile_apps/lib/widgets/bottom_nav_bar.dart`, `Mobile_apps/lib/screens/ai/ai_consultant_screen.dart`, `Mobile_apps/lib/screens/home/home_screen.dart`): Mengganti seluruh foto maskot AI lama dengan 3D Glassmorphic Emerald & Gold AI Orb baru berbingkai gradien, mengganti emoji chip saran AI dengan ikon vektor berwarna, serta meningkatkan ikon Bottom Navigation Bar dan 8-Grid Menu Beranda menjadi squircle gradient badges. Verifikasi: `flutter analyze` lulus (exit code 0, 0 error Dart).

@@ -35,22 +35,43 @@ class KikoMascotAvatar extends StatelessWidget {
     this.borderRadius = 16,
   });
 
-  String get _assetPath => 'assets/images/sahabat_ai_orb.jpg';
-
-  List<Color> get _ringGradient {
+  Color get _defaultBgColor {
     switch (state) {
       case KikoState.reminder:
-        return const [Color(0xFFFB7185), AppColors.alertRed];
+        return const Color(0xFFFFF1F2);
       case KikoState.celebrate:
-        return const [AppColors.accent, AppColors.primary];
+        return AppColors.accentLight;
       case KikoState.aiConsultant:
-        return const [AppColors.primaryDark, AppColors.primary, AppColors.secondary];
       case KikoState.happy:
-        return const [AppColors.primary, AppColors.secondary];
+        return AppColors.primaryLight;
     }
   }
 
-  IconData? get _cornerIcon {
+  Color get _borderColor {
+    switch (state) {
+      case KikoState.reminder:
+        return const Color(0xFFFECDD3);
+      case KikoState.celebrate:
+        return AppColors.accentBorder;
+      case KikoState.aiConsultant:
+      case KikoState.happy:
+        return AppColors.primaryBorder;
+    }
+  }
+
+  Color get _iconColor {
+    switch (state) {
+      case KikoState.reminder:
+        return AppColors.alertRed;
+      case KikoState.celebrate:
+        return AppColors.accentDark;
+      case KikoState.aiConsultant:
+      case KikoState.happy:
+        return AppColors.primary;
+    }
+  }
+
+  IconData get _iconData {
     switch (state) {
       case KikoState.reminder:
         return Icons.notifications_active_rounded;
@@ -59,99 +80,45 @@ class KikoMascotAvatar extends StatelessWidget {
       case KikoState.aiConsultant:
         return Icons.auto_awesome_rounded;
       case KikoState.happy:
-        return null;
+        return Icons.insights_rounded;
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final ringColors = _ringGradient;
-    final showCornerIcon = size >= 34 && _cornerIcon != null;
-
     final avatarContent = Container(
       width: size,
       height: size,
-      padding: EdgeInsets.all(size >= 36 ? 2.0 : 1.2),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: ringColors,
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
+        color: backgroundColor ?? _defaultBgColor,
         borderRadius: BorderRadius.circular(borderRadius),
-        boxShadow: [
-          BoxShadow(
-            color: ringColors.first.withValues(alpha: 0.28),
-            blurRadius: size >= 40 ? 12 : 6,
-            offset: const Offset(0, 3),
-          ),
-        ],
+        border: Border.all(color: _borderColor, width: 1),
       ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular((borderRadius - 2).clamp(2, 100).toDouble()),
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            Image.asset(
-              _assetPath,
-              width: size,
-              height: size,
-              fit: BoxFit.cover,
-              errorBuilder: (context, error, stackTrace) {
-                return Container(
-                  width: size,
-                  height: size,
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: ringColors,
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
-                  ),
-                  child: Icon(
-                    Icons.auto_awesome_rounded,
-                    size: size * 0.52,
-                    color: Colors.white,
-                  ),
-                );
-              },
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Icon(
+            _iconData,
+            size: size * 0.52,
+            color: _iconColor,
+          ),
+          if (showBadgeDot)
+            Positioned(
+              top: 4,
+              right: 4,
+              child: Container(
+                width: size * 0.20,
+                height: size * 0.20,
+                decoration: BoxDecoration(
+                  color: state == KikoState.reminder
+                      ? AppColors.alertRed
+                      : AppColors.primary,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white, width: 1.5),
+                ),
+              ),
             ),
-            if (showCornerIcon)
-              Positioned(
-                bottom: 2,
-                right: 2,
-                child: Container(
-                  padding: const EdgeInsets.all(2.5),
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(colors: ringColors),
-                    shape: BoxShape.circle,
-                    border: Border.all(color: Colors.white, width: 1.3),
-                  ),
-                  child: Icon(
-                    _cornerIcon,
-                    size: (size * 0.22).clamp(8.0, 14.0),
-                    color: Colors.white,
-                  ),
-                ),
-              ),
-            if (showBadgeDot)
-              Positioned(
-                top: 3,
-                right: 3,
-                child: Container(
-                  width: size * 0.22,
-                  height: size * 0.22,
-                  decoration: BoxDecoration(
-                    color: state == KikoState.reminder
-                        ? const Color(0xFFE11D48)
-                        : const Color(0xFF10B981),
-                    shape: BoxShape.circle,
-                    border: Border.all(color: Colors.white, width: 1.5),
-                  ),
-                ),
-              ),
-          ],
-        ),
+        ],
       ),
     );
 

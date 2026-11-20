@@ -24,28 +24,28 @@ class _AiConsultantScreenState extends State<AiConsultantScreen> {
     {
       'label': 'Hitung Modal Usaha',
       'icon': Icons.analytics_rounded,
-      'color': const Color(0xFF059669),
+      'color': AppColors.primary,
       'prompt':
           'Bantu saya hitung modal usaha warung sembako dan bibit ternak di Indramayu'
     },
     {
       'label': 'Sisa Angsuran',
       'icon': Icons.credit_score_rounded,
-      'color': const Color(0xFF0284C7),
+      'color': AppColors.primaryDark,
       'prompt':
           'Berapa sisa pokok pinjaman dan jadwal angsuran saya berikutnya?'
     },
     {
       'label': 'Catat Kas Warung',
       'icon': Icons.point_of_sale_rounded,
-      'color': const Color(0xFFD97706),
+      'color': AppColors.accentDark,
       'prompt':
           'Saya mau catat omset penjualan warung hari ini Rp 350.000 dan belanja stok Rp 200.000'
     },
     {
       'label': 'Aturan Pinjaman',
       'icon': Icons.menu_book_rounded,
-      'color': const Color(0xFF7C3AED),
+      'color': AppColors.primaryMedium,
       'prompt':
           'Bagaimana syarat dan bunga pinjaman modal usaha produktif bagi anggota purna PMI?'
     },
@@ -204,9 +204,7 @@ class _AiConsultantScreenState extends State<AiConsultantScreen> {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                         decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            colors: [Color(0xFF059669), Color(0xFF0EA5E9)],
-                          ),
+                          gradient: AppColors.primaryGradient,
                           borderRadius: BorderRadius.circular(10),
                         ),
                         child: const Text(
@@ -358,17 +356,13 @@ class _AiConsultantScreenState extends State<AiConsultantScreen> {
                             ? const LinearGradient(
                                 colors: [Color(0xFF94A3B8), Color(0xFFCBD5E1)],
                               )
-                            : const LinearGradient(
-                                colors: [Color(0xFF059669), Color(0xFF0EA5E9)],
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                              ),
+                            : AppColors.primaryGradient,
                         shape: BoxShape.circle,
                         boxShadow: _isSending
                             ? []
                             : [
                                 BoxShadow(
-                                  color: const Color(0xFF059669).withValues(alpha: 0.30),
+                                  color: AppColors.primary.withValues(alpha: 0.30),
                                   blurRadius: 8,
                                   offset: const Offset(0, 3),
                                 ),

@@ -108,28 +108,19 @@ class CustomBottomNavBar extends StatelessWidget {
                     curve: Curves.easeOutCubic,
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
                     decoration: BoxDecoration(
-                      gradient: isSelected
-                          ? const LinearGradient(
-                              colors: [Color(0xFF047857), Color(0xFF0EA5E9)],
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                            )
-                          : const LinearGradient(
-                              colors: [Color(0xFFECFDF5), Color(0xFFE0F2FE)],
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                            ),
+                      gradient: isSelected ? AppColors.primaryGradient : null,
+                      color: isSelected ? null : AppColors.primaryLight,
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(
                         color: isSelected
                             ? Colors.transparent
-                            : const Color(0xFF99F6E4),
+                            : AppColors.primaryBorder,
                         width: 1,
                       ),
                       boxShadow: isSelected
                           ? [
                               BoxShadow(
-                                color: const Color(0xFF059669).withValues(alpha: 0.30),
+                                color: AppColors.primary.withValues(alpha: 0.28),
                                 blurRadius: 10,
                                 offset: const Offset(0, 3),
                               ),
@@ -139,7 +130,7 @@ class CustomBottomNavBar extends StatelessWidget {
                     child: Icon(
                       isSelected ? activeIcon : Icons.auto_awesome_rounded,
                       size: 20,
-                      color: isSelected ? Colors.white : const Color(0xFF059669),
+                      color: isSelected ? Colors.white : AppColors.primary,
                     ),
                   )
                 else
@@ -188,7 +179,7 @@ class CustomBottomNavBar extends StatelessWidget {
                 fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
                 color: isSelected
                     ? activeColor
-                    : (isAiHighlight ? const Color(0xFF047857) : inactiveColor),
+                    : (isAiHighlight ? AppColors.primaryDark : inactiveColor),
                 letterSpacing: -0.1,
               ),
             ),

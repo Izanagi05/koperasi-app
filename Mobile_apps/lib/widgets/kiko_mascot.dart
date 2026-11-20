@@ -40,13 +40,13 @@ class KikoMascotAvatar extends StatelessWidget {
   List<Color> get _ringGradient {
     switch (state) {
       case KikoState.reminder:
-        return const [Color(0xFFFB7185), Color(0xFFE11D48)];
+        return const [Color(0xFFFB7185), AppColors.alertRed];
       case KikoState.celebrate:
-        return const [Color(0xFFFBBF24), Color(0xFF059669)];
+        return const [AppColors.accent, AppColors.primary];
       case KikoState.aiConsultant:
-        return const [Color(0xFF10B981), Color(0xFF0EA5E9)];
+        return const [AppColors.primaryDark, AppColors.primary, AppColors.secondary];
       case KikoState.happy:
-        return const [Color(0xFF34D399), Color(0xFF059669)];
+        return const [AppColors.primary, AppColors.secondary];
     }
   }
 
@@ -705,9 +705,7 @@ class _KikoMascotSheetContentState extends State<_KikoMascotSheetContent> {
                         Container(
                           padding: const EdgeInsets.all(6),
                           decoration: BoxDecoration(
-                            gradient: const LinearGradient(
-                              colors: [Color(0xFF059669), Color(0xFF0EA5E9)],
-                            ),
+                            gradient: AppColors.primaryGradient,
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: const Icon(

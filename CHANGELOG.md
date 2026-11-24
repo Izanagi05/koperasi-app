@@ -7,6 +7,259 @@ Rujukan requirement memakai ID di `PRD.md` v2.0 (REQ-*, AC-*).
 
 ## [Unreleased]
 
+### Diubah (Redesign Modul Pinjaman Selaras Estetika Splash Screen & Onboarding — Lokal)
+- **Halaman Utama Pinjaman (`Mobile_apps/lib/screens/loans/loans_screen.dart`):**
+  - Mengganti `AppBar` datar dengan Hero Header gradasi Emerald-to-Canvas (`AppColors.primaryDark` → `primary` → `secondary` → `#A7E8CE` → `AppColors.background`) beserta tombol kaca translucent (`Sinkronisasi` & `Ajukan`).
+  - Memperbarui kartu utama pinjaman aktif menjadi kartu mengambang `radius 24` dengan progres pelunasan kapsul bergaya Onboarding (`_buildCapsuleProgressRow`), strip metrik 3 kolom `#F8FAFC`, CTA `#111827`, kartu skor AI dengan orb `sahabat_ai_orb.jpg`, switcher pill `Pinjaman Aktif | Riwayat Lunas`, baris angsuran minimalis, banner transparansi SHU, serta state kosong yang mengadopsi langsung kartu Onboarding Slide 2 (`news_umkm.jpg`).
+- **Sub-Halaman Pengajuan & Bayar Angsuran (`apply_loan_screen.dart`, `pay_installment_screen.dart`):**
+  - Menyamakan header Emerald-to-Canvas + kartu simulasi/tagihan mengambang, kartu AI Generator / AI OCR berikon `sahabat_ai_orb.jpg`, selector pilihan bersih, serta sticky footer CTA `#111827` **full-width tetap** (`width: double.infinity` + `CrossAxisAlignment.stretch`) dengan label konstan (`Lanjutkan Pengajuan` / `Lanjutkan Pembayaran`) dan memindahkan CTA `LoansScreen` ke satu bar bawah tetap (`_buildFixedBottomActionBar`) agar lebar & posisinya konsisten.
+- **Verifikasi:** `flutter analyze --no-fatal-infos` pada ketiga file modul pinjaman lulus (`exit code 0`, `0` error, `0` warning).
+
+### Diperbaiki (Koreksi Otomatis EXIF Orientation Foto Vertikal/Potret saat Upload — Lokal)
+- **Normalisasi EXIF Orientation 1–8 (`api/app/Services/ImageCompressionService.php`):**
+  - Menambahkan `fixExifOrientation()` dan `extractExifOrientation()` (membaca EXIF `Orientation` via `exif_read_data` stream memori + fallback parser biner TIFF APP1 tag `0x0112`) pada `ImageCompressionService::compressAndSave()` sebelum resize GD, sehingga foto potret vertikal dari kamera/galeri HP tidak berubah menjadi horizontal ketika metadata EXIF terhapus saat kompresi WebP/JPEG.
+  - Memperbaiki orientasi foto profil `storage/app/public/avatars/user_8.webp` yang sudah terunggah menjadi tegak vertikal (`400x600`).
+- **Verifikasi:** `php -l api/app/Services/ImageCompressionService.php` lulus (`No syntax errors detected`).
+
+### Diperbaiki (Perbaikan Timeout Upload Foto Profil & Seluruh Endpoint Unggah Foto Mobile Apps — Lokal)
+- **Auto-Host & Timeout Seluruh Endpoint Mobile (`Mobile_apps/lib/services/api_service.dart`, `app_state.dart`, `admin_management_screen.dart`):**
+  - Mengubah fallback Android `ApiService.baseUrl` dari `http://10.0.2.2:8000/api` (IP khusus emulator yang memicu `TimeoutException` 12–15 detik di HP fisik USB) ke `http://127.0.0.1:8000/api`.
+  - Membungkus seluruh endpoint yang sebelumnya memanggil `$baseUrl` langsung (`updateProfile`, `submitDeposit`, `submitPayment`, `uploadCmsImage`, `postCmsGallery`, `updateCmsHero`, `changePassword`, SSO, DOKU, serta operasional pengurus) menggunakan `_runWithAutoHost()` dengan timeout unggah foto 25 detik, serta menambahkan batas resolusi kompresi `1400x1400` (`quality: 82`) di `AdminManagementScreen`.
+- **Kompresi & Penyimpanan Foto Profil & Bukti Angsuran Backend (`api/app/Http/Controllers/AuthController.php`, `PembayaranPinjamanController.php`):**
+  - Menghapus batas `'max:2048'` pada `avatar_url` di `AuthController::updateProfile()` yang sebelumnya menolak payload `data:image/...;base64,...`, mengompresi foto profil via `ImageCompressionService::compressAndSave()` ke `storage/app/public/avatars/user_{id}.{ext}`, dan menyertakan `avatar_url` pada `AuthController::userPayload()`.
+  - Menambahkan penyimpanan terkompresi `bukti_pembayaran` base64 ke `storage/app/public/bukti_pinjaman` pada `PembayaranPinjamanController::store()`.
+- **Verifikasi:** `php -l` lulus, `flutter analyze --no-fatal-infos --no-fatal-warnings` lulus (`exit code 0`, `0` error), dan uji live `PUT /api/auth/profile` dengan foto base64 mengembalikan `HTTP 200` + path `/storage/avatars/...`.
+
+### Diubah (Penyelarasan Desain Profile, Kartu Anggota & Pengaturan Aplikasi dengan Home Page — Lokal)
+- **Header & Kanvas Profile Selaras Home (`Mobile_apps/lib/screens/profile/profile_screen.dart`):** Mengganti `AppBar` datar dengan `_buildProfileHeroHeader` bergradasi Emerald-to-Canvas (`AppColors.primaryDark` → `primary` → `secondary` → `#A7E8CE` → `AppColors.background`), tombol ikon kaca translucent (`QR e-KTA` & `Sinkronisasi`), `RefreshIndicator`, dan helper `_sectionCardDecoration()` ber-radius `20`.
+- **Redesain Warna Kartu Anggota (`_buildCleanKtaFront`, `_buildCleanKtaBack`, `_KtaGuillochePainter`):** Menghapus seluruh palet hijau-hitam lama (`#0F4E3A`–`#030D0A`) dan menggantinya dengan kartu putih mengambang (`radius 24`, `AppColors.cardBorder`), guilloche watermark emerald lembut, status pill `ANGGOTA AKTIF` / `CALON ANGGOTA`, strip identitas `#F8FAFC` (Nomor Anggota & Tingkat Akses), serta sisi belakang putih dengan pita `AppColors.heroGradient`.
+- **Keseragaman Kartu Pengaturan (`Mobile_apps/lib/widgets/social_account_sheets.dart`, `profile_screen.dart`):** Menyelaraskan warna modal e-KTA, laporan RAT/SHU, spanduk pengurus, serta `SocialAccountsSettingsCard` ke token `AppColors`.
+- **Verifikasi:** `flutter analyze --no-fatal-infos --no-fatal-warnings Mobile_apps/lib/screens/profile/profile_screen.dart Mobile_apps/lib/widgets/social_account_sheets.dart` lulus (`exit code 0`, `0` error).
+
+### Diubah (Redesign Loading Screen Login & Logout Selaras Onboarding — Lokal)
+- **Penyelarasan Bahasa Visual Onboarding (`Mobile_apps/lib/widgets/app_loading_screen.dart`):**
+  - Menghapus elemen dekoratif berlebih (*glow orb*, cincin orbital berputar, lencana ikon sudut, kotak pill berbingkai, shimmer bar, dan footer gembok) dari `MigrantCareLoadingScreen`.
+  - Mengadopsi penuh struktur dan estetika Slide 4 `OnboardingScreen`: top brand bar `Migrant Care` di atas scrim emerald, hero 3D maskot burung (`onboarding_hero_3d.jpg`) emerald-to-white dengan gerak mengambang halus, label status `MASUK PORTAL` / `KELUAR SESI` / `MEMULIHKAN SESI`, headline editorial di kanvas putih bersih, subteks status *crossfade*, serta indikator 4 kapsul mulus (`8px` → `24px`, `#CBD5E1` → `AppColors.primary`).
+- **Verifikasi:** `flutter analyze --no-fatal-infos Mobile_apps/lib/widgets/app_loading_screen.dart Mobile_apps/lib/main.dart` lulus (`exit code 0`, `0` error, `0` warning).
+
+### Diubah (Redesign Loading Screen Login & Logout Selaras Onboarding — Lokal)
+- **Penyelarasan Bahasa Visual Onboarding (`Mobile_apps/lib/widgets/app_loading_screen.dart`):**
+  - Menghapus elemen dekoratif berlebih (*glow orb*, cincin orbital berputar, lencana ikon sudut, kotak pill berbingkai, shimmer bar, dan footer gembok) dari `MigrantCareLoadingScreen`.
+  - Mengadopsi penuh struktur dan estetika Slide 4 `OnboardingScreen`: top brand bar `Migrant Care` di atas scrim emerald, hero 3D maskot burung (`onboarding_hero_3d.jpg`) emerald-to-white dengan gerak mengambang halus, label status `MASUK PORTAL` / `KELUAR SESI` / `MEMULIHKAN SESI`, headline editorial di kanvas putih bersih, subteks status *crossfade*, serta indikator 4 kapsul mulus (`8px` → `24px`, `#CBD5E1` → `AppColors.primary`).
+- **Verifikasi:** `flutter analyze --no-fatal-infos Mobile_apps/lib/widgets/app_loading_screen.dart Mobile_apps/lib/main.dart` lulus (`exit code 0`, `0` error, `0` warning).
+
+### Diperbaiki & Ditingkatkan (Migrasi Built-in Kotlin Android & Pembaruan Plugin Bebas Warning KGP — Lokal)
+- **Konfigurasi Android Built-in Kotlin (`Mobile_apps/android/gradle.properties`, `app/build.gradle.kts`, `settings.gradle.kts`, `build.gradle.kts`):** Mengaktifkan `android.builtInKotlin=true`, menghapus `kotlin-android` & `org.jetbrains.kotlin.android`, serta membersihkan workaround `file_picker 11.x` lama.
+- **Upgrade Plugin & API Picker (`Mobile_apps/pubspec.yaml`, `pubspec.lock`, `lib/services/image_picker_helper.dart`):** Memperbarui `shared_preferences_android` (`2.5.5`), `webview_flutter_android` (`4.14.1`), dan `file_picker` (`^13.4.1`), serta menyatukan pemanggilan ke `_pickWithFilePicker()` memakai `FilePicker.pickFiles(type: FileType.image)` & `await file.readAsBytes()`.
+- **Verifikasi:** `flutter analyze --no-fatal-infos Mobile_apps/lib/services/image_picker_helper.dart` (`No issues found!`) dan `flutter build apk --debug` berhasil (`√ Built build\app\outputs\flutter-apk\app-debug.apk`, `exit code 0`) tanpa warning KGP sama sekali.
+
+### Diperbaiki (Pemulihan Sesi Tanpa Splash Berulang & Center Layout Splash Screen — Lokal)
+- **Skip Splash Setelah Keluar APK / Logout (`Mobile_apps/lib/services/session_service.dart`, `app_state.dart`, `main.dart`):** Menambahkan `SessionService.hasSeenSplash()`, menyelaraskan pembacaan `has_seen_splash` & `has_seen_onboarding` paralel pada `AppState.restoreSession()`, dan menonblocking `fetchUserDataFromApi()` serta biometrik agar reopening APK langsung membuka `LoginScreen` atau `Home`/`PIN` tanpa terjebak splash berulang.
+- **Tata Letak Presisi Tengah Splash Screen (`Mobile_apps/lib/screens/splash/splash_screen.dart`):** Mengganti layout `Spacer(flex: 5/6)` yang tidak center menjadi `Stack` + `Center` simetris vertikal & horizontal dengan emblem halo burung, `Migrant Care`, subjudul koperasi, dan pill lokasi di bagian bawah.
+- **Verifikasi:** `flutter analyze --no-fatal-infos` pada ke-4 file terkait lulus (`exit code 0`, `0` error, `0` warning).
+
+### Ditambahkan & Diubah (Alur Onboarding 4 Tahap Sebelum Desain Burung — Lokal)
+- **Onboarding Multi-Slide (`Mobile_apps/lib/screens/onboarding/onboarding_screen.dart`):** Menambahkan 3 tahap onboarding pengenalan (**Simpanan Digital**, **Pembiayaan UMKM**, **Sahabat AI 24 Jam**) dengan `PageView` terpisah dari footer sehingga hanya konten halaman yang ikut bergeser, indikator dot kapsul yang bermorfing mulus secara *real-time* mengikuti geseran (`_buildSmoothPageIndicators()`), **1 tombol `Lanjut` tetap** di bagian bawah (Tahap 1–3), serta transisi halus ke CTA final pada **Tahap 4 (desain burung `onboarding_hero_3d.jpg` asli)**.
+- **Verifikasi:** `flutter analyze --no-fatal-infos Mobile_apps/lib/screens/onboarding/onboarding_screen.dart` lulus (`exit code 0`, `0` error, `0` warning).
+
+### Ditambahkan & Diubah (Animasi Loading Screen Login & Logout + Restorasi Splash Minimalis — Lokal)
+- **Restorasi Splash Screen Minimalis (`Mobile_apps/lib/screens/splash/splash_screen.dart`):** Mengembalikan tampilan splash awal yang bersih dan minimalis (emblem logo burung + `Migrant Care` di atas gradasi Emerald-to-White).
+- **Animasi Transisi Login & Logout (`Mobile_apps/lib/widgets/app_loading_screen.dart`, `app_state.dart`, `main.dart`, `login_screen.dart`):**
+  - Menambahkan `AuthTransitionState` (`loggingIn`, `loggingOut`) + `authTransitionName` di `AppState` untuk login kredensial, demo, SSO sosial, dan seluruh alur logout.
+  - Menampilkan `MigrantCareLoadingScreen` sebagai overlay global halus di `MaterialApp.builder` (`main.dart`) dengan mode warna khusus: **Login** (Emerald-to-White + cincin orbital mint-emas + sapaan *Selamat Datang*) dan **Logout** (Deep Teal-Mist tenang + cincin orbital berlawanan + sapaan *Sampai Jumpa*).
+- **Verifikasi:** `flutter analyze --no-fatal-infos` pada ke-5 file Dart terkait lulus (`exit code 0`, `0` error, `0` warning).
+
+### Diubah (Redesign Detail Notifikasi Bergaya Fintech Mobile — Lokal)
+- **Halaman Detail Notifikasi Dedicated (`Mobile_apps/lib/screens/notifications/notification_screen.dart`):**
+  - Mengganti bottom sheet detail lama dengan `NotificationDetailScreen` (navigasi `MaterialPageRoute`) yang mengadopsi gradasi Emerald-to-Canvas `HomeScreen`, floating hero card `24px` dengan double-ring emblem, status pill, metrik/nominal utama (`highlightValue`), kartu pesan lengkap, kartu rincian struk bergaya `SavingsScreen` dengan salin No. Referensi (`Clipboard` + `HapticFeedback` + `TopNotification`), banner keaslian koperasi, tombol tandai belum dibaca di header, serta sticky pill CTA di bawah.
+- **Verifikasi:** `flutter analyze --no-fatal-infos Mobile_apps/lib/screens/notifications/notification_screen.dart` lulus (`exit code 0`, `0` error, `0` warning).
+
+### Diubah (Header Sapaan Home Mobile Apps — Lokal)
+- **Header Beranda (`Mobile_apps/lib/screens/home/home_screen.dart`):**
+  - Menghapus pill badge `PURNA PMI` dan teks nomor anggota di atas nama pada hero header Home, lalu menggantinya dengan sapaan dinamis berbasis waktu (`_resolveGreetingEyebrow()`: `Sampurasun • Selamat Pagi/Siang/Sore/Malam`) disertai nama anggota di bawahnya.
+- **Verifikasi:** `flutter analyze --no-fatal-infos --no-fatal-warnings Mobile_apps/lib/screens/home/home_screen.dart` lulus (`exit code 0`, `0` error/warning).
+
+### Ditambahkan & Diubah (Persiapan Konteks AI & Migrasi Folder Workspace ke `MigrantCare` — Lokal)
+- **Aturan Memori Workspace (`AGENTS.md`):** Menambahkan panduan konteks monorepo menyeluruh di root proyek yang otomatis dimuat Antigravity untuk folder `MigrantCare` (struktur 3 aplikasi, fakta PostgreSQL, konfigurasi USB & AI, UI/UX terbaru, serta tautan transkrip riwayat).
+- **Normalisasi Path Relatif (`CHANGELOG.md`):** Mengubah tautan absolut lama menjadi tautan relatif [`data_acc.md`](data_acc.md) agar seluruh dokumentasi tetap portabel setelah perubahan nama folder.
+
+### Ditambahkan & Diperbaiki (Tampilan Detail & Sinkronisasi Notifikasi Mobile — Lokal)
+- **Detail Notifikasi & Data Real Akun (`Mobile_apps/lib/screens/notifications/notification_screen.dart`):**
+  - Menambahkan `_showNotificationDetailSheet()` ketika item notifikasi diketuk: otomatis menandai terbaca, menampilkan banner ikon & kategori, isi lengkap notifikasi, kotak metadata terstruktur (`Sumber / Pengirim`, `Waktu`, `Kode Referensi`, `Kategori`), tombol `Belum Dibaca`, serta tombol aksi navigasi ke tab terkait.
+  - Menyajikan notifikasi dinamis dari data nyata `AppState` (angsuran terlambat/aktif, transaksi simpanan terbaru, level akses anggota), siaran `/api/notifications`, serta `RefreshIndicator`.
+- **Auto-Host Endpoints Notifikasi (`Mobile_apps/lib/services/api_service.dart`):**
+  - Membungkus `getNotifications`, `postBroadcastNotification`, dan `deleteBroadcastNotification` menggunakan `_runWithAutoHost()`.
+- **Verifikasi:** `flutter analyze --no-fatal-infos --no-fatal-warnings Mobile_apps/lib` lulus penuh (`exit code 0`, `0` error/warning).
+
+### Ditambahkan & Diperbaiki (Foto Sampul Kartu Home & Detail Kabar Koperasi — Lokal)
+- **Foto Sampul & Desain Konsisten (`Mobile_apps/lib/screens/home/home_screen.dart`, `Mobile_apps/assets/images/news_shu.jpg`, `news_umkm.jpg`, `news_pelatihan.jpg`):**
+  - Menambahkan 3 aset foto lokal beresolusi tinggi sebagai sampul default & fallback offline serta helper `_buildNewsCoverPhoto()` yang memprioritaskan `imageUrl` dari CMS backend.
+  - Memperbarui kartu **Kabar Koperasi & Info Desa** di beranda menjadi desain editorial berfoto (`height: 236`, foto `106px` dengan overlay badge kategori), menyamakan thumbnail `78x78` pada modal **Lihat Semua**, dan menampilkan foto sampul penuh (`196px`) di tampilan detail `_showNewsDetailSheet`.
+- **Verifikasi:** File `news_shu.jpg`, `news_umkm.jpg`, `news_pelatihan.jpg` terverifikasi di `Mobile_apps/assets/images/` dan `flutter analyze --no-fatal-infos --no-fatal-warnings Mobile_apps/lib/screens/home/home_screen.dart` lulus (`exit code 0`).
+
+### Diperbaiki (Akurasi Output, Fallback & Aksi Cepat Sahabat AI — Lokal)
+- **Backend AI Controller (`api/app/Http/Controllers/Ai/AiConsultantController.php`):**
+  - Menambahkan `extractGeminiText()` yang menggabungkan seluruh `parts` non-`thought` agar jawaban Gemini tidak terpotong di tengah kata (`parts[0]` bug) dan tidak membocorkan blok reasoning internal model.
+  - Memperbarui `resolveActiveModels()` ke model aktif (`gemini-flash-lite-latest`, `gemini-3.8-flash`, `gemini-3.5-flash-lite`, `gemini-flash-latest`) menggantikan `gemini-2.5-flash` / `gemini-2.0-flash` yang menghasilkan HTTP `404`, lengkap dengan batas anggaran waktu request `18s`.
+  - Mengganti aturan hardcode lama pada `buildSystemPrompt()` dengan data nyata dari tabel `jenis_simpanan` dan `jenis_pinjaman`, honorifik berbasis `jenis_kelamin`, rincian angsuran lunas/terlambat, serta menyusun ulang `generateSmartFallback()` agar seluruh aksi cepat (`Hitung Modal Usaha`, `Sisa Angsuran`, `Catat Kas Warung`, `Aturan Pinjaman`, `Setor Sukarela`) terjawab spesifik saat Gemini mengalami `503`.
+- **Mobile AI Client, Fallback & Formatter (`Mobile_apps/lib/services/api_service.dart`, `app_state.dart`, `loan_model.dart`, `formatted_ai_text.dart`, `home_screen.dart`):**
+  - Membungkus `sendAiChat`, `analyzeBusinessAi`, dan `scanReceiptAi` ke `_runWithAutoHost()` (dan timeout chat `28s`) agar kompatibel penuh dengan USB `adb reverse`.
+  - Memperbaiki `_buildOfflineAiFallback()` dan sapaan awal di `AppState` agar mengikuti gaya bahasa AI terpilih serta data real `LoanRecord` (menambah `paidInstallmentsCount` & `dueInstallmentsCount`), membersihkan heading `###` / pembatas `---` / backtick di `FormattedAiText`, serta menyelaraskan kartu insight AI & aksi tab Simpanan (`onNavigateTab(2)`) di `HomeScreen`.
+- **Verifikasi:** `php -l api/app/Http/Controllers/Ai/AiConsultantController.php` lulus; `flutter analyze --no-fatal-infos --no-fatal-warnings` pada 5 file Dart tersentuh lulus (`exit code 0`); serta pengujian 5 prompt aksi cepat sebagai akun `Ashen Kuraesin` menghasilkan data simpanan, sisa pinjaman, tunggakan `4` angsuran `Rp 2.080.000`, dan kalkulasi kas warung `Rp 350.000 - Rp 200.000 = Rp 150.000` dengan akurat.
+
+### Ditambahkan & Diperbaiki (Detail Kabar Koperasi & Info Desa di Mobile Apps — Lokal)
+- **Tampilan Detail & Daftar Lengkap (`Mobile_apps/lib/screens/home/home_screen.dart`):**
+  - Menambahkan interaksi ketuk (`InkWell`) pada setiap kartu `Kabar Koperasi & Info Desa` dan indikator `Detail`, serta tombol `Lihat Semua` untuk membuka daftar lengkap (`_showAllNewsSheet`).
+  - Menambahkan `_showNewsDetailSheet()` dengan desain bottom sheet konsisten `AppColors` (foto dokumentasi CMS via `_resolveCmsImageUrl` atau banner gradient fallback, chip kategori/tanggal/lokasi, teks isi lengkap, kotak keterangan resmi, dan tombol aksi cepat kontekstual).
+- **Verifikasi:** `flutter analyze --no-fatal-infos --no-fatal-warnings Mobile_apps/lib/screens/home/home_screen.dart` lulus (`exit code 0`, `0` error/warning).
+
+### Diperbaiki (Konektivitas API Debugging Mobile USB & Wi-Fi — Lokal)
+- **Host Detection & Kandidat Base URL (`Mobile_apps/lib/services/api_service.dart`):**
+  - Mengarahkan prioritas utama koneksi Android ke `http://127.0.0.1:8000/api` untuk mendukung debugging via USB (`adb reverse tcp:8000 tcp:8000`).
+  - Menambahkan IP Wi-Fi laptop terbaru (`192.168.1.103:8000`) ke dalam kandidat host fallback.
+  - Mengubah probing URL pada `_probeReachableBaseUrl()` agar berjalan serentak (paralel) dengan timeout 1.8 detik per kandidat tanpa jeda buatan, sehingga host yang aktif langsung terpilih instan.
+- **Verifikasi:** Perangkat fisik terdeteksi via ADB (`6da11ba6`), port reverse `tcp:8000` berhasil dipasang, request dari HP ke backend menghasilkan `HTTP/1.1 200 OK`, dan `flutter analyze --no-fatal-infos --no-fatal-warnings Mobile_apps/lib/services/api_service.dart` lulus tanpa fatal error (exit code `0`).
+
+### Diperbaiki (Stabilisasi Transisi Menu Dashboard Pengurus — Lokal)
+- **CSS Transisi Halaman (`appfiks/src/index.css`):** Mengubah `@keyframes page-transition-enter` dari `opacity: 0; transform: translateY(6px)` (`220ms`) menjadi transisi opacity murni (`opacity: 0.92` → `1`, `140ms ease-out`) tanpa `transform` agar konten tidak meloncat naik dan konteks `position: sticky` tetap stabil.
+- **Layout Admin (`appfiks/src/layouts/AdminLayout.tsx`):** Menghapus state/timer buatan `isPageSwitching` (`200ms`) yang menukar `<Outlet />` ke `<AdminModuleSkeleton />` saat perpindahan rute, dan langsung merender `<Suspense fallback={<AdminModuleSkeleton ... />}><Outlet /></Suspense>` tanpa wrapper `key` + `page-transition-enter`.
+- **Root Layout & Scroll Sync (`appfiks/src/layouts/RootLayout.tsx`):** Menjalankan reset scroll hanya saat `window.scrollY > 0` menggunakan `window.lenis?.scrollTo(0, { immediate: true })` (dengan fallback `window.scrollTo({ top: 0, behavior: "instant" })`), serta menghapus kelas `page-transition-enter` pada wrapper luar area `admin`/`member`.
+- **Sidebar Dock & Navbar Pengurus (`appfiks/src/components/navigation/SectionNav.tsx`, `appfiks/src/components/ui/AuthNavbar.tsx`):** Menambahkan `w-full` pada kontainer dock (`flex w-full flex-col items-center gap-1.5`), mengganti `scale-105` + `transition-all duration-200` dengan `transition-colors duration-150` di `SectionNav.tsx`, serta mempertahankan `font-semibold` konsisten (tanpa lompat ke `font-bold`) + `transition-colors duration-150` pada tab aktif `AuthNavbar.tsx`.
+- **Verifikasi:** `npm --prefix appfiks run build` (`tsc -b && vite build`) lulus (`exit code 0`, `✓ 2430 modules transformed.`, `✓ built in 1.93s`).
+
+### Ditambahkan, Diubah & Diperbaiki (Audit & Penyelarasan Penuh Website, Mobile Pengurus, 7 Peran, Notifikasi & SSO Sosial — Lokal)
+
+- **Tahap 1 — Website `appfiks/` & Rate Limiter Backend (`api/app/Providers/RouteServiceProvider.php`):**
+  - **Dukungan Penuh Peran `admin` di Portal Web (`types/auth.ts`, `autentikasiSlice.ts`, `config/access.ts`, `router/index.tsx`, `router/guards.tsx`, `MemberLayout.tsx`, `services/rbac.ts`, `UsersView.tsx`, `peran.tsx`, `hak-akses.tsx`, `ProfileSettingsModal.tsx`):** Menambahkan peran `admin` agar setara dengan `ketua` di seluruh alur autentikasi, garda route, RBAC menu, manajemen pengguna/peran, dan modal profil.
+  - **Penyelarasan RBAC & Antrean Pinjaman / Keanggotaan (`services/rbac.ts`, `LoanQueueView.tsx`, `StatusBadge.tsx`, `pengajuan.tsx`, `pencairan.tsx`, `verifikasi.tsx`, `calon.tsx`, `AdminLayout.tsx`):** Memberikan izin `loans.review` & `loans.approve` kepada `bendahara` (mencocokkan middleware `role:admin,bendahara,ketua`), menormalisasi payload snake_case Laravel di `LoanQueueView` & mengirimkan `nominal` + `metode_pembayaran` pada `pencairan.tsx`, memperbaiki filter `verifikasi.tsx` ke `menunggu_verifikasi`, menjaga tombol aksi di `calon.tsx` berdasarkan hak akses, mencegah `AdminLayout.tsx` menembak endpoint 403 (`/log-audit`, `/akuntansi/*`, `/shu/*`, `/cms/admin/*`) saat dimuat oleh peran `sekretaris`/`bendahara`, serta menaikkan `RateLimiter::for('api')` ke `300/menit` guna mencegah galat `429` saat preload dashboard.
+  - **SHU Anggota Terkoneksi API Nyata (`pages/anggota/shu/index.tsx`, `pages/anggota/shu/riwayat.tsx`, `shuApi.ts`, `shuSlice.ts`):** Memuat `/periode-shu`, `/hasil-alokasi-shu`, `/hasil-shu-penerima?id_anggota=...&all=1`, `/detail-hasil-shu`, `/pembayaran-shu`, dan `/komponen-skema-shu` secara paralel serta menghapus dead-call `saveDistributionRules`.
+- **Tahap 2 — Aplikasi Mobile Pengurus (`Mobile_apps/lib/services/api_service.dart`, `app_state.dart`, `officer_main_scaffold.dart`, `admin_management_screen.dart`):**
+  - **Normalisasi Respon & Perbaikan Parsing Nominal Desimal (`api_service.dart`, `officer_main_scaffold.dart`):** Memetakan respon snake_case backend ke kontrak UI untuk `getAdminMembers`, `getAdminSavings`, `getAdminLoans`, `getAdminPayments`, `getCashTransactions`, `getInventoryItems`, `getAuditLogs`, dan mengalihkan `getAdminOfficers` ke `/admin/users`; memperbaiki `_toInt()` / `_parseIntAmount()` agar string desimal `".00"` dari PostgreSQL tidak terlipat 100x menjadi integer tanpa titik desimal.
+  - **Perbaikan Payload & Upload Multipart (`api_service.dart`, `officer_main_scaffold.dart`, `app_state.dart`):** Menambahkan `getFinanceCategories()`, memilih kategori riil & `dicatat_oleh` pada `_showAddCashDialog()` / `postCashTransaction()`, menyelaraskan field `postInventoryItem()` + input umur manfaat pada `_showAddInventoryDialog()`, menyertakan `nominal` & `metode_pembayaran` di `disburseApprovedLoan()`, mengubah `uploadCmsImage()` ke `http.MultipartRequest` (`image` file field) + auto-upload gambar base64 saat `postCmsGallery`/`updateCmsHero`, menghapus tombol hapus transaksi simpanan yang melanggar integritas keuangan (`422`), dan menegakkan batas RBAC UI (`pengawas` read-only, otoritas terpisah `sekretaris`/`bendahara`/`ketua`/`admin`, serta pencegahan fetch `/log-audit` oleh `sekretaris`/`bendahara`).
+- **Tahap 3 — Notifikasi Siaran & Akun Sosial / SSO Login Backend (`api/`):**
+  - **Migrasi, Model, Controller & Rute (`2026_11_22_000001_create_notifikasi_and_social_accounts_tables.php`, `NotifikasiSiaran.php`, `UserSocialAccount.php`, `User.php`, `AuthController.php`, `NotifikasiSiaranController.php`, `SocialAccountController.php`, `routes/api.php`):** Menambahkan tabel `notifikasi_siaran` & `user_social_accounts` ber-guard sequence PostgreSQL, endpoint `GET /api/notifications`, `POST/DELETE /api/admin/notifications` (`role:admin,ketua,sekretaris,bendahara`), serta `GET/POST/DELETE /api/auth/social-accounts*`, `GET /api/auth/social-accounts/public`, dan `POST /api/auth/social-login`.
+- **Verifikasi Terminal:** `php -l` seluruh file PHP, `php api/artisan migrate --force`, `php api/artisan route:list`, uji HTTP E2E seluruh 7 peran + RBAC + CRUD notifikasi + linking/login sosial + burst 80 request (`TOTAL_FAILURES=0`, `HTTP_429=0`), `npm --prefix appfiks run build` (`tsc -b && vite build` dalam `2.21s`), `flutter analyze --no-fatal-warnings --no-fatal-infos Mobile_apps` (`0` error), dan `flutter build apk --debug` (`app-debug.apk`) seluruhnya lulus.
+
+### Diperbaiki (Deteksi Otomatis Host API Mobile & Penghapusan Ketergantungan IP Statis `192.168.1.182` — Lokal)
+
+- **Auto-Discovery & Failover Host Backend (`Mobile_apps/lib/services/api_service.dart`):**
+  - **Akar Masalah:** `ApiService.baseUrl` mematok IP Wi-Fi statis `192.168.1.182:8000`, sehingga saat IP Wi-Fi DHCP mesin host berubah menjadi `192.168.1.27`, aplikasi di Android Emulator terkena `TimeoutException after 0:00:10.000000: Future not completed` pada `/api/auth/login` meskipun `php artisan serve --host=0.0.0.0 --port=8000` aktif.
+  - Mengubah default Android ke `http://10.0.2.2:8000/api` (loopback host Android Emulator) serta menambahkan mekanisme `resolveBaseUrl()` dan `_runWithAutoHost()` yang mem-probe kandidat (`10.0.2.2:8000`, `192.168.1.27:8000`, `127.0.0.1:8000` untuk `adb reverse`, dan fallback `192.168.1.182:8000`) melalui endpoint publik `/api/pengaturan-pembayaran`, otomatis retry sekali saat koneksi timeout/gagal, serta menghasilkan pesan error koneksi yang informatif via `_formatConnectionError()`.
+  - **Verifikasi Terminal:** `C:\flutter\bin\flutter.bat analyze Mobile_apps/lib/services/api_service.dart` lulus (`No issues found`, `5.7s`) dan `flutter analyze --no-fatal-warnings --no-fatal-infos Mobile_apps` lulus (exit code `0`, `0` error Dart).
+
+### Diperbaiki (Kompatibilitas Build Android Gradle 9.5.0, AGP 9.3.1, Kotlin 2.4.20 & `CardThemeData` Flutter 3.50.1 — Lokal)
+
+- **Pembaruan Toolchain Android Gradle untuk Flutter 3.50.1 (`Mobile_apps/android/gradle/wrapper/gradle-wrapper.properties`, `Mobile_apps/android/settings.gradle.kts`, `Mobile_apps/android/app/build.gradle.kts`, `Mobile_apps/android/gradle.properties`):**
+  - **Akar Masalah:** Setelah SDK Flutter di mesin naik ke `3.50.1` (`Dart 3.14.0`), `flutter run` gagal pada `Gradle task assembleDebug` karena `gradle-8.10.2` berada di bawah batas minimum Flutter (`9.3.1`), diikuti target minimum AGP `9.1.1` / Kotlin `2.4.10` / Java `17`.
+  - Memperbarui Gradle wrapper dari `8.10.2` ke `9.5.0`, AGP (`com.android.application`) dari `8.7.0` ke `9.3.1`, Kotlin (`org.jetbrains.kotlin.android`) dari `1.8.22` ke `2.4.20`, serta menyelaraskan `app/build.gradle.kts` ke `ndkVersion = flutter.ndkVersion`, `JavaVersion.VERSION_17`, dan `kotlin { compilerOptions { jvmTarget = JvmTarget.JVM_17 } }` (menghilangkan `kotlinOptions` lama) bersama flag migrator `android.builtInKotlin=false` & `android.newDsl=false` di `gradle.properties`.
+- **Workaround Subproject Plugin `:file_picker` (`Mobile_apps/android/build.gradle.kts`):**
+  - **Akar Masalah:** `file_picker` `11.0.3` melewati penerapan plugin `org.jetbrains.kotlin.android` saat mendeteksi `AGP >= 9` dengan asumsi `builtInKotlin=true`, sehingga saat `android.builtInKotlin=false` aktif (untuk menjaga kompatibilitas plugin lain seperti `shared_preferences_android` & `webview_flutter_android`), `:file_picker` gagal dikompilasi dan memicu `error: cannot find symbol class FilePickerPlugin` pada `GeneratedPluginRegistrant.java`.
+  - Menambahkan hook `plugins.withId("com.android.library")` pada `subprojects` untuk `:file_picker` guna menerapkan `org.jetbrains.kotlin.android` dengan `JvmTarget.JVM_17` ketika `android.builtInKotlin=false`.
+- **Perbaikan Compile Error Material 3 Theme (`Mobile_apps/lib/theme/app_theme.dart`):**
+  - Mengganti `CardTheme(...)` pada `ThemeData.cardTheme` (baris 201) menjadi `CardThemeData(...)` agar sesuai tanda tangan parameter Flutter `3.50.1` (`argument_type_not_assignable`).
+- **Verifikasi Terminal:** `C:\flutter\bin\flutter.bat build apk --debug` di `Mobile_apps` lulus (exit code `0`, menghasilkan `build\app\outputs\flutter-apk\app-debug.apk`) dan `C:\flutter\bin\flutter.bat analyze --no-fatal-warnings --no-fatal-infos Mobile_apps` lulus (exit code `0`, 0 error Dart dari 58 info/warning lint).
+
+### Diubah & Diperbaiki (Input Nominal Manual Inline di Setoran Simpanan & Auto-Open WebView/Browser DOKU — Lokal)
+
+- **Input Nominal Manual Langsung (`Mobile_apps/lib/screens/savings/deposit_screen.dart`):**
+  - Menambahkan kolom `TextField` input nominal manual langsung di bawah quick preset chips (`Pilih Nominal Setoran`) yang tersinkronisasi dua arah dengan chips dan pilihan jenis simpanan (`Sukarela`, `Wajib`, `Pokok`), menggantikan dialog pop-up terpisah sehingga angka nominal manual (misal Rp 75.000) langsung terbawa ke sesi Checkout DOKU / QRIS.
+- **Auto-Launch WebView DOKU & Fallback Native `MainActivity` (`Mobile_apps/lib/widgets/doku_checkout_sheet.dart`):**
+  - Mengubah `DokuCheckoutSheet` agar otomatis langsung membuka halaman Checkout DOKU di WebView (`_DokuWebViewScreen`) segera setelah invoice DOKU dibuat, dengan QR tautan dibuat opsional (`Tampilkan Kode QR Link`).
+  - Menambahkan fallback ke channel native Android `MethodChannel('com.koperasi.indramayu/device_accounts')` → `openExternalUrl` (sudah terkompilasi di APK `MainActivity.kt`) apabila build APK berjalan belum me-rebuild plugin `webview_flutter`/`url_launcher`, sehingga DOKU Checkout tetap bisa dibuka di Chrome sambil menyarankan Stop & `flutter run` ulang 1x untuk WebView in-app.
+  - **Verifikasi Terminal:** `C:\flutter\bin\flutter.bat analyze Mobile_apps/lib/screens/savings/deposit_screen.dart Mobile_apps/lib/widgets/doku_checkout_sheet.dart` lulus (`No issues found`, `2.6s`).
+
+### Diperbaiki (Layar Putih Kosong pada In-App WebView DOKU Checkout — Lokal)
+
+- **Await Inisialisasi `WebViewController`, User-Agent Mobile Chrome & Fallback Otomatis Blank-SPA (`Mobile_apps/lib/widgets/doku_checkout_sheet.dart`):**
+  - **Akar Masalah:** Halaman `https://staging.doku.com/checkout-link-v2/...` menggunakan Angular SPA (`<app-root>`) dengan bundle ES module (`type="module"`) dan cookie WAF (`acw_tc`), sementara `setJavaScriptMode(JavaScriptMode.unrestricted)` serta konfigurasi controller sebelumnya tidak di-`await` sebelum `loadRequest()` dipanggil sehingga `app-root` dapat gagal ter-render menjadi putih kosong di WebView emulator.
+  - Menyusun ulang urutan inisialisasi dengan meng-`await` `setJavaScriptMode(JavaScriptMode.unrestricted)`, `setBackgroundColor`, `setUserAgent` (Chrome Mobile Android), `setOnConsoleMessage`, dan `setNavigationDelegate` sebelum `loadRequest()`.
+  - Menambahkan deteksi otomatis pasca-muat (`onPageFinished` + pengecekan DOM `app-root`): bila WebView emulator tetap kosong (`children.length == 0` dan `innerText.length == 0`), layar otomatis menampilkan **QR Code Checkout DOKU (`QrImageView`)** beserta tombol **`Buka di Browser Chrome`** (`LaunchMode.inAppBrowserView` → `externalApplication` → `platformDefault`).
+  - **Verifikasi Terminal:** `C:\flutter\bin\flutter.bat analyze Mobile_apps/lib/widgets/doku_checkout_sheet.dart` (`No issues found`, `1.7s`) dan `--no-fatal-warnings --no-fatal-infos Mobile_apps` lulus (exit code `0`).
+
+### Ditambahkan & Diperbaiki (Tampilan QRIS Langsung Pure-Dart & Guard Anti-Error `WebViewPlatform` — Lokal)
+
+- **Kartu QRIS Instan (`qr_flutter`) & Proteksi WebView (`Mobile_apps/pubspec.yaml`, `Mobile_apps/pubspec.lock`, `Mobile_apps/lib/widgets/doku_checkout_sheet.dart`):**
+  - **Akar Masalah:** Sebelum aplikasi mengalami cold rebuild APK (`flutter run`), `WebViewController()` pada build APK lama melempar `AssertionError ('WebViewPlatform.instance != null')` di dalam `_DokuWebViewScreenState` dan memunculkan layar merah, selain sebelumnya juga belum menampilkan kode QR langsung di sheet DOKU.
+  - Menambahkan paket pure-Dart `qr_flutter: ^4.1.0` (`qr: ^3.0.3`) untuk menampilkan kode QR tautan Checkout DOKU beserta nominal & nomor invoice secara langsung di dalam `DokuCheckoutSheet` (langsung muncul meskipun tanpa native rebuild).
+  - Mengubah pembuatan `WebViewController()` agar dievaluasi dan ditangkap (`try/catch`) sebelum navigasi (`_openCheckoutUrl`), sehingga bila `WebViewPlatform.instance` belum siap, aplikasi tidak lagi mendorong `_DokuWebViewScreen` dan otomatis fallback ke `url_launcher` / salin tautan + `TopNotification`.
+  - **Verifikasi Terminal:** `flutter pub add qr_flutter` lulus (exit code `0`); `C:\flutter\bin\flutter.bat analyze Mobile_apps/lib/widgets/doku_checkout_sheet.dart` (`No issues found`, `2.5s`) dan `--no-fatal-warnings --no-fatal-infos Mobile_apps` lulus (exit code `0`).
+
+### Diperbaiki (Visibilitas Ikon `ElevatedButton.icon` Tombol Kamera Material 3 — Lokal)
+
+- **Penyelarasan `iconColor` Tema Global & Override Tombol Latar Terang (`Mobile_apps/lib/theme/app_theme.dart`, `Mobile_apps/lib/screens/savings/deposit_screen.dart`, `Mobile_apps/lib/screens/savings/savings_screen.dart`, `Mobile_apps/lib/screens/loans/pay_installment_screen.dart`, `Mobile_apps/lib/screens/profile/profile_screen.dart`, `Mobile_apps/lib/screens/admin/officer_main_scaffold.dart`):**
+  - **Akar Masalah:** Di Flutter Material 3 (`useMaterial3: true`), `ElevatedButton.styleFrom` mewarisi `iconColor` dari `colorScheme.primary` (`AppColors.primary`), membuat ikon kamera (`Icons.camera_alt_rounded`) pada tombol **`Kamera`** di `DepositScreen` menyatu/hilang dengan latar `AppColors.primary`.
+  - Menetapkan `iconColor: Colors.white` pada `AppTheme.lightTheme.elevatedButtonTheme`, menambahkan `color: Colors.white` & `iconColor: Colors.white` pada tombol **Kamera** di `deposit_screen.dart`, serta menyematkan `iconColor` kontras pada tombol `ElevatedButton.icon` berlatar putih/emerald-muda/emas (`savings_screen.dart`, `pay_installment_screen.dart`, `profile_screen.dart`, `officer_main_scaffold.dart`).
+  - **Verifikasi Terminal:** `C:\flutter\bin\flutter.bat analyze` pada file terkait dan `--no-fatal-warnings --no-fatal-infos Mobile_apps` lulus (exit code `0`).
+
+### Diperbaiki (Tampilan Halaman Checkout DOKU In-App WebView & Notifikasi Fallback di Bottom Sheet — Lokal)
+
+- **Layar In-App WebView & Multi-Fallback Browser DOKU (`Mobile_apps/pubspec.yaml`, `Mobile_apps/pubspec.lock`, `Mobile_apps/lib/widgets/doku_checkout_sheet.dart`):**
+  - **Akar Masalah:** `ScaffoldMessenger.showSnackBar()` di dalam `showModalBottomSheet` dirender di belakang modal overlay sehingga tidak terlihat ketika `url_launcher` gagal (misalnya sebelum native rebuild atau tanpa browser default), membuat tombol **Buka Halaman Bayar DOKU** terkesan tidak merespons.
+  - Menambahkan paket `webview_flutter: ^4.13.0` (`_DokuWebViewScreen`) agar halaman Checkout DOKU terbuka langsung di dalam aplikasi lengkap dengan tombol **Sudah Bayar? Cek Status Otomatis** dan menu browser eksternal.
+  - Menambahkan fallback berantai `url_launcher` (`inAppBrowserView` -> `externalApplication` -> `platformDefault`), pratinjau tautan `SelectableText(checkoutUrl)`, kotak status inline di dalam sheet, serta mengganti SnackBar tersembunyi menjadi `TopNotification` berbasis `rootOverlay`.
+  - **Verifikasi Terminal:** `flutter pub add webview_flutter` lulus (exit code `0`); `C:\flutter\bin\flutter.bat analyze Mobile_apps/lib/widgets/doku_checkout_sheet.dart` (`No issues found`, `2.2s`) dan `--no-fatal-warnings --no-fatal-infos Mobile_apps` lulus (exit code `0`).
+
+### Diperbaiki (Kebocoran Data Pinjaman Mock `LOAN-2026-088` & Galat `ID Pinjaman tidak valid.` — Lokal)
+
+- **Sinkronisasi Sesi, Deteksi Token JWT 401 & Self-Heal ID Pinjaman (`Mobile_apps/lib/providers/app_state.dart`, `Mobile_apps/lib/services/api_service.dart`, `Mobile_apps/lib/screens/auth/login_screen.dart`, `api/.env`):**
+  - **Akar Masalah:** Saat aplikasi dijalankan ulang dengan sesi JWT yang kedaluwarsa (> 60 menit default `JWT_TTL`), `AppState.restoreSession()` tidak membersihkan default mock `_activeLoan` (`LOAN-2026-088` / *Warung Sembako & Olahan Mangga "Berkah Purna"*), tidak menunggu `fetchUserDataFromApi()`, dan `ApiService.getMe()` mengembalikan `null` diam-diam pada HTTP `401` sehingga UI terjebak menampilkan data mock lama dan gagal parsing `int.tryParse('LOAN-2026-088')` saat menekan **Lanjut ke DOKU QRIS**.
+  - Menambahkan `ApiService.lastUnauthorized` pada `getMe()` HTTP `401`, mereset `_activeLoan`/`_loanHistory`/`_savingsHistory` saat `restoreSession()` dan `logout()`, memicu `logout()` otomatis bila token lama tidak lagi valid (`401`), memaksa `createDokuCheckout()` menyinkronkan ulang data API sebelum validasi, serta memperpanjang `JWT_TTL=10080` di `api/.env` dan menyelaraskan tombol **Demo Login** (`login_screen.dart`) ke akun riil PostgreSQL `ashen_kuraesin@koperasi.id` (`AGT-2025-002`).
+  - **Verifikasi Terminal:** `php api/artisan config:clear` lulus; uji HTTP `POST /api/auth/login` + `POST /api/payment-gateway/doku/create` melalui `http://192.168.1.182:8000` untuk akun `ashen_kuraesin@koperasi.id` (`id_pinjaman: 2`) menghasilkan checkout URL `https://staging.doku.com/checkout-link-v2/...`; dan `flutter analyze` lulus (`No issues found` pada 3 file terkait; exit code `0` seluruh `Mobile_apps`).
+
+### Diubah (Penyederhanaan Pilihan Metode Pembayaran Mobile: Hanya DOKU QRIS & Bayar di Tempat — Lokal)
+
+- **Layar Setoran Simpanan & Bayar Angsuran (`Mobile_apps/lib/screens/savings/deposit_screen.dart`, `Mobile_apps/lib/screens/loans/pay_installment_screen.dart`, `Mobile_apps/lib/models/savings_model.dart`, `Mobile_apps/lib/services/api_service.dart`, `Mobile_apps/lib/widgets/doku_checkout_sheet.dart`):**
+  - Menghapus opsi transfer rekening manual Bank Mandiri & Agen BRILink dari antarmuka pemilihan metode bayar di Mobile Apps sehingga pengguna hanya memilih antara **`DOKU QRIS`** (default, membuka DOKU Checkout Sandbox + cek status realtime) dan **`Bayar di Tempat`** (setor/bayar tunai langsung di Kantor Koperasi Desa PMI Indramayu → `TUNAI`), sambil mempertahankan kartu unggah struk/screenshot untuk **AI Vision OCR**.
+  - Memperbarui `PaymentChannel.methodLabel` (`DOKU QRIS`, `Bayar di Tempat`) dan `ApiService._normalizePaymentMethod()` untuk mengenali alias `DOKU`/`QRIS` dan `TEMPAT`/`TUNAI` tanpa merusak pembacaan riwayat transaksi lama.
+  - **Verifikasi Terminal:** `flutter analyze` pada 5 file Dart yang diubah (`No issues found`) dan `C:\flutter\bin\flutter.bat analyze --no-fatal-warnings --no-fatal-infos Mobile_apps` lulus (exit code `0`).
+
+### Ditambahkan (Integrasi Payment Gateway DOKU Sandbox & AI Vision OCR Struk — Lokal)
+
+- **Backend DOKU Sandbox Checkout, Check Status, Webhook HMAC-SHA256 & Pembukuan Idempoten (`api/config/services.php`, `api/.env`, `api/.env.example`, `api/app/Services/DokuService.php`, `api/app/Http/Controllers/Keuangan/DokuPaymentController.php`, `api/app/Http/Controllers/Simpanan/TransaksiSimpananController.php`, `api/app/Http/Controllers/Pinjaman/PembayaranPinjamanController.php`, `api/routes/api.php`):**
+  - Menambahkan `DokuService` untuk pembuatan tautan Checkout DOKU (`/checkout/v1/payment`), pengecekan status realtime (`/orders/v1/status/{invoice}`), dan verifikasi tanda tangan webhook HMAC-SHA256 (`HTTP Notifications`).
+  - Mendaftarkan `POST /api/payment-gateway/doku/create` dan `GET /api/payment-gateway/doku/status/{invoice}` di bawah grup `api-auth`, serta `POST /api/payment-gateway/doku/webhook` untuk notifikasi server-to-server DOKU.
+  - Mengekstrak helper bersama `TransaksiSimpananController::validateAndResolveSimpanan`, `TransaksiSimpananController::executeSimpananTransaction`, `TransaksiSimpananController::activateMemberAfterSpIfEligible`, dan `PembayaranPinjamanController::recordSettledPayment` sehingga pelunasan DOKU Sandbox (simpanan maupun angsuran pinjaman) terbukukan atomik (`DB::transaction` + `lockForUpdate` + `Cache::lock` idempoten) ke `KeuanganService` dan jurnal otomatis tanpa duplikasi logika maupun migrasi tabel baru.
+- **Upgrade Endpoint AI Vision OCR Struk Nyata (`api/app/Http/Controllers/Ai/AiConsultantController.php`, `api/routes/api.php`):**
+  - Menambahkan `POST /api/ai/scan-receipt` terautentikasi JWT yang mengirim gambar struk (`image_base64`) ke Google Gemini Vision (`gemini-flash-lite-latest`) untuk mengekstrak nominal, tanggal, nomor referensi, kanal/bank pengirim, merchant penerima, `confidenceScore`, serta validasi kecocokan `isAmountMatching` terhadap `expected_nominal`.
+- **Integrasi DOKU Checkout Sheet & AI Vision OCR di Mobile Apps (`Mobile_apps/pubspec.yaml`, `Mobile_apps/lib/models/savings_model.dart`, `Mobile_apps/lib/models/ai_analysis_model.dart`, `Mobile_apps/lib/services/api_service.dart`, `Mobile_apps/lib/providers/app_state.dart`, `Mobile_apps/lib/widgets/doku_checkout_sheet.dart`, `Mobile_apps/lib/widgets/ocr_result_card.dart`, `Mobile_apps/lib/screens/savings/deposit_screen.dart`, `Mobile_apps/lib/screens/loans/pay_installment_screen.dart`):**
+  - Menambahkan paket `url_launcher`, kanal pembayaran `PaymentChannel.dokuGateway` pada Setoran Simpanan dan opsi DOKU Gateway pada Pembayaran Angsuran Pinjaman, bottom sheet interaktif `DokuCheckoutSheet` (buka Checkout URL DOKU + salin invoice/link + cek status bayar realtime), dan komponen terpadu `OcrResultCard`.
+  - **Verifikasi Terminal:** `php -l` pada seluruh file PHP terkait lulus; `php api/artisan route:list --path=api/ai` (3 rute) dan `--path=api/payment-gateway` (3 rute) lulus; smoke check endpoint DOKU Checkout create (`201`), DOKU status (`200`), webhook bad/valid signature (`401`/`200`), dan Gemini AI Vision OCR (`200`) lulus; serta `flutter analyze` pada 8 file Dart yang disentuh (`No issues found`) & `--no-fatal-warnings --no-fatal-infos Mobile_apps` (exit code 0) lulus.
+
+### Ditambahkan & Diperbaiki (Aktivasi Endpoint Backend Sahabat AI + Gemini LLM & Sinkronisasi Chat Mobile — Lokal)
+
+- **Aktivasi `AiConsultantController` Berbasis Skema PostgreSQL & JWT (`api/app/Http/Controllers/Ai/AiConsultantController.php`, `api/routes/api.php`, `api/config/services.php`):**
+  - **Akar Masalah:** Fitur **Sahabat AI** dan **Analisis Kelayakan Usaha AI** di Mobile selalu jatuh ke teks fallback statis karena endpoint `POST /api/ai/chat` dan `POST /api/ai/analyze-business` belum dipindahkan ke branch `revisi-satria` (hanya ada di branch `satria` lama berskema Inggris) meskipun `GEMINI_API_KEY` dan `GEMINI_MODEL=gemini-flash-lite-latest` sudah terpasang di `api/.env`.
+  - Membangun ulang `AiConsultantController` mengikuti skema PostgreSQL bahasa Indonesia (`Anggota`, `Simpanan`, `TransaksiSimpanan`, `JenisSimpanan`, `Pinjaman`, `PeriodePinjaman`, `AngsuranPinjaman`) dengan autentikasi JWT `auth('api')->user()`, standar envelope `Controller::success()`, serta konjeksi konteks finansial anggota (saldo Pokok/Wajib/Sukarela & pinjaman/angsuran berjalan) ke Google Gemini API (`gemini-flash-lite-latest`, `gemini-2.5-flash`, `gemini-2.0-flash`, `gemini-flash-latest`) lengkap dengan fallback kontekstual.
+  - Mendaftarkan `POST /api/ai/chat` dan `POST /api/ai/analyze-business` di dalam grup middleware `api-auth` pada `api/routes/api.php` dan konfigurasi `services.gemini` di `api/config/services.php`.
+- **Sinkronisasi Multi-Turn History & Proteksi Riwayat Chat Mobile (`Mobile_apps/lib/services/api_service.dart`, `Mobile_apps/lib/providers/app_state.dart`):**
+  - Menyesuaikan `ApiService.sendAiChat()` untuk membaca envelope `data['data']['reply']` maupun `data['message']` serta mengirimkan `history` percakapan terakhir agar percakapan Sahabat AI bersifat kontekstual multi-turn.
+  - Memperbaiki `AppState.fetchUserDataFromApi()` agar tidak lagi menghapus riwayat chat `_chatMessages.clear()` secara berulang saat refresh/resume kecuali saat akun anggota berubah.
+
+### Diubah (Kesinambungan Gradasi Emerald Splash → Home Screen & Maskot 3D Onboarding Dinamis — Lokal)
+
+- **Hero Gradient Ala Splash Screen, Kartu Saldo Putih & Strip Jatuh Tempo Ringkas (`Mobile_apps/lib/screens/home/home_screen.dart`, `Mobile_apps/lib/models/loan_model.dart`):**
+  - Menerapkan gradasi atmosfer vertikal **Emerald-to-White** yang sama persis dengan `SplashScreen` (`AppColors.primaryDark` → `AppColors.primary` → `AppColors.secondary` → `#A7E8CE` → `AppColors.background`) pada area header atas Beranda.
+  - Menampilkan sapaan dan badge kategori berwarna putih bersih dengan aksen glass transparan di atas langit emerald, serta menjadikan **Hero Card Saldo** mengambang dengan latar **putih bersih** (`#FFFFFF`, shadow lembut) agar kontras, lega di mata, dan selaras dari Splash → Onboarding → Home.
+  - Memindahkan pengingat angsuran jatuh tempo (`_buildDueLoanAlert`) ke **bawah 8-Grid Menu** dalam format **strip ringkas berlatar putih** (`Cicilan Bulan ke-X • Jatuh tempo 15 Mei 2026`, nominal, dan tombol `Bayar`), serta menormalisasi format tanggal ISO (`2026-05-15T00:00:00.000000Z`) di `LoanInstallment` dan `LoanRecord` menjadi format singkat Indonesia (`15 Mei 2026`) agar tidak menabrak judul.
+- **Penggantian Aset Ilustrasi Onboarding ke Maskot 3D Dinamis (`Mobile_apps/assets/images/onboarding_hero_3d.jpg`, `Mobile_apps/lib/screens/onboarding/onboarding_screen.dart`):**
+  - Mengganti ilustrasi pot statis menjadi karakter maskot **3D soft-matte dinamis** melayang menyapa dengan bintang hangat di atas gradasi emerald-ke-putih agar terasa hidup dan tidak kaku.
+  - **Verifikasi Terminal:** `C:\flutter\bin\flutter.bat analyze --no-fatal-warnings --no-fatal-infos Mobile_apps` lulus (exit code 0, 0 error Dart).
+
+### Diubah (Redesain Splash Screen & Onboarding Screen Bergaya Minimalis Emerald — Lokal)
+
+- **Redesain Minimalis Splash Screen & Onboarding Screen (`Mobile_apps/assets/images/onboarding_hero_3d.jpg`, `Mobile_apps/lib/screens/splash/splash_screen.dart`, `Mobile_apps/lib/screens/onboarding/onboarding_screen.dart`, `Mobile_apps/lib/main.dart`):**
+  - Memperbarui `SplashScreen` dengan gradasi penuh dari Emerald (`AppColors.primaryDark` → `AppColors.primary` → `AppColors.secondary`) yang memudar mulus ke putih di bagian bawah, dilengkapi logo melingkar putih + wordmark `Migrant Care` di tengah.
+  - Merancang ulang `OnboardingScreen` menjadi layar penyambutan tunggal bergaya Apple/fintech modern: setengah bagian atas menampilkan ilustrasi **3D soft-clay koperasi** (`onboarding_hero_3d.jpg`) di atas gradasi emerald-ke-putih + header logo kecil di atas, dan setengah bagian bawah berlatar putih bersih dengan headline tebal, tombol primer gelap **`Mulai Sekarang`** (langsung mengarahkan ke pendaftaran anggota `RegisterScreen`), tombol sekunder netral **`Saya Sudah Punya Akun`** (ke `LoginScreen`), serta catatan privasi ringkas.
+  - **Verifikasi Terminal:** `C:\flutter\bin\flutter.bat analyze --no-fatal-warnings --no-fatal-infos Mobile_apps` lulus (exit code 0, 0 error Dart).
+
+### Diubah (Penerapan Desain Clean 60-30-10 Opsi A pada Mobile Apps — Lokal)
+
+- **Pengurangan Dominasi Hijau & Pembersihan Surface Netral (`Mobile_apps/lib/theme/app_theme.dart`, `Mobile_apps/lib/widgets/kiko_mascot.dart`, `Mobile_apps/lib/screens/home/home_screen.dart`, `Mobile_apps/lib/screens/ai/ai_consultant_screen.dart`):**
+  - Mengubah latar belakang global (`background` & `surfaceMuted`) ke off-white/slate netral `#F8FAFC` dan border kartu `cardBorder` ke `#E2E8F0` agar mata tidak lelah oleh tint hijau berlebihan, sementara Hero Card saldo tetap memakai `AppColors.heroGradient` emerald agar konsisten dengan halaman lain.
+  - Membersihkan badge kategori anggota, ikon aktivitas terkini, kartu **Sahabat AI Usaha** di Beranda (border `#E2E8F0`, footer netral `#F8FAFC` dengan teks `#0F172A`, badge `AI` abu-abu netral `#F1F5F9`) dan kotak ikon `KikoMascotAvatar` menjadi latar slate `#F1F5F9` + border `#E2E8F0`.
+  - Merapikan layar chat **Sahabat AI** (`AiConsultantScreen`) dengan latar `#F8FAFC`, AppBar putih bersih, chip saran putih berborder `#E2E8F0`, dan tombol kirim solid `AppColors.primary`.
+  - **Verifikasi Terminal:** `C:\flutter\bin\flutter.bat analyze --no-fatal-warnings --no-fatal-infos Mobile_apps` lulus (exit code 0, 0 error Dart).
+
 ### Diubah (Pembaruan Visual Avatar Sahabat AI 3D Orb & Peningkatan Ikon Eye-Catching Mobile Apps)
 
 - **Penyederhanaan Ikon Avatar Sahabat AI (`Mobile_apps/lib/widgets/kiko_mascot.dart`, `Mobile_apps/lib/screens/ai/ai_consultant_screen.dart`, `Mobile_apps/lib/screens/home/home_screen.dart`):**
@@ -128,7 +381,7 @@ Rujukan requirement memakai ID di `PRD.md` v2.0 (REQ-*, AC-*).
     - **Total Simpanan Pokok**: `Rp 19.785.000,00` (100% match buku Excel)
     - **Total Simpanan Wajib**: `Rp 4.510.000,00` (100% match buku Excel)
     - **Grand Total Simpanan**: `Rp 24.295.000,00` (100% match buku Excel)
-  - Menyediakan daftar lengkap seluruh akun pengurus dan 47 anggota di [`data_acc.md`](file:///c:/TUGAS/Semester%205/OpsiProyek1/data_acc.md) (password pengurus: `password123` / `admin123`, password 47 anggota: `default123`).
+  - Menyediakan daftar lengkap seluruh akun pengurus dan 47 anggota di [`data_acc.md`](data_acc.md) (password pengurus: `password123` / `admin123`, password 47 anggota: `default123`).
   - Verifikasi: `php api/artisan db:seed --force` lulus 100%, `php -l` lulus, dan `npm --prefix appfiks run build` lulus (`built in 2.27s`).
 
 ### Diperbaiki (Resolusi URL Aset & Storage Lintas Perangkat / Wi-Fi LAN)

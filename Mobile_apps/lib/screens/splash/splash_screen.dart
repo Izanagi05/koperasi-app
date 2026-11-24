@@ -13,17 +13,24 @@ class SplashScreen extends StatefulWidget {
 
 class _SplashScreenState extends State<SplashScreen>
     with SingleTickerProviderStateMixin {
-  late AnimationController _controller;
-  late Animation<double> _fadeAnimation;
-  late Animation<double> _scaleAnimation;
+  late final AnimationController _controller;
+  late final Animation<double> _fadeAnimation;
+  late final Animation<double> _scaleAnimation;
   Timer? _timer;
+  bool _hasFinished = false;
+
+  void _completeSplash() {
+    if (_hasFinished || !mounted) return;
+    _hasFinished = true;
+    widget.onFinish();
+  }
 
   @override
   void initState() {
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1000),
+      duration: const Duration(milliseconds: 850),
     );
 
     _fadeAnimation = CurvedAnimation(
@@ -31,21 +38,16 @@ class _SplashScreenState extends State<SplashScreen>
       curve: Curves.easeOutCubic,
     );
 
-    _scaleAnimation = Tween<double>(begin: 0.85, end: 1.0).animate(
+    _scaleAnimation = Tween<double>(begin: 0.92, end: 1.0).animate(
       CurvedAnimation(
         parent: _controller,
-        curve: Curves.easeOutBack,
+        curve: Curves.easeOutCubic,
       ),
     );
 
     _controller.forward();
 
-    // Auto navigate after 2.4 seconds
-    _timer = Timer(const Duration(milliseconds: 2400), () {
-      if (mounted) {
-        widget.onFinish();
-      }
-    });
+    _timer = Timer(const Duration(milliseconds: 2100), _completeSplash);
   }
 
   @override
@@ -58,135 +60,135 @@ class _SplashScreenState extends State<SplashScreen>
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
-      onTap: widget.onFinish, // Pengguna bisa tap untuk skip splash
+      onTap: _completeSplash,
       child: Scaffold(
-        backgroundColor: AppColors.primary,
-        body: Stack(
-          children: [
-            // Ambient Decorative Circles di Background
-            Positioned(
-              top: -60,
-              right: -60,
-              child: Container(
-                width: 240,
-                height: 240,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Colors.white.withValues(alpha: 0.05),
-                ),
-              ),
+        body: Container(
+          width: double.infinity,
+          height: double.infinity,
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                Color(0xFF045D3E),
+                AppColors.primaryDark,
+                AppColors.primary,
+                AppColors.secondary,
+              ],
+              stops: [0.0, 0.35, 0.72, 1.0],
             ),
-            Positioned(
-              bottom: -40,
-              left: -40,
-              child: Container(
-                width: 200,
-                height: 200,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Colors.white.withValues(alpha: 0.04),
-                ),
-              ),
-            ),
-
-            // Content Tengah (Sesuai Mockup Desain Medisafe Style)
-            SafeArea(
-              child: Center(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 36),
+          ),
+          child: SafeArea(
+            child: Stack(
+              children: [
+                // Center Geometri Presisi (Simetris Vertikal & Horizontal)
+                Center(
                   child: FadeTransition(
                     opacity: _fadeAnimation,
                     child: ScaleTransition(
                       scale: _scaleAnimation,
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Spacer(),
-
-                          // Modern White Logo Card Icon
-                          Container(
-                            width: 100,
-                            height: 100,
-                            padding: const EdgeInsets.all(20),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(32),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.15),
-                                  blurRadius: 30,
-                                  offset: const Offset(0, 12),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 28),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            // Emblem Logo Burung dengan Soft Ambient Halo
+                            Container(
+                              width: 96,
+                              height: 96,
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.16),
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: Colors.white.withValues(alpha: 0.28),
+                                  width: 1.2,
                                 ),
-                              ],
-                            ),
-                            child: Image.asset(
-                              'assets/images/logo.png',
-                              fit: BoxFit.contain,
-                              errorBuilder: (_, __, ___) => const Icon(
-                                Icons.diversity_3_rounded,
-                                size: 52,
-                                color: AppColors.primary,
+                              ),
+                              child: Container(
+                                padding: const EdgeInsets.all(14),
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  shape: BoxShape.circle,
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: const Color(0xFF022C22)
+                                          .withValues(alpha: 0.22),
+                                      blurRadius: 20,
+                                      offset: const Offset(0, 8),
+                                    ),
+                                  ],
+                                ),
+                                child: Image.asset(
+                                  'assets/images/logo.png',
+                                  fit: BoxFit.contain,
+                                  errorBuilder: (_, __, ___) => const Icon(
+                                    Icons.diversity_3_rounded,
+                                    size: 34,
+                                    color: AppColors.primary,
+                                  ),
+                                ),
                               ),
                             ),
-                          ),
-                          const SizedBox(height: 26),
-
-                          // Brand Name
-                          const Text(
-                            'Migrant Care',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 28,
-                              fontWeight: FontWeight.w900,
-                              color: Colors.white,
-                              letterSpacing: -0.5,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-
-                          // Subtitle Koperasi
-                          Text(
-                            'Koperasi Konsumen Desa Peduli Buruh Migran Indramayu',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: Colors.white.withValues(alpha: 0.85),
-                              height: 1.45,
-                              letterSpacing: 0.2,
-                            ),
-                          ),
-
-                          const Spacer(),
-
-                          // Loading indicator minimalis
-                          SizedBox(
-                            width: 24,
-                            height: 24,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2.5,
-                              valueColor: AlwaysStoppedAnimation<Color>(
-                                Colors.white.withValues(alpha: 0.7),
+                            const SizedBox(height: 18),
+                            const Text(
+                              'Migrant Care',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 28,
+                                fontWeight: FontWeight.w800,
+                                color: Colors.white,
+                                letterSpacing: -0.6,
                               ),
                             ),
-                          ),
-                          const SizedBox(height: 16),
-                          Text(
-                            'Portal Resmi Anggota v1.0',
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: Colors.white.withValues(alpha: 0.6),
-                              fontWeight: FontWeight.w500,
+                            const SizedBox(height: 6),
+                            Text(
+                              'Koperasi Jasa Buruh Migran Indramayu',
+                              textAlign: TextAlign.center,
+                              style: iOSTypography.footnote(
+                                color: Colors.white.withValues(alpha: 0.88),
+                                weight: FontWeight.w500,
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 24),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
+
+                // Footer Ringkas di Bawah Tanpa Menggeser Posisi Center Logo
+                Positioned(
+                  left: 24,
+                  right: 24,
+                  bottom: 24,
+                  child: FadeTransition(
+                    opacity: _fadeAnimation,
+                    child: Center(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text(
+                          'Desa Karanganyar • Pasekan • Indramayu',
+                          style: iOSTypography.caption2(
+                            color: Colors.white.withValues(alpha: 0.85),
+                            weight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );

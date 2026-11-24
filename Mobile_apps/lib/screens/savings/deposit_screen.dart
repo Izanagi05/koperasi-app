@@ -6,6 +6,8 @@ import '../../models/savings_model.dart';
 import '../../providers/app_state.dart';
 import '../../services/image_picker_helper.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/doku_checkout_sheet.dart';
+import '../../widgets/ocr_result_card.dart';
 import '../../widgets/top_notification.dart';
 
 class DepositScreen extends StatefulWidget {
@@ -25,7 +27,7 @@ class DepositScreen extends StatefulWidget {
 class _DepositScreenState extends State<DepositScreen> {
   late SavingsType _selectedType;
   late int _amount;
-  PaymentChannel _method = PaymentChannel.bankTransfer;
+  PaymentChannel _method = PaymentChannel.dokuGateway;
 
   bool _isScanning = false;
   OcrScanResult? _ocrResult;
@@ -37,6 +39,7 @@ class _DepositScreenState extends State<DepositScreen> {
   bool _isPickingReceipt = false;
 
   final TextEditingController _customAmountController = TextEditingController();
+  final FocusNode _manualAmountFocusNode = FocusNode();
   bool _isCustomAmount = false;
 
   @override
@@ -46,11 +49,13 @@ class _DepositScreenState extends State<DepositScreen> {
         ? SavingsType.pokok
         : widget.initialType;
     _amount = _getDefaultNominal(_selectedType);
+    _customAmountController.text = _amount.toString();
   }
 
   @override
   void dispose() {
     _customAmountController.dispose();
+    _manualAmountFocusNode.dispose();
     super.dispose();
   }
 
@@ -80,17 +85,6 @@ class _DepositScreenState extends State<DepositScreen> {
     final formatter =
         NumberFormat.currency(locale: 'id_ID', symbol: 'Rp ', decimalDigits: 0);
     return formatter.format(amount);
-  }
-
-  void _copyToClipboard(String text) {
-    Clipboard.setData(ClipboardData(text: text));
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Nomor rekening koperasi berhasil disalin!'),
-        backgroundColor: AppColors.primary,
-        duration: Duration(seconds: 2),
-      ),
-    );
   }
 
   Future<void> _pickReceipt(bool fromCamera) async {
@@ -132,13 +126,23 @@ class _DepositScreenState extends State<DepositScreen> {
   void _simulateScan() async {
     setState(() => _isScanning = true);
     try {
-      final res = await widget.appState.simulateAiReceiptScan(_amount);
+      final res = await widget.appState.simulateAiReceiptScan(
+        _amount,
+        proofImageDataUri: _receiptDataUri,
+      );
       setState(() => _ocrResult = res);
       if (mounted) {
+        final isOk = res.isAmountMatching && res.confidenceScore > 0;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('✨ AI Vision berhasil memvalidasi bukti transfer!'),
-            backgroundColor: AppColors.primary,
+          SnackBar(
+            content: Text(
+              res.confidenceScore <= 0
+                  ? 'AI OCR belum menemukan nominal yang jelas di foto struk.'
+                  : (isOk
+                      ? 'AI Vision memvalidasi bukti! Nominal cocok (${_formatRupiah(res.detectedAmount)}).'
+                      : 'Peringatan AI: Terbaca ${_formatRupiah(res.detectedAmount)}, berbeda dengan setoran ${_formatRupiah(_amount)}.'),
+            ),
+            backgroundColor: isOk ? AppColors.primary : const Color(0xFFD97706),
           ),
         );
       }
@@ -147,77 +151,17 @@ class _DepositScreenState extends State<DepositScreen> {
     }
   }
 
-  void _showCustomAmountDialog() {
-    _customAmountController.text = _amount.toString();
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text(
-          'Input Nominal Lain',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Masukkan nominal setoran (Minimal Rp 10.000):',
-              style: TextStyle(fontSize: 12, color: AppColors.mutedText),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _customAmountController,
-              keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              autofocus: true,
-              decoration: InputDecoration(
-                prefixText: 'Rp ',
-                prefixStyle: const TextStyle(
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.primary,
-                  fontSize: 16,
-                ),
-                hintText: '0',
-                filled: true,
-                fillColor: const Color(0xFFF4F7F5),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: const BorderSide(color: AppColors.cardBorder),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: const BorderSide(color: AppColors.primary, width: 2),
-                ),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Batal', style: TextStyle(color: AppColors.mutedText)),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              final parsed = int.tryParse(_customAmountController.text.trim()) ?? 0;
-              if (parsed < 10000) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Nominal minimal adalah Rp 10.000')),
-                );
-                return;
-              }
-              setState(() {
-                _amount = parsed;
-                _isCustomAmount = true;
-              });
-              Navigator.pop(ctx);
-            },
-            child: const Text('Terapkan'),
-          ),
-        ],
-      ),
-    );
+  void _applyNominal(int nominal, {required bool isCustom}) {
+    setState(() {
+      _amount = nominal;
+      _isCustomAmount = isCustom;
+    });
+    if (!isCustom) {
+      _customAmountController.text = nominal.toString();
+      _customAmountController.selection = TextSelection.fromPosition(
+        TextPosition(offset: _customAmountController.text.length),
+      );
+    }
   }
 
   void _confirmDeposit() async {
@@ -243,13 +187,64 @@ class _DepositScreenState extends State<DepositScreen> {
     }
 
     if (_amount < 10000) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Nominal setoran minimal Rp 10.000')),
+      TopNotification.warning(
+        context,
+        'Nominal setoran minimal Rp 10.000.',
+        title: 'Nominal Kurang',
       );
       return;
     }
 
     setState(() => _isSubmitting = true);
+
+    String typeLabel = 'Sukarela';
+    if (_selectedType == SavingsType.wajib) typeLabel = 'Wajib';
+    if (_selectedType == SavingsType.pokok) typeLabel = 'Pokok';
+
+    if (_method == PaymentChannel.dokuGateway) {
+      final res = await widget.appState.createDokuCheckout(
+        purposeType: 'simpanan',
+        amount: _amount,
+        savingsType: _selectedType,
+        catatan: 'Setoran Simpanan $typeLabel via DOKU Sandbox',
+      );
+      if (!mounted) return;
+      setState(() => _isSubmitting = false);
+
+      if (res['success'] == true && res['data'] is Map) {
+        final data = Map<String, dynamic>.from(res['data'] as Map);
+        final invoice = (data['invoice_number'] ?? '').toString();
+        final checkoutUrl = (data['checkout_url'] ?? '').toString();
+        final paid = await showDokuCheckoutSheet(
+          context: context,
+          appState: widget.appState,
+          invoiceNumber: invoice,
+          checkoutUrl: checkoutUrl,
+          amount: _amount,
+          title: 'Setoran Simpanan $typeLabel',
+        );
+        if (!mounted) return;
+        if (paid == true) {
+          Navigator.pop(context);
+          TopNotification.success(
+            context,
+            'Setoran Simpanan $typeLabel ${_formatRupiah(_amount)} via DOKU terverifikasi lunas & langsung menambah saldo!',
+          );
+        } else {
+          TopNotification.info(
+            context,
+            'Invoice $invoice dibuat. Selesaikan pembayaran di DOKU atau unggah bukti ke AI OCR.',
+          );
+        }
+      } else {
+        TopNotification.error(
+          context,
+          res['message']?.toString() ?? 'Gagal membuat link pembayaran DOKU.',
+          title: 'DOKU Gagal',
+        );
+      }
+      return;
+    }
 
     final res = await widget.appState.submitDepositTransaction(
       amount: _amount,
@@ -263,9 +258,6 @@ class _DepositScreenState extends State<DepositScreen> {
 
     if (res['success'] == true) {
       Navigator.pop(context);
-      String typeLabel = 'Sukarela';
-      if (_selectedType == SavingsType.wajib) typeLabel = 'Wajib';
-      if (_selectedType == SavingsType.pokok) typeLabel = 'Pokok';
 
       TopNotification.success(
         context,
@@ -476,7 +468,13 @@ class _DepositScreenState extends State<DepositScreen> {
                       ),
                       const SizedBox(width: 8),
                       InkWell(
-                        onTap: _showCustomAmountDialog,
+                        onTap: () {
+                          _manualAmountFocusNode.requestFocus();
+                          _customAmountController.selection = TextSelection(
+                            baseOffset: 0,
+                            extentOffset: _customAmountController.text.length,
+                          );
+                        },
                         borderRadius: BorderRadius.circular(8),
                         child: Padding(
                           padding: const EdgeInsets.symmetric(
@@ -488,7 +486,7 @@ class _DepositScreenState extends State<DepositScreen> {
                                   size: 16, color: AppColors.primary),
                               SizedBox(width: 4),
                               Text(
-                                'Nominal Lain',
+                                'Input Manual',
                                 style: TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w800,
@@ -526,12 +524,7 @@ class _DepositScreenState extends State<DepositScreen> {
                           chipLabel = 'Rp ${(nom / 1000).toStringAsFixed(0)}rb ($months Bln)';
                         }
                         return InkWell(
-                          onTap: () {
-                            setState(() {
-                              _amount = nom;
-                              _isCustomAmount = false;
-                            });
-                          },
+                          onTap: () => _applyNominal(nom, isCustom: false),
                           borderRadius: BorderRadius.circular(12),
                           child: Container(
                             padding: const EdgeInsets.symmetric(
@@ -562,6 +555,55 @@ class _DepositScreenState extends State<DepositScreen> {
                       }),
                     ],
                   ),
+                  const SizedBox(height: 14),
+                  TextField(
+                    controller: _customAmountController,
+                    focusNode: _manualAmountFocusNode,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    onChanged: (raw) {
+                      final parsed = int.tryParse(raw.trim()) ?? 0;
+                      setState(() {
+                        _amount = parsed;
+                        _isCustomAmount = true;
+                      });
+                    },
+                    decoration: InputDecoration(
+                      labelText: 'Atau ketik nominal manual',
+                      hintText: 'Contoh: 75000',
+                      helperText:
+                          'Minimal Rp 10.000 • Nominal otomatis terkunci di DOKU QRIS',
+                      helperStyle: const TextStyle(
+                        fontSize: 10,
+                        color: AppColors.mutedText,
+                      ),
+                      prefixText: 'Rp ',
+                      prefixStyle: const TextStyle(
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.primary,
+                        fontSize: 15,
+                      ),
+                      filled: true,
+                      fillColor: const Color(0xFFF8FAFC),
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 12),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide:
+                            const BorderSide(color: AppColors.cardBorder),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide:
+                            const BorderSide(color: AppColors.cardBorder),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: const BorderSide(
+                            color: AppColors.primary, width: 1.6),
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -575,68 +617,44 @@ class _DepositScreenState extends State<DepositScreen> {
             const SizedBox(height: 8),
 
             _buildMethodTile(
-              channel: PaymentChannel.bankTransfer,
-              title: 'Transfer Bank Mandiri',
-              subtitle: 'Rekening Koperasi: 132-00-19283-991',
-              icon: Icons.account_balance_rounded,
-            ),
-            const SizedBox(height: 8),
-            _buildMethodTile(
-              channel: PaymentChannel.agenBrilink,
-              title: 'Agen BRILink Desa',
-              subtitle: 'Setor tunai lewat agen di tetangga Anda',
-              icon: Icons.store_rounded,
+              channel: PaymentChannel.dokuGateway,
+              title: 'DOKU QRIS',
+              subtitle: 'Bayar instan online via halaman DOKU Checkout Sandbox',
+              icon: Icons.qr_code_scanner_rounded,
             ),
             const SizedBox(height: 8),
             _buildMethodTile(
               channel: PaymentChannel.kasKeliling,
-              title: 'Kas Keliling Petugas Koperasi',
-              subtitle: 'Jemput bola saat pertemuan rutin kelompok',
-              icon: Icons.people_alt_rounded,
+              title: 'Bayar di Tempat',
+              subtitle: 'Setor tunai langsung di Kantor Koperasi / petugas desa',
+              icon: Icons.storefront_rounded,
             ),
 
-            if (_method == PaymentChannel.bankTransfer) ...[
-              const SizedBox(height: 12),
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: AppColors.cardBorder),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: const [
-                          Text('132-00-19283-991',
-                              style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w900,
-                                  letterSpacing: 0.5)),
-                          SizedBox(height: 2),
-                          Text(
-                            'Bank Mandiri a.n Koperasi Desa PMI Indramayu',
-                            style: TextStyle(
-                                fontSize: 10, color: AppColors.mutedText),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ],
-                      ),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.copy_rounded,
-                          size: 18, color: AppColors.primary),
-                      onPressed: () => _copyToClipboard('1320019283991'),
-                      tooltip: 'Salin Rekening',
-                    ),
-                  ],
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: _method == PaymentChannel.dokuGateway
+                    ? AppColors.primaryLight
+                    : AppColors.surface,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: _method == PaymentChannel.dokuGateway
+                      ? AppColors.primaryBorder
+                      : AppColors.cardBorder,
                 ),
               ),
-            ],
+              child: Text(
+                _method == PaymentChannel.dokuGateway
+                    ? 'Membuka DOKU Checkout Sandbox secara realtime & otomatis membukukan saldo setelah status SUCCESS.'
+                    : 'Pembayaran tunai langsung di Kantor Koperasi Desa PMI Indramayu (Senin–Jumat 08.00–16.00 WIB).',
+                style: const TextStyle(
+                  fontSize: 11,
+                  color: AppColors.dark,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
 
             const SizedBox(height: 18),
 
@@ -656,7 +674,7 @@ class _DepositScreenState extends State<DepositScreen> {
                     children: [
                       const Expanded(
                         child: Text(
-                          'Bukti Setor / Transfer',
+                          'Bukti Setor / Struk (AI OCR)',
                           style: TextStyle(
                               fontSize: 12, fontWeight: FontWeight.w800),
                           overflow: TextOverflow.ellipsis,
@@ -788,11 +806,13 @@ class _DepositScreenState extends State<DepositScreen> {
                         Expanded(
                           child: ElevatedButton.icon(
                             onPressed: () => _pickReceipt(true),
-                            icon: const Icon(Icons.camera_alt_rounded, size: 16),
+                            icon: const Icon(Icons.camera_alt_rounded,
+                                size: 16, color: Colors.white),
                             label: const Text('Kamera', style: TextStyle(fontSize: 11)),
                             style: ElevatedButton.styleFrom(
                               backgroundColor: AppColors.primary,
                               foregroundColor: Colors.white,
+                              iconColor: Colors.white,
                               padding: const EdgeInsets.symmetric(vertical: 12),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(14),
@@ -830,60 +850,11 @@ class _DepositScreenState extends State<DepositScreen> {
                       ),
                     ),
                   ] else ...[
-                    // Hasil AI OCR
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: AppColors.primaryLight,
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: AppColors.primaryBorder),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: const [
-                              Icon(Icons.check_circle_rounded,
-                                  size: 16, color: AppColors.primary),
-                              SizedBox(width: 6),
-                              Text(
-                                'Bukti Terverifikasi AI (Akurasi 99%)',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w800,
-                                  color: AppColors.primary,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            'Nominal Terdeteksi: ${_formatRupiah(_ocrResult!.detectedAmount)}',
-                            style: const TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.dark),
-                          ),
-                          if (_ocrResult!.referenceNumber.isNotEmpty) ...[
-                            const SizedBox(height: 2),
-                            Text(
-                              'Ref No: ${_ocrResult!.referenceNumber}',
-                              style: const TextStyle(
-                                  fontSize: 10,
-                                  color: AppColors.mutedText),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: TextButton.icon(
-                        onPressed: () => _pickReceipt(false),
-                        icon: const Icon(Icons.refresh_rounded, size: 14),
-                        label: const Text('Ganti Bukti', style: TextStyle(fontSize: 11)),
-                      ),
+                    // Hasil AI Vision OCR
+                    OcrResultCard(
+                      result: _ocrResult!,
+                      expectedAmount: _amount,
+                      onReset: () => _pickReceipt(false),
                     ),
                   ],
                 ],
@@ -903,7 +874,11 @@ class _DepositScreenState extends State<DepositScreen> {
                       height: 22,
                       child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.5),
                     )
-                  : Text('Konfirmasi & Setor ${_formatRupiah(_amount)}'),
+                  : Text(
+                      _method == PaymentChannel.dokuGateway
+                          ? 'Lanjut ke DOKU QRIS (${_formatRupiah(_amount)})'
+                          : 'Konfirmasi Bayar di Tempat (${_formatRupiah(_amount)})',
+                    ),
             ),
           ],
         ),
@@ -920,11 +895,8 @@ class _DepositScreenState extends State<DepositScreen> {
 
     return InkWell(
       onTap: () {
-        setState(() {
-          _selectedType = type;
-          _amount = _getDefaultNominal(type);
-          _isCustomAmount = false;
-        });
+        _selectedType = type;
+        _applyNominal(_getDefaultNominal(type), isCustom: false);
       },
       borderRadius: BorderRadius.circular(12),
       child: Container(

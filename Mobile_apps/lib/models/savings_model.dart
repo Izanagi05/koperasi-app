@@ -1,5 +1,5 @@
 enum SavingsType { pokok, wajib, sukarela }
-enum PaymentChannel { bankTransfer, agenBrilink, kasKeliling }
+enum PaymentChannel { bankTransfer, agenBrilink, kasKeliling, dokuGateway }
 
 class SavingsTransaction {
   final String id;
@@ -43,6 +43,9 @@ class SavingsTransaction {
 
     PaymentChannel parseMethod(String? m) {
       final s = (m ?? '').toUpperCase();
+      if (s.contains('DOKU') || s.contains('GATEWAY') || s.contains('QRIS')) {
+        return PaymentChannel.dokuGateway;
+      }
       if (s.contains('BRILINK')) return PaymentChannel.agenBrilink;
       if (s.contains('TUNAI') || s.contains('KAS')) return PaymentChannel.kasKeliling;
       return PaymentChannel.bankTransfer;
@@ -116,7 +119,9 @@ class SavingsTransaction {
       case PaymentChannel.agenBrilink:
         return 'Agen BRILink Desa';
       case PaymentChannel.kasKeliling:
-        return 'Kas Keliling Petugas';
+        return 'Bayar di Tempat';
+      case PaymentChannel.dokuGateway:
+        return 'DOKU QRIS';
     }
   }
 }

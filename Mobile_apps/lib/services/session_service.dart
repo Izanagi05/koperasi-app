@@ -76,6 +76,15 @@ class SessionService {
     } catch (_) {}
   }
 
+  static Future<bool> hasSeenSplash() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      return prefs.getBool(_keyHasSeenSplash) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   static Future<void> setHasSeenOnboarding(bool value) async {
     try {
       final prefs = await SharedPreferences.getInstance();

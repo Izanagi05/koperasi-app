@@ -1,6 +1,18 @@
 enum InstallmentStatus { paid, due, upcoming }
 enum LoanStatus { submitted, approved, active, paidOff }
 
+String _formatShortIndoDate(String raw) {
+  final s = raw.trim();
+  if (s.isEmpty) return '';
+  final dt = DateTime.tryParse(s);
+  if (dt == null) return s.length >= 10 ? s.substring(0, 10) : s;
+  const months = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
+    'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des',
+  ];
+  return '${dt.day} ${months[dt.month - 1]} ${dt.year}';
+}
+
 class LoanInstallment {
   final int? installmentId;
   final int monthIndex;
@@ -47,13 +59,16 @@ class LoanInstallment {
     final monthIdx = json['nomor_angsuran'] ?? json['monthNumber'] ?? json['monthIndex'] ?? 1;
     final rawInstId = json['id_angsuran'] ?? json['id'];
 
+    final rawDue = (json['tanggal_jatuh_tempo'] ?? json['dueDate'] ?? json['due_date'] ?? '').toString();
+    final rawPaid = (json['tanggal_bayar'] ?? json['paidAt'] ?? json['paid_at'])?.toString();
+
     return LoanInstallment(
       installmentId: rawInstId is int ? rawInstId : int.tryParse(rawInstId?.toString() ?? ''),
       monthIndex: monthIdx is int ? monthIdx : int.tryParse(monthIdx.toString()) ?? 1,
       nominal: nominal,
-      dueDate: (json['tanggal_jatuh_tempo'] ?? json['dueDate'] ?? json['due_date'] ?? '').toString(),
+      dueDate: _formatShortIndoDate(rawDue),
       status: parseStatus(json['status']?.toString()),
-      paidAt: (json['tanggal_bayar'] ?? json['paidAt'] ?? json['paid_at'])?.toString(),
+      paidAt: rawPaid != null ? _formatShortIndoDate(rawPaid) : null,
       receiptNumber: (json['receiptNumber'] ?? json['receipt_number'])?.toString(),
     );
   }
@@ -199,12 +214,12 @@ class LoanRecord {
       adminFee: adminFee,
       monthlyInstallment: computedMonthly,
       remainingBalance: remaining,
-      disbursedDate: (json['tanggal_pengajuan'] ??
+      disbursedDate: _formatShortIndoDate((json['tanggal_pengajuan'] ??
               json['applicationDate'] ??
               json['disbursedDate'] ??
               json['created_at'] ??
               '')
-          .toString(),
+          .toString()),
       status: parsedStatus,
       installments: installmentsList,
       aiProposalSummary: json['aiProposalSummary'] as Map<String, dynamic>?,
@@ -213,6 +228,12 @@ class LoanRecord {
 
   bool get hasDueInstallment =>
       installments.any((i) => i.status == InstallmentStatus.due);
+
+  int get paidInstallmentsCount =>
+      installments.where((i) => i.status == InstallmentStatus.paid).length;
+
+  int get dueInstallmentsCount =>
+      installments.where((i) => i.status == InstallmentStatus.due).length;
 
   LoanInstallment? get currentDueInstallment => installments.cast<LoanInstallment?>().firstWhere(
         (i) => i?.status == InstallmentStatus.due,

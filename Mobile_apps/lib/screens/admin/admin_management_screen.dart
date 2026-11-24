@@ -148,6 +148,39 @@ class _AdminManagementScreenState extends State<AdminManagementScreen>
     );
   }
 
+  bool get _canBroadcast => ['admin', 'ketua', 'sekretaris', 'bendahara']
+      .contains(_appState.userRole.toLowerCase());
+  bool get _canManageCms =>
+      ['admin', 'ketua', 'sekretaris'].contains(_appState.userRole.toLowerCase());
+
+  Widget _buildReadOnlyNotice(String message) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFEF3C7),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFF59E0B)),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.lock_outline_rounded, size: 18, color: Color(0xFFD97706)),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              message,
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFF92400E),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   // ========================================================
   // 1. ACTION: SIARKAN NOTIFIKASI
   // ========================================================
@@ -354,7 +387,12 @@ class _AdminManagementScreenState extends State<AdminManagementScreen>
                 title: const Text('Galeri HP / File Foto', style: TextStyle(fontWeight: FontWeight.w600)),
                 onTap: () async {
                   Navigator.pop(ctx);
-                  final res = await ImagePickerHelper.pickImage(fromCamera: false);
+                  final res = await ImagePickerHelper.pickImage(
+                    fromCamera: false,
+                    maxWidth: 1400,
+                    maxHeight: 1400,
+                    imageQuality: 82,
+                  );
                   if (res != null) {
                     setState(() {
                       if (target == 'news') _newsImageUri = res.dataUri;
@@ -375,7 +413,12 @@ class _AdminManagementScreenState extends State<AdminManagementScreen>
                 title: const Text('Kamera Langsung', style: TextStyle(fontWeight: FontWeight.w600)),
                 onTap: () async {
                   Navigator.pop(ctx);
-                  final res = await ImagePickerHelper.pickImage(fromCamera: true);
+                  final res = await ImagePickerHelper.pickImage(
+                    fromCamera: true,
+                    maxWidth: 1400,
+                    maxHeight: 1400,
+                    imageQuality: 82,
+                  );
                   if (res != null) {
                     setState(() {
                       if (target == 'news') _newsImageUri = res.dataUri;
@@ -687,30 +730,33 @@ class _AdminManagementScreenState extends State<AdminManagementScreen>
               const SizedBox(height: 20),
 
               // Tombol Kirim Siaran
-              SizedBox(
-                width: double.infinity,
-                height: 48,
-                child: ElevatedButton.icon(
-                  onPressed: _isSendingNotif ? null : _handleSendNotification,
-                  icon: _isSendingNotif
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                        )
-                      : const Icon(Icons.campaign_rounded, size: 20),
-                  label: Text(
-                    _isSendingNotif ? 'Menyiarkan...' : 'Kirim Siaran ke Anggota',
-                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
-                  ),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF09A46E),
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              if (!_canBroadcast)
+                _buildReadOnlyNotice('Peran Pengawas bersifat baca-saja dan tidak dapat mengirim siaran.')
+              else
+                SizedBox(
+                  width: double.infinity,
+                  height: 48,
+                  child: ElevatedButton.icon(
+                    onPressed: _isSendingNotif ? null : _handleSendNotification,
+                    icon: _isSendingNotif
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                          )
+                        : const Icon(Icons.campaign_rounded, size: 20),
+                    label: Text(
+                      _isSendingNotif ? 'Menyiarkan...' : 'Kirim Siaran ke Anggota',
+                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF09A46E),
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
                   ),
                 ),
-              ),
             ],
           ),
         ),
@@ -841,7 +887,7 @@ class _AdminManagementScreenState extends State<AdminManagementScreen>
                 time,
                 style: const TextStyle(fontSize: 11, color: Color(0xFF94A3B8)),
               ),
-              if (id.startsWith('notif-adm-')) ...[
+              if (_canBroadcast && id.startsWith('notif-adm-')) ...[
                 const SizedBox(width: 8),
                 InkWell(
                   onTap: () async {
@@ -1067,30 +1113,33 @@ class _AdminManagementScreenState extends State<AdminManagementScreen>
               const SizedBox(height: 16),
 
               // Tombol Terbitkan
-              SizedBox(
-                width: double.infinity,
-                height: 48,
-                child: ElevatedButton.icon(
-                  onPressed: _isPublishingNews ? null : _handlePublishNews,
-                  icon: _isPublishingNews
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                        )
-                      : const Icon(Icons.public_rounded, size: 20),
-                  label: Text(
-                    _isPublishingNews ? 'Menerbitkan...' : 'Publikasikan Berita & Galeri',
-                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
-                  ),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF09A46E),
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              if (!_canManageCms)
+                _buildReadOnlyNotice('Hanya Admin, Ketua, atau Sekretaris yang dapat mengubah konten CMS Website.')
+              else
+                SizedBox(
+                  width: double.infinity,
+                  height: 48,
+                  child: ElevatedButton.icon(
+                    onPressed: _isPublishingNews ? null : _handlePublishNews,
+                    icon: _isPublishingNews
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                          )
+                        : const Icon(Icons.public_rounded, size: 20),
+                    label: Text(
+                      _isPublishingNews ? 'Menerbitkan...' : 'Publikasikan Berita & Galeri',
+                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF09A46E),
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
                   ),
                 ),
-              ),
             ],
           ),
         ),
@@ -1276,30 +1325,33 @@ class _AdminManagementScreenState extends State<AdminManagementScreen>
               const SizedBox(height: 20),
 
               // Tombol Simpan Layanan
-              SizedBox(
-                width: double.infinity,
-                height: 48,
-                child: ElevatedButton.icon(
-                  onPressed: _isSavingService ? null : _handleSaveService,
-                  icon: _isSavingService
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                        )
-                      : const Icon(Icons.check_circle_rounded, size: 20),
-                  label: Text(
-                    _isSavingService ? 'Menyimpan...' : 'Simpan Layanan Website',
-                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
-                  ),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF09A46E),
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              if (!_canManageCms)
+                _buildReadOnlyNotice('Hanya Admin, Ketua, atau Sekretaris yang dapat mengubah layanan CMS Website.')
+              else
+                SizedBox(
+                  width: double.infinity,
+                  height: 48,
+                  child: ElevatedButton.icon(
+                    onPressed: _isSavingService ? null : _handleSaveService,
+                    icon: _isSavingService
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                          )
+                        : const Icon(Icons.check_circle_rounded, size: 20),
+                    label: Text(
+                      _isSavingService ? 'Menyimpan...' : 'Simpan Layanan Website',
+                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF09A46E),
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
                   ),
                 ),
-              ),
             ],
           ),
         ),
@@ -1355,16 +1407,17 @@ class _AdminManagementScreenState extends State<AdminManagementScreen>
                   style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Color(0xFF1E293B)),
                 ),
               ),
-              IconButton(
-                icon: const Icon(Icons.delete_outline_rounded, size: 18, color: Colors.redAccent),
-                onPressed: () async {
-                  final id = service.id ?? service.code;
-                  final res = await appState.deleteWebsiteService(id.toString());
-                  if (res['success'] == true) {
-                    _showSnack('Layanan ${service.title} berhasil dihapus');
-                  }
-                },
-              ),
+              if (_canManageCms)
+                IconButton(
+                  icon: const Icon(Icons.delete_outline_rounded, size: 18, color: Colors.redAccent),
+                  onPressed: () async {
+                    final id = service.id ?? service.code;
+                    final res = await appState.deleteWebsiteService(id.toString());
+                    if (res['success'] == true) {
+                      _showSnack('Layanan ${service.title} berhasil dihapus');
+                    }
+                  },
+                ),
             ],
           ),
           const SizedBox(height: 4),
@@ -1523,30 +1576,33 @@ class _AdminManagementScreenState extends State<AdminManagementScreen>
               const SizedBox(height: 20),
 
               // Tombol Simpan Hero
-              SizedBox(
-                width: double.infinity,
-                height: 48,
-                child: ElevatedButton.icon(
-                  onPressed: _isSavingHero ? null : _handleSaveHero,
-                  icon: _isSavingHero
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                        )
-                      : const Icon(Icons.save_rounded, size: 20),
-                  label: Text(
-                    _isSavingHero ? 'Menyimpan...' : 'Perbarui Banner Website',
-                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
-                  ),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF09A46E),
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              if (!_canManageCms)
+                _buildReadOnlyNotice('Hanya Admin, Ketua, atau Sekretaris yang dapat memperbarui hero banner website.')
+              else
+                SizedBox(
+                  width: double.infinity,
+                  height: 48,
+                  child: ElevatedButton.icon(
+                    onPressed: _isSavingHero ? null : _handleSaveHero,
+                    icon: _isSavingHero
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                          )
+                        : const Icon(Icons.save_rounded, size: 20),
+                    label: Text(
+                      _isSavingHero ? 'Menyimpan...' : 'Perbarui Banner Website',
+                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF09A46E),
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
                   ),
                 ),
-              ),
             ],
           ),
         ),

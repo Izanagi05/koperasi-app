@@ -171,8 +171,10 @@ class _AiConsultantScreenState extends State<AiConsultantScreen> {
     final messages = widget.appState.chatMessages;
 
     return Scaffold(
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppColors.background,
       appBar: AppBar(
+        backgroundColor: Colors.white,
+        elevation: 0,
         title: Row(
           children: [
             InkWell(
@@ -186,12 +188,13 @@ class _AiConsultantScreenState extends State<AiConsultantScreen> {
                 width: 34,
                 height: 34,
                 decoration: BoxDecoration(
-                  color: AppColors.primaryLight,
+                  color: const Color(0xFFF1F5F9),
                   borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: const Color(0xFFE2E8F0)),
                 ),
                 child: const Icon(
                   Icons.auto_awesome_rounded,
-                  size: 19,
+                  size: 18,
                   color: AppColors.primary,
                 ),
               ),
@@ -203,7 +206,7 @@ class _AiConsultantScreenState extends State<AiConsultantScreen> {
                 children: const [
                   Text(
                     'Sahabat AI Usaha',
-                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900),
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.dark),
                     overflow: TextOverflow.ellipsis,
                   ),
                   Text(
@@ -226,11 +229,11 @@ class _AiConsultantScreenState extends State<AiConsultantScreen> {
               child: Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: AppColors.primaryLight,
+                  color: const Color(0xFFF1F5F9),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: AppColors.primaryBorder),
+                  border: Border.all(color: const Color(0xFFE2E8F0)),
                 ),
-                child: const Icon(Icons.tune_rounded, color: AppColors.primary, size: 18),
+                child: const Icon(Icons.tune_rounded, color: AppColors.textMain, size: 18),
               ),
             ),
           ),
@@ -281,27 +284,19 @@ class _AiConsultantScreenState extends State<AiConsultantScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             child: Row(
               children: _promptSuggestions.map((item) {
-                final chipColor = item['color'] as Color;
                 final chipIcon = item['icon'] as IconData;
                 return Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 4),
                   child: ActionChip(
-                    avatar: Container(
-                      padding: const EdgeInsets.all(4),
-                      decoration: BoxDecoration(
-                        color: chipColor.withValues(alpha: 0.14),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(chipIcon, size: 13, color: chipColor),
-                    ),
+                    avatar: Icon(chipIcon, size: 14, color: AppColors.mutedText),
                     label: Text(item['label'] as String),
                     labelStyle: const TextStyle(
                       fontSize: 11,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w600,
                       color: AppColors.dark,
                     ),
                     backgroundColor: Colors.white,
-                    side: BorderSide(color: chipColor.withValues(alpha: 0.25)),
+                    side: const BorderSide(color: Color(0xFFE2E8F0)),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
                     onPressed: () => _sendMessage(item['prompt'] as String),
                   ),
@@ -340,21 +335,8 @@ class _AiConsultantScreenState extends State<AiConsultantScreen> {
                       width: 44,
                       height: 44,
                       decoration: BoxDecoration(
-                        gradient: _isSending
-                            ? const LinearGradient(
-                                colors: [Color(0xFF94A3B8), Color(0xFFCBD5E1)],
-                              )
-                            : AppColors.primaryGradient,
+                        color: _isSending ? const Color(0xFFCBD5E1) : AppColors.primary,
                         shape: BoxShape.circle,
-                        boxShadow: _isSending
-                            ? []
-                            : [
-                                BoxShadow(
-                                  color: AppColors.primary.withValues(alpha: 0.30),
-                                  blurRadius: 8,
-                                  offset: const Offset(0, 3),
-                                ),
-                              ],
                       ),
                       child: const Icon(
                         Icons.send_rounded,

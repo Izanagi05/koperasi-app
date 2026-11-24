@@ -611,6 +611,7 @@ class _SavingsScreenState extends State<SavingsScreen> {
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Colors.white,
                         foregroundColor: AppColors.primaryDark,
+                        iconColor: AppColors.primaryDark,
                         minimumSize: const Size.fromHeight(46),
                       ),
                     ),

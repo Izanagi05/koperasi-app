@@ -43,7 +43,7 @@ class KikoMascotAvatar extends StatelessWidget {
         return AppColors.accentLight;
       case KikoState.aiConsultant:
       case KikoState.happy:
-        return AppColors.primaryLight;
+        return const Color(0xFFF1F5F9);
     }
   }
 
@@ -55,7 +55,7 @@ class KikoMascotAvatar extends StatelessWidget {
         return AppColors.accentBorder;
       case KikoState.aiConsultant:
       case KikoState.happy:
-        return AppColors.primaryBorder;
+        return const Color(0xFFE2E8F0);
     }
   }
 

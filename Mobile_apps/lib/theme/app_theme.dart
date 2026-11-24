@@ -15,11 +15,11 @@ class AppColors {
   static const Color accentLight = Color(0xFFFFFBEB);
   static const Color accentBorder = Color(0xFFFDE68A);
 
-  // Modern Clean Canvas & Whitespace Surfaces (Airy, Zero Eye Strain, Abundant Whitespace)
-  static const Color background = Color(0xFFFAFBFC);
+  // Modern Clean Canvas & Whitespace Surfaces (60% Neutral Off-White / Slate)
+  static const Color background = Color(0xFFF8FAFC);
   static const Color surface = Color(0xFFFFFFFF);
-  static const Color surfaceMuted = Color(0xFFF2F8F5);
-  static const Color cardBorder = Color(0xFFE5ECE8);
+  static const Color surfaceMuted = Color(0xFFF8FAFC);
+  static const Color cardBorder = Color(0xFFE2E8F0);
 
   // Readable Slate & Dark Typography (Gentle contrast, No Harsh Black)
   static const Color dark = Color(0xFF0F172A);
@@ -198,7 +198,7 @@ class AppTheme {
         titleTextStyle: iOSTypography.headline(color: AppColors.dark),
         iconTheme: const IconThemeData(color: AppColors.dark),
       ),
-      cardTheme: CardTheme(
+      cardTheme: CardThemeData(
         color: Colors.white,
         elevation: 0,
         shape: RoundedRectangleBorder(
@@ -210,6 +210,7 @@ class AppTheme {
         style: ElevatedButton.styleFrom(
           backgroundColor: AppColors.primary,
           foregroundColor: Colors.white,
+          iconColor: Colors.white,
           elevation: 0,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 0),
           minimumSize: const Size(64, 48),

@@ -10,6 +10,8 @@ import '../services/api_service.dart';
 import '../services/session_service.dart';
 import '../services/biometric_service.dart';
 
+enum AuthTransitionState { none, loggingIn, loggingOut }
+
 class AppState extends ChangeNotifier {
   final ApiService _api = ApiService();
 
@@ -17,6 +19,8 @@ class AppState extends ChangeNotifier {
   bool _hasSeenSplash = false;
   bool _hasSeenOnboarding = false;
   bool _isSessionLoaded = false;
+  AuthTransitionState _authTransition = AuthTransitionState.none;
+  String _authTransitionName = '';
   int _currentTab = 0;
 
   // State Keamanan PIN 6-Digit & Biometrik / Face ID
@@ -95,17 +99,28 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> restoreSession() async {
+    bool shouldRefreshUser = false;
     try {
-      _isBiometricSupported = await BiometricService.canCheckBiometrics();
-      _biometricLabel = await BiometricService.getBiometricLabel();
+      final results = await Future.wait([
+        SessionService.loadSession(),
+        SessionService.hasSeenSplash(),
+        SessionService.hasSeenOnboarding(),
+      ]);
+      final session = results[0] as Map<String, dynamic>?;
+      final seenSplash = results[1] as bool;
+      final seenOnboarding = results[2] as bool;
 
-      final session = await SessionService.loadSession();
       if (session != null) {
         final token = session['token'] as String;
         _api.setToken(token);
         _isAuthenticated = true;
         _hasSeenSplash = true;
         _hasSeenOnboarding = true;
+
+        // Kosongkan data mock awal agar tidak membocorkan ID dummy saat sesi dipulihkan
+        _activeLoan = null;
+        _loanHistory.clear();
+        _savingsHistory.clear();
 
         final userData = session['user'] as Map<String, dynamic>?;
         if (userData != null) {
@@ -136,22 +151,30 @@ class AppState extends ChangeNotifier {
         _isBalanceSensorActive = prefs['privacyHideBalanceDefault'] as bool? ?? false;
         _aiLanguageStyle = prefs['aiLanguageStyle'] as String? ?? 'Ramah Khas Indramayu (Sampurasun)';
 
-        notifyListeners();
-
-        // Segera perbarui profil dan status keuangan terbaru dari backend
-        fetchUserDataFromApi();
+        shouldRefreshUser = true;
       } else {
-        // Cek apakah pengguna sudah pernah melewati onboarding sebelumnya
-        final seenOnboarding = await SessionService.hasSeenOnboarding();
-        if (seenOnboarding) {
-          _hasSeenOnboarding = true;
-        }
+        // Jika pengguna sudah pernah membuka / keluar aplikasi sebelumnya, lewati splash screen
+        _hasSeenSplash = seenSplash || seenOnboarding;
+        _hasSeenOnboarding = seenOnboarding;
       }
     } catch (e) {
       debugPrint('AppState.restoreSession error: $e');
     } finally {
       _isSessionLoaded = true;
       notifyListeners();
+    }
+
+    // Cek biometrik & sinkronisasi data user di latar belakang tanpa menahan layar awal
+    BiometricService.canCheckBiometrics().then((supported) {
+      _isBiometricSupported = supported;
+      return BiometricService.getBiometricLabel();
+    }).then((label) {
+      _biometricLabel = label;
+      notifyListeners();
+    }).catchError((_) {});
+
+    if (shouldRefreshUser) {
+      await fetchUserDataFromApi();
     }
   }
 
@@ -278,6 +301,8 @@ class AppState extends ChangeNotifier {
   bool get hasSeenSplash => _hasSeenSplash;
   bool get hasSeenOnboarding => _hasSeenOnboarding;
   bool get isSessionLoaded => _isSessionLoaded;
+  AuthTransitionState get authTransition => _authTransition;
+  String get authTransitionName => _authTransitionName;
   int get currentTab => _currentTab;
 
   // Role Pengurus / Anggota
@@ -293,6 +318,8 @@ class AppState extends ChangeNotifier {
       (_member != null && _member!.isCalon);
 
   String get userRole => _userRole;
+  int? get currentUserId =>
+      int.tryParse(_currentUserRawData?['id']?.toString() ?? '');
   String get userAccountKey => _userAccountKey.isNotEmpty
       ? _userAccountKey
       : (_member?.id ?? _userRole);
@@ -460,25 +487,33 @@ class AppState extends ChangeNotifier {
             _activeLoan = null;
           }
 
-          // 5. Perbarui Sapaan Awal Sahabat AI sesuai Nama & Status Anggota yang Login
-          _chatMessages.clear();
-          _chatMessages.add(
-            ChatMessage(
-              id: 'msg-welcome-${_member!.id}',
-              sender: ChatSender.ai,
-              text:
-                  'Sampurasun ${_member!.fullName}! 🙏 Saya Sahabat AI Usaha Koperasi PMI Indramayu. '
-                  '${_activeLoan != null ? "Pinjaman usaha ${_activeLoan!.businessName} Anda sedang berjalan. " : ""}'
-                  'Mau konsultasi rencana modal usaha, cek sisa angsuran, atau cek saldo simpanan hari ini?',
-              timestamp: 'Baru saja',
-              quickReplies: [
-                'Berapa sisa angsuran pinjaman saya?',
-                'Berapa total simpanan saya saat ini?',
-                'Bantu hitung modal buka ternak bebek',
-                'Aturan simpan pinjam koperasi',
-              ],
-            ),
-          );
+          // 5. Inisialisasi Sapaan Awal Sahabat AI hanya jika belum ada chat milik akun ini
+          final expectedWelcomeId = 'msg-welcome-${_member!.id}';
+          if (_chatMessages.isEmpty || _chatMessages.first.id != expectedWelcomeId) {
+            _chatMessages.clear();
+            final loanHighlight = _activeLoan != null
+                ? (_activeLoan!.hasDueInstallment
+                    ? 'Pinjaman usaha **${_activeLoan!.businessName}** memiliki tagihan angsuran yang perlu diperhatikan. '
+                    : 'Pinjaman usaha **${_activeLoan!.businessName}** Anda sedang aktif (sisa pokok **Rp ${_fmtRupiahInt(_activeLoan!.remainingBalance)}**). ')
+                : 'Simpanan Pokok Anda saat ini **Rp ${_fmtRupiahInt(_member!.simpananPokok)}**. ';
+            _chatMessages.add(
+              ChatMessage(
+                id: expectedWelcomeId,
+                sender: ChatSender.ai,
+                text:
+                    'Sampurasun **${_member!.fullName}**! Saya Sahabat AI Usaha Koperasi PMI Indramayu. '
+                    '$loanHighlight'
+                    'Mau hitung estimasi modal usaha, cek sisa angsuran, atau catat kas warung hari ini?',
+                timestamp: 'Baru saja',
+                quickReplies: [
+                  'Berapa sisa angsuran pinjaman saya?',
+                  'Berapa total simpanan saya saat ini?',
+                  'Bantu hitung modal buka ternak bebek',
+                  'Aturan simpan pinjam koperasi',
+                ],
+              ),
+            );
+          }
         }
 
         // Sinkronisasi daftar akun sosial (Google, Apple, Facebook) langsung dari Database PostgreSQL
@@ -523,6 +558,8 @@ class AppState extends ChangeNotifier {
         }
 
         notifyListeners();
+      } else if (_api.lastUnauthorized && _isAuthenticated) {
+        await logout();
       }
     } catch (e) {
       debugPrint('fetchUserDataFromApi error: $e');
@@ -546,8 +583,11 @@ class AppState extends ChangeNotifier {
   }
 
   Future<bool> login(String nikOrEmail, [String password = 'password123']) async {
+    final startedAt = DateTime.now();
     _isSyncingWithApi = true;
     _apiSyncError = null;
+    _authTransitionName = '';
+    _authTransition = AuthTransitionState.loggingIn;
     notifyListeners();
 
     try {
@@ -575,6 +615,9 @@ class AppState extends ChangeNotifier {
           _userAccountKey = _deriveUserAccountKey(userObj, nikOrEmail);
           final memberObj = (userObj['anggota'] ?? userObj['member']) as Map<String, dynamic>?;
           _member = MemberProfile.fromApi(user: userObj, member: memberObj);
+          _authTransitionName =
+              (_member?.fullName ?? userObj['name']?.toString() ?? '').trim();
+          notifyListeners();
         } else {
           _userAccountKey = _deriveUserAccountKey(null, nikOrEmail);
         }
@@ -603,7 +646,16 @@ class AppState extends ChangeNotifier {
         _isPinUnlocked = true;
 
         await fetchUserDataFromApi();
+
+        // Jaga durasi minimal animasi transisi login agar terlihat halus & tidak berkedip singkat
+        final elapsedMs = DateTime.now().difference(startedAt).inMilliseconds;
+        if (elapsedMs < 1150) {
+          await Future.delayed(Duration(milliseconds: 1150 - elapsedMs));
+        }
+
         _isSyncingWithApi = false;
+        _authTransition = AuthTransitionState.none;
+        _authTransitionName = '';
         notifyListeners();
         return true;
       } else {
@@ -615,6 +667,8 @@ class AppState extends ChangeNotifier {
     }
 
     _isSyncingWithApi = false;
+    _authTransition = AuthTransitionState.none;
+    _authTransitionName = '';
     notifyListeners();
     return false;
   }
@@ -665,11 +719,29 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> logout() async {
+    final startedAt = DateTime.now();
+    _authTransitionName =
+        (_member?.fullName ??
+                _officerData?['fullName']?.toString() ??
+                _officerData?['name']?.toString() ??
+                _currentUserRawData?['name']?.toString() ??
+                '')
+            .trim();
+    _authTransition = AuthTransitionState.loggingOut;
+    notifyListeners();
+
     _stopCalonSyncPolling();
     try {
       await _api.logout();
     } catch (_) {}
     await SessionService.clearSession();
+
+    // Jaga durasi minimal animasi keluar agar terasa tenang, aman & elegan
+    final elapsedMs = DateTime.now().difference(startedAt).inMilliseconds;
+    if (elapsedMs < 1050) {
+      await Future.delayed(Duration(milliseconds: 1050 - elapsedMs));
+    }
+
     _isAuthenticated = false;
     _isPinUnlocked = true;
     _pinCode = null;
@@ -679,8 +751,14 @@ class AppState extends ChangeNotifier {
     _userAccountKey = '';
     _officerData = null;
     _currentUserRawData = null;
+    _member = null;
+    _activeLoan = null;
+    _loanHistory.clear();
+    _savingsHistory.clear();
     _linkedSocialAccounts = {};
     _currentTab = 0;
+    _authTransition = AuthTransitionState.none;
+    _authTransitionName = '';
     notifyListeners();
   }
 
@@ -822,7 +900,10 @@ class AppState extends ChangeNotifier {
     required String provider,
     required String socialEmail,
   }) async {
+    final startedAt = DateTime.now();
     _isSyncingWithApi = true;
+    _authTransitionName = '';
+    _authTransition = AuthTransitionState.loggingIn;
     notifyListeners();
 
     try {
@@ -854,6 +935,9 @@ class AppState extends ChangeNotifier {
           _userAccountKey = _deriveUserAccountKey(userObj, socialEmail);
           final memberObj = (userObj['anggota'] ?? userObj['member']) as Map<String, dynamic>?;
           _member = MemberProfile.fromApi(user: userObj, member: memberObj);
+          _authTransitionName =
+              (_member?.fullName ?? userObj['name']?.toString() ?? '').trim();
+          notifyListeners();
         }
 
         await SessionService.saveSession(token: token, userData: userObj);
@@ -869,7 +953,15 @@ class AppState extends ChangeNotifier {
         _isPinUnlocked = true;
 
         await fetchUserDataFromApi();
+
+        final elapsedMs = DateTime.now().difference(startedAt).inMilliseconds;
+        if (elapsedMs < 1150) {
+          await Future.delayed(Duration(milliseconds: 1150 - elapsedMs));
+        }
+
         _isSyncingWithApi = false;
+        _authTransition = AuthTransitionState.none;
+        _authTransitionName = '';
         notifyListeners();
 
         return {
@@ -903,6 +995,8 @@ class AppState extends ChangeNotifier {
       }
 
       _isSyncingWithApi = false;
+      _authTransition = AuthTransitionState.none;
+      _authTransitionName = '';
       notifyListeners();
       return {
         'success': false,
@@ -911,6 +1005,8 @@ class AppState extends ChangeNotifier {
       };
     } catch (e) {
       _isSyncingWithApi = false;
+      _authTransition = AuthTransitionState.none;
+      _authTransitionName = '';
       notifyListeners();
       return {
         'success': false,
@@ -1023,6 +1119,22 @@ class AppState extends ChangeNotifier {
       );
 
       if (res['success'] == true) {
+        final updatedUser = res['user'] is Map
+            ? Map<String, dynamic>.from(res['user'] as Map)
+            : null;
+        if (updatedUser != null) {
+          _currentUserRawData = updatedUser;
+          final memberObj = (updatedUser['anggota'] ?? updatedUser['member'])
+              as Map<String, dynamic>?;
+          _member = MemberProfile.fromApi(
+            user: updatedUser,
+            member: memberObj,
+          );
+          await SessionService.saveSession(
+            token: _api.token ?? '',
+            userData: updatedUser,
+          );
+        }
         await fetchUserDataFromApi();
       }
       _isSyncingWithApi = false;
@@ -1082,6 +1194,7 @@ class AppState extends ChangeNotifier {
     String methodStr = 'TRANSFER BANK';
     if (method == PaymentChannel.agenBrilink) methodStr = 'BRILINK';
     if (method == PaymentChannel.kasKeliling) methodStr = 'TUNAI';
+    if (method == PaymentChannel.dokuGateway) methodStr = 'DOKU GATEWAY';
 
     String typeStr = 'SUKARELA';
     if (type == SavingsType.pokok) typeStr = 'POKOK';
@@ -1097,6 +1210,22 @@ class AppState extends ChangeNotifier {
         memberId: _member!.id,
       );
       if (res['success'] == true) {
+        final updatedUser = res['user'] is Map
+            ? Map<String, dynamic>.from(res['user'] as Map)
+            : null;
+        if (updatedUser != null) {
+          _currentUserRawData = updatedUser;
+          final memberObj = (updatedUser['anggota'] ?? updatedUser['member'])
+              as Map<String, dynamic>?;
+          _member = MemberProfile.fromApi(
+            user: updatedUser,
+            member: memberObj,
+          );
+          await SessionService.saveSession(
+            token: _api.token ?? '',
+            userData: updatedUser,
+          );
+        }
         await fetchUserDataFromApi();
       }
       return res;
@@ -1152,6 +1281,22 @@ class AppState extends ChangeNotifier {
         notes: 'Pembayaran Angsuran Bulan ke-$monthIndex via Mobile Apps',
       );
       if (res['success'] == true) {
+        final updatedUser = res['user'] is Map
+            ? Map<String, dynamic>.from(res['user'] as Map)
+            : null;
+        if (updatedUser != null) {
+          _currentUserRawData = updatedUser;
+          final memberObj = (updatedUser['anggota'] ?? updatedUser['member'])
+              as Map<String, dynamic>?;
+          _member = MemberProfile.fromApi(
+            user: updatedUser,
+            member: memberObj,
+          );
+          await SessionService.saveSession(
+            token: _api.token ?? '',
+            userData: updatedUser,
+          );
+        }
         await fetchUserDataFromApi();
       }
       return res;
@@ -1279,6 +1424,22 @@ class AppState extends ChangeNotifier {
         skemaPembayaran: skemaPembayaran,
       );
       if (res['success'] == true) {
+        final updatedUser = res['user'] is Map
+            ? Map<String, dynamic>.from(res['user'] as Map)
+            : null;
+        if (updatedUser != null) {
+          _currentUserRawData = updatedUser;
+          final memberObj = (updatedUser['anggota'] ?? updatedUser['member'])
+              as Map<String, dynamic>?;
+          _member = MemberProfile.fromApi(
+            user: updatedUser,
+            member: memberObj,
+          );
+          await SessionService.saveSession(
+            token: _api.token ?? '',
+            userData: updatedUser,
+          );
+        }
         await fetchUserDataFromApi();
       }
       return res;
@@ -1288,20 +1449,125 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  // AI Vision OCR Simulation
-  Future<OcrScanResult> simulateAiReceiptScan(int expectedNominal) async {
-    await Future.delayed(const Duration(milliseconds: 1400));
+  /// Membuat sesi Checkout DOKU Sandbox untuk Setoran Simpanan maupun Angsuran Pinjaman.
+  Future<Map<String, dynamic>> createDokuCheckout({
+    required String purposeType,
+    required int amount,
+    SavingsType? savingsType,
+    String? catatan,
+    int? monthIndex,
+  }) async {
+    String? tipeStr;
+    if (savingsType != null) {
+      if (savingsType == SavingsType.pokok) tipeStr = 'POKOK';
+      if (savingsType == SavingsType.wajib) tipeStr = 'WAJIB';
+      if (savingsType == SavingsType.sukarela) tipeStr = 'SUKARELA';
+    }
+
+    int? loanId;
+    int? installmentId;
+    if (purposeType == 'pinjaman') {
+      if (_activeLoan == null || int.tryParse(_activeLoan!.id) == null) {
+        await fetchUserDataFromApi();
+      }
+      if (_activeLoan == null) {
+        return {
+          'success': false,
+          'message': 'Tidak ada pinjaman aktif yang ditemukan untuk akun Anda.',
+        };
+      }
+      loanId = int.tryParse(_activeLoan!.id);
+      if (loanId == null) {
+        return {
+          'success': false,
+          'message':
+              'Data pinjaman belum sinkron dengan server (mode pratinjau atau sesi berakhir). Silakan keluar lalu login ulang.',
+        };
+      }
+      if (monthIndex != null) {
+        for (final inst in _activeLoan!.installments) {
+          if (inst.monthIndex == monthIndex) {
+            installmentId = inst.installmentId;
+            break;
+          }
+        }
+      }
+    }
+
+    return _api.createDokuPayment(
+      purposeType: purposeType,
+      nominal: amount,
+      tipe: tipeStr,
+      idPinjaman: loanId,
+      idAngsuran: installmentId,
+      catatan: catatan,
+    );
+  }
+
+  /// Mengecek status pembayaran DOKU Checkout secara realtime & sinkronkan saldo jika lunas.
+  Future<Map<String, dynamic>> verifyDokuPayment(String invoiceNumber) async {
+    final res = await _api.checkDokuPaymentStatus(invoiceNumber);
+    if (res['success'] == true && res['data'] is Map) {
+      final payload = Map<String, dynamic>.from(res['data'] as Map);
+      if (payload['paid'] == true) {
+        await fetchUserDataFromApi();
+      }
+    }
+    return res;
+  }
+
+  // AI Vision OCR Scanner (Gemini Vision Backend + Fallback Demo Tanpa Gambar)
+  Future<OcrScanResult> simulateAiReceiptScan(
+    int expectedNominal, {
+    String? proofImageDataUri,
+  }) async {
     final now = DateTime.now();
+
+    if (proofImageDataUri != null && proofImageDataUri.trim().isNotEmpty) {
+      final apiRes = await _api.scanReceiptAi(
+        imageBase64: proofImageDataUri,
+        expectedNominal: expectedNominal,
+      );
+
+      if (apiRes['success'] == true && apiRes['data'] is Map) {
+        final d = Map<String, dynamic>.from(apiRes['data'] as Map);
+        final rawAmt = d['detectedAmount'] ?? 0;
+        final detectedAmt = rawAmt is num
+            ? rawAmt.toInt()
+            : (int.tryParse(rawAmt.toString()) ?? 0);
+        final rawConf = d['confidenceScore'] ?? 0.0;
+        final conf = rawConf is num
+            ? rawConf.toDouble()
+            : (double.tryParse(rawConf.toString()) ?? 0.0);
+
+        return OcrScanResult(
+          detectedAmount: detectedAmt,
+          detectedDate: (d['detectedDate'] ?? '-').toString(),
+          referenceNumber: (d['referenceNumber'] ?? '-').toString(),
+          senderBank: (d['senderBank'] ?? 'Bank / E-Wallet').toString(),
+          recipientBank:
+              (d['recipientBank'] ?? 'Koperasi Desa PMI Indramayu').toString(),
+          confidenceScore: conf,
+          isAmountMatching: d['isAmountMatching'] == true,
+          summaryNote: d['summaryNote']?.toString(),
+        );
+      }
+    }
+
+    await Future.delayed(const Duration(milliseconds: 900));
 
     return OcrScanResult(
       detectedAmount: expectedNominal,
       detectedDate:
           '${now.day.toString().padLeft(2, '0')}/${now.month.toString().padLeft(2, '0')}/${now.year}',
-      referenceNumber: 'FT-${now.millisecondsSinceEpoch.toString().substring(5)}',
-      senderBank: 'Bank Rakyat Indonesia (BRI Agen)',
-      recipientBank: 'Bank Mandiri Koperasi PMI',
-      confidenceScore: 0.98,
+      referenceNumber:
+          'SIM-${now.millisecondsSinceEpoch.toString().substring(6)}',
+      senderBank: 'Simulasi Tanpa Foto Struk',
+      recipientBank: 'Koperasi Desa PMI Indramayu',
+      confidenceScore: 0.90,
       isAmountMatching: true,
+      summaryNote:
+          'Mode pratinjau simulasi aktif. Unggah foto/screenshot struk DOKU atau transfer untuk pemindaian AI Vision asli.',
     );
   }
 
@@ -1324,8 +1590,22 @@ class AppState extends ChangeNotifier {
     String reply = '';
 
     try {
-      // 1. Panggil LLM via Backend dengan gaya bahasa yang dipilih pengguna
-      final aiRes = await _api.sendAiChat(text, style: _aiLanguageStyle);
+      final historyPayload = _chatMessages
+          .where((m) => !m.id.startsWith('msg-welcome-') && m.id != 'usr-${now.millisecondsSinceEpoch}')
+          .map((m) => {
+                'role': m.isUser ? 'user' : 'model',
+                'text': m.text,
+              })
+          .toList();
+
+      // 1. Panggil LLM via Backend dengan gaya bahasa & riwayat percakapan
+      final aiRes = await _api.sendAiChat(
+        text,
+        style: _aiLanguageStyle,
+        history: historyPayload.length > 8
+            ? historyPayload.sublist(historyPayload.length - 8)
+            : historyPayload,
+      );
       if (aiRes['success'] == true && aiRes['message'] != null && aiRes['message'].toString().isNotEmpty) {
         reply = aiRes['message'].toString();
       }
@@ -1333,34 +1613,9 @@ class AppState extends ChangeNotifier {
       debugPrint('sendAiChatMessage API error: $e');
     }
 
-    // 2. Fallback cerdas jika offline / server belum aktif
+    // 2. Fallback cerdas akurat berbasis data real akun jika offline / server tidak terjangkau
     if (reply.isEmpty) {
-      final memberName = _member?.fullName ?? 'Anggota';
-      final isFormal = _aiLanguageStyle.toLowerCase().contains('formal');
-      final isMentor = _aiLanguageStyle.toLowerCase().contains('mentor') || _aiLanguageStyle.toLowerCase().contains('bisnis');
-      final greeting = isFormal
-          ? 'Yth. Bapak/Ibu $memberName,'
-          : isMentor
-              ? 'Halo rekan wirausaha $memberName!'
-              : 'Sampurasun $memberName! 🙏';
-
-      final lower = text.toLowerCase();
-      if (lower.contains('angsuran') || lower.contains('tagihan') || lower.contains('sisa')) {
-        reply =
-            '$greeting Berdasarkan buku keuangan koperasi, saat ini Anda memiliki pinjaman aktif untuk Usaha ${_activeLoan?.businessName ?? "Warung Sembako"}. Sisa pokok pinjaman sebesar Rp ${_activeLoan?.remainingBalance.toString().replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (m) => '${m[1]}.') ?? '0'}.';
-      } else if (lower.contains('bebek') ||
-          lower.contains('ternak') ||
-          lower.contains('warung') ||
-          lower.contains('modal')) {
-        reply =
-            '$greeting Ide usaha yang sangat prospektif di Indramayu! Untuk modal usaha produktif, Anda bisa mengajukan Pinjaman Modal Usaha di Koperasi dengan tenor 3-12 bulan (jasa 0.8% flat). Anda bisa memakai fitur Generator Proposal AI di menu Pinjaman.';
-      } else if (lower.contains('sukarela') || lower.contains('simpanan') || lower.contains('saldo')) {
-        reply =
-            '$greeting Total simpanan Anda di koperasi saat ini: Simpanan Pokok Rp ${_member?.simpananPokok.toString().replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (m) => '${m[1]}.')}, Simpanan Wajib Rp ${_member?.simpananWajib.toString().replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (m) => '${m[1]}.')}, dan Simpanan Sukarela Rp ${_member?.simpananSukarela.toString().replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (m) => '${m[1]}.')}.';
-      } else {
-        reply =
-            '$greeting Saya Sahabat AI Koperasi PMI Indramayu. Sebagai anggota aktif, Anda berhak atas pendampingan usaha produktif dan fasilitas simpan pinjam bunga ringan. Ada hal seputar rencana usaha atau simpanan yang ingin dikonsultasikan?';
-      }
+      reply = _buildOfflineAiFallback(text);
     }
 
     _chatMessages.add(
@@ -1378,6 +1633,145 @@ class AppState extends ChangeNotifier {
       ),
     );
     notifyListeners();
+  }
+
+  String _fmtRupiahInt(int value) {
+    final absStr = value.abs().toString().replaceAllMapped(
+          RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'),
+          (m) => '${m[1]}.',
+        );
+    return value < 0 ? '-$absStr' : absStr;
+  }
+
+  int _extractAmountNearKeyword(String text, List<String> keywords) {
+    final joined = keywords.map(RegExp.escape).join('|');
+    final regex = RegExp(
+      '(?:$joined)[^0-9]{0,28}(?:rp\\.?\\s*)?([0-9][0-9.,]*)(?:\\s*(rb|ribu|jt|juta))?',
+      caseSensitive: false,
+    );
+    final match = regex.firstMatch(text);
+    if (match == null) return 0;
+    var numStr = (match.group(1) ?? '').trim();
+    final unit = (match.group(2) ?? '').toLowerCase().trim();
+    if (numStr.isEmpty) return 0;
+    if (unit == 'jt' || unit == 'juta') {
+      final v = RegExp(r'^\d+[.,]\d{1,2}$').hasMatch(numStr)
+          ? double.tryParse(numStr.replaceAll(',', '.')) ?? 0
+          : double.tryParse(numStr.replaceAll(RegExp(r'[^\d]'), '')) ?? 0;
+      return (v * 1000000).round();
+    }
+    if (unit == 'rb' || unit == 'ribu') {
+      final v = double.tryParse(numStr.replaceAll(RegExp(r'[^\d]'), '')) ?? 0;
+      return (v * 1000).round();
+    }
+    numStr = numStr.replaceFirst(RegExp(r',\d{1,2}$'), '');
+    return int.tryParse(numStr.replaceAll(RegExp(r'[^\d]'), '')) ?? 0;
+  }
+
+  String _buildOfflineAiFallback(String text) {
+    final memberName = _member?.fullName ?? 'Anggota';
+    final isFormal = _aiLanguageStyle.toLowerCase().contains('formal');
+    final isMentor = _aiLanguageStyle.toLowerCase().contains('mentor') ||
+        _aiLanguageStyle.toLowerCase().contains('bisnis');
+    final greeting = isFormal
+        ? 'Yth. Bapak/Ibu **$memberName**,'
+        : isMentor
+            ? 'Halo **$memberName**, rekan wirausaha!'
+            : 'Sampurasun **$memberName**!';
+
+    final lower = text.toLowerCase();
+
+    if (lower.contains('catat') ||
+        lower.contains('omset') ||
+        lower.contains('omzet') ||
+        lower.contains('penjualan') ||
+        lower.contains('belanja') ||
+        lower.contains('kas warung')) {
+      final omset = _extractAmountNearKeyword(
+          text, ['omset', 'omzet', 'penjualan', 'masuk', 'pemasukan']);
+      final belanja = _extractAmountNearKeyword(
+          text, ['belanja', 'stok', 'kulak', 'keluar', 'pengeluaran', 'modal']);
+      if (omset > 0 || belanja > 0) {
+        final surplus = omset - belanja;
+        final saranTabung = surplus > 0 ? ((surplus * 0.2) / 1000).round() * 1000 : 0;
+        return '$greeting Ringkasan pencatatan kas warung hari ini:\n'
+            '• **Omset / Pemasukan:** Rp ${_fmtRupiahInt(omset)}\n'
+            '• **Belanja Stok / Pengeluaran:** Rp ${_fmtRupiahInt(belanja)}\n'
+            '• **Surplus Kas Harian:** **Rp ${_fmtRupiahInt(surplus)}**\n\n'
+            '${surplus > 0 ? "Sisihkan sekitar **Rp ${_fmtRupiahInt(saranTabung < 5000 ? 5000 : saranTabung)}** ke Simpanan Sukarela melalui menu **Simpanan > Setor**." : "Periksa kembali perputaran stok agar margin harian tetap sehat."}';
+      }
+      return '$greeting Tuliskan angka omset dan belanja stok Anda (misal: omset Rp 350.000, belanja stok Rp 200.000) untuk menghitung surplus kas harian.';
+    }
+
+    if (lower.contains('angsuran') ||
+        lower.contains('tagihan') ||
+        lower.contains('cicilan') ||
+        lower.contains('jadwal') ||
+        (lower.contains('sisa') && lower.contains('pinjam'))) {
+      final loan = _activeLoan;
+      if (loan == null) {
+        return '$greeting Berdasarkan data akun Anda, saat ini tidak ada pinjaman aktif berjalan di koperasi.';
+      }
+      final paidCount = loan.paidInstallmentsCount;
+      final dueCount = loan.dueInstallmentsCount;
+      final nextInst = loan.installments
+          .where((i) => i.status != InstallmentStatus.paid)
+          .toList()
+        ..sort((a, b) => a.monthIndex.compareTo(b.monthIndex));
+      final firstDue = nextInst.isNotEmpty ? nextInst.first : null;
+      final dueNote = firstDue != null
+          ? '• **Tagihan Prioritas:** Bulan ke-${firstDue.monthIndex} sebesar **Rp ${_fmtRupiahInt(firstDue.nominal)}** (jatuh tempo ${firstDue.dueDate}).'
+          : '• Semua jadwal angsuran sudah lunas.';
+      final overdueWarning = dueCount > 0
+          ? '\n• **Perhatian:** Terdapat **$dueCount angsuran** jatuh tempo/terlambat. Segera lunasi lewat menu **Pinjaman > Bayar Angsuran**.'
+          : '';
+      return '$greeting Rincian pinjaman aktif **${loan.loanNumber}** (**${loan.businessName}**):\n'
+          '• **Sisa Pokok Pinjaman:** **Rp ${_fmtRupiahInt(loan.remainingBalance)}**\n'
+          '• **Progres:** $paidCount dari ${loan.installments.length} angsuran lunas\n'
+          '$dueNote$overdueWarning';
+    }
+
+    if (lower.contains('simpanan') ||
+        lower.contains('saldo') ||
+        lower.contains('sukarela') ||
+        lower.contains('nabung') ||
+        lower.contains('setor')) {
+      final pokok = _member?.simpananPokok ?? 0;
+      final wajib = _member?.simpananWajib ?? 0;
+      final sukarela = _member?.simpananSukarela ?? 0;
+      final total = pokok + wajib + sukarela;
+      return '$greeting Berikut rincian saldo simpanan Anda:\n'
+          '• **Simpanan Pokok:** Rp ${_fmtRupiahInt(pokok)}\n'
+          '• **Simpanan Wajib:** Rp ${_fmtRupiahInt(wajib)}\n'
+          '• **Simpanan Sukarela:** Rp ${_fmtRupiahInt(sukarela)}\n'
+          '• **Total Simpanan:** **Rp ${_fmtRupiahInt(total)}**\n\n'
+          'Untuk setor Simpanan Sukarela, buka menu **Simpanan > Setor Simpanan**.';
+    }
+
+    if (lower.contains('aturan') ||
+        lower.contains('syarat') ||
+        lower.contains('bunga') ||
+        lower.contains('jasa') ||
+        lower.contains('ajukan')) {
+      return '$greeting Aturan resmi simpan pinjam koperasi:\n'
+          '• **Level 1 (Pokok ≥ Rp 100.000):** Keanggotaan aktif & Simpanan Wajib Rp 5.000/bulan.\n'
+          '• **Level 2 (Pokok ≥ Rp 500.000):** Membuka akses pengajuan pinjaman.\n'
+          '• **Level 3 (Pokok Rp 1.000.000):** Akses penuh pembiayaan (Pinjaman Reguler jasa 1%/bulan, Pinjaman Modal Usaha Mikro jasa 1,25%/bulan, dll.).\n'
+          '${_activeLoan != null && _activeLoan!.hasDueInstallment ? "\nCatatan: Selesaikan terlebih dahulu angsuran pinjaman **${_activeLoan!.loanNumber}** yang jatuh tempo sebelum mengajukan pembiayaan baru." : ""}';
+    }
+
+    if (lower.contains('bebek') ||
+        lower.contains('ternak') ||
+        lower.contains('warung') ||
+        lower.contains('modal') ||
+        lower.contains('bibit')) {
+      return '$greeting Estimasi modal usaha awal di Indramayu:\n'
+          '• **Warung Sembako Pemula:** Rp 5.000.000 (stok pokok Rp 3,5 jt, rak & timbangan Rp 1 jt, kas cadangan Rp 500 rb).\n'
+          '• **Bibit Ternak / Bebek (100 ekor):** Rp 4.000.000 (bibit Rp 1,5 jt, kandang & peralatan Rp 1,25 jt, pakan awal Rp 1,25 jt).\n\n'
+          'Sesuaikan skala awal dengan kas warung dan gunakan menu **Pinjaman** bila membutuhkan tambahan modal produktif.';
+    }
+
+    return '$greeting Saya Sahabat AI Koperasi PMI Indramayu. Anda dapat menanyakan **sisa angsuran**, **saldo simpanan**, **catat kas warung**, **estimasi modal usaha**, atau **aturan pinjaman**.';
   }
 
   // ==========================================

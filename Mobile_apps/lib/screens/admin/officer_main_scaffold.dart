@@ -33,6 +33,7 @@ class _OfficerMainScaffoldState extends State<OfficerMainScaffold> {
   List<Map<String, dynamic>> _inventoryList = [];
   List<Map<String, dynamic>> _officersList = [];
   List<Map<String, dynamic>> _auditLogs = [];
+  List<Map<String, dynamic>> _financeCategories = [];
   Map<String, dynamic> _shuReport = {};
 
   // Sub-tab selectors inside each main tab
@@ -54,6 +55,11 @@ class _OfficerMainScaffoldState extends State<OfficerMainScaffold> {
     if (!mounted) return;
     setState(() => _isLoading = true);
     try {
+      final role = widget.appState.userRole.toLowerCase();
+      final canAudit = ['admin', 'ketua', 'pengawas'].contains(role);
+      final canListUsers = ['admin', 'ketua', 'sekretaris'].contains(role);
+      final canFinance = ['admin', 'ketua', 'bendahara', 'pengawas'].contains(role);
+
       final results = await Future.wait([
         _api.getFinancialOverview(),
         _api.getAdminMembers(),
@@ -62,14 +68,11 @@ class _OfficerMainScaffoldState extends State<OfficerMainScaffold> {
         _api.getAdminPayments(),
         _api.getCashTransactions(),
         _api.getInventoryItems(),
-        _api.getAuditLogs(),
+        canAudit ? _api.getAuditLogs() : Future.value(<Map<String, dynamic>>[]),
         _api.getShuReport(),
+        canListUsers ? _api.getAdminOfficers() : Future.value(<Map<String, dynamic>>[]),
+        canFinance ? _api.getFinanceCategories() : Future.value(<Map<String, dynamic>>[]),
       ]);
-
-      List<Map<String, dynamic>> officers = [];
-      if (widget.appState.userRole == 'ketua' || widget.appState.userRole == 'admin') {
-        officers = await _api.getAdminOfficers();
-      }
 
       if (!mounted) return;
       setState(() {
@@ -82,7 +85,8 @@ class _OfficerMainScaffoldState extends State<OfficerMainScaffold> {
         _inventoryList = results[6] as List<Map<String, dynamic>>;
         _auditLogs = results[7] as List<Map<String, dynamic>>;
         _shuReport = (results[8] as Map<String, dynamic>?) ?? {};
-        _officersList = officers;
+        _officersList = results[9] as List<Map<String, dynamic>>;
+        _financeCategories = results[10] as List<Map<String, dynamic>>;
         _isLoading = false;
       });
     } catch (e) {
@@ -103,8 +107,11 @@ class _OfficerMainScaffoldState extends State<OfficerMainScaffold> {
   int _toInt(dynamic val) {
     if (val == null) return 0;
     if (val is int) return val;
-    if (val is num) return val.toInt();
-    return int.tryParse(val.toString().replaceAll(RegExp(r'[^0-9-]'), '')) ?? 0;
+    if (val is num) return val.round();
+    final str = val.toString().trim();
+    final asDouble = double.tryParse(str);
+    if (asDouble != null) return asDouble.round();
+    return int.tryParse(str.replaceAll(RegExp(r'[^0-9-]'), '')) ?? 0;
   }
 
   // Counts for badges & pending queue
@@ -1711,18 +1718,11 @@ class _OfficerMainScaffoldState extends State<OfficerMainScaffold> {
                     spacing: 8,
                     runSpacing: 8,
                     children: [
-                      if (!isVerified)
+                      if (!isVerified &&
+                          ['ketua', 'sekretaris', 'admin']
+                              .contains(widget.appState.userRole.toLowerCase()))
                         ElevatedButton.icon(
                           onPressed: () async {
-                            final officerRole = widget.appState.userRole.toLowerCase();
-                            final canVerify = officerRole == 'ketua' || officerRole == 'sekretaris' || officerRole == 'admin';
-                            if (!canVerify) {
-                              TopNotification.warning(
-                                context,
-                                'Otoritas Verifikasi KTP hanya untuk Sekretaris atau Ketua Koperasi.',
-                              );
-                              return;
-                            }
                             final res = await _api.verifyMemberAccount(id);
                             if (!mounted) return;
                             if (res['success'] == true) {
@@ -1743,18 +1743,12 @@ class _OfficerMainScaffoldState extends State<OfficerMainScaffold> {
                             elevation: 0,
                           ),
                         ),
-                      if (!isPokokPaid || _toInt(m['totalPokokWajib'] ?? m['simpananPokokPaidAmount']) < 1000000)
+                      if ((!isPokokPaid ||
+                              _toInt(m['totalPokokWajib'] ?? m['simpananPokokPaidAmount']) < 1000000) &&
+                          ['ketua', 'bendahara', 'admin']
+                              .contains(widget.appState.userRole.toLowerCase()))
                         OutlinedButton.icon(
                           onPressed: () async {
-                            final officerRole = widget.appState.userRole.toLowerCase();
-                            final canPayPokok = officerRole == 'ketua' || officerRole == 'bendahara' || officerRole == 'admin';
-                            if (!canPayPokok) {
-                              TopNotification.warning(
-                                context,
-                                'Otoritas Pembayaran Simpanan Pokok hanya untuk Bendahara atau Ketua Koperasi.',
-                              );
-                              return;
-                            }
                             await _showActivationTierDialog(id, name);
                           },
                           icon: const Icon(Icons.paid_rounded, size: 15),
@@ -2189,29 +2183,10 @@ class _OfficerMainScaffoldState extends State<OfficerMainScaffold> {
                             side: const BorderSide(color: Color(0xFF075D20)),
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        OutlinedButton.icon(
-                          onPressed: () async {
-                            final res = await _api.deleteAdminSaving(id);
-                            if (!mounted) return;
-                            if (res['success'] == true) {
-                              TopNotification.success(context, res['message']);
-                              _loadAllOfficerData();
-                            } else {
-                              TopNotification.error(context, res['message']);
-                            }
-                          },
-                          icon: const Icon(Icons.delete_outline, size: 14),
-                          label: const Text('Hapus', style: TextStyle(fontSize: 11)),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: const Color(0xFFE11D48),
-                            side: const BorderSide(color: Color(0xFFFDA4AF)),
-                          ),
-                        ),
                       ],
                     ),
                   ],
-                  if (isPending) ...[
+                  if (isPending && canCrud) ...[
                     const SizedBox(height: 12),
                     Row(
                       children: [
@@ -2304,7 +2279,9 @@ class _OfficerMainScaffoldState extends State<OfficerMainScaffold> {
           ),
         ),
         actions: [
-          if (_loanCashSubTab == 1)
+          if (_loanCashSubTab == 1 &&
+              ['ketua', 'bendahara', 'admin']
+                  .contains(widget.appState.userRole.toLowerCase()))
             TextButton.icon(
               onPressed: _showAddCashDialog,
               icon: const Icon(Icons.add_circle_outline_rounded, size: 17, color: Color(0xFF09A46E)),
@@ -2313,7 +2290,9 @@ class _OfficerMainScaffoldState extends State<OfficerMainScaffold> {
                 style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFF09A46E)),
               ),
             ),
-          if (_loanCashSubTab == 2)
+          if (_loanCashSubTab == 2 &&
+              ['ketua', 'bendahara', 'admin']
+                  .contains(widget.appState.userRole.toLowerCase()))
             TextButton.icon(
               onPressed: _showAddInventoryDialog,
               icon: const Icon(Icons.add_box_outlined, size: 17, color: Color(0xFF09A46E)),
@@ -2463,24 +2442,26 @@ class _OfficerMainScaffoldState extends State<OfficerMainScaffold> {
                       ],
                     ),
                   ),
-                  ElevatedButton(
-                    onPressed: () async {
-                      final res = await _api.verifyLoanPayment(payId, isApproved: true);
-                      if (!mounted) return;
-                      if (res['success'] == true) {
-                        TopNotification.success(context, res['message']);
-                        _loadAllOfficerData();
-                      } else {
-                        TopNotification.error(context, res['message']);
-                      }
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF09A46E),
-                      foregroundColor: Colors.white,
-                      elevation: 0,
+                  if (['ketua', 'bendahara', 'admin']
+                      .contains(widget.appState.userRole.toLowerCase()))
+                    ElevatedButton(
+                      onPressed: () async {
+                        final res = await _api.verifyLoanPayment(payId, isApproved: true);
+                        if (!mounted) return;
+                        if (res['success'] == true) {
+                          TopNotification.success(context, res['message']);
+                          _loadAllOfficerData();
+                        } else {
+                          TopNotification.error(context, res['message']);
+                        }
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF09A46E),
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                      ),
+                      child: const Text('Setujui', style: TextStyle(fontSize: 11.5)),
                     ),
-                    child: const Text('Setujui', style: TextStyle(fontSize: 11.5)),
-                  ),
                 ],
               ),
             );
@@ -2616,8 +2597,14 @@ class _OfficerMainScaffoldState extends State<OfficerMainScaffold> {
             ),
           ),
 
-          // Action buttons for Ketua / Bendahara
-          if (isSubmitted || isVerifiedBendahara || isApprovedKetua || status == 'ACTIVE' || status == 'EXTENDED') ...[
+          // Action buttons for Ketua / Bendahara / Admin (Pengawas read-only)
+          if (['ketua', 'bendahara', 'admin']
+                  .contains(widget.appState.userRole.toLowerCase()) &&
+              (isSubmitted ||
+                  isVerifiedBendahara ||
+                  isApprovedKetua ||
+                  status == 'ACTIVE' ||
+                  status == 'EXTENDED')) ...[
             const SizedBox(height: 12),
             Wrap(
               spacing: 8,
@@ -2636,13 +2623,16 @@ class _OfficerMainScaffoldState extends State<OfficerMainScaffold> {
                       }
                     },
                     icon: const Icon(Icons.fact_check_outlined, size: 15),
-                    label: const Text('Verifikasi Bendahara', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
+                    label: const Text('Setujui Tahap 1', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: const Color(0xFF0284C7),
                       side: const BorderSide(color: Color(0xFF0284C7)),
                     ),
                   ),
-                if (isSubmitted || isVerifiedBendahara)
+                if (isVerifiedBendahara &&
+                    (widget.appState.currentUserId == null ||
+                        (loan['idPenyetujuSatu'] != widget.appState.currentUserId &&
+                            loan['idPenyetujuDua'] != widget.appState.currentUserId)))
                   ElevatedButton.icon(
                     onPressed: () async {
                       final res = await _api.approveLoanByKetua(id, decision: 'APPROVE');
@@ -2655,7 +2645,7 @@ class _OfficerMainScaffoldState extends State<OfficerMainScaffold> {
                       }
                     },
                     icon: const Icon(Icons.gavel_rounded, size: 15),
-                    label: const Text('Setujui Ketua (ACC)', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
+                    label: const Text('Setujui Final (Tahap 2)', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFF09A46E),
                       foregroundColor: Colors.white,
@@ -2687,7 +2677,7 @@ class _OfficerMainScaffoldState extends State<OfficerMainScaffold> {
                 if (isApprovedKetua)
                   ElevatedButton.icon(
                     onPressed: () async {
-                      final res = await _api.disburseApprovedLoan(id);
+                      final res = await _api.disburseApprovedLoan(id, nominal: amount);
                       if (!mounted) return;
                       if (res['success'] == true) {
                         TopNotification.success(context, res['message']);
@@ -2762,16 +2752,19 @@ class _OfficerMainScaffoldState extends State<OfficerMainScaffold> {
                   ),
                 ],
               ),
-              ElevatedButton.icon(
-                onPressed: _showAddCashDialog,
-                icon: const Icon(Icons.add_rounded, size: 16),
-                label: const Text('Jurnal Baru', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFFE5C158),
-                  foregroundColor: const Color(0xFF0F172A),
-                  elevation: 0,
+              if (['ketua', 'bendahara', 'admin']
+                  .contains(widget.appState.userRole.toLowerCase()))
+                ElevatedButton.icon(
+                  onPressed: _showAddCashDialog,
+                  icon: const Icon(Icons.add_rounded, size: 16),
+                  label: const Text('Jurnal Baru', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFFE5C158),
+                    foregroundColor: const Color(0xFF0F172A),
+                    iconColor: const Color(0xFF0F172A),
+                    elevation: 0,
+                  ),
                 ),
-              ),
             ],
           ),
         ),
@@ -3487,10 +3480,28 @@ class _OfficerMainScaffoldState extends State<OfficerMainScaffold> {
   // DIALOGS: CATAT KAS, TAMBAH INVENTARIS, SETUP PIN
   // ==========================================
   void _showAddCashDialog() {
+    if (!['ketua', 'bendahara', 'admin']
+        .contains(widget.appState.userRole.toLowerCase())) {
+      TopNotification.warning(context, 'Hanya Bendahara atau Ketua yang dapat mencatat transaksi kas.');
+      return;
+    }
     final amountCtrl = TextEditingController();
     final descCtrl = TextEditingController();
     String type = 'IN';
-    String category = 'OPERASIONAL';
+    String source = 'BANK';
+    int? selectedCatId;
+
+    List<Map<String, dynamic>> filteredCatsFor(String dir) {
+      final wanted = dir == 'OUT' ? 'keluar' : 'masuk';
+      return _financeCategories
+          .where((c) => (c['arah_transaksi'] ?? '').toString().toLowerCase().trim() == wanted)
+          .toList();
+    }
+
+    final initialCats = filteredCatsFor(type);
+    if (initialCats.isNotEmpty) {
+      selectedCatId = int.tryParse(initialCats.first['id_kategori_transaksi'].toString());
+    }
 
     showModalBottomSheet(
       context: context,
@@ -3500,99 +3511,165 @@ class _OfficerMainScaffoldState extends State<OfficerMainScaffold> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) => Padding(
-          padding: EdgeInsets.fromLTRB(
-            20,
-            20,
-            20,
-            20 + MediaQuery.of(ctx).viewInsets.bottom,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Catat Jurnal Buku Kas Koperasi',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-              ),
-              const SizedBox(height: 12),
-              Row(
+        builder: (ctx, setModalState) {
+          final cats = filteredCatsFor(type);
+          if (cats.isNotEmpty && !cats.any((c) => int.tryParse(c['id_kategori_transaksi'].toString()) == selectedCatId)) {
+            selectedCatId = int.tryParse(cats.first['id_kategori_transaksi'].toString());
+          }
+          return Padding(
+            padding: EdgeInsets.fromLTRB(
+              20,
+              20,
+              20,
+              20 + MediaQuery.of(ctx).viewInsets.bottom,
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    child: _buildSegmentBtn(
-                      label: 'Kas Masuk (IN)',
-                      selected: type == 'IN',
-                      onTap: () => setModalState(() => type = 'IN'),
+                  const Text(
+                    'Catat Jurnal Buku Kas Koperasi',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _buildSegmentBtn(
+                          label: 'Kas Masuk (IN)',
+                          selected: type == 'IN',
+                          onTap: () => setModalState(() {
+                            type = 'IN';
+                            final nextCats = filteredCatsFor('IN');
+                            selectedCatId = nextCats.isNotEmpty
+                                ? int.tryParse(nextCats.first['id_kategori_transaksi'].toString())
+                                : null;
+                          }),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _buildSegmentBtn(
+                          label: 'Kas Keluar (OUT)',
+                          selected: type == 'OUT',
+                          onTap: () => setModalState(() {
+                            type = 'OUT';
+                            final nextCats = filteredCatsFor('OUT');
+                            selectedCatId = nextCats.isNotEmpty
+                                ? int.tryParse(nextCats.first['id_kategori_transaksi'].toString())
+                                : null;
+                          }),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  if (cats.isNotEmpty) ...[
+                    DropdownButtonFormField<int>(
+                      value: selectedCatId,
+                      isExpanded: true,
+                      decoration: InputDecoration(
+                        labelText: 'Kategori Transaksi',
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                      ),
+                      items: cats
+                          .map((c) => DropdownMenuItem<int>(
+                                value: int.tryParse(c['id_kategori_transaksi'].toString()),
+                                child: Text(
+                                  (c['nama'] ?? c['kode'] ?? '-').toString(),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ))
+                          .toList(),
+                      onChanged: (v) => setModalState(() => selectedCatId = v),
+                    ),
+                    const SizedBox(height: 10),
+                  ],
+                  Row(
+                    children: [
+                      ChoiceChip(
+                        label: const Text('Bank'),
+                        selected: source == 'BANK',
+                        onSelected: (_) => setModalState(() => source = 'BANK'),
+                      ),
+                      const SizedBox(width: 8),
+                      ChoiceChip(
+                        label: const Text('Kas Tunai'),
+                        selected: source == 'KAS_TUNAI',
+                        onSelected: (_) => setModalState(() => source = 'KAS_TUNAI'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: amountCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: InputDecoration(
+                      labelText: 'Nominal (Rp)',
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: _buildSegmentBtn(
-                      label: 'Kas Keluar (OUT)',
-                      selected: type == 'OUT',
-                      onTap: () => setModalState(() => type = 'OUT'),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: descCtrl,
+                    decoration: InputDecoration(
+                      labelText: 'Keterangan Transaksi Kas',
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 48,
+                    child: ElevatedButton(
+                      onPressed: () async {
+                        final amt = int.tryParse(amountCtrl.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+                        if (amt <= 0 || descCtrl.text.trim().isEmpty) return;
+                        Navigator.pop(ctx);
+                        final res = await _api.postCashTransaction(
+                          type: type,
+                          categoryId: selectedCatId,
+                          category: type == 'OUT' ? 'BEBAN_LAINNYA' : 'PENDAPATAN_LAIN',
+                          amount: amt,
+                          description: descCtrl.text.trim(),
+                          source: source,
+                          recordedBy: widget.appState.currentUserId,
+                        );
+                        if (!mounted) return;
+                        if (res['success'] == true) {
+                          TopNotification.success(context, res['message']);
+                          _loadAllOfficerData();
+                        } else {
+                          TopNotification.error(context, res['message']);
+                        }
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF09A46E),
+                        foregroundColor: Colors.white,
+                      ),
+                      child: const Text('Simpan ke Buku Kas', style: TextStyle(fontWeight: FontWeight.w800)),
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: amountCtrl,
-                keyboardType: TextInputType.number,
-                decoration: InputDecoration(
-                  labelText: 'Nominal (Rp)',
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                ),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: descCtrl,
-                decoration: InputDecoration(
-                  labelText: 'Keterangan Transaksi Kas',
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                ),
-              ),
-              const SizedBox(height: 14),
-              SizedBox(
-                width: double.infinity,
-                height: 48,
-                child: ElevatedButton(
-                  onPressed: () async {
-                    final amt = int.tryParse(amountCtrl.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
-                    if (amt <= 0 || descCtrl.text.trim().isEmpty) return;
-                    Navigator.pop(ctx);
-                    final res = await _api.postCashTransaction(
-                      type: type,
-                      category: category,
-                      amount: amt,
-                      description: descCtrl.text.trim(),
-                    );
-                    if (!mounted) return;
-                    if (res['success'] == true) {
-                      TopNotification.success(context, res['message']);
-                      _loadAllOfficerData();
-                    } else {
-                      TopNotification.error(context, res['message']);
-                    }
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF09A46E),
-                    foregroundColor: Colors.white,
-                  ),
-                  child: const Text('Simpan ke Buku Kas', style: TextStyle(fontWeight: FontWeight.w800)),
-                ),
-              ),
-            ],
-          ),
-        ),
+            ),
+          );
+        },
       ),
     );
   }
 
   void _showAddInventoryDialog() {
+    if (!['ketua', 'bendahara', 'admin']
+        .contains(widget.appState.userRole.toLowerCase())) {
+      TopNotification.warning(context, 'Hanya Bendahara atau Ketua yang dapat menambah aset inventaris.');
+      return;
+    }
     final nameCtrl = TextEditingController();
     final qtyCtrl = TextEditingController(text: '1');
     final valCtrl = TextEditingController();
+    final lifeCtrl = TextEditingController(text: '4');
 
     showModalBottomSheet(
       context: context,
@@ -3644,12 +3721,21 @@ class _OfficerMainScaffoldState extends State<OfficerMainScaffold> {
                     controller: valCtrl,
                     keyboardType: TextInputType.number,
                     decoration: InputDecoration(
-                      labelText: 'Nilai Satuan (Rp)',
+                      labelText: 'Harga Satuan (Rp)',
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                     ),
                   ),
                 ),
               ],
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: lifeCtrl,
+              keyboardType: TextInputType.number,
+              decoration: InputDecoration(
+                labelText: 'Umur Manfaat (Tahun)',
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+              ),
             ),
             const SizedBox(height: 14),
             SizedBox(
@@ -3659,6 +3745,7 @@ class _OfficerMainScaffoldState extends State<OfficerMainScaffold> {
                 onPressed: () async {
                   final qty = int.tryParse(qtyCtrl.text) ?? 1;
                   final val = int.tryParse(valCtrl.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+                  final life = int.tryParse(lifeCtrl.text) ?? 4;
                   if (nameCtrl.text.trim().isEmpty || val <= 0) return;
                   Navigator.pop(ctx);
                   final res = await _api.postInventoryItem(
@@ -3666,7 +3753,8 @@ class _OfficerMainScaffoldState extends State<OfficerMainScaffold> {
                     category: 'Peralatan Kantor',
                     quantity: qty,
                     unitValue: val,
-                    condition: 'BAIK',
+                    usefulLifeYears: life < 1 ? 4 : life,
+                    condition: 'aktif',
                   );
                   if (!mounted) return;
                   if (res['success'] == true) {

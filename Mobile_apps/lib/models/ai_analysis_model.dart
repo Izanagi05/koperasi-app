@@ -52,6 +52,7 @@ class OcrScanResult {
   final String recipientBank;
   final double confidenceScore;
   final bool isAmountMatching;
+  final String? summaryNote;
 
   OcrScanResult({
     required this.detectedAmount,
@@ -61,5 +62,6 @@ class OcrScanResult {
     required this.recipientBank,
     required this.confidenceScore,
     required this.isAmountMatching,
+    this.summaryNote,
   });
 }

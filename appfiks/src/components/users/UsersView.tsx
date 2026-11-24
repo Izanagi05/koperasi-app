@@ -21,6 +21,7 @@ import {
 import { OfficerManagementSkeleton } from "@/components/ui/Skeleton";
 
 const ROLE_OPTIONS: { value: PenggunaRole; label: string }[] = [
+  { value: "admin", label: "Administrator Sistem" },
   { value: "ketua", label: "Ketua (Super Admin)" },
   { value: "sekretaris", label: "Sekretaris" },
   { value: "bendahara", label: "Bendahara" },

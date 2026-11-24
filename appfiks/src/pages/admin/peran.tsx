@@ -10,6 +10,7 @@ import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { fetchManagedPengguna } from "@/store/slices/penggunaSlice";
 
 const ROLES: PenggunaRole[] = [
+  "admin",
   "ketua",
   "sekretaris",
   "bendahara",

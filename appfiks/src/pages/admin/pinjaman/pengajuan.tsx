@@ -4,5 +4,5 @@ import PinjamanQueueView from "@/components/loans/LoanQueueView";
 
 export default function AdminPinjamanPengajuanPage() {
   const dispatch = useAppDispatch();
-  return <PinjamanQueueView title="Pengajuan Pinjaman" description="Sekretaris memeriksa kelengkapan administrasi dan kelayakan pengajuan, lalu meneruskannya ke persetujuan." statuses={["SUBMITTED"]} action={{ label: "Tinjau", permission: "loans.review", confirm: "Pengajuan dilanjutkan ke tahap persetujuan.", run: (pinjamanId) => dispatch(reviewPinjamanApplication({ loanId: pinjamanId })).unwrap() }} />;
+  return <PinjamanQueueView title="Pengajuan Pinjaman" description="Bendahara, Ketua, atau Admin memeriksa kelengkapan pengajuan baru dan memberikan persetujuan tahap pertama sebelum persetujuan final." statuses={["SUBMITTED"]} action={{ label: "Tinjau & Setujui Tahap 1", permission: "loans.review", confirm: "Persetujuan tahap 1 dicatat dan dilanjutkan ke tahap persetujuan final.", run: (pinjamanId) => dispatch(reviewPinjamanApplication({ loanId: pinjamanId })).unwrap() }} />;
 }

@@ -15,6 +15,7 @@ import { PageRouteSkeleton } from "@/components/ui/PageRouteSkeleton";
 import type { Role } from "@/types/auth";
 
 const OFFICERS: Role[] = [
+  "admin",
   "ketua",
   "sekretaris",
   "bendahara",

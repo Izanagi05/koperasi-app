@@ -230,9 +230,9 @@ export default function AuthNavbar({
               <NavLink
                 key={item.label}
                 to={item.to}
-                className={`px-2.5 xl:px-3.5 py-1.5 xl:py-2 rounded-full text-[11px] xl:text-xs font-semibold transition-all duration-200 cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+                className={`px-2.5 xl:px-3.5 py-1.5 xl:py-2 rounded-full text-[11px] xl:text-xs font-semibold transition-colors duration-150 cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
                   isActive
-                    ? "bg-[#09A46E] text-white font-bold shadow-xs shadow-[#09A46E]/25"
+                    ? "bg-[#09A46E] text-white shadow-xs shadow-[#09A46E]/25"
                     : "text-[#6B7280] hover:text-[#111827] hover:bg-[#F2F6F4]"
                 }`}
               >

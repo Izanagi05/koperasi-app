@@ -268,6 +268,8 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
 
   const getRoleLabel = () => {
     switch (currentUser.role) {
+      case "admin":
+        return "Administrator Sistem";
       case "ketua":
         return "Ketua Pengurus";
       case "bendahara":

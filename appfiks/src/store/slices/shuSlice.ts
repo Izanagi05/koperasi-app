@@ -48,11 +48,6 @@ interface ShuReviewDto {
   notes?: string;
 }
 
-interface SaveShuDistributionRulesDto {
-  year: number;
-  rows: ShuDistributionRow[];
-}
-
 interface ShuSchemeValidationResult extends ShuSchemeValidation {
   schemeId: string;
 }
@@ -435,26 +430,6 @@ export const fetchShuDistributionRules = createAsyncThunk<
   }
 });
 
-export const saveShuDistributionRules = createAsyncThunk<
-  ShuDistributionRulesResult,
-  SaveShuDistributionRulesDto,
-  ShuThunkConfig
->(
-  "shu/saveDistributionRules",
-  async ({ year, rows }, { rejectWithValue }) => {
-    try {
-      const savedRows = await shuApi.saveDistributionRules(year, rows);
-
-      return {
-        year,
-        rows: savedRows,
-      };
-    } catch (error) {
-      return rejectWithValue(getErrorMessage(error));
-    }
-  },
-);
-
 // STATE
 interface ShuState {
   schemes: ShuScheme[];
@@ -512,7 +487,6 @@ interface ShuState {
   loadingPayRecipient: boolean;
   loadingMemberDistribution: boolean;
   loadingDistributionRules: boolean;
-  loadingSaveDistributionRules: boolean;
 
   error: string | null;
 }
@@ -573,7 +547,6 @@ const initialState: ShuState = {
   loadingPayRecipient: false,
   loadingMemberDistribution: false,
   loadingDistributionRules: false,
-  loadingSaveDistributionRules: false,
 
   error: null,
 };
@@ -1215,24 +1188,6 @@ const shuSlice = createSlice({
           action.payload ??
           action.error.message ??
           "Gagal mengambil aturan distribusi SHU.";
-      })
-
-      // SAVE SHU DISTRIBUTION RULES
-      .addCase(saveShuDistributionRules.pending, (state) => {
-        state.loadingSaveDistributionRules = true;
-        state.error = null;
-      })
-      .addCase(saveShuDistributionRules.fulfilled, (state, action) => {
-        state.loadingSaveDistributionRules = false;
-        state.distributionRules = action.payload.rows;
-        state.distributionRulesYear = action.payload.year;
-      })
-      .addCase(saveShuDistributionRules.rejected, (state, action) => {
-        state.loadingSaveDistributionRules = false;
-        state.error =
-          action.payload ??
-          action.error.message ??
-          "Gagal menyimpan aturan distribusi SHU.";
       });
   },
 });

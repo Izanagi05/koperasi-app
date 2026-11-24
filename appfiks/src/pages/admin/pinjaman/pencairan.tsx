@@ -4,17 +4,18 @@ import {
   fetchCashTransaksi,
   fetchKeuanganOverview,
 } from "@/store/slices/keuanganSlice";
-import PinjamanQueueView from "@/components/loans/LoanQueueView";
+import PinjamanQueueView, { type NormalizedQueueLoan } from "@/components/loans/LoanQueueView";
 
 export default function AdminPinjamanPencairanPage() {
   const dispatch = useAppDispatch();
-  const runDisbursement = async (pinjamanId: string) => {
+  const runDisbursement = async (pinjamanId: string, loan: NormalizedQueueLoan) => {
     const pinjaman = await dispatch(
       disbursePinjaman({
         loanId: pinjamanId,
+        nominal: loan.principalAmount,
         tanggal_pencairan: new Date().toISOString().slice(0, 10),
-        metode_pencairan: "TUNAI",
-      } as any),
+        metode_pembayaran: "tunai",
+      }),
     ).unwrap();
     void dispatch(fetchCashTransaksi());
     void dispatch(fetchKeuanganOverview());

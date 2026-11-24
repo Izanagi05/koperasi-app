@@ -43,9 +43,17 @@ export default function RootLayout() {
     const nextArea = getRouteArea(location.pathname);
     prevLocationKeyRef.current = location.pathname;
 
-    // Scroll ke atas saat berpindah halaman utama tanpa hash
-    if (!location.hash) {
-      window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+    // Scroll ke atas hanya bila halaman sedang tidak berada di posisi atas
+    // agar elemen sticky (navbar & sidebar dock) tidak ikut bergeser saat pindah menu.
+    if (!location.hash && window.scrollY > 0) {
+      const lenis = (window as unknown as {
+        lenis?: { scrollTo: (target: number, opts?: { immediate?: boolean }) => void };
+      }).lenis;
+      if (lenis?.scrollTo) {
+        lenis.scrollTo(0, { immediate: true });
+      } else {
+        window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+      }
     }
 
     // Tampilkan micro-skeleton halus saat berpindah antar area utama
@@ -86,7 +94,11 @@ export default function RootLayout() {
         <Suspense fallback={<PageRouteSkeleton pathname={location.pathname} />}>
           <div
             key={currentArea === "public" || currentArea === "auth" ? location.pathname : currentArea}
-            className="page-transition-enter min-h-screen"
+            className={
+              currentArea === "public" || currentArea === "auth"
+                ? "page-transition-enter min-h-screen"
+                : "min-h-screen"
+            }
           >
             <Outlet />
           </div>

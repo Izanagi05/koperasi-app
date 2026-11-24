@@ -14,13 +14,16 @@ import { TambahAnggotaManualModal } from "@/components/members/TambahAnggotaManu
 import { Button } from "@/components/ui/Button";
 import { IconPlus, IconCheck } from "@/components/ui/Icons";
 import { useNotice } from "@/hooks/useNotice";
+import { hasPermission } from "@/services/rbac";
 import { fmtDate } from "@/utils/format";
 import type { Anggota } from "@/types";
 
 export default function AdminKeanggotaanCalonPage() {
   const dispatch = useAppDispatch();
-  const { anggota, activate } = useAnggotaFlow();
+  const { anggota, activate, canReceiveCash } = useAnggotaFlow();
   const anggotaLoading = useAppSelector((state) => state.anggota.loadingAll);
+  const currentRole = useAppSelector((state) => state.autentikasi.currentRole);
+  const canCreateMember = hasPermission(currentRole, "members.create");
   const navigate = useNavigate();
   const [notice, notify] = useNotice();
   const [dialog, setDialog] = useState<{ kind: "verify" | "activate"; m: Anggota } | null>(null);
@@ -89,23 +92,27 @@ export default function AdminKeanggotaanCalonPage() {
         />
       ),
     },
-    {
-      key: "x",
-      header: "Aksi",
-      align: "right",
-      render: (m) => (
-        <div className="flex justify-end gap-2 font-semibold" onClick={(e) => e.stopPropagation()}>
-          <button
-            type="button"
-            className="px-3 py-1 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded-lg text-xs font-bold transition-colors cursor-pointer flex items-center gap-1"
-            onClick={() => setDialog({ kind: "activate", m })}
-          >
-            <IconCheck size={14} />
-            Terima & Aktifkan
-          </button>
-        </div>
-      ),
-    },
+    ...(canReceiveCash
+      ? [
+          {
+            key: "x",
+            header: "Aksi",
+            align: "right" as const,
+            render: (m: Anggota) => (
+              <div className="flex justify-end gap-2 font-semibold" onClick={(e) => e.stopPropagation()}>
+                <button
+                  type="button"
+                  className="px-3 py-1 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded-lg text-xs font-bold transition-colors cursor-pointer flex items-center gap-1"
+                  onClick={() => setDialog({ kind: "activate", m })}
+                >
+                  <IconCheck size={14} />
+                  Terima & Aktifkan
+                </button>
+              </div>
+            ),
+          },
+        ]
+      : []),
   ];
 
   return (
@@ -115,15 +122,17 @@ export default function AdminKeanggotaanCalonPage() {
           title="Verifikasi & Registrasi Calon Anggota"
           description="Kelola tiket pendaftaran online dan verifikasi setoran awal Simpanan Pokok (Rp 100.000) untuk aktivasi ke Level 1."
         />
-        <Button
-          variant="primary"
-          size="sm"
-          onClick={() => setIsManualModalOpen(true)}
-          className="flex items-center gap-1.5 shrink-0"
-        >
-          <IconPlus size={16} />
-          Tambah Anggota Manual (Walk-in)
-        </Button>
+        {canCreateMember && (
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={() => setIsManualModalOpen(true)}
+            className="flex items-center gap-1.5 shrink-0"
+          >
+            <IconPlus size={16} />
+            Tambah Anggota Manual (Walk-in)
+          </Button>
+        )}
       </div>
 
       {notice}

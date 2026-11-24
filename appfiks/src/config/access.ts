@@ -8,34 +8,35 @@ import { ROUTES } from "./routes";
  */
 type AccessRule = { prefix: string; roles: Role[] };
 
-const OFFICERS: Role[] = ["ketua", "sekretaris", "bendahara", "pengawas"];
+const OFFICERS: Role[] = ["admin", "ketua", "sekretaris", "bendahara", "pengawas"];
 
 export const ACCESS_RULES: AccessRule[] = [
   { prefix: "/admin", roles: OFFICERS },
-  { prefix: "/admin/keanggotaan", roles: ["ketua","bendahara", "sekretaris", "pengawas"] },
-  { prefix: "/admin/simpanan", roles: ["ketua", "bendahara", "pengawas"] },
-  { prefix: "/admin/keuangan", roles: ["ketua", "bendahara", "pengawas"] },
-  { prefix: "/admin/persediaan", roles: ["ketua", "bendahara", "pengawas"] },
-  { prefix: "/admin/akuntansi", roles: ["ketua", "bendahara", "pengawas"] },
-  { prefix: "/admin/shu", roles: ["ketua", "bendahara", "pengawas"] },
-  { prefix: "/admin/inventaris-kantor", roles: ["ketua", "bendahara", "pengawas"] },
-  { prefix: "/admin/laporan", roles: ["ketua", "bendahara", "pengawas"] },
-  { prefix: "/admin/dashboard/ketua", roles: ["ketua"] },
-  { prefix: "/admin/dashboard/sekretaris", roles: ["ketua", "sekretaris"] },
-  { prefix: "/admin/dashboard/bendahara", roles: ["ketua", "bendahara"] },
-  { prefix: "/admin/dashboard/pengawas", roles: ["ketua", "pengawas"] },
-  { prefix: "/admin/konten", roles: ["ketua", "sekretaris"] },
-  { prefix: "/admin/pengguna", roles: ["ketua", "sekretaris"] },
-  { prefix: "/admin/peran", roles: ["ketua"] },
-  { prefix: "/admin/hak-akses", roles: ["ketua"] },
-  { prefix: "/admin/pengaturan", roles: ["ketua"] },
-  { prefix: "/admin/audit-log", roles: ["ketua", "pengawas"] },
+  { prefix: "/admin/keanggotaan", roles: ["admin", "ketua", "bendahara", "sekretaris", "pengawas"] },
+  { prefix: "/admin/simpanan", roles: ["admin", "ketua", "bendahara", "pengawas"] },
+  { prefix: "/admin/keuangan", roles: ["admin", "ketua", "bendahara", "pengawas"] },
+  { prefix: "/admin/persediaan", roles: ["admin", "ketua", "bendahara", "pengawas"] },
+  { prefix: "/admin/akuntansi", roles: ["admin", "ketua", "bendahara", "pengawas"] },
+  { prefix: "/admin/shu", roles: ["admin", "ketua", "bendahara", "pengawas"] },
+  { prefix: "/admin/inventaris-kantor", roles: ["admin", "ketua", "bendahara", "pengawas"] },
+  { prefix: "/admin/laporan", roles: ["admin", "ketua", "bendahara", "pengawas"] },
+  { prefix: "/admin/dashboard/ketua", roles: ["admin", "ketua"] },
+  { prefix: "/admin/dashboard/sekretaris", roles: ["admin", "ketua", "sekretaris"] },
+  { prefix: "/admin/dashboard/bendahara", roles: ["admin", "ketua", "bendahara"] },
+  { prefix: "/admin/dashboard/pengawas", roles: ["admin", "ketua", "pengawas"] },
+  { prefix: "/admin/konten", roles: ["admin", "ketua", "sekretaris"] },
+  { prefix: "/admin/pengguna", roles: ["admin", "ketua", "sekretaris"] },
+  { prefix: "/admin/peran", roles: ["admin", "ketua"] },
+  { prefix: "/admin/hak-akses", roles: ["admin", "ketua"] },
+  { prefix: "/admin/pengaturan", roles: ["admin", "ketua"] },
+  { prefix: "/admin/audit-log", roles: ["admin", "ketua", "pengawas"] },
 ];
 
 // Satu tempat untuk menentukan halaman awal setiap role.
 export const HOME_BY_ROLE: Record<Role, string> = {
   calon_anggota: ROUTES.calonAnggota.dashboard,
   anggota: ROUTES.anggota.dashboard,
+  admin: ROUTES.admin.dashboard.ketua,
   ketua: ROUTES.admin.dashboard.ketua,
   sekretaris: ROUTES.admin.dashboard.sekretaris,
   bendahara: ROUTES.admin.dashboard.bendahara,

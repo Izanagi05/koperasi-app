@@ -482,22 +482,4 @@ export const shuApi = {
       handleServiceError(error, "Gagal mengambil aturan distribusi SHU.");
     }
   },
-
-  saveDistributionRules: async (
-    year: number,
-    rows: ShuDistributionRow[],
-  ): Promise<ShuDistributionRow[]> => {
-    try {
-      const response = await apiRequest<any>(
-        `/reports/shu/distribution-rules?year=${year}`,
-        {
-          method: "PUT",
-          body: { rows },
-        },
-      );
-      return ensureArray<ShuDistributionRow>(response);
-    } catch (error) {
-      handleServiceError(error, "Gagal menyimpan aturan distribusi SHU.");
-    }
-  },
 };

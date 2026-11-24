@@ -252,42 +252,72 @@ class TransaksiSimpananController extends Controller
 
         $pencatatId = $validated['dicatat_oleh'] ?? ($currentUser ? $currentUser->id : null);
 
-        $item = DB::transaction(function () use (
+        $item = self::executeSimpananTransaction(
             $validated,
-            $idSimpanan,
-            $idJenisSimpanan,
-            $tipeInput,
-            $buktiPembayaran,
-            $pencatatId,
-            $idAkunKasBank,
+            [
+                'id_simpanan' => $idSimpanan,
+                'id_jenis_simpanan' => $idJenisSimpanan,
+                'tipe' => $tipeInput,
+                'bukti_pembayaran' => $buktiPembayaran,
+                'pencatat_id' => $pencatatId,
+                'id_akun_kas_bank' => $idAkunKasBank,
+            ],
             $currentUser,
             $request
-        ) {
-            $anggota = Anggota::query()->lockForUpdate()->findOrFail($validated['id_anggota']);
+        );
 
-            // Cari atau buat akun rekening Simpanan secara dinamis dari tabel jenis_simpanan
-            $simpananAkun = null;
-            if ($idSimpanan && (int) $idSimpanan > 0) {
-                $simpananAkun = Simpanan::query()->lockForUpdate()->find((int) $idSimpanan);
+        return $this->success(
+            $item->status === 'diterima'
+                ? 'Transaksi simpanan berhasil dicatat dan dibukukan ke sistem keuangan.'
+                : 'Pengajuan transaksi simpanan berhasil dikirim dan menunggu verifikasi Bendahara/Ketua.',
+            $item->fresh()->load(['simpanan.jenisSimpanan', 'anggota.pengguna.peran', 'transaksiKeuangan']),
+            201
+        );
+    }
+
+    /**
+     * Validasi & resolusi rekening simpanan (dipakai bersama untuk pre-check DOKU Checkout maupun commit transaksi).
+     * Mengembalikan [$anggota, $simpananAkun, $kodeJenis, $validated].
+     */
+    public static function validateAndResolveSimpanan(array $validated, array $options = [], bool $lockRows = false): array
+    {
+        $anggotaQuery = Anggota::query();
+        if ($lockRows) {
+            $anggotaQuery->lockForUpdate();
+        }
+        $anggota = $anggotaQuery->findOrFail($validated['id_anggota']);
+
+        $idSimpanan = $options['id_simpanan'] ?? null;
+        $idJenisSimpanan = $options['id_jenis_simpanan'] ?? null;
+        $tipeInput = trim((string) ($options['tipe'] ?? ''));
+
+        $simpananAkun = null;
+        if ($idSimpanan && (int) $idSimpanan > 0) {
+            $simQuery = Simpanan::query();
+            if ($lockRows) {
+                $simQuery->lockForUpdate();
+            }
+            $simpananAkun = $simQuery->find((int) $idSimpanan);
+        }
+
+        if (!$simpananAkun) {
+            $jenis = null;
+            if ($idJenisSimpanan && (int) $idJenisSimpanan > 0) {
+                $jenis = JenisSimpanan::find((int) $idJenisSimpanan);
+            }
+            if (!$jenis && $tipeInput !== '') {
+                $jenis = JenisSimpanan::whereRaw('UPPER(kode) = ?', [strtoupper($tipeInput)])
+                    ->orWhereRaw('LOWER(nama) = ?', [strtolower($tipeInput)])
+                    ->orWhere('id_jenis_simpanan', is_numeric($tipeInput) ? (int) $tipeInput : -1)
+                    ->first();
+            }
+            if (!$jenis) {
+                throw ValidationException::withMessages([
+                    'id_jenis_simpanan' => ['Jenis simpanan tidak ditemukan di sistem.'],
+                ]);
             }
 
-            if (!$simpananAkun) {
-                $jenis = null;
-                if ($idJenisSimpanan && (int) $idJenisSimpanan > 0) {
-                    $jenis = JenisSimpanan::find((int) $idJenisSimpanan);
-                }
-                if (!$jenis && $tipeInput !== '') {
-                    $jenis = JenisSimpanan::whereRaw('UPPER(kode) = ?', [strtoupper($tipeInput)])
-                        ->orWhereRaw('LOWER(nama) = ?', [strtolower($tipeInput)])
-                        ->orWhere('id_jenis_simpanan', is_numeric($tipeInput) ? (int) $tipeInput : -1)
-                        ->first();
-                }
-                if (!$jenis) {
-                    throw ValidationException::withMessages([
-                        'id_jenis_simpanan' => ['Jenis simpanan tidak ditemukan di sistem.'],
-                    ]);
-                }
-
+            if ($lockRows) {
                 $isPokok = strtoupper(trim($jenis->kode ?? '')) === 'POKOK';
                 $prefix = \App\Services\NomorUnikService::generateNomorRekeningSimpanan($anggota->id_anggota, $jenis->kode);
                 $targetPokokDinamis = (float) ($jenis->nominal_standar ?: 1000000.0);
@@ -306,147 +336,198 @@ class TransaksiSimpananController extends Controller
                 );
 
                 $simpananAkun = Simpanan::query()->lockForUpdate()->find($simpananAkun->id_simpanan);
-            }
-
-            $simpananAkun->loadMissing('jenisSimpanan');
-            $kodeJenis = strtoupper(trim($simpananAkun->jenisSimpanan->kode ?? ''));
-            $nominal = (float) $validated['nominal'];
-
-            // Validasi status keanggotaan sebelum membuat transaksi simpanan (AC-06 / Iterasi 2.8)
-            if (in_array($anggota->status_keanggotaan, ['menunggu_verifikasi', 'menunggu_revisi', 'keluar'], true)) {
-                throw ValidationException::withMessages([
-                    'id_anggota' => ["Anggota dengan status '{$anggota->status_keanggotaan}' belum berhak melakukan transaksi simpanan."],
-                ]);
-            }
-
-            if ($anggota->status_keanggotaan === 'menunggu_sp' && $kodeJenis !== 'POKOK') {
-                throw ValidationException::withMessages([
-                    'id_jenis_simpanan' => ['Calon anggota yang berstatus menunggu_sp hanya dapat melakukan setoran Simpanan Pokok awal.'],
-                ]);
-            }
-
-            // Pembulatan ke kelipatan 500 perak (contoh: 1.000.010 atau 1.000.000,10 dibulatkan menjadi 1.000.000)
-            $nominalDibulatkan = round($nominal / 500.0) * 500.0;
-            if ($nominalDibulatkan < 500.0) {
-                throw ValidationException::withMessages([
-                    'nominal' => ['Nominal transaksi simpanan minimal adalah Rp 500 dengan pembulatan kelipatan Rp 500.'],
-                ]);
-            }
-            $nominal = $nominalDibulatkan;
-            $validated['nominal'] = $nominal;
-
-            // Validasi anti-duplikasi periode Simpanan Wajib (BUG-021 / Iterasi 3.7)
-            if ($kodeJenis === 'WAJIB' && $validated['jenis_transaksi'] === 'setor' && !empty($validated['periode'])) {
-                $duplicateWajib = TransaksiSimpanan::where('id_simpanan', $simpananAkun->id_simpanan)
-                    ->where('jenis_transaksi', 'setor')
-                    ->where('periode', $validated['periode'])
-                    ->where('status', '!=', 'ditolak')
-                    ->exists();
-                if ($duplicateWajib) {
-                    throw ValidationException::withMessages([
-                        'periode' => ["Setoran Simpanan Wajib untuk periode {$validated['periode']} sudah tercatat atau sedang menunggu verifikasi."],
+            } else {
+                $simpananAkun = Simpanan::where('id_anggota', $anggota->id_anggota)
+                    ->where('id_jenis_simpanan', $jenis->id_jenis_simpanan)
+                    ->first();
+                if (!$simpananAkun) {
+                    $simpananAkun = new Simpanan([
+                        'id_anggota' => $anggota->id_anggota,
+                        'id_jenis_simpanan' => $jenis->id_jenis_simpanan,
+                        'target_simpanan' => strtoupper(trim($jenis->kode ?? '')) === 'POKOK'
+                            ? (float) ($jenis->nominal_standar ?: 1000000.0)
+                            : null,
                     ]);
+                    $simpananAkun->setRelation('jenisSimpanan', $jenis);
                 }
             }
+        }
 
-            // Validasi aturan Simpanan Pokok (Anti-Overpay berbasis target dinamis dari database)
-            if ($kodeJenis === 'POKOK' && $validated['jenis_transaksi'] === 'setor') {
-                $targetSp = (float) ($simpananAkun->target_simpanan ?: ($simpananAkun->jenisSimpanan->nominal_standar ?: 1000000.0));
-                if ($targetSp <= 0) {
-                    $targetSp = 1000000.0;
-                }
+        $simpananAkun->loadMissing('jenisSimpanan');
+        $kodeJenis = strtoupper(trim($simpananAkun->jenisSimpanan->kode ?? ''));
+        $nominal = (float) $validated['nominal'];
 
-                $spTerverifikasi = (float) TransaksiSimpanan::where('id_simpanan', $simpananAkun->id_simpanan)
+        if (in_array($anggota->status_keanggotaan, ['menunggu_verifikasi', 'menunggu_revisi', 'keluar'], true)) {
+            throw ValidationException::withMessages([
+                'id_anggota' => ["Anggota dengan status '{$anggota->status_keanggotaan}' belum berhak melakukan transaksi simpanan."],
+            ]);
+        }
+
+        if ($anggota->status_keanggotaan === 'menunggu_sp' && $kodeJenis !== 'POKOK') {
+            throw ValidationException::withMessages([
+                'id_jenis_simpanan' => ['Calon anggota yang berstatus menunggu_sp hanya dapat melakukan setoran Simpanan Pokok awal.'],
+            ]);
+        }
+
+        $nominalDibulatkan = round($nominal / 500.0) * 500.0;
+        if ($nominalDibulatkan < 500.0) {
+            throw ValidationException::withMessages([
+                'nominal' => ['Nominal transaksi simpanan minimal adalah Rp 500 dengan pembulatan kelipatan Rp 500.'],
+            ]);
+        }
+        $nominal = $nominalDibulatkan;
+        $validated['nominal'] = $nominal;
+
+        if ($kodeJenis === 'WAJIB' && ($validated['jenis_transaksi'] ?? 'setor') === 'setor' && !empty($validated['periode'])) {
+            $dupQuery = TransaksiSimpanan::where('id_anggota', $anggota->id_anggota)
+                ->where('jenis_transaksi', 'setor')
+                ->where('periode', $validated['periode'])
+                ->where('status', '!=', 'ditolak');
+            if ($simpananAkun->id_simpanan) {
+                $dupQuery->where('id_simpanan', $simpananAkun->id_simpanan);
+            }
+            if ($simpananAkun->id_simpanan && $dupQuery->exists()) {
+                throw ValidationException::withMessages([
+                    'periode' => ["Setoran Simpanan Wajib untuk periode {$validated['periode']} sudah tercatat atau sedang menunggu verifikasi."],
+                ]);
+            }
+        }
+
+        if ($kodeJenis === 'POKOK' && ($validated['jenis_transaksi'] ?? 'setor') === 'setor') {
+            $targetSp = (float) ($simpananAkun->target_simpanan ?: ($simpananAkun->jenisSimpanan->nominal_standar ?: 1000000.0));
+            if ($targetSp <= 0) {
+                $targetSp = 1000000.0;
+            }
+
+            $spTerverifikasi = $simpananAkun->id_simpanan
+                ? (float) TransaksiSimpanan::where('id_simpanan', $simpananAkun->id_simpanan)
                     ->where('jenis_transaksi', 'setor')
                     ->where('status', 'diterima')
-                    ->sum('nominal');
+                    ->sum('nominal')
+                : 0.0;
 
-                $spMenunggu = (float) TransaksiSimpanan::where('id_simpanan', $simpananAkun->id_simpanan)
+            $spMenunggu = $simpananAkun->id_simpanan
+                ? (float) TransaksiSimpanan::where('id_simpanan', $simpananAkun->id_simpanan)
                     ->where('jenis_transaksi', 'setor')
                     ->where('status', 'menunggu')
-                    ->sum('nominal');
+                    ->sum('nominal')
+                : 0.0;
 
-                $batasMaksimal = max(0.0, $targetSp - ($spTerverifikasi + $spMenunggu));
+            $batasMaksimal = max(0.0, $targetSp - ($spTerverifikasi + $spMenunggu));
 
-                if ($batasMaksimal <= 0) {
-                    throw ValidationException::withMessages([
-                        'nominal' => ['Kewajiban Simpanan Pokok sebesar Rp' . number_format($targetSp, 0, ',', '.') . ' sudah terpenuhi atau sedang dalam antrean verifikasi.'],
-                    ]);
-                }
-
-                // Minimal setoran SP: membaca dinamis dari database setting jenis_simpanan.minimal_setoran
-                $minSpConfig = (float) ($simpananAkun->jenisSimpanan->minimal_setoran ?: 5000.0);
-                $minSpSetoran = ($spTerverifikasi <= 0 && $anggota->status_keanggotaan === 'menunggu_sp')
-                    ? min(100000.0, $batasMaksimal)
-                    : min($minSpConfig, $batasMaksimal);
-
-                if ($nominal < $minSpSetoran) {
-                    throw ValidationException::withMessages([
-                        'nominal' => ['Nominal setoran Simpanan Pokok minimal adalah Rp' . number_format($minSpSetoran, 0, ',', '.') . ' dengan kelipatan Rp 500.'],
-                    ]);
-                }
-
-                if ($nominal > $batasMaksimal) {
-                    throw ValidationException::withMessages([
-                        'nominal' => ['Nominal setoran Simpanan Pokok melebihi sisa batas maksimal Rp' . number_format($batasMaksimal, 0, ',', '.')],
-                    ]);
-                }
+            if ($batasMaksimal <= 0) {
+                throw ValidationException::withMessages([
+                    'nominal' => ['Kewajiban Simpanan Pokok sebesar Rp' . number_format($targetSp, 0, ',', '.') . ' sudah terpenuhi atau sedang dalam antrean verifikasi.'],
+                ]);
             }
 
-            // Validasi minimal setoran jenis simpanan (non-POKOK) menggunakan bcmath
-            $minSetoranJenis = (float) ($simpananAkun->jenisSimpanan->minimal_setoran ?? 1000.0);
-            if ($validated['jenis_transaksi'] === 'setor' && $kodeJenis !== 'POKOK' && $minSetoranJenis > 0) {
-                if (bccomp((string) $nominal, (string) $minSetoranJenis, 2) < 0) {
-                    throw ValidationException::withMessages([
-                        'nominal' => ['Nominal setoran minimal untuk ' . ($simpananAkun->jenisSimpanan->nama ?? 'simpanan ini') . ' adalah Rp' . number_format($minSetoranJenis, 0, ',', '.')],
-                    ]);
-                }
+            $minSpConfig = (float) ($simpananAkun->jenisSimpanan->minimal_setoran ?: 5000.0);
+            $minSpSetoran = ($spTerverifikasi <= 0 && $anggota->status_keanggotaan === 'menunggu_sp')
+                ? min(100000.0, $batasMaksimal)
+                : min($minSpConfig, $batasMaksimal);
+
+            if ($nominal < $minSpSetoran) {
+                throw ValidationException::withMessages([
+                    'nominal' => ['Nominal setoran Simpanan Pokok minimal adalah Rp' . number_format($minSpSetoran, 0, ',', '.') . ' dengan kelipatan Rp 500.'],
+                ]);
             }
 
-            // Validasi aturan boleh ditarik dan saldo mencukupi apabila jenis_transaksi === 'tarik'
-            if ($validated['jenis_transaksi'] === 'tarik') {
-                $bisaDitarik = (bool) ($simpananAkun->jenisSimpanan->bisa_ditarik ?? false);
-                if (!$bisaDitarik) {
-                    throw ValidationException::withMessages([
-                        'jenis_transaksi' => ['Jenis simpanan ' . ($simpananAkun->jenisSimpanan->nama ?? 'ini') . ' tidak dapat ditarik sesuai ketentuan AD/ART koperasi.'],
-                    ]);
-                }
+            if ($nominal > $batasMaksimal) {
+                throw ValidationException::withMessages([
+                    'nominal' => ['Nominal setoran Simpanan Pokok melebihi sisa batas maksimal Rp' . number_format($batasMaksimal, 0, ',', '.')],
+                ]);
+            }
+        }
 
-                $totalSetor = (float) TransaksiSimpanan::where('id_simpanan', $simpananAkun->id_simpanan)
+        $minSetoranJenis = (float) ($simpananAkun->jenisSimpanan->minimal_setoran ?? 1000.0);
+        if (($validated['jenis_transaksi'] ?? 'setor') === 'setor' && $kodeJenis !== 'POKOK' && $minSetoranJenis > 0) {
+            if (bccomp((string) $nominal, (string) $minSetoranJenis, 2) < 0) {
+                throw ValidationException::withMessages([
+                    'nominal' => ['Nominal setoran minimal untuk ' . ($simpananAkun->jenisSimpanan->nama ?? 'simpanan ini') . ' adalah Rp' . number_format($minSetoranJenis, 0, ',', '.')],
+                ]);
+            }
+        }
+
+        if (($validated['jenis_transaksi'] ?? 'setor') === 'tarik') {
+            $bisaDitarik = (bool) ($simpananAkun->jenisSimpanan->bisa_ditarik ?? false);
+            if (!$bisaDitarik) {
+                throw ValidationException::withMessages([
+                    'jenis_transaksi' => ['Jenis simpanan ' . ($simpananAkun->jenisSimpanan->nama ?? 'ini') . ' tidak dapat ditarik sesuai ketentuan AD/ART koperasi.'],
+                ]);
+            }
+
+            $totalSetor = $simpananAkun->id_simpanan
+                ? (float) TransaksiSimpanan::where('id_simpanan', $simpananAkun->id_simpanan)
                     ->where('jenis_transaksi', 'setor')
                     ->where('status', 'diterima')
-                    ->sum('nominal');
+                    ->sum('nominal')
+                : 0.0;
 
-                $totalTarikDiterima = (float) TransaksiSimpanan::where('id_simpanan', $simpananAkun->id_simpanan)
+            $totalTarikDiterima = $simpananAkun->id_simpanan
+                ? (float) TransaksiSimpanan::where('id_simpanan', $simpananAkun->id_simpanan)
                     ->where('jenis_transaksi', 'tarik')
                     ->where('status', 'diterima')
-                    ->sum('nominal');
+                    ->sum('nominal')
+                : 0.0;
 
-                $totalTarikMenunggu = (float) TransaksiSimpanan::where('id_simpanan', $simpananAkun->id_simpanan)
+            $totalTarikMenunggu = $simpananAkun->id_simpanan
+                ? (float) TransaksiSimpanan::where('id_simpanan', $simpananAkun->id_simpanan)
                     ->where('jenis_transaksi', 'tarik')
                     ->where('status', 'menunggu')
-                    ->sum('nominal');
+                    ->sum('nominal')
+                : 0.0;
 
-                $saldoTersedia = max(0.0, $totalSetor - $totalTarikDiterima - $totalTarikMenunggu);
-                if (bccomp((string) $nominal, (string) $saldoTersedia, 2) > 0) {
-                    throw ValidationException::withMessages([
-                        'nominal' => ['Saldo ' . ($simpananAkun->jenisSimpanan->nama ?? 'simpanan') . ' yang tersedia tidak mencukupi untuk penarikan. Saldo tersedia (setelah dikurangi antrean penarikan): Rp' . number_format($saldoTersedia, 0, ',', '.')],
-                    ]);
-                }
+            $saldoTersedia = max(0.0, $totalSetor - $totalTarikDiterima - $totalTarikMenunggu);
+            if (bccomp((string) $nominal, (string) $saldoTersedia, 2) > 0) {
+                throw ValidationException::withMessages([
+                    'nominal' => ['Saldo ' . ($simpananAkun->jenisSimpanan->nama ?? 'simpanan') . ' yang tersedia tidak mencukupi untuk penarikan. Saldo tersedia (setelah dikurangi antrean penarikan): Rp' . number_format($saldoTersedia, 0, ',', '.')],
+                ]);
             }
+        }
+
+        return [$anggota, $simpananAkun, $kodeJenis, $validated];
+    }
+
+    /**
+     * Eksekusi atomik transaksi simpanan (dipakai bersama oleh store manual dan gateway DOKU).
+     */
+    public static function executeSimpananTransaction(
+        array $validated,
+        array $options = [],
+        ?User $currentUser = null,
+        ?Request $request = null
+    ): TransaksiSimpanan {
+        $pencatatId = $options['pencatat_id'] ?? ($validated['dicatat_oleh'] ?? ($currentUser ? $currentUser->id : null));
+        $buktiPembayaran = $options['bukti_pembayaran'] ?? null;
+        $idAkunKasBank = $options['id_akun_kas_bank'] ?? null;
+
+        return DB::transaction(function () use (
+            $validated,
+            $options,
+            $buktiPembayaran,
+            $pencatatId,
+            $idAkunKasBank,
+            $currentUser,
+            $request
+        ) {
+            [$anggota, $simpananAkun, $kodeJenis, $resolved] = self::validateAndResolveSimpanan(
+                $validated,
+                $options,
+                true
+            );
 
             $trxData = [
                 'id_simpanan' => $simpananAkun->id_simpanan,
                 'id_anggota' => $anggota->id_anggota,
-                'nominal' => $nominal,
-                'tanggal_pembayaran' => $validated['tanggal_pembayaran'],
-                'metode_pembayaran' => $validated['metode_pembayaran'],
+                'nominal' => $resolved['nominal'],
+                'tanggal_pembayaran' => $resolved['tanggal_pembayaran'],
+                'metode_pembayaran' => $resolved['metode_pembayaran'],
                 'bukti_pembayaran' => $buktiPembayaran,
-                'periode' => $validated['periode'] ?? null,
-                'jenis_transaksi' => $validated['jenis_transaksi'],
-                'status' => $validated['status'],
+                'periode' => $resolved['periode'] ?? null,
+                'jenis_transaksi' => $resolved['jenis_transaksi'] ?? 'setor',
+                'status' => $resolved['status'] ?? 'menunggu',
                 'dicatat_oleh' => $pencatatId,
-                'catatan' => $validated['catatan'] ?? null,
+                'catatan' => $resolved['catatan'] ?? null,
             ];
 
             try {
@@ -460,25 +541,17 @@ class TransaksiSimpananController extends Controller
                 }
             }
 
-            // Jika status langsung diterima (input manual oleh pengurus), catat ke keuangan & cek aktivasi anggota
+            // Jika status langsung diterima, catat ke keuangan & cek aktivasi anggota
             if ($trx->status === 'diterima') {
                 KeuanganService::recordSimpanan($trx, $pencatatId, $idAkunKasBank);
 
                 if ($kodeJenis === 'POKOK' && $trx->jenis_transaksi === 'setor') {
-                    $this->checkAndActivateMemberAfterSp($anggota, $currentUser, $request);
+                    self::activateMemberAfterSpIfEligible($anggota, $currentUser, $request ?? request());
                 }
             }
 
             return $trx;
         });
-
-        return $this->success(
-            $item->status === 'diterima'
-                ? 'Transaksi simpanan berhasil dicatat dan dibukukan ke sistem keuangan.'
-                : 'Pengajuan transaksi simpanan berhasil dikirim dan menunggu verifikasi Bendahara/Ketua.',
-            $item->fresh()->load(['simpanan.jenisSimpanan', 'anggota.pengguna.peran', 'transaksiKeuangan']),
-            201
-        );
     }
 
     public function show(int $id_transaksi_simpanan): JsonResponse
@@ -792,6 +865,14 @@ class TransaksiSimpananController extends Controller
      */
     private function checkAndActivateMemberAfterSp(Anggota $anggota, ?User $actor, Request $request): void
     {
+        self::activateMemberAfterSpIfEligible($anggota, $actor, $request);
+    }
+
+    /**
+     * Aktivasi keanggotaan otomatis & ubah role calon_anggota -> anggota apabila Simpanan Pokok >= Rp 100.000 diterima.
+     */
+    public static function activateMemberAfterSpIfEligible(Anggota $anggota, ?User $actor = null, ?Request $request = null): void
+    {
         $anggota->refresh();
         if (
             $anggota->status_keanggotaan === 'menunggu_sp' &&
@@ -828,7 +909,7 @@ class TransaksiSimpananController extends Controller
                     'total_simpanan_pokok' => $anggota->total_simpanan_pokok,
                 ],
                 $actor,
-                $request
+                $request ?? request()
             );
         }
     }

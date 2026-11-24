@@ -478,11 +478,44 @@ class AuthController extends Controller
                     'sometimes',
                     'nullable',
                     'string',
-                    'max:2048',
+                    function ($attribute, $value, $fail) {
+                        if (!is_string($value) || $value === '') {
+                            return;
+                        }
+                        if (str_starts_with($value, 'data:image')) {
+                            if (str_contains(strtolower($value), 'image/svg')) {
+                                $fail('Format SVG tidak diperbolehkan untuk foto profil.');
+                            }
+                            if (strlen($value) > 8 * 1024 * 1024) {
+                                $fail('Ukuran foto profil terlalu besar (maksimal 5MB).');
+                            }
+                            return;
+                        }
+                        if (strlen($value) > 2048) {
+                            $fail('URL foto profil tidak boleh lebih dari 2048 karakter.');
+                        }
+                    },
                 ],
             ];
 
             $validated = $request->validate($rules);
+
+            $resolvedAvatarUrl = null;
+            if ($request->hasFile('avatar') || $request->hasFile('avatar_url')) {
+                $file = $request->file('avatar') ?? $request->file('avatar_url');
+                $resolvedAvatarUrl = $this->saveUserAvatar($user, $file);
+            } elseif (array_key_exists('avatar_url', $validated) && is_string($validated['avatar_url']) && trim($validated['avatar_url']) !== '') {
+                $rawAvatar = trim($validated['avatar_url']);
+                if (str_starts_with($rawAvatar, 'data:image')) {
+                    $resolvedAvatarUrl = $this->saveUserAvatar($user, $rawAvatar);
+                } else {
+                    $resolvedAvatarUrl = substr($rawAvatar, 0, 2048);
+                }
+            }
+
+            if ($resolvedAvatarUrl !== null) {
+                $validated['avatar_url'] = $resolvedAvatarUrl;
+            }
 
             $anggota =$user->anggota;
 
@@ -609,23 +642,32 @@ class AuthController extends Controller
     User $user,
     ?Anggota $anggota
 ): array {
-    return [
-        'id' => $user->getKey(),
-        'name' => $user->name,
-        'email' => $user->email,
-        'role' => $this->resolveRoleName($user),
+    $socialAccounts = Schema::hasTable('user_social_accounts')
+        ? $user->socialAccounts()->orderBy('provider')->get()->values()
+        : [];
 
-        'anggota' => $anggota ? [
-            'id_anggota' => $anggota->id_anggota,
-            'nomor_anggota' => $anggota->nomor_anggota,
-            'nomor_register' => $anggota->nomor_register,
-            'nama_lengkap' => $anggota->nama_lengkap,
-            'status_keanggotaan' => $anggota->status_keanggotaan,
-            'nomor_telepon' => $anggota->nomor_telepon,
-            'email' => $anggota->email,
-            'alamat' => $anggota->alamat,
-            'total_simpanan_pokok' => $anggota->total_simpanan_pokok,
-            'level_akses' => $anggota->level_akses,
+        $avatarUrl = $this->resolveUserAvatarUrl($user);
+
+        return [
+            'id' => $user->getKey(),
+            'name' => $user->name,
+            'email' => $user->email,
+            'role' => $this->resolveRoleName($user),
+            'avatar_url' => $avatarUrl,
+            'social_accounts' => $socialAccounts,
+
+            'anggota' => $anggota ? [
+                'id_anggota' => $anggota->id_anggota,
+                'nomor_anggota' => $anggota->nomor_anggota,
+                'nomor_register' => $anggota->nomor_register,
+                'nama_lengkap' => $anggota->nama_lengkap,
+                'status_keanggotaan' => $anggota->status_keanggotaan,
+                'nomor_telepon' => $anggota->nomor_telepon,
+                'email' => $anggota->email,
+                'alamat' => $anggota->alamat,
+                'avatar_url' => $avatarUrl,
+                'total_simpanan_pokok' => $anggota->total_simpanan_pokok,
+                'level_akses' => $anggota->level_akses,
 
             'setoran_awal_sp' => $anggota->setoranAwalSp ? [
                 'id_transaksi_simpanan' => $anggota->setoranAwalSp->id_transaksi_simpanan,
@@ -641,6 +683,72 @@ class AuthController extends Controller
         ] : null,
     ];
 }
+
+    /**
+     * Simpan foto avatar profil pengguna secara terkompresi di storage/app/public/avatars/user_{id}.{ext}
+     */
+    private function saveUserAvatar(User $user, $input): ?string
+    {
+        $compressedPath = \App\Services\ImageCompressionService::compressAndSave(
+            $input,
+            'avatars',
+            600,
+            600,
+            82,
+            'public'
+        );
+
+        if (!$compressedPath) {
+            return null;
+        }
+
+        $relativePath = ltrim(preg_replace('#^/storage/#', '', $compressedPath), '/');
+        $sourceFullPath = storage_path('app/public/' . $relativePath);
+        if (!is_file($sourceFullPath)) {
+            return $compressedPath;
+        }
+
+        $ext = strtolower(pathinfo($sourceFullPath, PATHINFO_EXTENSION)) ?: 'jpg';
+        $targetDir = storage_path('app/public/avatars');
+        foreach (['webp', 'jpg', 'jpeg', 'png'] as $oldExt) {
+            $oldFile = $targetDir . DIRECTORY_SEPARATOR . 'user_' . $user->getKey() . '.' . $oldExt;
+            if (is_file($oldFile) && $oldFile !== $sourceFullPath) {
+                @unlink($oldFile);
+            }
+        }
+
+        $deterministicName = 'user_' . $user->getKey() . '.' . $ext;
+        $deterministicFullPath = $targetDir . DIRECTORY_SEPARATOR . $deterministicName;
+        if ($sourceFullPath !== $deterministicFullPath) {
+            @rename($sourceFullPath, $deterministicFullPath);
+        }
+
+        $mtime = is_file($deterministicFullPath) ? filemtime($deterministicFullPath) : time();
+        return '/storage/avatars/' . $deterministicName . '?v=' . $mtime;
+    }
+
+    /**
+     * Resolusi URL avatar pengguna dari kolom tabel (jika ada) atau berkas di storage/app/public/avatars/
+     */
+    private function resolveUserAvatarUrl(User $user): ?string
+    {
+        if (Schema::hasColumn($user->getTable(), 'avatar_url')) {
+            $colVal = $user->getAttribute('avatar_url');
+            if (is_string($colVal) && trim($colVal) !== '') {
+                return trim($colVal);
+            }
+        }
+
+        $targetDir = storage_path('app/public/avatars');
+        foreach (['webp', 'jpg', 'jpeg', 'png'] as $ext) {
+            $candidate = $targetDir . DIRECTORY_SEPARATOR . 'user_' . $user->getKey() . '.' . $ext;
+            if (is_file($candidate)) {
+                return '/storage/avatars/user_' . $user->getKey() . '.' . $ext . '?v=' . filemtime($candidate);
+            }
+        }
+
+        return null;
+    }
 
 
     /**

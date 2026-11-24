@@ -7,14 +7,18 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Cms\CmsAdminController;
 use App\Http\Controllers\Cms\CmsPublicController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\Auth\SocialAccountController;
+use App\Http\Controllers\Ai\AiConsultantController;
 use App\Http\Controllers\Sistem\PeranController;
 use App\Http\Controllers\Sistem\HakAksesController;
 use App\Http\Controllers\Sistem\PeranHakAksesController;
 use App\Http\Controllers\Sistem\LogAuditController;
 use App\Http\Controllers\Sistem\PengaturanSistemController;
 use App\Http\Controllers\Sistem\PenggunaController;
+use App\Http\Controllers\Sistem\NotifikasiSiaranController;
 use App\Http\Controllers\Keanggotaan\AnggotaController;
 use App\Http\Controllers\Keuangan\AkunKasBankController;
+use App\Http\Controllers\Keuangan\DokuPaymentController;
 use App\Http\Controllers\Keuangan\KategoriTransaksiKeuanganController;
 use App\Http\Controllers\Keuangan\TransaksiKeuanganController;
 use App\Http\Controllers\Simpanan\JenisSimpananController;
@@ -99,6 +103,8 @@ Route::middleware('api-auth')->group(function () {
 // SISTEM & AKSES
 Route::post('/auth/login', [AuthController::class, 'login']);
 Route::post('auth/register-anggota', [AuthController::class, 'registerAnggota']);
+Route::get('/auth/social-accounts/public', [SocialAccountController::class, 'publicList']);
+Route::post('/auth/social-login', [SocialAccountController::class, 'socialLogin']);
 Route::get('/cms/content', [CmsPublicController::class, 'getContent'])->name('cms.public.content');
 Route::get('pengaturan-pembayaran', [PengaturanSistemController::class, 'getPembayaran']);
 Route::get('pengaturan-pembayaran/download-qris', [PengaturanSistemController::class, 'downloadQris']);
@@ -107,6 +113,9 @@ Route::get('pengaturan-pembayaran/download-qris', [PengaturanSistemController::c
 Route::middleware('api-auth')->group(function () {
     Route::get('/auth/me', [AuthController::class, 'me']);
     Route::post('/auth/logout', [AuthController::class, 'logout']);
+    Route::get('/auth/social-accounts', [SocialAccountController::class, 'index']);
+    Route::post('/auth/social-accounts/link', [SocialAccountController::class, 'link']);
+    Route::delete('/auth/social-accounts/{provider}', [SocialAccountController::class, 'unlink']);
     Route::put(
         '/auth/change-password',
         [AuthController::class, 'changePassword']
@@ -116,6 +125,22 @@ Route::middleware('api-auth')->group(function () {
         [AuthController::class, 'updateProfile']
     );
     Route::post('/auth/refresh', [AuthController::class, 'refresh']);
+});
+
+// Webhook Publik DOKU HTTP Notifications (verifikasi HMAC-SHA256 Signature)
+Route::post('/payment-gateway/doku/webhook', [DokuPaymentController::class, 'webhook']);
+
+// Sahabat AI (Konsultan Finansial & Analisis Usaha - JWT Protected)
+Route::prefix('ai')->middleware('api-auth')->group(function () {
+    Route::post('/chat', [AiConsultantController::class, 'chat']);
+    Route::post('/analyze-business', [AiConsultantController::class, 'analyzeBusiness']);
+    Route::post('/scan-receipt', [AiConsultantController::class, 'scanReceipt']);
+});
+
+// Payment Gateway DOKU Sandbox (JWT Protected)
+Route::prefix('payment-gateway/doku')->middleware('api-auth')->group(function () {
+    Route::post('/create', [DokuPaymentController::class, 'create']);
+    Route::get('/status/{invoice}', [DokuPaymentController::class, 'status']);
 });
 // Seluruh endpoint operasional dan administrasi wajib memakai autentikasi.
 Route::middleware('api-auth')->group(function () {
@@ -163,6 +188,11 @@ Route::delete('pengaturan-sistem/{id_pengaturan}', [PengaturanSistemController::
 Route::get('admin/users', [PenggunaController::class, 'index'])->middleware('role:admin,ketua,sekretaris');
 Route::patch('admin/users/{id}/status', [PenggunaController::class, 'updateStatus'])->middleware('role:admin,ketua');
 Route::patch('admin/users/{id}/role', [PenggunaController::class, 'updateRole'])->middleware('role:admin,ketua');
+
+// NOTIFIKASI & SIARAN PENGURUS
+Route::get('notifications', [NotifikasiSiaranController::class, 'index']);
+Route::post('admin/notifications', [NotifikasiSiaranController::class, 'store'])->middleware('role:admin,ketua,sekretaris,bendahara');
+Route::delete('admin/notifications/{id}', [NotifikasiSiaranController::class, 'destroy'])->middleware('role:admin,ketua,sekretaris,bendahara');
 
 // KEANGGOTAAN
 

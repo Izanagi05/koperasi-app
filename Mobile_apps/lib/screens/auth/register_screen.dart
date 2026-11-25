@@ -95,8 +95,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
       setState(() => _errorMessage = 'Format email tidak valid (atau kosongkan jika mendaftar pakai No. HP).');
       return false;
     }
-    if (pass.isEmpty || pass.length < 6) {
-      setState(() => _errorMessage = 'Kata sandi minimal terdiri dari 6 karakter.');
+    if (pass.isEmpty || pass.length < 8) {
+      setState(() => _errorMessage = 'Kata sandi minimal terdiri dari 8 karakter.');
       return false;
     }
     if (pass != confirmPass) {
@@ -137,6 +137,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
     }
     if (address.isEmpty || address.length < 6) {
       setState(() => _errorMessage = 'Alamat domisili lengkap wajib diisi (Desa, Blok, RT/RW).');
+      return false;
+    }
+    if (!_isKtpAttached) {
+      setState(() => _errorMessage = 'Foto e-KTP wajib diunggah untuk verifikasi sekretariat.');
       return false;
     }
     return true;
@@ -638,7 +642,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         const SizedBox(height: 16),
 
         // Kata Sandi
-        _buildInputLabel('Kata Sandi (Minimal 6 Karakter) *'),
+        _buildInputLabel('Kata Sandi (Minimal 8 Karakter) *'),
         _buildPillTextField(
           controller: _passwordController,
           hintText: 'Buat kata sandi aman',

@@ -89,28 +89,7 @@ export default function AdminLayout() {
   const location = useLocation();
   const navigation = useNavigation();
   const isRouteNavigating = navigation.state === "loading";
-  const prevAdminPathRef = useRef<string>(location.pathname);
-  const [isPageSwitching, setIsPageSwitching] = useState(false);
-
-  useEffect(() => {
-    const prevPath = prevAdminPathRef.current;
-    if (prevPath === location.pathname) return;
-    prevAdminPathRef.current = location.pathname;
-
-    // Jangan tampilkan skeleton ulang saat berpindah sub-tab di dalam CMS (/admin/konten/*)
-    const bothInCms =
-      prevPath.startsWith("/admin/konten") &&
-      location.pathname.startsWith("/admin/konten");
-    if (bothInCms) return;
-
-    setIsPageSwitching(true);
-    const timer = window.setTimeout(() => {
-      setIsPageSwitching(false);
-    }, 200);
-    return () => window.clearTimeout(timer);
-  }, [location.pathname]);
-
-  const showAdminSkeleton = isRouteNavigating || isPageSwitching;
+  const showAdminSkeleton = isRouteNavigating;
   const sessionInitialized = useAppSelector(
     (state) => state.autentikasi.sessionInitialized,
   );
@@ -350,28 +329,48 @@ export default function AdminLayout() {
     }
 
     else if (group === "audit") {
-      void dispatch(fetchLogAuditLogs());
+      if (["admin", "ketua", "pengawas"].includes(pengguna.role)) {
+        void dispatch(fetchLogAuditLogs());
+      }
     }
 
     else if (group === "dashboard") {
-      void Promise.allSettled([
-        dispatch(fetchLogAuditLogs()),
+      const canAudit = ["admin", "ketua", "pengawas"].includes(pengguna.role);
+      const canFinanceOps = ["admin", "ketua", "bendahara", "pengawas"].includes(
+        pengguna.role,
+      );
+
+      const tasks: Promise<any>[] = [
         dispatch(fetchAnggota()),
         dispatch(fetchPinjaman()),
         dispatch(fetchSimpanan()),
         dispatch(fetchKeuanganOverview()),
-        dispatch(fetchCashBankAccounts(false)),
-        dispatch(fetchKeuanganCategories()),
-        dispatch(fetchKeuanganTransaksi()),
-        dispatch(fetchAkuntansiPeriods()),
-        dispatch(fetchAkuntansiAccounts()),
-        dispatch(fetchGeneralJournals()),
-        dispatch(fetchPersediaanItems()),
-        dispatch(fetchPersediaanPurchases()),
-        dispatch(fetchPersediaanSales()),
-        dispatch(fetchShuPeriods(year)),
-      ]).then((results) => {
-        const shuResult = results[14];
+      ];
+
+      if (canAudit) {
+        tasks.push(dispatch(fetchLogAuditLogs()));
+      }
+
+      let shuPeriodTaskIndex = -1;
+      if (canFinanceOps) {
+        tasks.push(
+          dispatch(fetchCashBankAccounts(false)),
+          dispatch(fetchKeuanganCategories()),
+          dispatch(fetchKeuanganTransaksi()),
+          dispatch(fetchAkuntansiPeriods()),
+          dispatch(fetchAkuntansiAccounts()),
+          dispatch(fetchGeneralJournals()),
+          dispatch(fetchPersediaanItems()),
+          dispatch(fetchPersediaanPurchases()),
+          dispatch(fetchPersediaanSales()),
+        );
+        shuPeriodTaskIndex = tasks.length;
+        tasks.push(dispatch(fetchShuPeriods(year)));
+      }
+
+      void Promise.allSettled(tasks).then((results) => {
+        if (shuPeriodTaskIndex < 0) return;
+        const shuResult = results[shuPeriodTaskIndex];
         if (
           shuResult &&
           shuResult.status === "fulfilled" &&
@@ -383,7 +382,7 @@ export default function AdminLayout() {
         }
       });
 
-      if (pengguna.role === "sekretaris" || pengguna.role === "ketua") {
+      if (["admin", "sekretaris", "ketua"].includes(pengguna.role)) {
         void dispatch(ambilKontenCmsAdmin());
       }
     }
@@ -475,28 +474,13 @@ export default function AdminLayout() {
 
           {/* PAGE CONTENT */}
           <div className="w-full min-w-0 flex-1">
-            {showAdminSkeleton ? (
-              <AdminModuleSkeleton
-                pathname={navigation.location?.pathname || location.pathname}
-              />
-            ) : (
-              <Suspense
-                fallback={
-                  <AdminModuleSkeleton pathname={location.pathname} />
-                }
-              >
-                <div
-                  key={
-                    location.pathname.startsWith("/admin/konten")
-                      ? "/admin/konten"
-                      : location.pathname
-                  }
-                  className="page-transition-enter"
-                >
-                  <Outlet />
-                </div>
-              </Suspense>
-            )}
+            <Suspense
+              fallback={
+                <AdminModuleSkeleton pathname={navigation.location?.pathname || location.pathname} />
+              }
+            >
+              <Outlet />
+            </Suspense>
           </div>
 
           {/* FOOTER PENGURUS — MINIMALIS BENTO CARD (LOGO, IDENTITAS & HAK CIPTA TANPA LINK) */}

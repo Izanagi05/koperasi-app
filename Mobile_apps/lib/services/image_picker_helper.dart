@@ -23,6 +23,24 @@ class PickedImageResult {
 class ImagePickerHelper {
   static final ImagePicker _imagePicker = ImagePicker();
 
+  static Future<PickedImageResult?> _pickWithFilePicker() async {
+    final files = await FilePicker.pickFiles(type: FileType.image);
+    if (files.isEmpty) return null;
+
+    final file = files.first;
+    final bytes = await file.readAsBytes();
+    if (bytes.isEmpty) return null;
+
+    final ext = (file.extension ?? 'jpg').toLowerCase();
+    final mime = _mimeFromExt(ext);
+    return PickedImageResult(
+      bytes: bytes,
+      fileName: file.name,
+      mimeType: mime,
+      dataUri: 'data:$mime;base64,${base64Encode(bytes)}',
+    );
+  }
+
   /// Memilih foto dari Galeri atau Kamera dengan fallback otomatis
   static Future<PickedImageResult?> pickImage({
     required bool fromCamera,
@@ -44,7 +62,9 @@ class ImagePickerHelper {
           final bytes = await file.readAsBytes();
           final ext = _extractExtension(file.name);
           final mime = _mimeFromExt(ext);
-          final name = file.name.isNotEmpty ? file.name : 'kamera_${DateTime.now().millisecondsSinceEpoch}.jpg';
+          final name = file.name.isNotEmpty
+              ? file.name
+              : 'kamera_${DateTime.now().millisecondsSinceEpoch}.jpg';
           return PickedImageResult(
             bytes: bytes,
             fileName: name,
@@ -53,31 +73,15 @@ class ImagePickerHelper {
           );
         }
       } catch (e) {
-        debugPrint('ImagePickerHelper: Kamera image_picker error/dibatalkan: $e. Mencoba fallback ke file_picker...');
+        debugPrint(
+          'ImagePickerHelper: Kamera image_picker error/dibatalkan: $e. Mencoba fallback ke file_picker...',
+        );
       }
 
       // Fallback untuk Web jika browser membatasi direct capture kamera (misal HTTP biasa)
       try {
-        final result = await FilePicker.pickFiles(
-          type: FileType.image,
-          allowMultiple: false,
-          withData: true,
-        );
-
-        if (result != null && result.files.isNotEmpty) {
-          final file = result.files.first;
-          final bytes = file.bytes;
-          if (bytes != null && bytes.isNotEmpty) {
-            final ext = (file.extension ?? 'jpg').toLowerCase();
-            final mime = _mimeFromExt(ext);
-            return PickedImageResult(
-              bytes: bytes,
-              fileName: file.name,
-              mimeType: mime,
-              dataUri: 'data:$mime;base64,${base64Encode(bytes)}',
-            );
-          }
-        }
+        final picked = await _pickWithFilePicker();
+        if (picked != null) return picked;
       } catch (e) {
         debugPrint('ImagePickerHelper: Fallback FilePicker juga gagal: $e');
       }
@@ -88,28 +92,12 @@ class ImagePickerHelper {
     // Di Web mobile (Chrome/Safari), FilePicker terbukti paling handal membuka dialog native OS.
     if (kIsWeb) {
       try {
-        final result = await FilePicker.pickFiles(
-          type: FileType.image,
-          allowMultiple: false,
-          withData: true,
-        );
-
-        if (result != null && result.files.isNotEmpty) {
-          final file = result.files.first;
-          final bytes = file.bytes;
-          if (bytes != null && bytes.isNotEmpty) {
-            final ext = (file.extension ?? 'jpg').toLowerCase();
-            final mime = _mimeFromExt(ext);
-            return PickedImageResult(
-              bytes: bytes,
-              fileName: file.name,
-              mimeType: mime,
-              dataUri: 'data:$mime;base64,${base64Encode(bytes)}',
-            );
-          }
-        }
+        final picked = await _pickWithFilePicker();
+        if (picked != null) return picked;
       } catch (e) {
-        debugPrint('ImagePickerHelper: Web FilePicker error: $e, mencoba fallback ImagePicker...');
+        debugPrint(
+          'ImagePickerHelper: Web FilePicker error: $e, mencoba fallback ImagePicker...',
+        );
       }
     }
 

@@ -1,6 +1,6 @@
 
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
-import { ADMIN_MENU, SECTION_NAV } from "@/config/navigation";
+import { ADMIN_MENU, SECTION_NAV, SYSTEM_NAV_ITEMS } from "@/config/navigation";
 import { canAccess } from "@/config/access";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { logoutPengguna } from "@/store/slices/autentikasiSlice";
@@ -24,15 +24,13 @@ interface AdminSidebarProps {
   onOpenProfile?: () => void;
 }
 
-const getCategory = (to: string) => {
+const getCategory = (to: string, label?: string) => {
+  if (label === "Sistem") return "reports";
   if (to === ROUTES.admin.dashboard.root || to.startsWith("/admin/dashboard/")) {
     return "main";
   }
 
-  if (
-    to.startsWith("/admin/keanggotaan") ||
-    to.startsWith("/admin/pengguna")
-  ) {
+  if (to.startsWith("/admin/keanggotaan")) {
     return "members";
   }
 
@@ -129,9 +127,16 @@ export default function AdminSidebar({
     return item;
   });
 
-  const activeSection = SECTION_NAV.find(
-    (s) => pathname === s.prefix || pathname.startsWith(`${s.prefix}/`),
-  );
+  const activeSection = isSystemPath
+    ? {
+        prefix: "/admin/sistem",
+        items: SYSTEM_NAV_ITEMS.filter(
+          (sub) => !pengguna || canAccess(sub.to, pengguna.role),
+        ),
+      }
+    : SECTION_NAV.find(
+        (s) => pathname === s.prefix || pathname.startsWith(`${s.prefix}/`),
+      );
 
   const pendingMembersCount = (Array.isArray(memberItems) ? memberItems : []).filter(
     (m: any) =>
@@ -296,7 +301,7 @@ export default function AdminSidebar({
         <nav className="scrollbar-none flex-1 space-y-5 overflow-y-auto px-4 py-4">
           {GROUPS.map((group) => {
             const groupItems = items.filter(
-              (item) => getCategory(item.to) === group.id,
+              (item) => getCategory(item.to, item.label) === group.id,
             );
 
             if (groupItems.length === 0) return null;

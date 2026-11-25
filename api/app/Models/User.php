@@ -74,4 +74,8 @@ class User extends Authenticatable implements JWTSubject
     {
         return $this->hasOne(\App\Models\Sistem\Peran::class, 'id_peran', 'id_peran');
     }
+    public function socialAccounts()
+    {
+        return $this->hasMany(UserSocialAccount::class, 'user_id', 'id');
+    }
 }

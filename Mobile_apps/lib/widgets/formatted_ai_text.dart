@@ -51,21 +51,33 @@ class FormattedAiText extends StatelessWidget {
     );
   }
 
-  /// Memproses baris bullet poin dan membuang format asteris cacat/bocor
+  /// Memproses baris bullet poin, heading, pemisah, dan membuang asteris cacat/bocor
   String _preprocessText(String raw) {
-    final lines = raw.split('\n');
+    final lines = raw.replaceAll('\r\n', '\n').replaceAll('\r', '\n').split('\n');
     final processed = <String>[];
 
     for (var line in lines) {
       var trimmed = line.trimRight();
 
-      // Ubah "* " atau "- " di awal baris menjadi bullet cantik "• "
-      if (RegExp(r'^\s*[\*\-]\s+').hasMatch(trimmed)) {
-        trimmed = trimmed.replaceFirst(RegExp(r'^\s*[\*\-]\s+'), '• ');
+      // Lewati garis pemisah Markdown "---", "***", "___"
+      if (RegExp(r'^\s*([-*_]){3,}\s*$').hasMatch(trimmed)) {
+        continue;
       }
 
-      // Bersihkan kasus asteris tripel atau nyasar yang merusak tampilan
-      trimmed = trimmed.replaceAll('***', '**');
+      // Ubah heading Markdown "# Judul" / "### 1. Judul" menjadi baris tebal bersih
+      final headingMatch = RegExp(r'^\s*#{1,6}\s+(.+)$').firstMatch(trimmed);
+      if (headingMatch != null) {
+        final headingText = headingMatch.group(1)!.replaceAll('**', '').trim();
+        trimmed = '**$headingText**';
+      }
+
+      // Ubah "* ", "- ", "+ " di awal baris menjadi bullet cantik "• "
+      if (RegExp(r'^\s*[\*\-\+]\s+').hasMatch(trimmed)) {
+        trimmed = trimmed.replaceFirst(RegExp(r'^\s*[\*\-\+]\s+'), '• ');
+      }
+
+      // Bersihkan backtick kode dan asteris tripel
+      trimmed = trimmed.replaceAll('`', '').replaceAll('***', '**');
 
       // Jika jumlah '**' ganjil (artinya ada penutup bold yang tertinggal), hapus '**' terakhir
       final count = RegExp(r'\*\*').allMatches(trimmed).length;
@@ -79,7 +91,7 @@ class FormattedAiText extends StatelessWidget {
       processed.add(trimmed);
     }
 
-    return processed.join('\n');
+    return processed.join('\n').replaceAll(RegExp(r'\n{3,}'), '\n\n').trim();
   }
 
   /// Memecah teks menjadi daftar TextSpan dengan styling yang tepat

@@ -379,7 +379,7 @@ Rujukan requirement memakai ID di `PRD.md` v2.0 (REQ-*, AC-*).
     - **Total Simpanan Pokok**: `Rp 19.785.000,00` (100% match buku Excel)
     - **Total Simpanan Wajib**: `Rp 4.510.000,00` (100% match buku Excel)
     - **Grand Total Simpanan**: `Rp 24.295.000,00` (100% match buku Excel)
-  - Menyediakan daftar lengkap seluruh akun pengurus dan 47 anggota di [`data_acc.md`](file:///c:/TUGAS/Semester%205/OpsiProyek1/data_acc.md) (password pengurus: `password123` / `admin123`, password 47 anggota: `default123`).
+  - Menyediakan daftar lengkap seluruh akun pengurus dan 47 anggota di [`data_acc.md`](data_acc.md) (password pengurus: `password123` / `admin123`, password 47 anggota: `default123`).
   - Verifikasi: `php api/artisan db:seed --force` lulus 100%, `php -l` lulus, dan `npm --prefix appfiks run build` lulus (`built in 2.27s`).
 
 ### Diperbaiki (Resolusi URL Aset & Storage Lintas Perangkat / Wi-Fi LAN)

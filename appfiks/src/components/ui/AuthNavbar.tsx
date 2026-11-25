@@ -15,7 +15,7 @@ import {
   Wallet,
 } from "lucide-react";
 
-import { ADMIN_MENU } from "@/config/navigation";
+import { ADMIN_MENU, SYSTEM_NAV_ITEMS } from "@/config/navigation";
 import { canAccess } from "@/config/access";
 import { ROUTES } from "@/config/routes";
 import { useAppSelector } from "@/store/hooks";
@@ -155,7 +155,8 @@ export default function AuthNavbar({
       : "Panel Pengurus");
 
   // ICON MENU
-  const getMenuIcon = (to: string) => {
+  const getMenuIcon = (to: string, label?: string) => {
+    if (label === "Sistem") return <Settings size={14} />;
     if (to.includes("dashboard")) return <LayoutGrid size={14} />;
     if (to.includes("keanggotaan") || to.includes("pengguna")) {
       return <Users size={14} />;
@@ -255,11 +256,11 @@ export default function AuthNavbar({
 
             return (
               <NavLink
-                key={item.to}
+                key={item.label}
                 to={item.to}
-                className={`px-2.5 xl:px-3.5 py-1.5 xl:py-2 rounded-full text-[11px] xl:text-xs font-semibold transition-all duration-200 cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+                className={`px-2.5 xl:px-3.5 py-1.5 xl:py-2 rounded-full text-[11px] xl:text-xs font-semibold transition-colors duration-150 cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
                   isActive
-                    ? "bg-[#09A46E] text-white font-bold shadow-xs shadow-[#09A46E]/25"
+                    ? "bg-[#09A46E] text-white shadow-xs shadow-[#09A46E]/25"
                     : "text-[#6B7280] hover:text-[#111827] hover:bg-[#F2F6F4]"
                 }`}
               >
@@ -268,7 +269,7 @@ export default function AuthNavbar({
                     isActive ? "text-white" : "text-[#09A46E]/80"
                   }
                 >
-                  {getMenuIcon(item.to)}
+                  {getMenuIcon(item.to, item.label)}
                 </span>
                 <span>{item.label}</span>
                 {badgeCount ? (

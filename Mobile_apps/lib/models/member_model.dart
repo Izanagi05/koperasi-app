@@ -54,7 +54,10 @@ class MemberProfile {
     Map<String, dynamic>? member,
     Map<String, dynamic>? savingsSummary,
   }) {
-    final m = member ?? user['member'] as Map<String, dynamic>? ?? {};
+    final m = member ??
+        (user['anggota'] as Map<String, dynamic>?) ??
+        (user['member'] as Map<String, dynamic>?) ??
+        {};
 
     MemberCategory parseCategory(String? cat, String? occ) {
       final combined = '${cat ?? ''} ${occ ?? ''}'.toLowerCase();
@@ -70,60 +73,115 @@ class MemberProfile {
       return defaultVal;
     }
 
-    final paidPokok = parseIntVal(m['simpanan_pokok_paid_amount'] ?? m['simpananPokokPaidAmount'], 0);
+    String normalizeStatus(String raw, String role, int pokokPaid) {
+      final s = raw.toLowerCase().trim();
+      if (s == 'aktif' || s == 'active') return 'ACTIVE';
+      if (s == 'menunggu_sp' || s == 'payment_pending') return 'PAYMENT_PENDING';
+      if (s == 'menunggu_verifikasi' ||
+          s == 'menunggu_revisi' ||
+          s == 'pending_verification' ||
+          s == 'unverified') {
+        return 'PENDING_VERIFICATION';
+      }
+      if (s == 'keluar' || s == 'nonaktif' || s == 'non-aktif') return 'INACTIVE';
+      if (role == 'calon_anggota') {
+        return pokokPaid > 0 ? 'PAYMENT_PENDING' : 'PENDING_VERIFICATION';
+      }
+      if (role == 'anggota') return 'ACTIVE';
+      return raw.isNotEmpty ? raw.toUpperCase() : 'ACTIVE';
+    }
+
+    final paidPokok = parseIntVal(
+      m['total_simpanan_pokok'] ??
+          m['simpanan_pokok_paid_amount'] ??
+          m['simpananPokokPaidAmount'],
+      0,
+    );
     final summaryPokok = savingsSummary != null ? parseIntVal(savingsSummary['pokok'], 0) : 0;
     final pokok = summaryPokok > paidPokok ? summaryPokok : paidPokok;
 
-    final paidWajib = parseIntVal(m['simpanan_wajib_total'] ?? m['simpananWajibTotal'], 0);
+    final paidWajib = parseIntVal(
+      m['total_simpanan_wajib'] ?? m['simpanan_wajib_total'] ?? m['simpananWajibTotal'],
+      0,
+    );
     final summaryWajib = savingsSummary != null ? parseIntVal(savingsSummary['wajib'], 0) : 0;
     final wajib = summaryWajib > paidWajib ? summaryWajib : paidWajib;
 
-    final paidSukarela = parseIntVal(m['simpanan_sukarela_total'] ?? m['simpananSukarelaTotal'], 0);
-    final summarySukarela = savingsSummary != null ? parseIntVal(savingsSummary['sukarela'], 0) : 0;
+    final paidSukarela = parseIntVal(
+      m['total_simpanan_sukarela'] ??
+          m['simpanan_sukarela_total'] ??
+          m['simpananSukarelaTotal'],
+      0,
+    );
+    final summarySukarela =
+        savingsSummary != null ? parseIntVal(savingsSummary['sukarela'], 0) : 0;
     final sukarela = summarySukarela > paidSukarela ? summarySukarela : paidSukarela;
 
-    final occupationStr = (m['occupation'] ?? 'Wirausaha Purna PMI').toString();
-    final rawStatus = (m['status'] ?? (user['role'] == 'calon_anggota' ? 'PENDING_VERIFICATION' : 'ACTIVE')).toString();
-    final statusStr = (user['role'] == 'anggota' && pokok >= 100000) ? 'ACTIVE' : rawStatus;
+    final roleStr = (user['role'] ?? '').toString().toLowerCase().trim();
+    final occupationStr =
+        (m['pekerjaan'] ?? m['occupation'] ?? 'Wirausaha Purna PMI').toString();
+    final rawStatus = (m['status_keanggotaan'] ?? m['status'] ?? '').toString();
+    final statusStr = normalizeStatus(rawStatus, roleStr, pokok);
+    final levelAkses = parseIntVal(m['level_akses'], 0);
     final totalPW = pokok + wajib;
-    final bool wajibUnlocked = (m['isWajibSavingsUnlocked'] ?? m['is_wajib_savings_unlocked']) == true ||
-        statusStr.toUpperCase() == 'ACTIVE' ||
-        pokok >= 100000;
-    final bool loanUnlocked = (m['isLoanFeatureUnlocked'] ?? m['is_loan_feature_unlocked']) == true ||
-        totalPW >= 500000;
-    final bool allUnlocked = (m['isAllFeaturesUnlocked'] ?? m['is_all_features_unlocked']) == true ||
-        totalPW >= 1000000;
 
-    final String rawAvatar = (user['avatar_url'] ?? '').toString().trim();
+    final bool wajibUnlocked =
+        (m['isWajibSavingsUnlocked'] ?? m['is_wajib_savings_unlocked']) == true ||
+            statusStr == 'ACTIVE' ||
+            levelAkses >= 1 ||
+            pokok >= 100000;
+    final bool loanUnlocked =
+        (m['isLoanFeatureUnlocked'] ?? m['is_loan_feature_unlocked']) == true ||
+            levelAkses >= 2 ||
+            totalPW >= 500000;
+    final bool allUnlocked =
+        (m['isAllFeaturesUnlocked'] ?? m['is_all_features_unlocked']) == true ||
+            levelAkses >= 3 ||
+            totalPW >= 1000000;
+
+    final String rawAvatar = (user['avatar_url'] ?? m['avatar_url'] ?? '').toString().trim();
     final String resolvedAvatar;
     if (rawAvatar.isEmpty) {
       resolvedAvatar = '';
-    } else if (rawAvatar.startsWith('http://') || rawAvatar.startsWith('https://')) {
+    } else if (rawAvatar.startsWith('http://') ||
+        rawAvatar.startsWith('https://') ||
+        rawAvatar.startsWith('data:')) {
       resolvedAvatar = rawAvatar;
     } else if (rawAvatar.startsWith('/')) {
       final origin = ApiService().baseUrl.replaceAll('/api', '');
       resolvedAvatar = '$origin$rawAvatar';
     } else {
-      resolvedAvatar = rawAvatar;
+      final origin = ApiService().baseUrl.replaceAll('/api', '');
+      resolvedAvatar = '$origin/$rawAvatar';
     }
 
     return MemberProfile(
-      id: m['id']?.toString() ?? user['id']?.toString() ?? '1',
-      memberNumber: m['member_number'] ?? m['memberNumber'] ?? 'CALON-2026',
-      fullName: m['full_name'] ?? m['fullName'] ?? user['name'] ?? 'Anggota Koperasi',
-      nik: m['nik'] ?? '-',
-      category: parseCategory(m['category'], occupationStr),
-      countryOrigin: m['country_of_placement'] ?? occupationStr,
-      phone: m['phone'] ?? user['phone'] ?? '-',
-      email: m['email'] ?? user['email'] ?? '-',
-      address: m['address'] ?? 'Indramayu',
-      subdistrict: m['subdistrict'] ?? 'Kabupaten Indramayu',
+      id: (m['id_anggota'] ?? m['id'] ?? user['id'] ?? '1').toString(),
+      memberNumber: (m['nomor_anggota'] ??
+              m['nomor_register'] ??
+              m['member_number'] ??
+              m['memberNumber'] ??
+              'CALON-2026')
+          .toString(),
+      fullName: (m['nama_lengkap'] ??
+              m['full_name'] ??
+              m['fullName'] ??
+              user['name'] ??
+              'Anggota Koperasi')
+          .toString(),
+      nik: (m['nik'] ?? '-').toString(),
+      category: parseCategory(m['kategori']?.toString() ?? m['category']?.toString(), occupationStr),
+      countryOrigin: (m['negara_penempatan'] ?? m['country_of_placement'] ?? occupationStr).toString(),
+      phone: (m['nomor_telepon'] ?? m['phone'] ?? user['phone'] ?? '-').toString(),
+      email: (m['email'] ?? user['email'] ?? '-').toString(),
+      address: (m['alamat'] ?? m['address'] ?? 'Indramayu').toString(),
+      subdistrict: (m['kecamatan'] ?? m['subdistrict'] ?? 'Kabupaten Indramayu').toString(),
       avatarUrl: resolvedAvatar,
       simpananPokok: pokok,
       simpananWajib: wajib,
       simpananSukarela: sukarela,
-      activeBusinessName: m['business_name'] ?? occupationStr,
-      activeBusinessSector: m['business_sector'] ?? occupationStr,
+      activeBusinessName: (m['nama_usaha'] ?? m['business_name'] ?? occupationStr).toString(),
+      activeBusinessSector: (m['sektor_usaha'] ?? m['business_sector'] ?? occupationStr).toString(),
       status: statusStr,
       occupation: occupationStr,
       isWajibSavingsUnlocked: wajibUnlocked,

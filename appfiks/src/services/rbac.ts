@@ -3,7 +3,36 @@
 
 import type { PenggunaRole, Permission } from '../types/index'
 
+const FULL_ADMIN_PERMISSIONS: Permission[] = [
+  'members.view',
+  'members.create',
+  'members.update',
+  'members.verify',
+  'savings.view',
+  'savings.create',
+  'savings.update',
+  'loans.view',
+  'loans.create',
+  'loans.review',
+  'loans.approve',
+  'loans.disburse',
+  'loans.extend',
+  'cash.view',
+  'cash.create',
+  'cash.update',
+  'reports.view',
+  'audit.view',
+  'users.manage',
+  'accounting.manage',
+  'stock.manage',
+  'shu.manage',
+  'shu.approve',
+  'content.manage',
+  'settings.manage',
+]
+
 export const ROLE_PERMISSIONS: Record<PenggunaRole, Permission[]> = {
+<<<<<<< HEAD
   admin: [
     'members.view',
     'members.create',
@@ -58,12 +87,18 @@ export const ROLE_PERMISSIONS: Record<PenggunaRole, Permission[]> = {
     'content.manage',
     'settings.manage',
   ],
+=======
+  admin: FULL_ADMIN_PERMISSIONS,
+  ketua: FULL_ADMIN_PERMISSIONS,
+>>>>>>> ea2b4ec925305239fa1a27ebfff85aaf991b95f7
   bendahara: [
     'members.view', // Read-only member list
     'savings.view',
     'savings.create',
     'savings.update',
     'loans.view',
+    'loans.review', // Tahap 1/2 persetujuan pinjaman (sesuai backend setujui)
+    'loans.approve', // Persetujuan pinjaman bersama Ketua
     'loans.disburse', // Pencairan pinjaman
     'loans.extend', // Pencatatan fee perpanjangan
     'cash.view',
@@ -83,8 +118,6 @@ export const ROLE_PERMISSIONS: Record<PenggunaRole, Permission[]> = {
     'savings.view', // Read-only
     'loans.view',
     'loans.create',
-    'loans.review',
-    'loans.approve', // Persetujuan administrasi pinjaman
     'reports.view',
     'audit.view',
     'content.manage',

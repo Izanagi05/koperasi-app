@@ -33,6 +33,13 @@ const MAP: Record<string, { v: BadgeVariant; l?: string }> = {
   EXTENDED: { v: "warning", l: "Diperpanjang" },
   PAID_OFF: { v: "emerald", l: "Lunas" },
   PAYMENT_PENDING: { v: "warning", l: "Menunggu Simpanan Pokok" },
+  diajukan: { v: "warning", l: "Diajukan" },
+  disetujui: { v: "success", l: "Disetujui" },
+  ditolak: { v: "danger", l: "Ditolak" },
+  dibatalkan: { v: "danger", l: "Dibatalkan" },
+  aktif: { v: "emerald", l: "Aktif" },
+  lunas: { v: "emerald", l: "Lunas" },
+  macet: { v: "danger", l: "Macet" },
 };
 
 export default function StatusBadge({ status, size = "sm" }: { status: string; size?: "sm" | "md" }) {

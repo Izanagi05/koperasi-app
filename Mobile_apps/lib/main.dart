@@ -8,6 +8,7 @@ import 'widgets/bottom_nav_bar.dart';
 import 'screens/splash/splash_screen.dart';
 import 'screens/onboarding/onboarding_screen.dart';
 import 'screens/auth/login_screen.dart';
+import 'screens/auth/register_screen.dart';
 import 'screens/auth/pin_lock_screen.dart';
 import 'screens/home/home_screen.dart';
 import 'screens/loans/loans_screen.dart';
@@ -18,6 +19,7 @@ import 'screens/savings/deposit_screen.dart';
 import 'screens/ai/ai_consultant_screen.dart';
 import 'screens/profile/profile_screen.dart';
 import 'screens/admin/officer_main_scaffold.dart';
+import 'widgets/app_loading_screen.dart';
 import 'widgets/top_notification.dart';
 
 final GlobalKey<NavigatorState> appNavigatorKey = GlobalKey<NavigatorState>();
@@ -66,22 +68,41 @@ class _KoperasiAppState extends State<KoperasiApp> with WidgetsBindingObserver {
   }
 
   Widget _buildCurrentScreen() {
+    // 0. Placeholder tenang selama beberapa milidetik sebelum SharedPreferences terbaca
+    if (!_appState.isSessionLoaded) {
+      return const Scaffold(
+        key: ValueKey('session-boot'),
+        backgroundColor: AppColors.primaryDark,
+        body: SizedBox.shrink(),
+      );
+    }
+
     // 1. Jika sesi login aktif di perangkat, cek apakah kunci PIN 6-Digit diaktifkan khusus akun tersebut
     if (_appState.isAuthenticated) {
       if (_appState.isPinRequired) {
-        return PinLockScreen(appState: _appState);
+        return PinLockScreen(
+          key: const ValueKey('pin-lock'),
+          appState: _appState,
+        );
       }
       // Jika login sebagai Pengurus (Ketua, Sekretaris, Bendahara, Pengawas, Admin),
       // tampilkan Portal Eksekutif Pengurus (sama seperti Website Admin, tanpa halaman anggota)
       if (_appState.isOfficer) {
-        return OfficerMainScaffold(appState: _appState);
+        return OfficerMainScaffold(
+          key: const ValueKey('officer-portal'),
+          appState: _appState,
+        );
       }
-      return MainNavigationScaffold(appState: _appState);
+      return MainNavigationScaffold(
+        key: const ValueKey('member-portal'),
+        appState: _appState,
+      );
     }
 
     // 2. Tampilkan Splash Screen hanya jika belum pernah dibuka atau belum login
     if (!_appState.hasSeenSplash) {
       return SplashScreen(
+        key: const ValueKey('splash'),
         onFinish: () => _appState.completeSplash(),
       );
     }
@@ -89,12 +110,24 @@ class _KoperasiAppState extends State<KoperasiApp> with WidgetsBindingObserver {
     // 3. Tampilkan Onboarding hanya untuk pengguna baru
     if (!_appState.hasSeenOnboarding) {
       return OnboardingScreen(
+        key: const ValueKey('onboarding'),
         onFinish: () => _appState.completeOnboarding(),
+        onGetStarted: () {
+          _appState.completeOnboarding();
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            appNavigatorKey.currentState?.push(
+              MaterialPageRoute(
+                builder: (_) => RegisterScreen(appState: _appState),
+              ),
+            );
+          });
+        },
       );
     }
 
     // 4. Form Login jika belum memiliki sesi aktif
     return LoginScreen(
+      key: const ValueKey('login'),
       onLoginSuccess: () {},
       onLoginWithCredentials: (u, p) => _appState.login(u, p),
       appState: _appState,
@@ -116,6 +149,33 @@ class _KoperasiAppState extends State<KoperasiApp> with WidgetsBindingObserver {
             maxScaleFactor: 1.05,
           ),
         );
+        final isTransitioning =
+            _appState.authTransition != AuthTransitionState.none;
+        final contentWithOverlay = Stack(
+          children: [
+            child ?? const SizedBox(),
+            Positioned.fill(
+              child: IgnorePointer(
+                ignoring: !isTransitioning,
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 280),
+                  switchInCurve: Curves.easeOutCubic,
+                  switchOutCurve: Curves.easeInCubic,
+                  child: isTransitioning
+                      ? MigrantCareLoadingScreen(
+                          key: ValueKey(_appState.authTransition.name),
+                          mode: _appState.authTransition ==
+                                  AuthTransitionState.loggingOut
+                              ? LoadingTransitionMode.logout
+                              : LoadingTransitionMode.login,
+                          memberName: _appState.authTransitionName,
+                        )
+                      : const SizedBox.shrink(key: ValueKey('no-transition')),
+                ),
+              ),
+            ),
+          ],
+        );
         return MediaQuery(
           data: clampedMediaQuery,
           child: LayoutBuilder(
@@ -126,16 +186,21 @@ class _KoperasiAppState extends State<KoperasiApp> with WidgetsBindingObserver {
                   alignment: Alignment.center,
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 440),
-                    child: ClipRect(child: child ?? const SizedBox()),
+                    child: ClipRect(child: contentWithOverlay),
                   ),
                 );
               }
-              return child ?? const SizedBox();
+              return contentWithOverlay;
             },
           ),
         );
       },
-      home: _buildCurrentScreen(),
+      home: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 360),
+        switchInCurve: Curves.easeOutCubic,
+        switchOutCurve: Curves.easeInCubic,
+        child: _buildCurrentScreen(),
+      ),
     );
   }
 }

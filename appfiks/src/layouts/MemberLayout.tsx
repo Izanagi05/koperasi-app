@@ -121,6 +121,7 @@ export default function AnggotaLayout({
             : 0;
 
   const officerRoles = [
+    "admin",
     "ketua",
     "bendahara",
     "sekretaris",

@@ -39,9 +39,12 @@ dependencies:
   http: ^1.6.0
   shared_preferences: ^2.5.3
   image_picker: ^1.2.1
-  file_picker: ^11.0.3
+  file_picker: ^13.4.1
   local_auth: ^2.3.0
   google_sign_in: ^6.2.2
+  url_launcher: ^6.3.2
+  webview_flutter: ^4.13.0
+  qr_flutter: ^4.1.0
 
 dev_dependencies:
   flutter_test:

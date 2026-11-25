@@ -20,24 +20,32 @@ class _AiConsultantScreenState extends State<AiConsultantScreen> {
   final _scrollController = ScrollController();
   bool _isSending = false;
 
-  final List<Map<String, String>> _promptSuggestions = [
+  final List<Map<String, dynamic>> _promptSuggestions = [
     {
-      'label': '📊 Hitung Modal Usaha',
+      'label': 'Hitung Modal Usaha',
+      'icon': Icons.analytics_rounded,
+      'color': AppColors.primary,
       'prompt':
           'Bantu saya hitung modal usaha warung sembako dan bibit ternak di Indramayu'
     },
     {
-      'label': '💳 Berapa Sisa Angsuran?',
+      'label': 'Sisa Angsuran',
+      'icon': Icons.credit_score_rounded,
+      'color': AppColors.primaryDark,
       'prompt':
           'Berapa sisa pokok pinjaman dan jadwal angsuran saya berikutnya?'
     },
     {
-      'label': '💰 Catat Kas Warung',
+      'label': 'Catat Kas Warung',
+      'icon': Icons.point_of_sale_rounded,
+      'color': AppColors.accentDark,
       'prompt':
           'Saya mau catat omset penjualan warung hari ini Rp 350.000 dan belanja stok Rp 200.000'
     },
     {
-      'label': '📜 Aturan Pinjaman Koperasi',
+      'label': 'Aturan Pinjaman',
+      'icon': Icons.menu_book_rounded,
+      'color': AppColors.primaryMedium,
       'prompt':
           'Bagaimana syarat dan bunga pinjaman modal usaha produktif bagi anggota purna PMI?'
     },
@@ -163,18 +171,32 @@ class _AiConsultantScreenState extends State<AiConsultantScreen> {
     final messages = widget.appState.chatMessages;
 
     return Scaffold(
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppColors.background,
       appBar: AppBar(
+        backgroundColor: Colors.white,
+        elevation: 0,
         title: Row(
           children: [
-            KikoMascotAvatar(
-              state: KikoState.aiConsultant,
-              size: 34,
-              borderRadius: 10,
+            InkWell(
               onTap: () => showKikoMascotSheet(
                 context,
                 initialState: KikoState.aiConsultant,
                 memberName: widget.appState.member?.fullName.split(' ').first ?? 'Anggota',
+              ),
+              borderRadius: BorderRadius.circular(10),
+              child: Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF1F5F9),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                ),
+                child: const Icon(
+                  Icons.auto_awesome_rounded,
+                  size: 18,
+                  color: AppColors.primary,
+                ),
               ),
             ),
             const SizedBox(width: 10),
@@ -182,12 +204,16 @@ class _AiConsultantScreenState extends State<AiConsultantScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: const [
-                  Text('Sahabat AI Usaha',
-                      style:
-                          TextStyle(fontSize: 14, fontWeight: FontWeight.w900)),
-                  Text('Konsultan Bisnis & Kas PMI Purna',
-                      style: TextStyle(fontSize: 10, color: AppColors.mutedText),
-                      overflow: TextOverflow.ellipsis),
+                  Text(
+                    'Sahabat AI Usaha',
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.dark),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  Text(
+                    'Konsultan Bisnis & Kas PMI Purna',
+                    style: TextStyle(fontSize: 10, color: AppColors.mutedText),
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ],
               ),
             ),
@@ -195,10 +221,21 @@ class _AiConsultantScreenState extends State<AiConsultantScreen> {
         ),
         automaticallyImplyLeading: false,
         actions: [
-          IconButton(
-            icon: const Icon(Icons.tune_rounded, color: AppColors.primary, size: 20),
-            onPressed: _showStylePickerSheet,
-            tooltip: 'Gaya Respon AI',
+          Padding(
+            padding: const EdgeInsets.only(right: 10),
+            child: InkWell(
+              onTap: _showStylePickerSheet,
+              borderRadius: BorderRadius.circular(12),
+              child: Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF1F5F9),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                ),
+                child: const Icon(Icons.tune_rounded, color: AppColors.textMain, size: 18),
+              ),
+            ),
           ),
         ],
       ),
@@ -247,18 +284,21 @@ class _AiConsultantScreenState extends State<AiConsultantScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             child: Row(
               children: _promptSuggestions.map((item) {
+                final chipIcon = item['icon'] as IconData;
                 return Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 4),
                   child: ActionChip(
-                    label: Text(item['label']!),
+                    avatar: Icon(chipIcon, size: 14, color: AppColors.mutedText),
+                    label: Text(item['label'] as String),
                     labelStyle: const TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
                       color: AppColors.dark,
                     ),
                     backgroundColor: Colors.white,
-                    side: const BorderSide(color: AppColors.cardBorder),
-                    onPressed: () => _sendMessage(item['prompt']),
+                    side: const BorderSide(color: Color(0xFFE2E8F0)),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                    onPressed: () => _sendMessage(item['prompt'] as String),
                   ),
                 );
               }).toList(),
@@ -288,11 +328,22 @@ class _AiConsultantScreenState extends State<AiConsultantScreen> {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  IconButton(
-                    onPressed: _isSending ? null : () => _sendMessage(),
-                    icon: const Icon(Icons.send_rounded,
-                        color: AppColors.primary),
-                    tooltip: 'Kirim Pesan',
+                  InkWell(
+                    onTap: _isSending ? null : () => _sendMessage(),
+                    borderRadius: BorderRadius.circular(22),
+                    child: Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: _isSending ? const Color(0xFFCBD5E1) : AppColors.primary,
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.send_rounded,
+                        color: Colors.white,
+                        size: 20,
+                      ),
+                    ),
                   ),
                 ],
               ),

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -12,10 +13,41 @@ class ApiService {
 
   String? _token;
   String? _customBaseUrl;
+  String? _resolvedBaseUrl;
+  Future<String>? _resolvingBaseUrlFuture;
   bool isOfflineMode = false;
+  bool _lastUnauthorized = false;
+  bool get lastUnauthorized => _lastUnauthorized;
+
+  static const List<String> _androidBaseUrlCandidates = [
+    'http://127.0.0.1:8000/api', // Prioritas #1: Perangkat fisik via USB adb reverse tcp:8000
+    'http://localhost:8000/api', // Prioritas #2: Alias localhost USB
+    'http://192.168.1.103:8000/api', // IP Wi-Fi LAN aktif laptop saat ini
+    'http://192.168.1.27:8000/api', // IP Wi-Fi LAN sebelumnya
+    'http://10.0.2.2:8000/api', // Android Emulator
+    'http://192.168.1.182:8000/api', // Fallback IP LAN lama
+  ];
+
+  static const List<String> _iosBaseUrlCandidates = [
+    'http://127.0.0.1:8000/api', // iOS Simulator / USB
+    'http://192.168.1.103:8000/api', // IP Wi-Fi LAN aktif laptop saat ini
+    'http://192.168.1.27:8000/api',
+    'http://192.168.1.182:8000/api',
+  ];
 
   void setBaseUrl(String url) {
     _customBaseUrl = url;
+    _resolvedBaseUrl = null;
+  }
+
+  List<String> _getMobileCandidates() {
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      return _androidBaseUrlCandidates;
+    }
+    if (defaultTargetPlatform == TargetPlatform.iOS) {
+      return _iosBaseUrlCandidates;
+    }
+    return const ['http://localhost:8000/api'];
   }
 
   String get baseUrl {
@@ -26,22 +58,134 @@ class ApiService {
     if (customUrl.isNotEmpty) {
       return customUrl;
     }
-    // Jika dijalankan di browser (Flutter Web), gunakan origin saat ini (misal via ngrok/tunnel/IP LAN)
     if (kIsWeb) {
+      if (Uri.base.host == 'localhost' || Uri.base.host == '127.0.0.1') {
+        return 'http://${Uri.base.host}:8000/api';
+      }
       final origin = Uri.base.origin;
-      // Jika origin bukan null atau kosong, sambungkan ke backend di origin yang sama
       if (origin.isNotEmpty && !origin.startsWith('null')) {
         return '$origin/api';
       }
     }
-    // Jika dijalankan di HP Android / iOS fisik, gunakan IP LAN laptop (192.168.1.4)
-    // agar koneksi stabil baik via Wi-Fi maupun USB tanpa ketergantungan adb reverse
-    if (defaultTargetPlatform == TargetPlatform.android ||
-        defaultTargetPlatform == TargetPlatform.iOS) {
-      return 'http://192.168.1.4:8000/api';
+    if (_resolvedBaseUrl != null && _resolvedBaseUrl!.isNotEmpty) {
+      return _resolvedBaseUrl!;
     }
-    // Default Desktop (Windows/macOS/Linux)
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      return 'http://127.0.0.1:8000/api';
+    }
+    if (defaultTargetPlatform == TargetPlatform.iOS) {
+      return 'http://127.0.0.1:8000/api';
+    }
     return 'http://localhost:8000/api';
+  }
+
+  /// Mendeteksi host API aktif secara otomatis (Emulator `10.0.2.2`, USB `127.0.0.1`, atau IP Wi-Fi LAN)
+  /// agar perubahan IP DHCP tidak memicu TimeoutException.
+  Future<String> resolveBaseUrl({bool forceRefresh = false}) async {
+    if (_customBaseUrl != null && _customBaseUrl!.isNotEmpty) {
+      return _customBaseUrl!;
+    }
+    const customUrl = String.fromEnvironment('API_URL');
+    if (customUrl.isNotEmpty || kIsWeb) {
+      return baseUrl;
+    }
+    if (defaultTargetPlatform != TargetPlatform.android &&
+        defaultTargetPlatform != TargetPlatform.iOS) {
+      return baseUrl;
+    }
+    if (!forceRefresh &&
+        _resolvedBaseUrl != null &&
+        _resolvedBaseUrl!.isNotEmpty) {
+      return _resolvedBaseUrl!;
+    }
+    if (!forceRefresh && _resolvingBaseUrlFuture != null) {
+      return _resolvingBaseUrlFuture!;
+    }
+
+    final future = _probeReachableBaseUrl();
+    _resolvingBaseUrlFuture = future;
+    try {
+      return await future;
+    } finally {
+      if (identical(_resolvingBaseUrlFuture, future)) {
+        _resolvingBaseUrlFuture = null;
+      }
+    }
+  }
+
+  Future<String> _probeReachableBaseUrl() async {
+    final candidates = _getMobileCandidates();
+    final completer = Completer<String?>();
+    var remaining = candidates.length;
+
+    for (var i = 0; i < candidates.length; i++) {
+      final candidate = candidates[i];
+      // Probe semua kandidat sekaligus tanpa penundaan (delay) agar host USB/LAN yang cepat langsung menang
+      Future<void>(() async {
+        try {
+          if (completer.isCompleted) return;
+          final res = await http
+              .get(
+                Uri.parse('$candidate/pengaturan-pembayaran'),
+                headers: const {'Accept': 'application/json'},
+              )
+              .timeout(const Duration(milliseconds: 1800));
+          if (!completer.isCompleted && res.statusCode < 500) {
+            completer.complete(candidate);
+          }
+        } catch (_) {
+          // Abaikan kandidat yang tidak terjangkau
+        } finally {
+          remaining--;
+          if (remaining == 0 && !completer.isCompleted) {
+            completer.complete(null);
+          }
+        }
+      });
+    }
+
+    final found = await completer.future;
+    if (found != null && found.isNotEmpty) {
+      _resolvedBaseUrl = found;
+      debugPrint('ApiService: host aktif terdeteksi -> $found');
+      return found;
+    }
+    return baseUrl;
+  }
+
+  bool _isConnectionFailure(Object error) {
+    if (error is TimeoutException) return true;
+    final msg = error.toString().toLowerCase();
+    return msg.contains('socketexception') ||
+        msg.contains('clientexception') ||
+        msg.contains('connection refused') ||
+        msg.contains('failed host lookup') ||
+        msg.contains('network is unreachable') ||
+        msg.contains('timed out');
+  }
+
+  Future<http.Response> _runWithAutoHost(
+    Future<http.Response> Function(String activeBaseUrl) requestFn,
+  ) async {
+    final firstUrl = await resolveBaseUrl();
+    try {
+      return await requestFn(firstUrl);
+    } catch (e) {
+      if (!_isConnectionFailure(e)) rethrow;
+      _resolvedBaseUrl = null;
+      final refreshedUrl = await resolveBaseUrl(forceRefresh: true);
+      if (refreshedUrl != firstUrl) {
+        return await requestFn(refreshedUrl);
+      }
+      rethrow;
+    }
+  }
+
+  String _formatConnectionError(Object e) {
+    if (_isConnectionFailure(e)) {
+      return 'Server API tidak dapat dijangkau ($baseUrl). Pastikan backend Laravel aktif (php artisan serve --host=0.0.0.0 --port=8000) dan koneksi Emulator / Wi-Fi tersambung.';
+    }
+    return 'Gagal menghubungi server API: $e';
   }
 
   void setToken(String token) {
@@ -61,10 +205,87 @@ class ApiService {
       'Accept': 'application/json',
       'ngrok-skip-browser-warning': 'true',
     };
-    if (withAuth && _token != null) {
+    if (withAuth && _token != null && _token!.isNotEmpty) {
       headers['Authorization'] = 'Bearer $_token';
     }
     return headers;
+  }
+
+  Map<String, dynamic> _decodeJson(String raw) {
+    if (raw.trim().isEmpty) return {};
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is Map<String, dynamic>) return decoded;
+      if (decoded is Map) return Map<String, dynamic>.from(decoded);
+      return {'data': decoded};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  bool _isOk(http.Response response, Map<String, dynamic> body) {
+    if (response.statusCode < 200 || response.statusCode >= 300) return false;
+    if (body.containsKey('status') && body['status'] is bool) {
+      return body['status'] == true;
+    }
+    if (body.containsKey('success') && body['success'] is bool) {
+      return body['success'] == true;
+    }
+    return true;
+  }
+
+  dynamic _extractData(Map<String, dynamic> body) {
+    return body['data'] ?? body;
+  }
+
+  List<Map<String, dynamic>> _extractList(Map<String, dynamic> body) {
+    dynamic d = body['data'];
+    if (d is Map && d['data'] is List) {
+      d = d['data'];
+    }
+    if (d is List) {
+      return d
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+    }
+    return [];
+  }
+
+  String _extractErrorMessage(Map<String, dynamic> body, String fallback) {
+    String msg = (body['message'] ?? fallback).toString();
+    final errSource = body['errors'] ?? body['error'];
+    if (errSource is Map) {
+      final errLines = <String>[];
+      errSource.forEach((_, v) {
+        if (v is List) {
+          errLines.add(v.map((e) => e.toString()).join(', '));
+        } else if (v != null) {
+          errLines.add(v.toString());
+        }
+      });
+      if (errLines.isNotEmpty) {
+        msg = '$msg\n• ${errLines.join('\n• ')}';
+      }
+    } else if (errSource is String &&
+        errSource.isNotEmpty &&
+        errSource != msg) {
+      msg = '$msg ($errSource)';
+    }
+    return msg;
+  }
+
+  String _normalizePaymentMethod(String method) {
+    final upper = method.toUpperCase();
+    if (upper.contains('BRILINK')) return 'BRILINK';
+    if (upper.contains('QRIS') || upper.contains('DOKU')) return 'QRIS';
+    if (upper.contains('TUNAI') ||
+        upper.contains('CASH') ||
+        upper.contains('KAS') ||
+        upper.contains('TEMPAT')) {
+      return 'TUNAI';
+    }
+    return 'TRANSFER BANK';
   }
 
   // ==========================================
@@ -73,18 +294,20 @@ class ApiService {
   Future<CmsPublicData?> getPublicCms() async {
     if (isOfflineMode) return null;
     try {
-      final response = await http
-          .get(
-            Uri.parse('$baseUrl/public/cms'),
-            headers: _buildHeaders(withAuth: false),
-          )
-          .timeout(const Duration(seconds: 8));
+      final response = await _runWithAutoHost(
+        (activeUrl) => http
+            .get(
+              Uri.parse('$activeUrl/cms/content'),
+              headers: _buildHeaders(withAuth: false),
+            )
+            .timeout(const Duration(seconds: 8)),
+      );
 
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
-        if (data['success'] == true && data['data'] != null) {
-          return CmsPublicData.fromJson(data['data']);
-        }
+      final body = _decodeJson(response.body);
+      if (_isOk(response, body) && body['data'] is Map) {
+        return CmsPublicData.fromJson(
+          Map<String, dynamic>.from(body['data'] as Map),
+        );
       }
     } catch (e) {
       debugPrint('ApiService.getPublicCms error: $e');
@@ -110,112 +333,125 @@ class ApiService {
     String? ktpImage,
   }) async {
     try {
-      final body = <String, dynamic>{
-        'fullName': fullName,
+      final bodyPayload = <String, dynamic>{
+        'nama_lengkap': fullName,
         'nik': nik,
-        'phone': phone,
-        'address': address,
-        'occupation': occupation,
-        'birthDate': birthDate,
-        'birthPlace': birthPlace,
-        'gender': gender,
+        'nomor_telepon': phone,
+        'alamat': address,
         'password': password,
+        'password_confirmation': password,
+        'pekerjaan': occupation,
+        'tanggal_lahir': birthDate,
+        'tempat_lahir': birthPlace,
+        'jenis_kelamin': gender,
       };
       if (email != null && email.trim().isNotEmpty) {
-        body['email'] = email.trim();
+        bodyPayload['email'] = email.trim();
       }
-
       if (username != null && username.trim().isNotEmpty) {
-        body['username'] = username.trim();
+        bodyPayload['username'] = username.trim();
       }
       if (ktpImage != null && ktpImage.trim().isNotEmpty) {
-        body['ktpImage'] = ktpImage.trim();
+        bodyPayload['foto_ktp'] = ktpImage.trim();
       }
 
-      final response = await http
-          .post(
-            Uri.parse('$baseUrl/auth/register'),
-            headers: _buildHeaders(withAuth: false),
-            body: jsonEncode(body),
-          )
-          .timeout(const Duration(seconds: 12));
+      final response = await _runWithAutoHost(
+        (activeUrl) => http
+            .post(
+              Uri.parse('$activeUrl/auth/register-anggota'),
+              headers: _buildHeaders(withAuth: false),
+              body: jsonEncode(bodyPayload),
+            )
+            .timeout(const Duration(seconds: 25)),
+      );
 
-      final data = jsonDecode(response.body);
-      if (response.statusCode == 200 || response.statusCode == 201) {
+      final data = _decodeJson(response.body);
+      if (_isOk(response, data)) {
         return {
           'success': true,
           'message': data['message'] ?? 'Pendaftaran berhasil dikirim.',
-          'data': data['data'],
-        };
-      } else {
-        String errorMsg = data['message'] ?? 'Pendaftaran gagal. Periksa kembali kelengkapan data.';
-        if (data['errors'] != null && data['errors'] is Map) {
-          final errMap = data['errors'] as Map<String, dynamic>;
-          final errLines = errMap.values.map((v) => v is List ? v.join(', ') : v.toString()).toList();
-          if (errLines.isNotEmpty) {
-            errorMsg = '$errorMsg\n• ${errLines.join('\n• ')}';
-          }
-        }
-        return {
-          'success': false,
-          'message': errorMsg,
-          'errors': data['errors'],
+          'data': _extractData(data),
         };
       }
-    } catch (e) {
-      debugPrint('ApiService.register error: $e');
       return {
         'success': false,
-        'message': 'Gagal menghubungi server API: $e',
+        'message': _extractErrorMessage(
+          data,
+          'Pendaftaran gagal. Periksa kembali kelengkapan data.',
+        ),
+        'errors': data['errors'] ?? data['error'],
       };
+    } catch (e) {
+      debugPrint('ApiService.register error: $e');
+      return {'success': false, 'message': _formatConnectionError(e)};
     }
   }
 
   Future<Map<String, dynamic>> login(String login, String password) async {
     try {
-      final response = await http
-          .post(
-            Uri.parse('$baseUrl/auth/login'),
-            headers: _buildHeaders(withAuth: false),
-            body: jsonEncode({'login': login, 'password': password}),
-          )
-          .timeout(const Duration(seconds: 10));
+      final response = await _runWithAutoHost(
+        (activeUrl) => http
+            .post(
+              Uri.parse('$activeUrl/auth/login'),
+              headers: _buildHeaders(withAuth: false),
+              body: jsonEncode({'login': login, 'password': password}),
+            )
+            .timeout(const Duration(seconds: 10)),
+      );
 
-      final data = jsonDecode(response.body);
-      if (response.statusCode == 200 && data['success'] == true) {
-        if (data['token'] != null) {
-          setToken(data['token'].toString());
+      final data = _decodeJson(response.body);
+      if (_isOk(response, data)) {
+        final payload = _extractData(data);
+        final token =
+            (payload is Map ? payload['token'] : null) ?? data['token'];
+        final user = (payload is Map ? payload['user'] : null) ?? data['user'];
+
+        if (token != null && token.toString().isNotEmpty) {
+          setToken(token.toString());
         }
-        return data;
-      } else {
         return {
-          'success': false,
-          'message': data['message'] ?? 'Gagal masuk akun. Periksa username dan password.',
+          'success': true,
+          'token': token?.toString(),
+          'user': user,
+          'message': data['message'] ?? 'Login berhasil.',
         };
       }
-    } catch (e) {
-      debugPrint('ApiService.login error: $e');
       return {
         'success': false,
-        'message': 'Gagal menghubungi server API: $e',
+        'message': _extractErrorMessage(
+          data,
+          'Gagal masuk akun. Periksa username/email/NIK dan password.',
+        ),
       };
+    } catch (e) {
+      debugPrint('ApiService.login error: $e');
+      return {'success': false, 'message': _formatConnectionError(e)};
     }
   }
 
   Future<Map<String, dynamic>?> getMe() async {
+    _lastUnauthorized = false;
     if (isOfflineMode || !hasToken) return null;
     try {
-      final response = await http
-          .get(
-            Uri.parse('$baseUrl/auth/me'),
-            headers: _buildHeaders(),
-          )
-          .timeout(const Duration(seconds: 8));
+      final response = await _runWithAutoHost(
+        (activeUrl) => http
+            .get(Uri.parse('$activeUrl/auth/me'), headers: _buildHeaders())
+            .timeout(const Duration(seconds: 8)),
+      );
 
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
-        if (data['success'] == true) {
-          return data['user'];
+      if (response.statusCode == 401) {
+        _lastUnauthorized = true;
+        return null;
+      }
+
+      final body = _decodeJson(response.body);
+      if (_isOk(response, body)) {
+        final payload = _extractData(body);
+        if (payload is Map && payload['user'] is Map) {
+          return Map<String, dynamic>.from(payload['user'] as Map);
+        }
+        if (payload is Map && payload['id'] != null) {
+          return Map<String, dynamic>.from(payload);
         }
       }
     } catch (e) {
@@ -227,9 +463,10 @@ class ApiService {
   Future<void> logout() async {
     if (!hasToken) return;
     try {
-      await http.post(
-        Uri.parse('$baseUrl/auth/logout'),
-        headers: _buildHeaders(),
+      await _runWithAutoHost(
+        (activeUrl) => http
+            .post(Uri.parse('$activeUrl/auth/logout'), headers: _buildHeaders())
+            .timeout(const Duration(seconds: 5)),
       );
     } catch (_) {}
     clearToken();
@@ -246,31 +483,41 @@ class ApiService {
       return {'success': false, 'message': 'Sesi Anda belum login.'};
     }
     try {
-      final body = <String, dynamic>{
-        'name': name,
-      };
-      if (phone != null) body['phone'] = phone;
-      if (email != null) body['email'] = email;
-      if (address != null) body['address'] = address;
-      if (avatarUrl != null && avatarUrl.isNotEmpty) body['avatar_url'] = avatarUrl;
+      final bodyPayload = <String, dynamic>{'name': name};
+      if (phone != null) bodyPayload['phone'] = phone;
+      if (email != null && email.trim().isNotEmpty)
+        bodyPayload['email'] = email.trim();
+      if (address != null) bodyPayload['address'] = address;
+      if (avatarUrl != null && avatarUrl.isNotEmpty) {
+        bodyPayload['avatar_url'] = avatarUrl;
+      }
 
-      final response = await http
-          .put(
-            Uri.parse('$baseUrl/auth/profile'),
-            headers: _buildHeaders(),
-            body: jsonEncode(body),
-          )
-          .timeout(const Duration(seconds: 12));
+      final response = await _runWithAutoHost(
+        (activeUrl) => http
+            .put(
+              Uri.parse('$activeUrl/auth/profile'),
+              headers: _buildHeaders(),
+              body: jsonEncode(bodyPayload),
+            )
+            .timeout(const Duration(seconds: 25)),
+      );
 
-      final data = jsonDecode(response.body);
+      final data = _decodeJson(response.body);
+      final ok = _isOk(response, data);
+      final payload = _extractData(data);
+      final user = payload is Map ? (payload['user'] ?? payload) : data['user'];
+
       return {
-        'success': response.statusCode == 200 && data['success'] == true,
-        'message': data['message'] ?? 'Profil berhasil diperbarui.',
-        'user': data['user'],
+        'success': ok,
+        'message':
+            ok
+                ? (data['message'] ?? 'Profil berhasil diperbarui.')
+                : _extractErrorMessage(data, 'Gagal memperbarui profil.'),
+        'user': user,
       };
     } catch (e) {
       debugPrint('ApiService.updateProfile error: $e');
-      return {'success': false, 'message': 'Gagal memperbarui profil: $e'};
+      return {'success': false, 'message': _formatConnectionError(e)};
     }
   }
 
@@ -282,48 +529,51 @@ class ApiService {
       return {'success': false, 'message': 'Sesi Anda belum login.'};
     }
     try {
-      final response = await http
-          .post(
-            Uri.parse('$baseUrl/auth/change-password'),
-            headers: _buildHeaders(),
-            body: jsonEncode({
-              'current_password': currentPassword,
-              'new_password': newPassword,
-            }),
-          )
-          .timeout(const Duration(seconds: 10));
+      final response = await _runWithAutoHost(
+        (activeUrl) => http
+            .put(
+              Uri.parse('$activeUrl/auth/change-password'),
+              headers: _buildHeaders(),
+              body: jsonEncode({
+                'current_password': currentPassword,
+                'new_password': newPassword,
+              }),
+            )
+            .timeout(const Duration(seconds: 12)),
+      );
 
-      final data = jsonDecode(response.body);
+      final data = _decodeJson(response.body);
+      final ok = _isOk(response, data);
       return {
-        'success': response.statusCode == 200 && data['success'] == true,
-        'message': data['message'] ?? 'Kata sandi berhasil diperbarui.',
+        'success': ok,
+        'message':
+            ok
+                ? (data['message'] ?? 'Kata sandi berhasil diperbarui.')
+                : _extractErrorMessage(data, 'Gagal mengubah kata sandi.'),
       };
     } catch (e) {
       debugPrint('ApiService.changePassword error: $e');
-      return {'success': false, 'message': 'Gagal mengubah kata sandi: $e'};
+      return {'success': false, 'message': _formatConnectionError(e)};
     }
   }
 
   // ==========================================
-  // 2B. SSO & SOCIAL ACCOUNT LINKING (DATABASE)
+  // 2B. SSO & SOCIAL ACCOUNT LINKING
   // ==========================================
   Future<List<Map<String, dynamic>>> getSocialAccounts() async {
     if (!hasToken) return [];
     try {
-      final response = await http
-          .get(
-            Uri.parse('$baseUrl/auth/social-accounts'),
-            headers: _buildHeaders(),
-          )
-          .timeout(const Duration(seconds: 8));
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
-        if (data['success'] == true && data['data'] is List) {
-          return (data['data'] as List)
-              .whereType<Map>()
-              .map((e) => Map<String, dynamic>.from(e))
-              .toList();
-        }
+      final response = await _runWithAutoHost(
+        (activeUrl) => http
+            .get(
+              Uri.parse('$activeUrl/auth/social-accounts'),
+              headers: _buildHeaders(),
+            )
+            .timeout(const Duration(seconds: 8)),
+      );
+      final data = _decodeJson(response.body);
+      if (_isOk(response, data)) {
+        return _extractList(data);
       }
     } catch (e) {
       debugPrint('ApiService.getSocialAccounts error: $e');
@@ -342,34 +592,35 @@ class ApiService {
     String? userRole,
   }) async {
     try {
-      final response = await http
-          .post(
-            Uri.parse('$baseUrl/auth/social-accounts/link'),
-            headers: _buildHeaders(),
-            body: jsonEncode({
-              'provider': provider.trim().toLowerCase(),
-              'provider_email': providerEmail.trim().toLowerCase(),
-              if (providerName != null) 'provider_name': providerName,
-              if (providerId != null) 'provider_id': providerId,
-              if (avatarUrl != null) 'avatar_url': avatarUrl,
-              if (userId != null && userId.isNotEmpty) 'user_id': userId,
-              if (userEmail != null && userEmail.isNotEmpty)
-                'user_email': userEmail,
-              if (userRole != null && userRole.isNotEmpty)
-                'user_role': userRole,
-            }),
-          )
-          .timeout(const Duration(seconds: 10));
+      final response = await _runWithAutoHost(
+        (activeUrl) => http
+            .post(
+              Uri.parse('$activeUrl/auth/social-accounts/link'),
+              headers: _buildHeaders(),
+              body: jsonEncode({
+                'provider': provider.trim().toLowerCase(),
+                'provider_email': providerEmail.trim().toLowerCase(),
+                if (providerName != null) 'provider_name': providerName,
+                if (providerId != null) 'provider_id': providerId,
+                if (avatarUrl != null) 'avatar_url': avatarUrl,
+                if (userId != null && userId.isNotEmpty) 'user_id': userId,
+                if (userEmail != null && userEmail.isNotEmpty)
+                  'user_email': userEmail,
+                if (userRole != null && userRole.isNotEmpty)
+                  'user_role': userRole,
+              }),
+            )
+            .timeout(const Duration(seconds: 12)),
+      );
 
-      final data = jsonDecode(response.body);
+      final data = _decodeJson(response.body);
       final newToken = data['token']?.toString() ?? '';
-      if (newToken.isNotEmpty) {
-        setToken(newToken);
-      }
+      if (newToken.isNotEmpty) setToken(newToken);
       return {
-        'success': (response.statusCode == 200 || response.statusCode == 201) &&
-            data['success'] == true,
-        'message': data['message'] ?? 'Akun SSO berhasil ditautkan ke database.',
+        'success': _isOk(response, data),
+        'message':
+            data['message'] ??
+            'Akun SSO belum tersedia di endpoint backend aktif.',
         'data': data['data'],
         'social_accounts': data['social_accounts'],
         if (newToken.isNotEmpty) 'token': newToken,
@@ -378,7 +629,7 @@ class ApiService {
       debugPrint('ApiService.linkSocialAccount error: $e');
       return {
         'success': false,
-        'message': 'Gagal menautkan akun ke server database: $e',
+        'message': _formatConnectionError(e),
       };
     }
   }
@@ -393,34 +644,28 @@ class ApiService {
       final cleanProvider = provider.trim().toLowerCase();
       final queryParams = <String, String>{};
       if (userId != null && userId.isNotEmpty) queryParams['user_id'] = userId;
-      if (userEmail != null && userEmail.isNotEmpty) {
+      if (userEmail != null && userEmail.isNotEmpty)
         queryParams['user_email'] = userEmail;
-      }
-      if (userRole != null && userRole.isNotEmpty) {
+      if (userRole != null && userRole.isNotEmpty)
         queryParams['user_role'] = userRole;
-      }
-      final uri = Uri.parse('$baseUrl/auth/social-accounts/$cleanProvider')
-          .replace(queryParameters: queryParams.isNotEmpty ? queryParams : null);
 
-      final response = await http
-          .delete(
-            uri,
-            headers: _buildHeaders(),
-          )
-          .timeout(const Duration(seconds: 10));
-
-      final data = jsonDecode(response.body);
+      final response = await _runWithAutoHost((activeUrl) {
+        final uri = Uri.parse(
+          '$activeUrl/auth/social-accounts/$cleanProvider',
+        ).replace(queryParameters: queryParams.isNotEmpty ? queryParams : null);
+        return http
+            .delete(uri, headers: _buildHeaders())
+            .timeout(const Duration(seconds: 10));
+      });
+      final data = _decodeJson(response.body);
       return {
-        'success': response.statusCode == 200 && data['success'] == true,
+        'success': _isOk(response, data),
         'message': data['message'] ?? 'Tautan akun berhasil diputuskan.',
         'social_accounts': data['social_accounts'],
       };
     } catch (e) {
       debugPrint('ApiService.unlinkSocialAccount error: $e');
-      return {
-        'success': false,
-        'message': 'Gagal memutuskan tautan di server: $e',
-      };
+      return {'success': false, 'message': _formatConnectionError(e)};
     }
   }
 
@@ -429,22 +674,19 @@ class ApiService {
   ) async {
     try {
       final cleanProvider = provider.trim().toLowerCase();
-      final response = await http
-          .get(
-            Uri.parse(
-              '$baseUrl/auth/social-accounts/public?provider=$cleanProvider',
-            ),
-            headers: _buildHeaders(withAuth: false),
-          )
-          .timeout(const Duration(seconds: 8));
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
-        if (data['success'] == true && data['data'] is List) {
-          return (data['data'] as List)
-              .whereType<Map>()
-              .map((e) => Map<String, dynamic>.from(e))
-              .toList();
-        }
+      final response = await _runWithAutoHost(
+        (activeUrl) => http
+            .get(
+              Uri.parse(
+                '$activeUrl/auth/social-accounts/public?provider=$cleanProvider',
+              ),
+              headers: _buildHeaders(withAuth: false),
+            )
+            .timeout(const Duration(seconds: 8)),
+      );
+      final data = _decodeJson(response.body);
+      if (_isOk(response, data)) {
+        return _extractList(data);
       }
     } catch (e) {
       debugPrint('ApiService.getPublicLinkedSocialAccounts error: $e');
@@ -458,62 +700,135 @@ class ApiService {
     String? providerId,
   }) async {
     try {
-      final response = await http
-          .post(
-            Uri.parse('$baseUrl/auth/social-login'),
-            headers: _buildHeaders(withAuth: false),
-            body: jsonEncode({
-              'provider': provider.trim().toLowerCase(),
-              'provider_email': providerEmail.trim().toLowerCase(),
-              if (providerId != null) 'provider_id': providerId,
-            }),
-          )
-          .timeout(const Duration(seconds: 10));
+      final response = await _runWithAutoHost(
+        (activeUrl) => http
+            .post(
+              Uri.parse('$activeUrl/auth/social-login'),
+              headers: _buildHeaders(withAuth: false),
+              body: jsonEncode({
+                'provider': provider.trim().toLowerCase(),
+                'provider_email': providerEmail.trim().toLowerCase(),
+                if (providerId != null) 'provider_id': providerId,
+              }),
+            )
+            .timeout(const Duration(seconds: 10)),
+      );
 
-      final data = jsonDecode(response.body);
-      if (response.statusCode == 200 && data['success'] == true) {
-        final token = data['token']?.toString() ?? '';
-        if (token.isNotEmpty) {
-          setToken(token);
-        }
+      final data = _decodeJson(response.body);
+      if (_isOk(response, data)) {
+        final payload = _extractData(data);
+        final token =
+            (payload is Map ? payload['token'] : data['token'])?.toString() ??
+            '';
+        final user =
+            payload is Map ? (payload['user'] ?? data['user']) : data['user'];
+        if (token.isNotEmpty) setToken(token);
         return {
           'success': true,
           'token': token,
-          'user': data['user'],
+          'user': user,
           'message': data['message'] ?? 'Login SSO berhasil.',
         };
       }
       return {
         'success': false,
-        'message': data['message'] ?? 'Akun SSO belum ditautkan di database.',
+        'message': _extractErrorMessage(
+          data,
+          'Login SSO belum tersedia / akun belum ditautkan.',
+        ),
       };
     } catch (e) {
       debugPrint('ApiService.socialLogin error: $e');
-      return {
-        'success': false,
-        'message': 'Tidak dapat terhubung ke server SSO: $e',
-      };
+      return {'success': false, 'message': _formatConnectionError(e)};
     }
   }
 
   // ==========================================
   // 3. SAVINGS (SIMPANAN)
   // ==========================================
+  Future<List<Map<String, dynamic>>> getJenisSimpanan() async {
+    if (!hasToken) return [];
+    try {
+      final response = await _runWithAutoHost(
+        (activeUrl) => http
+            .get(Uri.parse('$activeUrl/jenis-simpanan'), headers: _buildHeaders())
+            .timeout(const Duration(seconds: 8)),
+      );
+      final body = _decodeJson(response.body);
+      if (_isOk(response, body)) {
+        return _extractList(body);
+      }
+    } catch (e) {
+      debugPrint('ApiService.getJenisSimpanan error: $e');
+    }
+    return [];
+  }
+
   Future<Map<String, dynamic>?> getSavingsSummary(String memberId) async {
     if (!hasToken) return null;
     try {
-      final response = await http
-          .get(
-            Uri.parse('$baseUrl/members/$memberId/savings-summary'),
-            headers: _buildHeaders(),
-          )
-          .timeout(const Duration(seconds: 8));
+      final response = await _runWithAutoHost(
+        (activeUrl) => http
+            .get(
+              Uri.parse('$activeUrl/transaksi-simpanan/saya?per_page=200'),
+              headers: _buildHeaders(),
+            )
+            .timeout(const Duration(seconds: 10)),
+      );
 
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
-        if (data['success'] == true) {
-          return data['data'];
+      final body = _decodeJson(response.body);
+      if (_isOk(response, body)) {
+        final rows = _extractList(body);
+        int pokok = 0;
+        int wajib = 0;
+        int sukarela = 0;
+
+        for (final row in rows) {
+          final status = (row['status'] ?? '').toString().toLowerCase().trim();
+          if (status != 'diterima' &&
+              status != 'confirmed' &&
+              status != 'terverifikasi') {
+            continue;
+          }
+          final rawNominal = row['nominal'] ?? row['amount'] ?? 0;
+          final nominal =
+              rawNominal is int
+                  ? rawNominal
+                  : (double.tryParse(rawNominal.toString()) ?? 0).toInt();
+          final jenisTx =
+              (row['jenis_transaksi'] ?? 'setor')
+                  .toString()
+                  .toLowerCase()
+                  .trim();
+          final signed = jenisTx == 'tarik' ? -nominal : nominal;
+
+          final simpanan =
+              row['simpanan'] is Map ? row['simpanan'] as Map : null;
+          final jenisSimp =
+              (simpanan?['jenis_simpanan'] ??
+                      simpanan?['jenisSimpanan'] ??
+                      row['jenis_simpanan'] ??
+                      row['jenisSimpanan'])
+                  as Map?;
+          final kode =
+              (jenisSimp?['kode'] ?? jenisSimp?['nama'] ?? row['tipe'] ?? '')
+                  .toString()
+                  .toUpperCase();
+
+          if (kode.contains('POKOK')) {
+            pokok += signed;
+          } else if (kode.contains('WAJIB')) {
+            wajib += signed;
+          } else {
+            sukarela += signed;
+          }
         }
+
+        return {
+          'pokok': pokok < 0 ? 0 : pokok,
+          'wajib': wajib < 0 ? 0 : wajib,
+          'sukarela': sukarela < 0 ? 0 : sukarela,
+        };
       }
     } catch (e) {
       debugPrint('ApiService.getSavingsSummary error: $e');
@@ -524,22 +839,19 @@ class ApiService {
   Future<List<SavingsTransaction>> getSavings({String? memberId}) async {
     if (!hasToken) return [];
     try {
-      final uri = memberId != null
-          ? Uri.parse('$baseUrl/savings?member_id=$memberId')
-          : Uri.parse('$baseUrl/savings');
+      final response = await _runWithAutoHost(
+        (activeUrl) => http
+            .get(
+              Uri.parse('$activeUrl/transaksi-simpanan/saya?per_page=100'),
+              headers: _buildHeaders(),
+            )
+            .timeout(const Duration(seconds: 10)),
+      );
 
-      final response = await http
-          .get(uri, headers: _buildHeaders())
-          .timeout(const Duration(seconds: 8));
-
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
-        if (data['success'] == true && data['data'] is List) {
-          final list = data['data'] as List;
-          return list
-              .map((item) => SavingsTransaction.fromJson(item as Map<String, dynamic>))
-              .toList();
-        }
+      final body = _decodeJson(response.body);
+      if (_isOk(response, body)) {
+        final list = _extractList(body);
+        return list.map((item) => SavingsTransaction.fromJson(item)).toList();
       }
     } catch (e) {
       debugPrint('ApiService.getSavings error: $e');
@@ -553,60 +865,131 @@ class ApiService {
     required String paymentMethod,
     String? proofImageUrl,
     String? notes,
+    String? memberId,
   }) async {
     if (!hasToken) {
       return {'success': false, 'message': 'Sesi Anda belum login.'};
     }
     try {
-      final response = await http
-          .post(
-            Uri.parse('$baseUrl/savings/deposit'),
-            headers: _buildHeaders(),
-            body: jsonEncode({
-              'type': type,
-              'amount': amount,
-              'payment_method': paymentMethod,
-              'proof_image_url': proofImageUrl ??
-                  'https://images.unsplash.com/photo-1554415707-9e49017a1430?w=400',
-              'notes': notes ?? 'Setoran simpanan melalui aplikasi mobile Migrant Care',
-            }),
-          )
-          .timeout(const Duration(seconds: 10));
+      final payload = <String, dynamic>{
+        'tipe': type.toUpperCase(),
+        'nominal': amount,
+        'metode_pembayaran': _normalizePaymentMethod(paymentMethod),
+        'jenis_transaksi': 'setor',
+        'catatan':
+            notes ?? 'Setoran simpanan melalui aplikasi mobile Migrant Care',
+      };
+      if (memberId != null && int.tryParse(memberId) != null) {
+        payload['id_anggota'] = int.parse(memberId);
+      }
+      if (proofImageUrl != null && proofImageUrl.trim().isNotEmpty) {
+        payload['bukti_pembayaran'] = proofImageUrl.trim();
+      }
 
-      final data = jsonDecode(response.body);
+      final response = await _runWithAutoHost(
+        (activeUrl) => http
+            .post(
+              Uri.parse('$activeUrl/transaksi-simpanan'),
+              headers: _buildHeaders(),
+              body: jsonEncode(payload),
+            )
+            .timeout(const Duration(seconds: 25)),
+      );
+
+      final data = _decodeJson(response.body);
+      final ok = _isOk(response, data);
       return {
-        'success': response.statusCode == 200 || response.statusCode == 201,
-        'message': data['message'] ?? 'Setoran berhasil dikirim.',
-        'data': data['data'],
+        'success': ok,
+        'message':
+            ok
+                ? (data['message'] ?? 'Setoran berhasil dikirim ke pengurus.')
+                : _extractErrorMessage(data, 'Setoran gagal dikirim.'),
+        'data': _extractData(data),
       };
     } catch (e) {
       debugPrint('ApiService.submitDeposit error: $e');
-      return {'success': false, 'message': 'Koneksi gagal: $e'};
+      return {'success': false, 'message': _formatConnectionError(e)};
     }
   }
 
   // ==========================================
   // 4. LOANS (PINJAMAN & ANGSURAN)
   // ==========================================
+  Future<List<Map<String, dynamic>>> getLoanTypes() async {
+    if (!hasToken) return [];
+    try {
+      final response = await _runWithAutoHost(
+        (activeUrl) => http
+            .get(
+              Uri.parse('$activeUrl/jenis-pinjaman?per_page=50'),
+              headers: _buildHeaders(),
+            )
+            .timeout(const Duration(seconds: 8)),
+      );
+      final body = _decodeJson(response.body);
+      if (_isOk(response, body)) {
+        return _extractList(body);
+      }
+    } catch (e) {
+      debugPrint('ApiService.getLoanTypes error: $e');
+    }
+    return [];
+  }
+
   Future<List<LoanRecord>> getLoans({String? memberId}) async {
     if (!hasToken) return [];
     try {
-      final uri = memberId != null
-          ? Uri.parse('$baseUrl/loans?member_id=$memberId')
-          : Uri.parse('$baseUrl/loans');
+      final queryParams = <String, String>{'per_page': '50'};
+      if (memberId != null && memberId.isNotEmpty) {
+        queryParams['id_anggota'] = memberId;
+      }
 
-      final response = await http
-          .get(uri, headers: _buildHeaders())
-          .timeout(const Duration(seconds: 8));
+      final response = await _runWithAutoHost((activeUrl) {
+        final uri = Uri.parse(
+          '$activeUrl/pinjaman',
+        ).replace(queryParameters: queryParams);
+        return http
+            .get(uri, headers: _buildHeaders())
+            .timeout(const Duration(seconds: 10));
+      });
 
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
-        if (data['success'] == true && data['data'] is List) {
-          final list = data['data'] as List;
-          return list
-              .map((item) => LoanRecord.fromJson(item as Map<String, dynamic>))
-              .toList();
-        }
+      final body = _decodeJson(response.body);
+      if (_isOk(response, body)) {
+        final rawList = _extractList(body);
+        final detailedList = await Future.wait(
+          rawList.map((raw) async {
+            final loanId = raw['id_pinjaman']?.toString();
+            final status = (raw['status'] ?? '').toString().toLowerCase();
+            final hasNestedInstallments =
+                raw['periode'] is List &&
+                (raw['periode'] as List).any(
+                  (p) =>
+                      p is Map &&
+                      p['angsuran'] is List &&
+                      (p['angsuran'] as List).isNotEmpty,
+                );
+            if (!hasNestedInstallments &&
+                loanId != null &&
+                (status == 'aktif' || status == 'lunas' || status == 'macet')) {
+              try {
+                final detailRes = await _runWithAutoHost(
+                  (activeUrl) => http
+                      .get(
+                        Uri.parse('$activeUrl/pinjaman/$loanId'),
+                        headers: _buildHeaders(),
+                      )
+                      .timeout(const Duration(seconds: 8)),
+                );
+                final detailBody = _decodeJson(detailRes.body);
+                if (_isOk(detailRes, detailBody) && detailBody['data'] is Map) {
+                  return Map<String, dynamic>.from(detailBody['data'] as Map);
+                }
+              } catch (_) {}
+            }
+            return raw;
+          }),
+        );
+        return detailedList.map((item) => LoanRecord.fromJson(item)).toList();
       }
     } catch (e) {
       debugPrint('ApiService.getLoans error: $e');
@@ -620,34 +1003,61 @@ class ApiService {
     required int tenorMonths,
     required String purpose,
     String? fundSource,
+    int? loanTypeId,
+    String skemaPembayaran = 'tetap',
   }) async {
     if (!hasToken) {
       return {'success': false, 'message': 'Sesi Anda belum login.'};
     }
     try {
-      final response = await http
-          .post(
-            Uri.parse('$baseUrl/loans'),
-            headers: _buildHeaders(),
-            body: jsonEncode({
-              'member_id': memberId,
-              'principal_amount': principalAmount,
-              'tenor_months': tenorMonths,
-              'purpose': purpose,
-              'fund_source': fundSource ?? 'BANK',
-            }),
-          )
-          .timeout(const Duration(seconds: 10));
+      int resolvedTypeId = loanTypeId ?? 0;
+      if (resolvedTypeId <= 0) {
+        final types = await getLoanTypes();
+        if (types.isNotEmpty) {
+          final firstActive = types.firstWhere(
+            (t) => t['aktif'] == true || t['aktif'] == 1,
+            orElse: () => types.first,
+          );
+          resolvedTypeId =
+              int.tryParse(
+                (firstActive['id_jenis_pinjaman'] ?? firstActive['id'] ?? '1')
+                    .toString(),
+              ) ??
+              1;
+        } else {
+          resolvedTypeId = 1;
+        }
+      }
 
-      final data = jsonDecode(response.body);
+      final response = await _runWithAutoHost(
+        (activeUrl) => http
+            .post(
+              Uri.parse('$activeUrl/pinjaman/storeDariAnggota'),
+              headers: _buildHeaders(),
+              body: jsonEncode({
+                'id_jenis_pinjaman': resolvedTypeId,
+                'skema_pembayaran': skemaPembayaran,
+                'jumlah_pokok_pengajuan': principalAmount,
+                'tenor_bulan_diajukan': tenorMonths,
+                'tujuan': purpose,
+              }),
+            )
+            .timeout(const Duration(seconds: 12)),
+      );
+
+      final data = _decodeJson(response.body);
+      final ok = _isOk(response, data);
       return {
-        'success': response.statusCode == 200 || response.statusCode == 201,
-        'message': data['message'] ?? 'Pengajuan pinjaman berhasil dikirim.',
-        'data': data['data'],
+        'success': ok,
+        'message':
+            ok
+                ? (data['message'] ?? 'Pengajuan pinjaman berhasil dikirim.')
+                : _extractErrorMessage(data, 'Pengajuan pinjaman ditolak.'),
+        'data': _extractData(data),
       };
     } catch (e) {
       debugPrint('ApiService.applyLoan error: $e');
-      return {'success': false, 'message': 'Koneksi gagal: $e'};
+      return {'success': false, 'message': _formatConnectionError(e)};
     }
   }
 
@@ -656,6 +1066,7 @@ class ApiService {
     required int amount,
     required String method,
     int? monthNumber,
+    int? installmentId,
     String? proofImageUrl,
     String? notes,
   }) async {
@@ -663,66 +1074,96 @@ class ApiService {
       return {'success': false, 'message': 'Sesi Anda belum login.'};
     }
     try {
-      final response = await http
-          .post(
-            Uri.parse('$baseUrl/loans/$loanId/payments'),
-            headers: _buildHeaders(),
-            body: jsonEncode({
-              'amount': amount,
-              'method': method,
-              if (monthNumber != null) 'month_number': monthNumber,
-              'proof_image_url': proofImageUrl ??
-                  'https://images.unsplash.com/photo-1554415707-9e49017a1430?w=400',
-              'notes': notes ?? 'Pembayaran angsuran via Mobile Migrant Care',
-            }),
-          )
-          .timeout(const Duration(seconds: 10));
+      final parsedLoanId = int.tryParse(loanId) ?? loanId;
+      final bodyPayload = <String, dynamic>{
+        'id_pinjaman': parsedLoanId,
+        'nominal': amount,
+        'metode_pembayaran': _normalizePaymentMethod(method),
+        'catatan': notes ?? 'Pembayaran angsuran via Mobile Migrant Care',
+      };
+      if (installmentId != null) {
+        bodyPayload['id_angsuran'] = installmentId;
+      }
+      if (proofImageUrl != null && proofImageUrl.trim().isNotEmpty) {
+        bodyPayload['bukti_pembayaran'] = proofImageUrl.trim();
+      }
 
-      final data = jsonDecode(response.body);
+      final response = await _runWithAutoHost(
+        (activeUrl) => http
+            .post(
+              Uri.parse('$activeUrl/pembayaran-pinjaman'),
+              headers: _buildHeaders(),
+              body: jsonEncode(bodyPayload),
+            )
+            .timeout(const Duration(seconds: 25)),
+      );
+
+      final data = _decodeJson(response.body);
+      final ok = _isOk(response, data);
       return {
-        'success': response.statusCode == 200 || response.statusCode == 201,
-        'message': data['message'] ?? 'Bukti pembayaran angsuran terkirim.',
-        'data': data['data'],
+        'success': ok,
+        'message':
+            ok
+                ? (data['message'] ?? 'Bukti pembayaran angsuran terkirim.')
+                : _extractErrorMessage(
+                  data,
+                  'Pembayaran angsuran gagal diproses.',
+                ),
+        'data': _extractData(data),
       };
     } catch (e) {
       debugPrint('ApiService.submitPayment error: $e');
-      return {'success': false, 'message': 'Koneksi gagal: $e'};
+      return {'success': false, 'message': _formatConnectionError(e)};
     }
   }
 
   // ==========================================
-  // 5. SAHABAT AI (GOOGLE GEMINI LLM)
+  // 5. SAHABAT AI
   // ==========================================
-  Future<Map<String, dynamic>> sendAiChat(String message, {String? style}) async {
+  Future<Map<String, dynamic>> sendAiChat(
+    String message, {
+    String? style,
+    List<Map<String, String>>? history,
+  }) async {
     try {
       final bodyMap = <String, dynamic>{'message': message};
       if (style != null && style.isNotEmpty) {
         bodyMap['style'] = style;
       }
+      if (history != null && history.isNotEmpty) {
+        bodyMap['history'] = history;
+      }
+      final response = await _runWithAutoHost(
+        (activeUrl) => http
+            .post(
+              Uri.parse('$activeUrl/ai/chat'),
+              headers: _buildHeaders(),
+              body: jsonEncode(bodyMap),
+            )
+            .timeout(const Duration(seconds: 28)),
+      );
 
-      final response = await http
-          .post(
-            Uri.parse('$baseUrl/ai/chat'),
-            headers: _buildHeaders(),
-            body: jsonEncode(bodyMap),
-          )
-          .timeout(const Duration(seconds: 15));
-
-      final data = jsonDecode(response.body);
-      if (response.statusCode == 200 && data['success'] == true) {
+      final data = _decodeJson(response.body);
+      if (_isOk(response, data)) {
+        final payload = _extractData(data);
+        final replyText =
+            (payload is Map ? payload['reply'] : null) ??
+            data['message'] ??
+            'Respon AI berhasil diterima.';
+        final src =
+            (payload is Map ? payload['source'] : null) ??
+            data['source'] ??
+            'gemini';
         return {
           'success': true,
-          'message': data['message'] ?? 'Respon AI berhasil diterima.',
-          'source': data['source'] ?? 'gemini',
+          'message': replyText.toString(),
+          'source': src.toString(),
         };
       }
     } catch (e) {
       debugPrint('ApiService.sendAiChat error: $e');
     }
-    return {
-      'success': false,
-      'message': 'Gagal menghubungi asisten AI.',
-    };
+    return {'success': false, 'message': 'Gagal menghubungi asisten AI.'};
   }
 
   Future<Map<String, dynamic>?> analyzeBusinessAi({
@@ -732,22 +1173,24 @@ class ApiService {
     int tenorMonths = 3,
   }) async {
     try {
-      final response = await http
-          .post(
-            Uri.parse('$baseUrl/ai/analyze-business'),
-            headers: _buildHeaders(),
-            body: jsonEncode({
-              'businessName': businessName,
-              'sector': sector,
-              'capitalAmount': capitalAmount,
-              'tenorMonths': tenorMonths,
-            }),
-          )
-          .timeout(const Duration(seconds: 15));
+      final response = await _runWithAutoHost(
+        (activeUrl) => http
+            .post(
+              Uri.parse('$activeUrl/ai/analyze-business'),
+              headers: _buildHeaders(),
+              body: jsonEncode({
+                'businessName': businessName,
+                'sector': sector,
+                'capitalAmount': capitalAmount,
+                'tenorMonths': tenorMonths,
+              }),
+            )
+            .timeout(const Duration(seconds: 20)),
+      );
 
-      final data = jsonDecode(response.body);
-      if (response.statusCode == 200 && data['success'] == true && data['data'] != null) {
-        return data['data'] as Map<String, dynamic>;
+      final data = _decodeJson(response.body);
+      if (_isOk(response, data) && data['data'] is Map) {
+        return Map<String, dynamic>.from(data['data'] as Map);
       }
     } catch (e) {
       debugPrint('ApiService.analyzeBusinessAi error: $e');
@@ -755,23 +1198,159 @@ class ApiService {
     return null;
   }
 
+  /// AI Vision OCR Scanner: mengirim gambar struk (base64 data URI) ke backend Gemini Vision.
+  Future<Map<String, dynamic>> scanReceiptAi({
+    required String imageBase64,
+    int? expectedNominal,
+  }) async {
+    try {
+      final response = await _runWithAutoHost(
+        (activeUrl) => http
+            .post(
+              Uri.parse('$activeUrl/ai/scan-receipt'),
+              headers: _buildHeaders(),
+              body: jsonEncode({
+                'image_base64': imageBase64,
+                if (expectedNominal != null)
+                  'expected_nominal': expectedNominal,
+              }),
+            )
+            .timeout(const Duration(seconds: 28)),
+      );
+
+      final data = _decodeJson(response.body);
+      if (_isOk(response, data)) {
+        return {
+          'success': true,
+          'message':
+              data['message']?.toString() ?? 'Pemindaian AI OCR berhasil.',
+          'data': _extractData(data),
+        };
+      }
+      return {
+        'success': false,
+        'message':
+            data['message']?.toString() ?? 'Gagal memindai bukti pembayaran.',
+      };
+    } catch (e) {
+      debugPrint('ApiService.scanReceiptAi error: $e');
+      return {
+        'success': false,
+        'message': 'Koneksi ke AI Vision OCR terganggu: $e',
+      };
+    }
+  }
+
+  /// Membuat link pembayaran DOKU Checkout (/checkout/v1/payment) via backend Laravel.
+  Future<Map<String, dynamic>> createDokuPayment({
+    required String purposeType,
+    required int nominal,
+    String? tipe,
+    int? idJenisSimpanan,
+    String? periode,
+    int? idPinjaman,
+    int? idAngsuran,
+    String? catatan,
+  }) async {
+    try {
+      final response = await _runWithAutoHost(
+        (activeUrl) => http
+            .post(
+              Uri.parse('$activeUrl/payment-gateway/doku/create'),
+              headers: _buildHeaders(),
+              body: jsonEncode({
+                'purpose_type': purposeType,
+                'nominal': nominal,
+                if (tipe != null) 'tipe': tipe,
+                if (idJenisSimpanan != null)
+                  'id_jenis_simpanan': idJenisSimpanan,
+                if (periode != null) 'periode': periode,
+                if (idPinjaman != null) 'id_pinjaman': idPinjaman,
+                if (idAngsuran != null) 'id_angsuran': idAngsuran,
+                if (catatan != null) 'catatan': catatan,
+              }),
+            )
+            .timeout(const Duration(seconds: 20)),
+      );
+
+      final data = _decodeJson(response.body);
+      if (_isOk(response, data)) {
+        return {
+          'success': true,
+          'message':
+              data['message']?.toString() ??
+              'Sesi DOKU Checkout berhasil dibuat.',
+          'data': _extractData(data),
+        };
+      }
+      return {
+        'success': false,
+        'message': _extractErrorMessage(
+          data,
+          'Gagal membuat sesi pembayaran DOKU.',
+        ),
+      };
+    } catch (e) {
+      debugPrint('ApiService.createDokuPayment error: $e');
+      return {
+        'success': false,
+        'message': _formatConnectionError(e),
+      };
+    }
+  }
+
+  /// Mengecek status pembayaran DOKU Checkout secara realtime dan membukukan otomatis bila SUCCESS.
+  Future<Map<String, dynamic>> checkDokuPaymentStatus(
+    String invoiceNumber,
+  ) async {
+    try {
+      final response = await _runWithAutoHost(
+        (activeUrl) => http
+            .get(
+              Uri.parse(
+                '$activeUrl/payment-gateway/doku/status/${Uri.encodeComponent(invoiceNumber)}',
+              ),
+              headers: _buildHeaders(),
+            )
+            .timeout(const Duration(seconds: 20)),
+      );
+
+      final data = _decodeJson(response.body);
+      if (_isOk(response, data)) {
+        return {
+          'success': true,
+          'message':
+              data['message']?.toString() ?? 'Status DOKU berhasil diperiksa.',
+          'data': _extractData(data),
+        };
+      }
+      return {
+        'success': false,
+        'message':
+            data['message']?.toString() ?? 'Gagal memeriksa status DOKU.',
+      };
+    } catch (e) {
+      debugPrint('ApiService.checkDokuPaymentStatus error: $e');
+      return {
+        'success': false,
+        'message': 'Koneksi ke server status DOKU terganggu: $e',
+      };
+    }
+  }
+
   // ==========================================
   // 6. NOTIFIKASI & SIARAN PENGUMUMAN
   // ==========================================
   Future<List<Map<String, dynamic>>> getNotifications() async {
     try {
-      final response = await http
-          .get(
-            Uri.parse('$baseUrl/notifications'),
-            headers: _buildHeaders(),
-          )
-          .timeout(const Duration(seconds: 8));
-
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
-        if (data['success'] == true && data['data'] is List) {
-          return List<Map<String, dynamic>>.from(data['data']);
-        }
+      final response = await _runWithAutoHost(
+        (activeUrl) => http
+            .get(Uri.parse('$activeUrl/notifications'), headers: _buildHeaders())
+            .timeout(const Duration(seconds: 8)),
+      );
+      final body = _decodeJson(response.body);
+      if (_isOk(response, body)) {
+        return _extractList(body);
       }
     } catch (e) {
       debugPrint('ApiService.getNotifications error: $e');
@@ -789,23 +1368,31 @@ class ApiService {
       return {'success': false, 'message': 'Sesi Anda belum login.'};
     }
     try {
-      final response = await http
-          .post(
-            Uri.parse('$baseUrl/admin/notifications'),
-            headers: _buildHeaders(),
-            body: jsonEncode({
-              'title': title,
-              'body': body,
-              'category': category,
-              'icon': icon,
-            }),
-          )
-          .timeout(const Duration(seconds: 10));
+      final response = await _runWithAutoHost(
+        (activeUrl) => http
+            .post(
+              Uri.parse('$activeUrl/admin/notifications'),
+              headers: _buildHeaders(),
+              body: jsonEncode({
+                'title': title,
+                'body': body,
+                'category': category,
+                'icon': icon,
+              }),
+            )
+            .timeout(const Duration(seconds: 10)),
+      );
 
-      final data = jsonDecode(response.body);
+      final data = _decodeJson(response.body);
+      final ok = _isOk(response, data);
       return {
-        'success': response.statusCode == 200 || response.statusCode == 201,
-        'message': data['message'] ?? 'Notifikasi berhasil disiarkan.',
+        'success': ok,
+        'message': ok
+            ? (data['message'] ?? 'Notifikasi berhasil disiarkan.')
+            : _extractErrorMessage(
+                data,
+                'Fitur broadcast belum tersedia di backend.',
+              ),
         'data': data['data'],
       };
     } catch (e) {
@@ -819,17 +1406,21 @@ class ApiService {
       return {'success': false, 'message': 'Sesi Anda belum login.'};
     }
     try {
-      final response = await http
-          .delete(
-            Uri.parse('$baseUrl/admin/notifications/$id'),
-            headers: _buildHeaders(),
-          )
-          .timeout(const Duration(seconds: 10));
-
-      final data = jsonDecode(response.body);
+      final response = await _runWithAutoHost(
+        (activeUrl) => http
+            .delete(
+              Uri.parse('$activeUrl/admin/notifications/$id'),
+              headers: _buildHeaders(),
+            )
+            .timeout(const Duration(seconds: 10)),
+      );
+      final data = _decodeJson(response.body);
+      final ok = _isOk(response, data);
       return {
-        'success': response.statusCode == 200,
-        'message': data['message'] ?? 'Notifikasi berhasil dihapus.',
+        'success': ok,
+        'message': ok
+            ? (data['message'] ?? 'Notifikasi berhasil dihapus.')
+            : _extractErrorMessage(data, 'Gagal menghapus notifikasi.'),
       };
     } catch (e) {
       debugPrint('ApiService.deleteBroadcastNotification error: $e');
@@ -840,37 +1431,98 @@ class ApiService {
   // ==========================================
   // 7. MANAJEMEN CMS WEBSITE (KHUSUS PENGURUS)
   // ==========================================
-  Future<Map<String, dynamic>> uploadCmsImage(String base64OrUrl, {String folder = 'gallery'}) async {
-    if (!hasToken) {
+  int _parseIntAmount(dynamic val) {
+    if (val == null) return 0;
+    if (val is int) return val;
+    if (val is num) return val.round();
+    final str = val.toString().trim();
+    final asDouble = double.tryParse(str);
+    if (asDouble != null) return asDouble.round();
+    return int.tryParse(str.replaceAll(RegExp(r'[^0-9-]'), '')) ?? 0;
+  }
+
+  String _extractDateOnly(dynamic val, [String fallback = '-']) {
+    if (val == null) return fallback;
+    final s = val.toString().trim();
+    if (s.isEmpty) return fallback;
+    return s.length >= 10 ? s.substring(0, 10) : s;
+  }
+
+  Future<Map<String, dynamic>> uploadCmsImage(
+    String base64OrUrl, {
+    String folder = 'gallery',
+  }) async {
+    if (!hasToken)
       return {'success': false, 'message': 'Sesi Anda belum login.'};
+    final trimmed = base64OrUrl.trim();
+    if (trimmed.startsWith('http://') ||
+        trimmed.startsWith('https://') ||
+        trimmed.startsWith('/')) {
+      return {'success': true, 'url': trimmed};
     }
     try {
-      final response = await http
-          .post(
-            Uri.parse('$baseUrl/admin/cms/upload-image'),
-            headers: _buildHeaders(),
-            body: jsonEncode({
-              'image_base64': base64OrUrl,
-              'folder': folder,
-            }),
-          )
-          .timeout(const Duration(seconds: 20));
+      String ext = 'jpg';
+      String payload = trimmed;
+      if (trimmed.startsWith('data:')) {
+        final commaIdx = trimmed.indexOf(',');
+        if (commaIdx <= 0) {
+          return {
+            'success': false,
+            'message': 'Format gambar base64 tidak valid.',
+          };
+        }
+        final header = trimmed.substring(0, commaIdx).toLowerCase();
+        if (header.contains('png')) {
+          ext = 'png';
+        } else if (header.contains('webp')) {
+          ext = 'webp';
+        } else if (header.contains('gif')) {
+          ext = 'gif';
+        }
+        payload = trimmed.substring(commaIdx + 1);
+      }
 
-      final data = jsonDecode(response.body);
-      if (response.statusCode == 200 && data['success'] == true) {
+      final bytes = base64Decode(payload.replaceAll(RegExp(r'\s+'), ''));
+      final response = await _runWithAutoHost((activeUrl) async {
+        final req = http.MultipartRequest(
+          'POST',
+          Uri.parse('$activeUrl/cms/admin/upload-image'),
+        );
+        req.headers.addAll({
+          'Accept': 'application/json',
+          if (_token != null && _token!.isNotEmpty)
+            'Authorization': 'Bearer $_token',
+        });
+        req.fields['folder'] = folder;
+        req.files.add(
+          http.MultipartFile.fromBytes(
+            'image',
+            bytes,
+            filename: 'cms_upload.$ext',
+          ),
+        );
+
+        final streamed = await req.send().timeout(const Duration(seconds: 25));
+        return http.Response.fromStream(streamed);
+      });
+      final data = _decodeJson(response.body);
+      if (_isOk(response, data)) {
         return {
           'success': true,
-          'url': data['url'] ?? data['data']?['url'],
+          'url':
+              data['url'] ?? (data['data'] is Map ? data['data']['url'] : null),
         };
       }
-      return {'success': false, 'message': data['message'] ?? 'Gagal mengunggah gambar.'};
+      return {
+        'success': false,
+        'message': _extractErrorMessage(data, 'Gagal mengunggah gambar.'),
+      };
     } catch (e) {
       debugPrint('ApiService.uploadCmsImage error: $e');
-      return {'success': false, 'message': 'Koneksi gagal: $e'};
+      return {'success': false, 'message': _formatConnectionError(e)};
     }
   }
 
-  // Publikasi Kabar & Berita Koperasi / Galeri Kegiatan
   Future<Map<String, dynamic>> postCmsGallery({
     required String title,
     required String category,
@@ -880,62 +1532,84 @@ class ApiService {
     String? description,
     bool isFeatured = false,
   }) async {
-    if (!hasToken) {
+    if (!hasToken)
       return {'success': false, 'message': 'Sesi Anda belum login.'};
-    }
     try {
-      final response = await http
-          .post(
-            Uri.parse('$baseUrl/admin/cms/gallery'),
-            headers: _buildHeaders(),
-            body: jsonEncode({
-              'title': title,
-              'category': category,
-              'date': date,
-              'location': location ?? 'Indramayu',
-              'image_url': imageUrl,
-              'description': description ?? '',
-              'is_featured': isFeatured,
-            }),
-          )
-          .timeout(const Duration(seconds: 12));
+      String resolvedImageUrl = imageUrl;
+      if (imageUrl.trim().startsWith('data:')) {
+        final uploadRes = await uploadCmsImage(imageUrl, folder: 'gallery');
+        if (uploadRes['success'] != true || uploadRes['url'] == null) {
+          return {
+            'success': false,
+            'message': uploadRes['message'] ?? 'Gagal mengunggah foto galeri.',
+          };
+        }
+        resolvedImageUrl = uploadRes['url'].toString();
+      }
 
-      final data = jsonDecode(response.body);
+      final response = await _runWithAutoHost(
+        (activeUrl) => http
+            .post(
+              Uri.parse('$activeUrl/cms/admin/gallery'),
+              headers: _buildHeaders(),
+              body: jsonEncode({
+                'title': title,
+                'category': category,
+                'date': date,
+                'location': location ?? 'Indramayu',
+                'image_url': resolvedImageUrl,
+                'description': description ?? '',
+                'is_featured': isFeatured,
+              }),
+            )
+            .timeout(const Duration(seconds: 15)),
+      );
+
+      final data = _decodeJson(response.body);
+      final ok = _isOk(response, data);
       return {
-        'success': response.statusCode == 200 || response.statusCode == 201,
-        'message': data['message'] ?? 'Berita kegiatan berhasil dipublikasikan.',
+        'success': ok,
+        'message':
+            ok
+                ? (data['message'] ??
+                    'Berita kegiatan berhasil dipublikasikan.')
+                : _extractErrorMessage(data, 'Gagal mempublikasikan galeri.'),
         'data': data['data'],
       };
     } catch (e) {
       debugPrint('ApiService.postCmsGallery error: $e');
-      return {'success': false, 'message': 'Koneksi gagal: $e'};
+      return {'success': false, 'message': _formatConnectionError(e)};
     }
   }
 
   Future<Map<String, dynamic>> deleteCmsGallery(String id) async {
-    if (!hasToken) {
+    if (!hasToken)
       return {'success': false, 'message': 'Sesi Anda belum login.'};
-    }
     try {
-      final response = await http
-          .delete(
-            Uri.parse('$baseUrl/admin/cms/gallery/$id'),
-            headers: _buildHeaders(),
-          )
-          .timeout(const Duration(seconds: 10));
+      final response = await _runWithAutoHost(
+        (activeUrl) => http
+            .delete(
+              Uri.parse('$activeUrl/cms/admin/gallery/$id'),
+              headers: _buildHeaders(),
+            )
+            .timeout(const Duration(seconds: 10)),
+      );
 
-      final data = jsonDecode(response.body);
+      final data = _decodeJson(response.body);
+      final ok = _isOk(response, data);
       return {
-        'success': response.statusCode == 200,
-        'message': data['message'] ?? 'Berita/galeri berhasil dihapus.',
+        'success': ok,
+        'message':
+            ok
+                ? (data['message'] ?? 'Berita/galeri berhasil dihapus.')
+                : _extractErrorMessage(data, 'Gagal menghapus galeri.'),
       };
     } catch (e) {
       debugPrint('ApiService.deleteCmsGallery error: $e');
-      return {'success': false, 'message': 'Koneksi gagal: $e'};
+      return {'success': false, 'message': _formatConnectionError(e)};
     }
   }
 
-  // Kelola Layanan CMS Website
   Future<Map<String, dynamic>> postCmsService({
     required String code,
     required String tag,
@@ -945,62 +1619,71 @@ class ApiService {
     required String footerNote,
     int? orderIndex,
   }) async {
-    if (!hasToken) {
+    if (!hasToken)
       return {'success': false, 'message': 'Sesi Anda belum login.'};
-    }
     try {
-      final response = await http
-          .post(
-            Uri.parse('$baseUrl/admin/cms/services'),
-            headers: _buildHeaders(),
-            body: jsonEncode({
-              'code': code,
-              'tag': tag,
-              'title': title,
-              'description': description,
-              'points': points ?? [],
-              'footer_note': footerNote,
-              if (orderIndex != null) 'order_index': orderIndex,
-            }),
-          )
-          .timeout(const Duration(seconds: 12));
+      final response = await _runWithAutoHost(
+        (activeUrl) => http
+            .post(
+              Uri.parse('$activeUrl/cms/admin/services'),
+              headers: _buildHeaders(),
+              body: jsonEncode({
+                'code': code,
+                'tag': tag,
+                'title': title,
+                'description': description,
+                'points': points ?? [],
+                'footer_note': footerNote,
+                if (orderIndex != null) 'order_index': orderIndex,
+              }),
+            )
+            .timeout(const Duration(seconds: 12)),
+      );
 
-      final data = jsonDecode(response.body);
+      final data = _decodeJson(response.body);
+      final ok = _isOk(response, data);
       return {
-        'success': response.statusCode == 200 || response.statusCode == 201,
-        'message': data['message'] ?? 'Layanan website berhasil disimpan.',
+        'success': ok,
+        'message':
+            ok
+                ? (data['message'] ?? 'Layanan website berhasil disimpan.')
+                : _extractErrorMessage(data, 'Gagal menyimpan layanan CMS.'),
         'data': data['data'],
       };
     } catch (e) {
       debugPrint('ApiService.postCmsService error: $e');
-      return {'success': false, 'message': 'Koneksi gagal: $e'};
+      return {'success': false, 'message': _formatConnectionError(e)};
     }
   }
 
   Future<Map<String, dynamic>> deleteCmsService(String id) async {
-    if (!hasToken) {
+    if (!hasToken)
       return {'success': false, 'message': 'Sesi Anda belum login.'};
-    }
     try {
-      final response = await http
-          .delete(
-            Uri.parse('$baseUrl/admin/cms/services/$id'),
-            headers: _buildHeaders(),
-          )
-          .timeout(const Duration(seconds: 10));
+      final response = await _runWithAutoHost(
+        (activeUrl) => http
+            .delete(
+              Uri.parse('$activeUrl/cms/admin/services/$id'),
+              headers: _buildHeaders(),
+            )
+            .timeout(const Duration(seconds: 10)),
+      );
 
-      final data = jsonDecode(response.body);
+      final data = _decodeJson(response.body);
+      final ok = _isOk(response, data);
       return {
-        'success': response.statusCode == 200,
-        'message': data['message'] ?? 'Layanan berhasil dihapus.',
+        'success': ok,
+        'message':
+            ok
+                ? (data['message'] ?? 'Layanan berhasil dihapus.')
+                : _extractErrorMessage(data, 'Gagal menghapus layanan CMS.'),
       };
     } catch (e) {
       debugPrint('ApiService.deleteCmsService error: $e');
-      return {'success': false, 'message': 'Koneksi gagal: $e'};
+      return {'success': false, 'message': _formatConnectionError(e)};
     }
   }
 
-  // Kelola Hero Section & Pengumuman Utama Landing Page
   Future<Map<String, dynamic>> updateCmsHero({
     required String badge,
     required String titleLine1,
@@ -1012,59 +1695,76 @@ class ApiService {
     String? memberCountBadge,
     String? taglineBadge,
   }) async {
-    if (!hasToken) {
+    if (!hasToken)
       return {'success': false, 'message': 'Sesi Anda belum login.'};
-    }
     try {
-      final response = await http
-          .put(
-            Uri.parse('$baseUrl/admin/cms/hero'),
-            headers: _buildHeaders(),
-            body: jsonEncode({
-              'badge': badge,
-              'title_line1': titleLine1,
-              'title_highlight': titleHighlight,
-              'title_line2': titleLine2,
-              'description': description,
-              'cta_text': ctaText,
-              'image_url': imageUrl,
-              'member_count_badge': memberCountBadge ?? '500+ Anggota Aktif',
-              'tagline_badge': taglineBadge ?? 'Berizin Kemenkop UKM',
-            }),
-          )
-          .timeout(const Duration(seconds: 12));
+      String resolvedImageUrl = imageUrl;
+      if (imageUrl.trim().startsWith('data:')) {
+        final uploadRes = await uploadCmsImage(imageUrl, folder: 'hero');
+        if (uploadRes['success'] != true || uploadRes['url'] == null) {
+          return {
+            'success': false,
+            'message': uploadRes['message'] ?? 'Gagal mengunggah gambar hero.',
+          };
+        }
+        resolvedImageUrl = uploadRes['url'].toString();
+      }
 
-      final data = jsonDecode(response.body);
+      final response = await _runWithAutoHost(
+        (activeUrl) => http
+            .put(
+              Uri.parse('$activeUrl/cms/admin/hero'),
+              headers: _buildHeaders(),
+              body: jsonEncode({
+                'badge': badge,
+                'title_line1': titleLine1,
+                'title_highlight': titleHighlight,
+                'title_line2': titleLine2,
+                'description': description,
+                'cta_text': ctaText,
+                'image_url': resolvedImageUrl,
+                'member_count_badge': memberCountBadge ?? '500+ Anggota Aktif',
+                'tagline_badge': taglineBadge ?? 'Berizin Kemenkop UKM',
+              }),
+            )
+            .timeout(const Duration(seconds: 15)),
+      );
+
+      final data = _decodeJson(response.body);
+      final ok = _isOk(response, data);
       return {
-        'success': response.statusCode == 200,
-        'message': data['message'] ?? 'Hero banner website berhasil diperbarui.',
+        'success': ok,
+        'message':
+            ok
+                ? (data['message'] ??
+                    'Hero banner website berhasil diperbarui.')
+                : _extractErrorMessage(data, 'Gagal memperbarui hero banner.'),
         'data': data['data'],
       };
     } catch (e) {
       debugPrint('ApiService.updateCmsHero error: $e');
-      return {'success': false, 'message': 'Koneksi gagal: $e'};
+      return {'success': false, 'message': _formatConnectionError(e)};
     }
   }
 
   // ==========================================
   // 8. OPERASIONAL PENGURUS & KETUA (PORTAL EKSEKUTIF)
   // ==========================================
-
-  // A. Ikhtisar Keuangan Koperasi (Dashboard Eksekutif)
   Future<Map<String, dynamic>> getFinancialOverview() async {
     if (!hasToken) return {};
     try {
-      final response = await http
-          .get(
-            Uri.parse('$baseUrl/financial-overview'),
-            headers: _buildHeaders(),
-          )
-          .timeout(const Duration(seconds: 10));
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
-        if (data['success'] == true && data['data'] is Map) {
-          return Map<String, dynamic>.from(data['data'] as Map);
-        }
+      final response = await _runWithAutoHost(
+        (activeUrl) => http
+            .get(
+              Uri.parse('$activeUrl/keuangan/overview'),
+              headers: _buildHeaders(),
+            )
+            .timeout(const Duration(seconds: 10)),
+      );
+      final body = _decodeJson(response.body);
+      if (_isOk(response, body)) {
+        final data = _extractData(body);
+        if (data is Map) return Map<String, dynamic>.from(data);
       }
     } catch (e) {
       debugPrint('ApiService.getFinancialOverview error: $e');
@@ -1072,28 +1772,64 @@ class ApiService {
     return {};
   }
 
-  // B. Manajemen Anggota (Daftar, Verifikasi KTP, Pelunasan Simpanan Pokok)
   Future<List<Map<String, dynamic>>> getAdminMembers({
     String? status,
     String? search,
   }) async {
     if (!hasToken) return [];
     try {
-      final queryParams = <String, String>{};
+      final queryParams = <String, String>{'per_page': '200'};
       if (status != null && status.isNotEmpty) queryParams['status'] = status;
       if (search != null && search.isNotEmpty) queryParams['search'] = search;
-      final uri = Uri.parse('$baseUrl/members')
-          .replace(queryParameters: queryParams.isEmpty ? null : queryParams);
-      final response = await http
-          .get(uri, headers: _buildHeaders())
-          .timeout(const Duration(seconds: 12));
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
-        if (data['success'] == true && data['data'] is List) {
-          return (data['data'] as List)
-              .map((e) => Map<String, dynamic>.from(e as Map))
-              .toList();
-        }
+      final response = await _runWithAutoHost((activeUrl) {
+        final uri = Uri.parse(
+          '$activeUrl/anggota',
+        ).replace(queryParameters: queryParams);
+        return http
+            .get(uri, headers: _buildHeaders())
+            .timeout(const Duration(seconds: 12));
+      });
+      final body = _decodeJson(response.body);
+      if (_isOk(response, body)) {
+        return _extractList(body).map((raw) {
+          final st =
+              (raw['status_keanggotaan'] ?? raw['status'] ?? '')
+                  .toString()
+                  .toLowerCase()
+                  .trim();
+          final totalSp = _parseIntAmount(raw['total_simpanan_pokok']);
+          String normalizedStatus = 'PENDING_VERIFICATION';
+          if (st == 'aktif' || st == 'active') {
+            normalizedStatus = 'ACTIVE';
+          } else if (st == 'menunggu_sp' || st == 'payment_pending') {
+            normalizedStatus = 'PAYMENT_PENDING';
+          } else if (st == 'keluar' || st == 'inactive') {
+            normalizedStatus = 'INACTIVE';
+          }
+          return {
+            ...raw,
+            'id': (raw['id_anggota'] ?? raw['id'] ?? '').toString(),
+            'fullName':
+                (raw['nama_lengkap'] ?? raw['fullName'] ?? 'Anggota')
+                    .toString(),
+            'memberNumber':
+                (raw['nomor_anggota'] ??
+                        raw['nomor_register'] ??
+                        raw['memberNumber'] ??
+                        'CALON ANGGOTA')
+                    .toString(),
+            'nik': (raw['nik'] ?? '-').toString(),
+            'phone': (raw['nomor_telepon'] ?? raw['phone'] ?? '-').toString(),
+            'address': (raw['alamat'] ?? raw['address'] ?? '-').toString(),
+            'occupation':
+                (raw['pekerjaan'] ?? raw['occupation'] ?? 'Purna PMI')
+                    .toString(),
+            'status': normalizedStatus,
+            'isSimpananPokokPaid': totalSp >= 100000 || st == 'aktif',
+            'simpananPokokPaidAmount': totalSp,
+            'totalPokokWajib': totalSp,
+          };
+        }).toList();
       }
     } catch (e) {
       debugPrint('ApiService.getAdminMembers error: $e');
@@ -1104,19 +1840,29 @@ class ApiService {
   Future<Map<String, dynamic>> verifyMemberAccount(String memberId) async {
     if (!hasToken) return {'success': false, 'message': 'Belum login.'};
     try {
-      final response = await http
-          .patch(
-            Uri.parse('$baseUrl/members/$memberId/verify'),
-            headers: _buildHeaders(),
-          )
-          .timeout(const Duration(seconds: 12));
-      final data = jsonDecode(response.body);
+      final response = await _runWithAutoHost(
+        (activeUrl) => http
+            .patch(
+              Uri.parse('$activeUrl/anggota/verifikasiAnggota'),
+              headers: _buildHeaders(),
+              body: jsonEncode({
+                'id_anggota': int.tryParse(memberId) ?? memberId,
+                'status': 'APPROVED',
+              }),
+            )
+            .timeout(const Duration(seconds: 12)),
+      );
+      final data = _decodeJson(response.body);
+      final ok = _isOk(response, data);
       return {
-        'success': response.statusCode == 200,
-        'message': data['message'] ?? 'Anggota berhasil diverifikasi.',
+        'success': ok,
+        'message':
+            ok
+                ? (data['message'] ?? 'Anggota berhasil diverifikasi.')
+                : _extractErrorMessage(data, 'Verifikasi gagal.'),
       };
     } catch (e) {
-      return {'success': false, 'message': 'Gagal: $e'};
+      return {'success': false, 'message': _formatConnectionError(e)};
     }
   }
 
@@ -1128,24 +1874,35 @@ class ApiService {
   }) async {
     if (!hasToken) return {'success': false, 'message': 'Belum login.'};
     try {
-      final response = await http
-          .post(
-            Uri.parse('$baseUrl/members/$memberId/simpanan-pokok'),
-            headers: _buildHeaders(),
-            body: jsonEncode({
-              'amount': amount,
-              'source': source,
-              'notes': notes ?? 'Konfirmasi Aktivasi/Simpanan Pokok via Mobile Pengurus',
-            }),
-          )
-          .timeout(const Duration(seconds: 12));
-      final data = jsonDecode(response.body);
+      final response = await _runWithAutoHost(
+        (activeUrl) => http
+            .post(
+              Uri.parse('$activeUrl/anggota/$memberId/terima-dan-aktifkan'),
+              headers: _buildHeaders(),
+              body: jsonEncode({
+                'nominal': amount,
+                'metode_pembayaran': _normalizePaymentMethod(source),
+                'catatan':
+                    notes ??
+                    'Konfirmasi Aktivasi/Simpanan Pokok via Mobile Pengurus',
+              }),
+            )
+            .timeout(const Duration(seconds: 12)),
+      );
+      final data = _decodeJson(response.body);
+      final ok = _isOk(response, data);
       return {
-        'success': response.statusCode == 200 || response.statusCode == 201,
-        'message': data['message'] ?? 'Simpanan Pokok berhasil dikonfirmasi.',
+        'success': ok,
+        'message':
+            ok
+                ? (data['message'] ?? 'Simpanan Pokok berhasil dikonfirmasi.')
+                : _extractErrorMessage(
+                  data,
+                  'Konfirmasi Simpanan Pokok gagal.',
+                ),
       };
     } catch (e) {
-      return {'success': false, 'message': 'Gagal: $e'};
+      return {'success': false, 'message': _formatConnectionError(e)};
     }
   }
 
@@ -1156,24 +1913,32 @@ class ApiService {
   }) async {
     if (!hasToken) return {'success': false, 'message': 'Belum login.'};
     try {
-      final response = await http
-          .delete(
-            Uri.parse('$baseUrl/members/$memberId'),
-            headers: _buildHeaders(),
-            body: jsonEncode({
-              'source': source,
-              'reason': reason ?? 'Anggota mengundurkan diri / dikeluarkan oleh pengurus',
-            }),
-          )
-          .timeout(const Duration(seconds: 12));
-      final data = jsonDecode(response.body);
+      final response = await _runWithAutoHost(
+        (activeUrl) => http
+            .delete(
+              Uri.parse('$activeUrl/anggota/$memberId'),
+              headers: _buildHeaders(),
+              body: jsonEncode({
+                'source': source,
+                'alasan':
+                    reason ??
+                    'Anggota mengundurkan diri / dikeluarkan oleh pengurus',
+              }),
+            )
+            .timeout(const Duration(seconds: 12)),
+      );
+      final data = _decodeJson(response.body);
+      final ok = _isOk(response, data);
       return {
-        'success': response.statusCode == 200,
-        'message': data['message'] ?? 'Anggota berhasil dikeluarkan.',
+        'success': ok,
+        'message':
+            ok
+                ? (data['message'] ?? 'Anggota berhasil dikeluarkan.')
+                : _extractErrorMessage(data, 'Gagal memproses anggota keluar.'),
         'data': data['data'],
       };
     } catch (e) {
-      return {'success': false, 'message': 'Gagal: $e'};
+      return {'success': false, 'message': _formatConnectionError(e)};
     }
   }
 
@@ -1184,29 +1949,13 @@ class ApiService {
     required String source,
     String? notes,
   }) async {
-    if (!hasToken) return {'success': false, 'message': 'Belum login.'};
-    try {
-      final response = await http
-          .post(
-            Uri.parse('$baseUrl/savings'),
-            headers: _buildHeaders(),
-            body: jsonEncode({
-              'member_id': memberId,
-              'type': type,
-              'amount': amount,
-              'source': source,
-              if (notes != null && notes.isNotEmpty) 'notes': notes,
-            }),
-          )
-          .timeout(const Duration(seconds: 12));
-      final data = jsonDecode(response.body);
-      return {
-        'success': response.statusCode == 200 || response.statusCode == 201,
-        'message': data['message'] ?? 'Simpanan berhasil dicatat.',
-      };
-    } catch (e) {
-      return {'success': false, 'message': 'Gagal: $e'};
-    }
+    return submitDeposit(
+      type: type,
+      amount: amount,
+      paymentMethod: source,
+      notes: notes,
+      memberId: memberId,
+    );
   }
 
   Future<Map<String, dynamic>> updateAdminSaving(
@@ -1218,78 +1967,107 @@ class ApiService {
   }) async {
     if (!hasToken) return {'success': false, 'message': 'Belum login.'};
     try {
-      final response = await http
-          .put(
-            Uri.parse('$baseUrl/savings/$savingId'),
-            headers: _buildHeaders(),
-            body: jsonEncode({
-              if (type != null) 'type': type,
-              if (amount != null) 'amount': amount,
-              if (source != null) 'source': source,
-              if (notes != null) 'notes': notes,
-            }),
-          )
-          .timeout(const Duration(seconds: 12));
-      final data = jsonDecode(response.body);
+      final response = await _runWithAutoHost(
+        (activeUrl) => http
+            .put(
+              Uri.parse('$activeUrl/transaksi-simpanan/$savingId'),
+              headers: _buildHeaders(),
+              body: jsonEncode({
+                if (amount != null) 'nominal': amount,
+                if (source != null)
+                  'metode_pembayaran': _normalizePaymentMethod(source),
+                if (notes != null) 'catatan': notes,
+              }),
+            )
+            .timeout(const Duration(seconds: 12)),
+      );
+      final data = _decodeJson(response.body);
+      final ok = _isOk(response, data);
       return {
-        'success': response.statusCode == 200,
-        'message': data['message'] ?? 'Simpanan berhasil diperbarui.',
+        'success': ok,
+        'message':
+            ok
+                ? (data['message'] ?? 'Simpanan berhasil diperbarui.')
+                : _extractErrorMessage(data, 'Gagal memperbarui simpanan.'),
       };
     } catch (e) {
-      return {'success': false, 'message': 'Gagal: $e'};
+      return {'success': false, 'message': _formatConnectionError(e)};
     }
   }
 
   Future<Map<String, dynamic>> deleteAdminSaving(String savingId) async {
     if (!hasToken) return {'success': false, 'message': 'Belum login.'};
     try {
-      final response = await http
-          .delete(
-            Uri.parse('$baseUrl/savings/$savingId'),
-            headers: _buildHeaders(),
-          )
-          .timeout(const Duration(seconds: 12));
-      final data = jsonDecode(response.body);
+      final response = await _runWithAutoHost(
+        (activeUrl) => http
+            .delete(
+              Uri.parse('$activeUrl/transaksi-simpanan/$savingId'),
+              headers: _buildHeaders(),
+            )
+            .timeout(const Duration(seconds: 12)),
+      );
+      final data = _decodeJson(response.body);
+      final ok = _isOk(response, data);
       return {
-        'success': response.statusCode == 200,
-        'message': data['message'] ?? 'Simpanan berhasil dihapus.',
+        'success': ok,
+        'message':
+            ok
+                ? (data['message'] ?? 'Simpanan berhasil dihapus.')
+                : _extractErrorMessage(data, 'Gagal menghapus simpanan.'),
       };
     } catch (e) {
-      return {'success': false, 'message': 'Gagal: $e'};
+      return {'success': false, 'message': _formatConnectionError(e)};
     }
   }
 
-  Future<Map<String, dynamic>> extendLoan(String loanId, {String? notes}) async {
+  Future<Map<String, dynamic>> extendLoan(
+    String loanId, {
+    String? notes,
+  }) async {
     if (!hasToken) return {'success': false, 'message': 'Belum login.'};
     try {
-      final response = await http
-          .patch(
-            Uri.parse('$baseUrl/loans/$loanId/extend'),
-            headers: _buildHeaders(),
-            body: jsonEncode({if (notes != null) 'notes': notes}),
-          )
-          .timeout(const Duration(seconds: 12));
-      final data = jsonDecode(response.body);
+      final response = await _runWithAutoHost(
+        (activeUrl) => http
+            .post(
+              Uri.parse('$activeUrl/periode-pinjaman'),
+              headers: _buildHeaders(),
+              body: jsonEncode({
+                'id_pinjaman': int.tryParse(loanId) ?? loanId,
+                if (notes != null) 'catatan': notes,
+              }),
+            )
+            .timeout(const Duration(seconds: 12)),
+      );
+      final data = _decodeJson(response.body);
+      final ok = _isOk(response, data);
       return {
-        'success': response.statusCode == 200,
-        'message': data['message'] ?? 'Periode pinjaman diperpanjang (+Rp30rb admin masuk SHU).',
+        'success': ok,
+        'message':
+            ok
+                ? (data['message'] ?? 'Periode pinjaman diperpanjang.')
+                : _extractErrorMessage(data, 'Gagal memperpanjang pinjaman.'),
       };
     } catch (e) {
-      return {'success': false, 'message': 'Gagal: $e'};
+      return {'success': false, 'message': _formatConnectionError(e)};
     }
   }
 
   Future<Map<String, dynamic>?> getShuReport() async {
     if (!hasToken) return null;
     try {
-      final response = await http
-          .get(Uri.parse('$baseUrl/shu'), headers: _buildHeaders())
-          .timeout(const Duration(seconds: 12));
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
-        if (data['success'] == true && data['data'] is Map) {
-          return Map<String, dynamic>.from(data['data'] as Map);
-        }
+      final response = await _runWithAutoHost(
+        (activeUrl) => http
+            .get(
+              Uri.parse('$activeUrl/reports/shu/members'),
+              headers: _buildHeaders(),
+            )
+            .timeout(const Duration(seconds: 12)),
+      );
+      final body = _decodeJson(response.body);
+      if (_isOk(response, body)) {
+        final data = _extractData(body);
+        if (data is Map) return Map<String, dynamic>.from(data);
+        if (data is List) return {'members': data};
       }
     } catch (e) {
       debugPrint('ApiService.getShuReport error: $e');
@@ -1297,17 +2075,33 @@ class ApiService {
     return null;
   }
 
-  Future<Map<String, dynamic>?> getMyShu() async {
+  Future<Map<String, dynamic>?> getMyShu({String? memberId}) async {
     if (!hasToken) return null;
     try {
-      final response = await http
-          .get(Uri.parse('$baseUrl/shu/me'), headers: _buildHeaders())
-          .timeout(const Duration(seconds: 12));
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
-        if (data['success'] == true && data['data'] is Map) {
-          return Map<String, dynamic>.from(data['data'] as Map);
+      final qp = <String, String>{'all': '1'};
+      if (memberId != null && memberId.isNotEmpty) {
+        qp['id_anggota'] = memberId;
+      }
+      final response = await _runWithAutoHost((activeUrl) {
+        final uri = Uri.parse(
+          '$activeUrl/hasil-shu-penerima',
+        ).replace(queryParameters: qp);
+        return http
+            .get(uri, headers: _buildHeaders())
+            .timeout(const Duration(seconds: 12));
+      });
+      final body = _decodeJson(response.body);
+      if (_isOk(response, body)) {
+        final records = _extractList(body);
+        double totalShu = 0;
+        for (final r in records) {
+          totalShu +=
+              double.tryParse(
+                (r['total_shu_diterima'] ?? r['jumlah_shu'] ?? 0).toString(),
+              ) ??
+              0;
         }
+        return {'total_shu': totalShu.round(), 'records': records};
       }
     } catch (e) {
       debugPrint('ApiService.getMyShu error: $e');
@@ -1315,25 +2109,75 @@ class ApiService {
     return null;
   }
 
-  // C. Manajemen Simpanan Anggota (Daftar & Verifikasi Setoran)
   Future<List<Map<String, dynamic>>> getAdminSavings({String? type}) async {
     if (!hasToken) return [];
     try {
-      final uri = Uri.parse(
-        type != null && type.isNotEmpty
-            ? '$baseUrl/savings?type=$type'
-            : '$baseUrl/savings',
-      );
-      final response = await http
-          .get(uri, headers: _buildHeaders())
-          .timeout(const Duration(seconds: 12));
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
-        if (data['success'] == true && data['data'] is List) {
-          return (data['data'] as List)
-              .map((e) => Map<String, dynamic>.from(e as Map))
-              .toList();
-        }
+      final qp = <String, String>{'per_page': '200'};
+      if (type != null && type.isNotEmpty) qp['kode'] = type;
+      final response = await _runWithAutoHost((activeUrl) {
+        final uri = Uri.parse(
+          '$activeUrl/transaksi-simpanan',
+        ).replace(queryParameters: qp);
+        return http
+            .get(uri, headers: _buildHeaders())
+            .timeout(const Duration(seconds: 12));
+      });
+      final body = _decodeJson(response.body);
+      if (_isOk(response, body)) {
+        return _extractList(body).map((raw) {
+          final anggota =
+              raw['anggota'] is Map
+                  ? Map<String, dynamic>.from(raw['anggota'] as Map)
+                  : <String, dynamic>{};
+          final simpanan =
+              raw['simpanan'] is Map
+                  ? Map<String, dynamic>.from(raw['simpanan'] as Map)
+                  : <String, dynamic>{};
+          final jenis =
+              simpanan['jenis_simpanan'] is Map
+                  ? Map<String, dynamic>.from(simpanan['jenis_simpanan'] as Map)
+                  : (simpanan['jenisSimpanan'] is Map
+                      ? Map<String, dynamic>.from(
+                        simpanan['jenisSimpanan'] as Map,
+                      )
+                      : <String, dynamic>{});
+          final st = (raw['status'] ?? '').toString().toLowerCase().trim();
+          String normalizedStatus = 'CONFIRMED';
+          if (st == 'menunggu' ||
+              st == 'pending' ||
+              st == 'pending_verifikasi') {
+            normalizedStatus = 'PENDING';
+          } else if (st == 'ditolak' || st == 'rejected') {
+            normalizedStatus = 'REJECTED';
+          }
+          return {
+            ...raw,
+            'id': (raw['id_transaksi_simpanan'] ?? raw['id'] ?? '').toString(),
+            'memberId':
+                (raw['id_anggota'] ?? anggota['id_anggota'] ?? '').toString(),
+            'memberName':
+                (anggota['nama_lengkap'] ?? raw['memberName'] ?? 'Anggota')
+                    .toString(),
+            'memberNumber':
+                (anggota['nomor_anggota'] ??
+                        anggota['nomor_register'] ??
+                        raw['memberNumber'] ??
+                        '-')
+                    .toString(),
+            'type':
+                (jenis['kode'] ?? raw['type'] ?? 'SUKARELA')
+                    .toString()
+                    .toUpperCase(),
+            'typeName': (jenis['nama'] ?? 'Simpanan').toString(),
+            'transactionKind': (raw['jenis_transaksi'] ?? 'setor').toString(),
+            'amount': _parseIntAmount(raw['nominal'] ?? raw['amount']),
+            'status': normalizedStatus,
+            'transactionDate': _extractDateOnly(
+              raw['tanggal_pembayaran'] ?? raw['created_at'],
+            ),
+            'notes': (raw['catatan'] ?? raw['notes'] ?? '').toString(),
+          };
+        }).toList();
       }
     } catch (e) {
       debugPrint('ApiService.getAdminSavings error: $e');
@@ -1348,45 +2192,121 @@ class ApiService {
   }) async {
     if (!hasToken) return {'success': false, 'message': 'Belum login.'};
     try {
-      final response = await http
-          .patch(
-            Uri.parse('$baseUrl/savings/$savingId/verify'),
-            headers: _buildHeaders(),
-            body: jsonEncode({
-              'isApproved': isApproved,
-              if (rejectionReason != null) 'rejectionReason': rejectionReason,
-            }),
-          )
-          .timeout(const Duration(seconds: 12));
-      final data = jsonDecode(response.body);
+      final response = await _runWithAutoHost(
+        (activeUrl) => http
+            .put(
+              Uri.parse('$activeUrl/transaksi-simpanan/$savingId'),
+              headers: _buildHeaders(),
+              body: jsonEncode({
+                'status': isApproved ? 'diterima' : 'ditolak',
+                if (rejectionReason != null && rejectionReason.isNotEmpty)
+                  'catatan': rejectionReason,
+              }),
+            )
+            .timeout(const Duration(seconds: 12)),
+      );
+      final data = _decodeJson(response.body);
+      final ok = _isOk(response, data);
       return {
-        'success': response.statusCode == 200,
-        'message': data['message'] ?? 'Verifikasi simpanan berhasil.',
+        'success': ok,
+        'message':
+            ok
+                ? (data['message'] ?? 'Verifikasi simpanan berhasil.')
+                : _extractErrorMessage(data, 'Verifikasi simpanan gagal.'),
       };
     } catch (e) {
-      return {'success': false, 'message': 'Gagal: $e'};
+      return {'success': false, 'message': _formatConnectionError(e)};
     }
   }
 
-  // D. Manajemen Pinjaman & Angsuran (Verifikasi Bendahara, Approval Ketua, Pencairan)
   Future<List<Map<String, dynamic>>> getAdminLoans({String? status}) async {
     if (!hasToken) return [];
     try {
-      final uri = Uri.parse(
-        status != null && status.isNotEmpty
-            ? '$baseUrl/loans?status=$status'
-            : '$baseUrl/loans',
-      );
-      final response = await http
-          .get(uri, headers: _buildHeaders())
-          .timeout(const Duration(seconds: 12));
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
-        if (data['success'] == true && data['data'] is List) {
-          return (data['data'] as List)
-              .map((e) => Map<String, dynamic>.from(e as Map))
-              .toList();
-        }
+      final qp = <String, String>{'per_page': '100'};
+      if (status != null && status.isNotEmpty) qp['status'] = status;
+      final response = await _runWithAutoHost((activeUrl) {
+        final uri = Uri.parse(
+          '$activeUrl/pinjaman',
+        ).replace(queryParameters: qp);
+        return http
+            .get(uri, headers: _buildHeaders())
+            .timeout(const Duration(seconds: 12));
+      });
+      final body = _decodeJson(response.body);
+      if (_isOk(response, body)) {
+        return _extractList(body).map((raw) {
+          final anggota =
+              raw['anggota'] is Map
+                  ? Map<String, dynamic>.from(raw['anggota'] as Map)
+                  : <String, dynamic>{};
+          final rawSt = (raw['status'] ?? '').toString().toLowerCase().trim();
+          final p1 = raw['id_penyetuju_satu'];
+          final p2 = raw['id_penyetuju_dua'];
+          final hasOne = p1 != null && p1.toString().isNotEmpty;
+          final hasTwo = p2 != null && p2.toString().isNotEmpty;
+
+          String normalizedStatus = rawSt.toUpperCase();
+          if (rawSt == 'diajukan') {
+            normalizedStatus =
+                (hasOne || hasTwo) ? 'VERIFIED_BENDAHARA' : 'SUBMITTED';
+          } else if (rawSt == 'disetujui') {
+            normalizedStatus = 'APPROVED';
+          } else if (rawSt == 'aktif') {
+            normalizedStatus = 'ACTIVE';
+          } else if (rawSt == 'lunas') {
+            normalizedStatus = 'PAID_OFF';
+          } else if (rawSt == 'ditolak') {
+            normalizedStatus = 'REJECTED';
+          } else if (rawSt == 'dibatalkan') {
+            normalizedStatus = 'CANCELLED';
+          } else if (rawSt == 'macet') {
+            normalizedStatus = 'MACET';
+          }
+
+          final amount = _parseIntAmount(
+            raw['jumlah_pokok_disetujui'] ??
+                raw['jumlah_pokok_pengajuan'] ??
+                raw['amount'],
+          );
+          final tenor = _parseIntAmount(
+            raw['tenor_bulan_disetujui'] ??
+                raw['tenor_bulan_diajukan'] ??
+                raw['tenorMonths'] ??
+                3,
+          );
+          final totalKewajiban = _parseIntAmount(raw['total_kewajiban']);
+          final monthly =
+              raw['monthlyInstallment'] != null
+                  ? _parseIntAmount(raw['monthlyInstallment'])
+                  : (tenor > 0
+                      ? ((totalKewajiban > 0 ? totalKewajiban : amount) / tenor)
+                          .round()
+                      : 0);
+
+          return {
+            ...raw,
+            'id': (raw['id_pinjaman'] ?? raw['id'] ?? '').toString(),
+            'loanNumber':
+                (raw['nomor_pengajuan'] ?? raw['loanNumber'] ?? '-').toString(),
+            'memberId':
+                (raw['id_anggota'] ?? anggota['id_anggota'] ?? '').toString(),
+            'memberName':
+                (anggota['nama_lengkap'] ?? raw['memberName'] ?? 'Anggota')
+                    .toString(),
+            'memberNumber':
+                (anggota['nomor_anggota'] ?? raw['memberNumber'] ?? '-')
+                    .toString(),
+            'purpose':
+                (raw['tujuan'] ?? raw['purpose'] ?? 'Modal Usaha Mikro')
+                    .toString(),
+            'amount': amount,
+            'tenorMonths': tenor > 0 ? tenor : 3,
+            'monthlyInstallment': monthly,
+            'idPenyetujuSatu': int.tryParse(p1?.toString() ?? ''),
+            'idPenyetujuDua': int.tryParse(p2?.toString() ?? ''),
+            'status': normalizedStatus,
+          };
+        }).toList();
       }
     } catch (e) {
       debugPrint('ApiService.getAdminLoans error: $e');
@@ -1397,84 +2317,154 @@ class ApiService {
   Future<Map<String, dynamic>> verifyLoanByBendahara(String loanId) async {
     if (!hasToken) return {'success': false, 'message': 'Belum login.'};
     try {
-      final response = await http
-          .patch(
-            Uri.parse('$baseUrl/loans/$loanId/verify'),
-            headers: _buildHeaders(),
-          )
-          .timeout(const Duration(seconds: 12));
-      final data = jsonDecode(response.body);
+      final response = await _runWithAutoHost(
+        (activeUrl) => http
+            .patch(
+              Uri.parse('$activeUrl/pinjaman/$loanId/setujui'),
+              headers: _buildHeaders(),
+            )
+            .timeout(const Duration(seconds: 12)),
+      );
+      final data = _decodeJson(response.body);
+      final ok = _isOk(response, data);
       return {
-        'success': response.statusCode == 200,
-        'message': data['message'] ?? 'Pinjaman berhasil diverifikasi.',
+        'success': ok,
+        'message':
+            ok
+                ? (data['message'] ?? 'Pinjaman berhasil disetujui tahap 1.')
+                : _extractErrorMessage(data, 'Persetujuan gagal.'),
       };
     } catch (e) {
-      return {'success': false, 'message': 'Gagal: $e'};
+      return {'success': false, 'message': _formatConnectionError(e)};
     }
   }
 
   Future<Map<String, dynamic>> approveLoanByKetua(
     String loanId, {
-    required String decision, // 'APPROVE' or 'REJECT'
+    required String decision,
     String? rejectionReason,
   }) async {
     if (!hasToken) return {'success': false, 'message': 'Belum login.'};
     try {
-      final response = await http
-          .patch(
-            Uri.parse('$baseUrl/loans/$loanId/approve'),
-            headers: _buildHeaders(),
-            body: jsonEncode({
-              'decision': decision,
-              if (rejectionReason != null) 'rejectionReason': rejectionReason,
-            }),
-          )
-          .timeout(const Duration(seconds: 12));
-      final data = jsonDecode(response.body);
+      final response = await _runWithAutoHost((activeUrl) {
+        final endpoint =
+            decision.toUpperCase() == 'REJECT'
+                ? '$activeUrl/pinjaman/$loanId/tolak'
+                : '$activeUrl/pinjaman/$loanId/setujui';
+        return http
+            .patch(
+              Uri.parse(endpoint),
+              headers: _buildHeaders(),
+              body: jsonEncode({
+                if (rejectionReason != null && rejectionReason.isNotEmpty)
+                  'alasan': rejectionReason,
+              }),
+            )
+            .timeout(const Duration(seconds: 12));
+      });
+      final data = _decodeJson(response.body);
+      final ok = _isOk(response, data);
       return {
-        'success': response.statusCode == 200,
-        'message': data['message'] ?? 'Keputusan persetujuan pinjaman berhasil disimpan.',
+        'success': ok,
+        'message':
+            ok
+                ? (data['message'] ??
+                    'Keputusan persetujuan pinjaman berhasil disimpan.')
+                : _extractErrorMessage(
+                  data,
+                  'Gagal memproses keputusan pinjaman.',
+                ),
       };
     } catch (e) {
-      return {'success': false, 'message': 'Gagal: $e'};
+      return {'success': false, 'message': _formatConnectionError(e)};
     }
   }
 
-  Future<Map<String, dynamic>> disburseApprovedLoan(String loanId) async {
+  Future<Map<String, dynamic>> disburseApprovedLoan(
+    String loanId, {
+    required int nominal,
+    String paymentMethod = 'tunai',
+    String? notes,
+  }) async {
     if (!hasToken) return {'success': false, 'message': 'Belum login.'};
     try {
-      final response = await http
-          .patch(
-            Uri.parse('$baseUrl/loans/$loanId/disburse'),
-            headers: _buildHeaders(),
-          )
-          .timeout(const Duration(seconds: 12));
-      final data = jsonDecode(response.body);
+      final response = await _runWithAutoHost(
+        (activeUrl) => http
+            .post(
+              Uri.parse('$activeUrl/pencairan-pinjaman'),
+              headers: _buildHeaders(),
+              body: jsonEncode({
+                'id_pinjaman': int.tryParse(loanId) ?? loanId,
+                'nominal': nominal,
+                'metode_pembayaran': paymentMethod,
+                if (notes != null && notes.isNotEmpty) 'catatan': notes,
+              }),
+            )
+            .timeout(const Duration(seconds: 12)),
+      );
+      final data = _decodeJson(response.body);
+      final ok = _isOk(response, data);
       return {
-        'success': response.statusCode == 200,
-        'message': data['message'] ?? 'Dana pinjaman berhasil dicairkan.',
+        'success': ok,
+        'message':
+            ok
+                ? (data['message'] ?? 'Dana pinjaman berhasil dicairkan.')
+                : _extractErrorMessage(data, 'Pencairan pinjaman gagal.'),
       };
     } catch (e) {
-      return {'success': false, 'message': 'Gagal: $e'};
+      return {'success': false, 'message': _formatConnectionError(e)};
     }
   }
 
   Future<List<Map<String, dynamic>>> getAdminPayments() async {
     if (!hasToken) return [];
     try {
-      final response = await http
-          .get(
-            Uri.parse('$baseUrl/payments'),
-            headers: _buildHeaders(),
-          )
-          .timeout(const Duration(seconds: 12));
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
-        if (data['success'] == true && data['data'] is List) {
-          return (data['data'] as List)
-              .map((e) => Map<String, dynamic>.from(e as Map))
-              .toList();
-        }
+      final response = await _runWithAutoHost(
+        (activeUrl) => http
+            .get(
+              Uri.parse('$activeUrl/pembayaran-pinjaman?per_page=100'),
+              headers: _buildHeaders(),
+            )
+            .timeout(const Duration(seconds: 12)),
+      );
+      final body = _decodeJson(response.body);
+      if (_isOk(response, body)) {
+        return _extractList(body).map((raw) {
+          final pinjaman =
+              raw['pinjaman'] is Map
+                  ? Map<String, dynamic>.from(raw['pinjaman'] as Map)
+                  : <String, dynamic>{};
+          final anggota =
+              pinjaman['anggota'] is Map
+                  ? Map<String, dynamic>.from(pinjaman['anggota'] as Map)
+                  : <String, dynamic>{};
+          final rawSt = (raw['status'] ?? '').toString().toLowerCase().trim();
+          String normalizedStatus = 'CONFIRMED';
+          if (rawSt == 'menunggu_verifikasi' ||
+              rawSt == 'menunggu' ||
+              rawSt == 'pending') {
+            normalizedStatus = 'PENDING';
+          } else if (rawSt == 'ditolak' || rawSt == 'rejected') {
+            normalizedStatus = 'REJECTED';
+          }
+          return {
+            ...raw,
+            'id': (raw['id_pembayaran_pinjaman'] ?? raw['id'] ?? '').toString(),
+            'loanId':
+                (raw['id_pinjaman'] ?? pinjaman['id_pinjaman'] ?? '')
+                    .toString(),
+            'memberName':
+                (anggota['nama_lengkap'] ?? raw['memberName'] ?? 'Anggota')
+                    .toString(),
+            'amount': _parseIntAmount(raw['nominal'] ?? raw['amount']),
+            'monthNumber':
+                (raw['id_angsuran'] ?? raw['monthNumber'] ?? '1').toString(),
+            'paymentDate': _extractDateOnly(
+              raw['tanggal_pembayaran'] ?? raw['created_at'],
+            ),
+            'status': normalizedStatus,
+          };
+        }).toList();
       }
     } catch (e) {
       debugPrint('ApiService.getAdminPayments error: $e');
@@ -1489,43 +2479,97 @@ class ApiService {
   }) async {
     if (!hasToken) return {'success': false, 'message': 'Belum login.'};
     try {
-      final response = await http
-          .patch(
-            Uri.parse('$baseUrl/payments/$paymentId/verify'),
-            headers: _buildHeaders(),
-            body: jsonEncode({
-              'isApproved': isApproved,
-              if (rejectionReason != null) 'rejectionReason': rejectionReason,
-            }),
-          )
-          .timeout(const Duration(seconds: 12));
-      final data = jsonDecode(response.body);
+      final response = await _runWithAutoHost(
+        (activeUrl) => http
+            .put(
+              Uri.parse('$activeUrl/pembayaran-pinjaman/$paymentId'),
+              headers: _buildHeaders(),
+              body: jsonEncode({
+                'status': isApproved ? 'diterima' : 'ditolak',
+                if (rejectionReason != null && rejectionReason.isNotEmpty)
+                  'catatan': rejectionReason,
+              }),
+            )
+            .timeout(const Duration(seconds: 12)),
+      );
+      final data = _decodeJson(response.body);
+      final ok = _isOk(response, data);
       return {
-        'success': response.statusCode == 200,
-        'message': data['message'] ?? 'Pembayaran angsuran berhasil diverifikasi.',
+        'success': ok,
+        'message':
+            ok
+                ? (data['message'] ??
+                    'Pembayaran angsuran berhasil diverifikasi.')
+                : _extractErrorMessage(data, 'Verifikasi pembayaran gagal.'),
       };
     } catch (e) {
-      return {'success': false, 'message': 'Gagal: $e'};
+      return {'success': false, 'message': _formatConnectionError(e)};
     }
   }
 
-  // E. Buku Kas & Inventaris Koperasi
+  Future<List<Map<String, dynamic>>> getFinanceCategories() async {
+    if (!hasToken) return [];
+    try {
+      final response = await _runWithAutoHost(
+        (activeUrl) => http
+            .get(
+              Uri.parse('$activeUrl/kategori-transaksi-keuangan?per_page=100'),
+              headers: _buildHeaders(),
+            )
+            .timeout(const Duration(seconds: 12)),
+      );
+      final body = _decodeJson(response.body);
+      if (_isOk(response, body)) {
+        return _extractList(body);
+      }
+    } catch (e) {
+      debugPrint('ApiService.getFinanceCategories error: $e');
+    }
+    return [];
+  }
+
   Future<List<Map<String, dynamic>>> getCashTransactions() async {
     if (!hasToken) return [];
     try {
-      final response = await http
-          .get(
-            Uri.parse('$baseUrl/cash'),
-            headers: _buildHeaders(),
-          )
-          .timeout(const Duration(seconds: 12));
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
-        if (data['success'] == true && data['data'] is List) {
-          return (data['data'] as List)
-              .map((e) => Map<String, dynamic>.from(e as Map))
-              .toList();
-        }
+      final response = await _runWithAutoHost(
+        (activeUrl) => http
+            .get(
+              Uri.parse('$activeUrl/transaksi-keuangan?per_page=100'),
+              headers: _buildHeaders(),
+            )
+            .timeout(const Duration(seconds: 12)),
+      );
+      final body = _decodeJson(response.body);
+      if (_isOk(response, body)) {
+        return _extractList(body).map((raw) {
+          final kat =
+              raw['kategori'] is Map
+                  ? Map<String, dynamic>.from(raw['kategori'] as Map)
+                  : <String, dynamic>{};
+          final arah =
+              (kat['arah_transaksi'] ?? 'masuk')
+                  .toString()
+                  .toLowerCase()
+                  .trim();
+          final type = arah == 'keluar' ? 'OUT' : 'IN';
+          return {
+            ...raw,
+            'id': (raw['id_transaksi_keuangan'] ?? raw['id'] ?? '').toString(),
+            'type': type,
+            'amount': _parseIntAmount(raw['nominal'] ?? raw['amount']),
+            'description':
+                (raw['deskripsi'] ??
+                        kat['nama'] ??
+                        raw['nomor_transaksi'] ??
+                        '-')
+                    .toString(),
+            'category':
+                (kat['nama'] ?? kat['kode'] ?? 'OPERASIONAL').toString(),
+            'transactionDate': _extractDateOnly(
+              raw['tanggal_transaksi'] ?? raw['created_at'],
+            ),
+          };
+        }).toList();
       }
     } catch (e) {
       debugPrint('ApiService.getCashTransactions error: $e');
@@ -1534,53 +2578,137 @@ class ApiService {
   }
 
   Future<Map<String, dynamic>> postCashTransaction({
-    required String type, // 'IN' or 'OUT'
-    required String category,
+    required String type,
+    int? categoryId,
+    String category = 'OPERASIONAL',
     required int amount,
     required String description,
     String source = 'BANK',
+    int? recordedBy,
   }) async {
     if (!hasToken) return {'success': false, 'message': 'Belum login.'};
     try {
-      final response = await http
-          .post(
-            Uri.parse('$baseUrl/cash'),
-            headers: _buildHeaders(),
-            body: jsonEncode({
-              'type': type,
-              'category': category,
-              'amount': amount,
-              'description': description,
-              'source': source,
-            }),
-          )
-          .timeout(const Duration(seconds: 12));
-      final data = jsonDecode(response.body);
+      int? resolvedCategoryId = categoryId;
+      if (resolvedCategoryId == null) {
+        final categories = await getFinanceCategories();
+        final wantedArah = type.toUpperCase() == 'OUT' ? 'keluar' : 'masuk';
+        final matching = categories.where(
+          (c) =>
+              (c['arah_transaksi'] ?? '').toString().toLowerCase().trim() ==
+              wantedArah,
+        );
+        final byCodeOrName = matching.where((c) {
+          final kode = (c['kode'] ?? '').toString().toUpperCase();
+          final nama = (c['nama'] ?? '').toString().toUpperCase();
+          final target = category.toUpperCase();
+          return kode == target ||
+              nama.contains(target) ||
+              kode ==
+                  (wantedArah == 'keluar'
+                      ? 'BEBAN_LAINNYA'
+                      : 'PENDAPATAN_LAIN');
+        });
+        final picked =
+            byCodeOrName.isNotEmpty
+                ? byCodeOrName.first
+                : (matching.isNotEmpty
+                    ? matching.first
+                    : (categories.isNotEmpty ? categories.first : null));
+        resolvedCategoryId = int.tryParse(
+          picked?['id_kategori_transaksi']?.toString() ?? '',
+        );
+      }
+      if (resolvedCategoryId == null) {
+        return {
+          'success': false,
+          'message': 'Kategori transaksi keuangan tidak ditemukan.',
+        };
+      }
+
+      int? userId = recordedBy;
+      if (userId == null) {
+        final me = await getMe();
+        userId = int.tryParse(me?['id']?.toString() ?? '');
+      }
+      if (userId == null) {
+        return {
+          'success': false,
+          'message': 'Identitas pencatat transaksi tidak ditemukan.',
+        };
+      }
+
+      final now = DateTime.now();
+      final dateStr =
+          '${now.year}-${now.month.toString().padLeft(2, "0")}-${now.day.toString().padLeft(2, "0")}';
+      final response = await _runWithAutoHost(
+        (activeUrl) => http
+            .post(
+              Uri.parse('$activeUrl/transaksi-keuangan'),
+              headers: _buildHeaders(),
+              body: jsonEncode({
+                'id_kategori_transaksi': resolvedCategoryId,
+                'nominal': amount,
+                'tanggal_transaksi': dateStr,
+                'metode_pembayaran':
+                    source.toUpperCase() == 'KAS_TUNAI' ? 'tunai' : 'transfer',
+                'deskripsi': description,
+                'dicatat_oleh': userId,
+              }),
+            )
+            .timeout(const Duration(seconds: 12)),
+      );
+      final data = _decodeJson(response.body);
+      final ok = _isOk(response, data);
       return {
-        'success': response.statusCode == 200 || response.statusCode == 201,
-        'message': data['message'] ?? 'Transaksi kas berhasil dicatat.',
+        'success': ok,
+        'message':
+            ok
+                ? (data['message'] ?? 'Transaksi kas berhasil dicatat.')
+                : _extractErrorMessage(data, 'Gagal mencatat transaksi kas.'),
       };
     } catch (e) {
-      return {'success': false, 'message': 'Gagal: $e'};
+      return {'success': false, 'message': _formatConnectionError(e)};
     }
   }
 
   Future<List<Map<String, dynamic>>> getInventoryItems() async {
     if (!hasToken) return [];
     try {
-      final response = await http
-          .get(
-            Uri.parse('$baseUrl/inventory'),
-            headers: _buildHeaders(),
-          )
-          .timeout(const Duration(seconds: 12));
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
-        if (data['success'] == true && data['data'] is List) {
-          return (data['data'] as List)
-              .map((e) => Map<String, dynamic>.from(e as Map))
-              .toList();
-        }
+      final response = await _runWithAutoHost(
+        (activeUrl) => http
+            .get(
+              Uri.parse('$activeUrl/inventaris-aset?per_page=100'),
+              headers: _buildHeaders(),
+            )
+            .timeout(const Duration(seconds: 12)),
+      );
+      final body = _decodeJson(response.body);
+      if (_isOk(response, body)) {
+        return _extractList(body).map((raw) {
+          final qty = _parseIntAmount(
+            raw['jumlah_unit'] ?? raw['quantity'] ?? 1,
+          );
+          final unitVal = _parseIntAmount(
+            raw['harga_satuan'] ?? raw['unitPrice'] ?? 0,
+          );
+          final totalVal = _parseIntAmount(
+            raw['nilai_perolehan'] ?? raw['acquisitionCost'] ?? (unitVal * qty),
+          );
+          return {
+            ...raw,
+            'id': (raw['id_aset'] ?? raw['id'] ?? '').toString(),
+            'code': (raw['kode_aset'] ?? raw['code'] ?? '-').toString(),
+            'name': (raw['nama_aset'] ?? raw['name'] ?? 'Aset').toString(),
+            'category': (raw['category'] ?? 'Inventaris Koperasi').toString(),
+            'quantity': qty,
+            'unitValue': unitVal,
+            'totalValue': totalVal,
+            'condition':
+                (raw['status'] ?? raw['condition'] ?? 'AKTIF')
+                    .toString()
+                    .toUpperCase(),
+          };
+        }).toList();
       }
     } catch (e) {
       debugPrint('ApiService.getInventoryItems error: $e');
@@ -1593,7 +2721,8 @@ class ApiService {
     required String category,
     required int quantity,
     required int unitValue,
-    required String condition,
+    int usefulLifeYears = 4,
+    String condition = 'aktif',
     String? location,
   }) async {
     if (!hasToken) return {'success': false, 'message': 'Belum login.'};
@@ -1601,48 +2730,79 @@ class ApiService {
       final now = DateTime.now();
       final dateStr =
           '${now.year}-${now.month.toString().padLeft(2, "0")}-${now.day.toString().padLeft(2, "0")}';
-      final response = await http
-          .post(
-            Uri.parse('$baseUrl/inventory'),
-            headers: _buildHeaders(),
-            body: jsonEncode({
-              'name': name,
-              'category': category,
-              'quantity': quantity,
-              'unitValue': unitValue,
-              'condition': condition,
-              'acquisitionDate': dateStr,
-              'location': location ?? 'Kantor Pusat Koperasi Indramayu',
-            }),
-          )
-          .timeout(const Duration(seconds: 12));
-      final data = jsonDecode(response.body);
+      final response = await _runWithAutoHost(
+        (activeUrl) => http
+            .post(
+              Uri.parse('$activeUrl/inventaris-aset'),
+              headers: _buildHeaders(),
+              body: jsonEncode({
+                'nama_aset': name,
+                'tanggal_perolehan': dateStr,
+                'jumlah_unit': quantity,
+                'harga_satuan': unitValue,
+                'nilai_perolehan': unitValue * quantity,
+                'umur_manfaat_tahun': usefulLifeYears < 1 ? 4 : usefulLifeYears,
+                'status':
+                    condition.toLowerCase() == 'baik'
+                        ? 'aktif'
+                        : condition.toLowerCase(),
+              }),
+            )
+            .timeout(const Duration(seconds: 12)),
+      );
+      final data = _decodeJson(response.body);
+      final ok = _isOk(response, data);
       return {
-        'success': response.statusCode == 200 || response.statusCode == 201,
-        'message': data['message'] ?? 'Aset inventaris berhasil ditambahkan.',
+        'success': ok,
+        'message':
+            ok
+                ? (data['message'] ?? 'Aset inventaris berhasil ditambahkan.')
+                : _extractErrorMessage(data, 'Gagal menambahkan aset.'),
       };
     } catch (e) {
-      return {'success': false, 'message': 'Gagal: $e'};
+      return {'success': false, 'message': _formatConnectionError(e)};
     }
   }
 
-  // F. Manajemen Pengurus & Audit Trail Transparansi
   Future<List<Map<String, dynamic>>> getAdminOfficers() async {
     if (!hasToken) return [];
     try {
-      final response = await http
-          .get(
-            Uri.parse('$baseUrl/admin/officers'),
-            headers: _buildHeaders(),
-          )
-          .timeout(const Duration(seconds: 12));
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
-        if (data['success'] == true && data['data'] is List) {
-          return (data['data'] as List)
-              .map((e) => Map<String, dynamic>.from(e as Map))
-              .toList();
-        }
+      final response = await _runWithAutoHost(
+        (activeUrl) => http
+            .get(
+              Uri.parse('$activeUrl/admin/users?per_page=100'),
+              headers: _buildHeaders(),
+            )
+            .timeout(const Duration(seconds: 12)),
+      );
+      final body = _decodeJson(response.body);
+      if (_isOk(response, body)) {
+        return _extractList(body)
+            .where((u) {
+              final r =
+                  (u['rawRole'] ?? u['role'] ?? '')
+                      .toString()
+                      .toLowerCase()
+                      .trim();
+              return [
+                'admin',
+                'ketua',
+                'bendahara',
+                'sekretaris',
+                'pengawas',
+              ].contains(r);
+            })
+            .map(
+              (u) => {
+                ...u,
+                'fullName':
+                    (u['name'] ?? u['fullName'] ?? u['username'] ?? 'Pengurus')
+                        .toString(),
+                'role': (u['rawRole'] ?? u['role'] ?? 'pengurus').toString(),
+                'skNumber': (u['skNumber'] ?? 'SK-KOP-PMI/2024').toString(),
+              },
+            )
+            .toList();
       }
     } catch (e) {
       debugPrint('ApiService.getAdminOfficers error: $e');
@@ -1653,19 +2813,45 @@ class ApiService {
   Future<List<Map<String, dynamic>>> getAuditLogs() async {
     if (!hasToken) return [];
     try {
-      final response = await http
-          .get(
-            Uri.parse('$baseUrl/audit-logs'),
-            headers: _buildHeaders(),
-          )
-          .timeout(const Duration(seconds: 12));
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
-        if (data['success'] == true && data['data'] is List) {
-          return (data['data'] as List)
-              .map((e) => Map<String, dynamic>.from(e as Map))
-              .toList();
-        }
+      final response = await _runWithAutoHost(
+        (activeUrl) => http
+            .get(
+              Uri.parse('$activeUrl/log-audit?per_page=100'),
+              headers: _buildHeaders(),
+            )
+            .timeout(const Duration(seconds: 12)),
+      );
+      final body = _decodeJson(response.body);
+      if (_isOk(response, body)) {
+        return _extractList(body).map((raw) {
+          final pengguna =
+              raw['pengguna'] is Map
+                  ? Map<String, dynamic>.from(raw['pengguna'] as Map)
+                  : <String, dynamic>{};
+          final peran =
+              raw['peran'] is Map
+                  ? Map<String, dynamic>.from(raw['peran'] as Map)
+                  : <String, dynamic>{};
+          return {
+            ...raw,
+            'id': (raw['id_log_audit'] ?? raw['id'] ?? '').toString(),
+            'action':
+                (raw['aksi'] ?? raw['action'] ?? 'ACTION')
+                    .toString()
+                    .toUpperCase(),
+            'entity':
+                (raw['modul'] ?? raw['nama_tabel'] ?? raw['entity'] ?? '-')
+                    .toString()
+                    .toUpperCase(),
+            'details': (raw['deskripsi'] ?? raw['details'] ?? '-').toString(),
+            'userName':
+                (pengguna['name'] ?? raw['userName'] ?? 'Pengurus').toString(),
+            'userRole':
+                (peran['nama'] ?? raw['userRole'] ?? 'pengurus').toString(),
+            'timestamp':
+                (raw['created_at'] ?? raw['timestamp'] ?? '').toString(),
+          };
+        }).toList();
       }
     } catch (e) {
       debugPrint('ApiService.getAuditLogs error: $e');

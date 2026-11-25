@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import '../../models/member_model.dart';
 import '../../models/loan_model.dart';
 import '../../providers/app_state.dart';
+import '../../services/api_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/kiko_mascot.dart';
 import '../notifications/notification_screen.dart';
@@ -84,19 +85,19 @@ class _HomeScreenState extends State<HomeScreen> {
                       const SizedBox(height: 16),
                     ],
 
-                    // Tagihan Angsuran Jatuh Tempo (Jika Ada)
-                    if (!member.isCalon && activeLoan != null && dueInstallment != null) ...[
-                      _buildDueLoanAlert(activeLoan, dueInstallment),
-                      const SizedBox(height: 16),
-                    ],
-
                     // Portal Manajemen Pengurus (Tampil Khusus Pengurus Koperasi)
                     if (widget.appState?.isOfficer == true)
                       _buildOfficerHomeBanner(),
 
-                    // 1. DANA Quick Services Grid (8 Menu Pintar Koperasi)
+                    // 1. Quick Services Grid (8 Menu Pintar Koperasi) — tampil utama di atas lipatan
                     _buildDanaQuickServicesGrid(),
-                    const SizedBox(height: 18),
+                    const SizedBox(height: 16),
+
+                    // 2. Pengingat Angsuran Jatuh Tempo (Strip Ringkas)
+                    if (!member.isCalon && activeLoan != null && dueInstallment != null) ...[
+                      _buildDueLoanAlert(activeLoan, dueInstallment),
+                      const SizedBox(height: 16),
+                    ],
 
                     // 2. DANA Feed: Aktivitas & Transaksi Terkini
                     _buildDanaRecentActivity(),
@@ -121,328 +122,332 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  String _resolveGreetingEyebrow() {
+    final hour = DateTime.now().hour;
+    if (hour >= 4 && hour < 11) {
+      return 'Sampurasun • Selamat Pagi';
+    }
+    if (hour >= 11 && hour < 15) {
+      return 'Sampurasun • Selamat Siang';
+    }
+    if (hour >= 15 && hour < 18) {
+      return 'Sampurasun • Selamat Sore';
+    }
+    return 'Sampurasun • Selamat Malam';
+  }
+
   // =========================================================
-  // WIDGET: HERO CLEAN HEADER WITH OBSIDIAN/SAGE GRADIENT CARD
+  // WIDGET: HERO HEADER DENGAN GRADASI EMERALD-TO-WHITE ALA SPLASH SCREEN
   // =========================================================
   Widget _buildHeroHeader(MemberProfile member) {
-    return SafeArea(
-      bottom: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Top Bar: Clean Whitespace Header
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(
-                  child: Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(2),
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: AppColors.primary,
-                            width: 2,
-                          ),
-                        ),
-                        child: CircleAvatar(
-                          radius: 20,
-                          backgroundColor: const Color(0xFFE8F7F1),
-                          child: ClipOval(
-                            child: (member.avatarUrl.isNotEmpty &&
-                                    (member.avatarUrl.startsWith('http://') ||
-                                     member.avatarUrl.startsWith('https://') ||
-                                     member.avatarUrl.startsWith('data:image')))
-                                ? Image.network(
-                                    member.avatarUrl,
-                                    width: 40,
-                                    height: 40,
-                                    fit: BoxFit.cover,
-                                    errorBuilder:
-                                        (_, __, ___) => const Icon(
-                                          Icons.person_rounded,
-                                          color: Color(0xFF09A46E),
-                                          size: 24,
-                                        ),
-                                  )
-                                : const Icon(
-                                    Icons.person_rounded,
-                                    color: Color(0xFF09A46E),
-                                    size: 24,
-                                  ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 2.5,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: member.isCalon ? const Color(0xFFFEF3C7) : AppColors.primaryLight,
-                                    borderRadius: BorderRadius.circular(6),
-                                    border: Border.all(
-                                      color: member.isCalon ? const Color(0xFFFDE68A) : AppColors.primaryBorder,
-                                      width: 0.8,
-                                    ),
-                                  ),
-                                  child: Text(
-                                    member.isCalon ? 'CALON ANGGOTA' : member.categoryLabel.toUpperCase(),
-                                    style: iOSTypography.caption2(
-                                      color: member.isCalon ? const Color(0xFF92400E) : AppColors.primaryMedium,
-                                      weight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 6),
-                                Expanded(
-                                  child: Text(
-                                    member.memberNumber,
-                                    style: iOSTypography.caption2(
-                                      color: AppColors.mutedText,
-                                      weight: FontWeight.w500,
-                                    ),
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 3),
-                            Text(
-                              'Sampurasun, ${member.fullName.split(' ')[0]} ${member.fullName.split(' ').length > 1 ? member.fullName.split(' ')[1] : ''}',
-                              style: iOSTypography.headline(
-                                color: AppColors.dark,
-                                weight: FontWeight.w700,
-                              ),
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                _buildHeaderIconButton(
-                  icon: Icons.notifications_none_rounded,
-                  tooltip: 'Notifikasi',
-                  hasBadge: true,
-                  onTap: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => NotificationScreen(appState: widget.appState),
-                      ),
-                    );
-                  },
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
-
-            // Floating Gradient Balance & Quick Actions Hero Card
-            Container(
-              decoration: BoxDecoration(
-                gradient: AppColors.heroGradient,
-                borderRadius: BorderRadius.circular(26),
-                boxShadow: [
-                  BoxShadow(
-                    color: AppColors.primaryDark.withValues(alpha: 0.22),
-                    blurRadius: 22,
-                    offset: const Offset(0, 8),
-                  ),
-                ],
-              ),
-              padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+    return Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            AppColors.primaryDark,
+            AppColors.primary,
+            AppColors.secondary,
+            Color(0xFFA7E8CE),
+            AppColors.background,
+          ],
+          stops: [0.0, 0.28, 0.56, 0.80, 1.0],
+        ),
+      ),
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Top Bar: Crisp White Greeting di atas Gradasi Emerald
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  // Total Balance Card Area
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Flexible(
-                                  child: Text(
-                                    'Total Simpanan & Aset',
-                                    style: iOSTypography.footnote(
-                                      color: Colors.white70,
-                                      weight: FontWeight.w500,
-                                    ),
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                InkWell(
-                                  onTap: () {
-                                    if (widget.appState != null) {
-                                      widget.appState!.toggleBalanceSensor();
-                                    } else {
-                                      setState(() => _localBalanceVisible = !_localBalanceVisible);
-                                    }
-                                  },
-                                  borderRadius: BorderRadius.circular(12),
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(2),
-                                    child: Icon(
-                                      _isBalanceVisible
-                                          ? Icons.visibility_outlined
-                                          : Icons.visibility_off_outlined,
-                                      size: 16,
-                                      color: Colors.white70,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              _isBalanceVisible
-                                  ? _formatRupiah(member.totalSimpanan)
-                                  : 'Rp ••••••••••',
-                              style: iOSTypography.heroBalance(color: Colors.white),
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Flexible(
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 9,
-                            vertical: 5,
-                          ),
-                          decoration: BoxDecoration(
-                            color: member.isCalon ? const Color(0xFFFEF3C7) : Colors.white.withValues(alpha: 0.16),
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(
-                              color: member.isCalon ? const Color(0xFFFDE68A) : Colors.white.withValues(alpha: 0.25),
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                member.isCalon ? Icons.hourglass_top_rounded : Icons.trending_up_rounded,
-                                size: 13,
-                                color: member.isCalon ? const Color(0xFF92400E) : const Color(0xFFD4E8DC),
-                              ),
-                              const SizedBox(width: 4),
-                              Flexible(
-                                child: Text(
-                                  member.isCalon
-                                      ? (member.isStep3PaymentPending
-                                          ? 'Menunggu Setoran'
-                                          : 'Menunggu Verifikasi')
-                                      : '+8.5% SHU',
-                                  style: iOSTypography.pill(
-                                    color: member.isCalon ? const Color(0xFF92400E) : Colors.white,
-                                    fontSize: 10.5,
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-
-                  // Struktur 3 Pilar Simpanan Koperasi (Pengganti tombol fitur yang sudah ada di 8-grid)
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.18),
-                        width: 0.8,
-                      ),
-                    ),
+                  Expanded(
                     child: Row(
                       children: [
-                        // Pilar 1: Simpanan Pokok
-                        Expanded(
-                          child: InkWell(
-                            onTap: widget.onOpenDeposit,
-                            borderRadius: BorderRadius.circular(10),
-                            child: _buildHeroSavingsPillar(
-                              title: 'Pokok + Wajib',
-                              status: member.hasAllFeaturesUnlocked
-                                  ? 'Full 1Jt'
-                                  : (member.hasLoanUnlocked
-                                      ? 'Pinjaman OK'
-                                      : (member.hasWajibUnlocked ? 'Simwa Aktif' : 'Belum')),
-                              amount: _isBalanceVisible ? _formatRupiah(member.totalPokokWajib) : 'Rp ••••••',
-                              accentColor: const Color(0xFF6EE7B7),
+                        Container(
+                          padding: const EdgeInsets.all(2),
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.85),
+                              width: 1.8,
+                            ),
+                          ),
+                          child: CircleAvatar(
+                            radius: 20,
+                            backgroundColor: Colors.white.withValues(alpha: 0.22),
+                            child: ClipOval(
+                              child: (member.avatarUrl.isNotEmpty &&
+                                      (member.avatarUrl.startsWith('http://') ||
+                                          member.avatarUrl.startsWith('https://') ||
+                                          member.avatarUrl.startsWith('data:image')))
+                                  ? Image.network(
+                                      member.avatarUrl,
+                                      width: 40,
+                                      height: 40,
+                                      fit: BoxFit.cover,
+                                      errorBuilder: (_, __, ___) => const Icon(
+                                        Icons.person_rounded,
+                                        color: Colors.white,
+                                        size: 24,
+                                      ),
+                                    )
+                                  : const Icon(
+                                      Icons.person_rounded,
+                                      color: Colors.white,
+                                      size: 24,
+                                    ),
                             ),
                           ),
                         ),
-                        Container(
-                          width: 1,
-                          height: 38,
-                          color: Colors.white.withValues(alpha: 0.15),
-                        ),
-
-                        // Pilar 2: Simpanan Wajib
+                        const SizedBox(width: 12),
                         Expanded(
-                          child: InkWell(
-                            onTap: widget.onOpenDeposit,
-                            borderRadius: BorderRadius.circular(10),
-                            child: _buildHeroSavingsPillar(
-                              title: 'Wajib',
-                              status: member.simpananWajib > 0 ? 'Rutin' : 'Belum',
-                              amount: _isBalanceVisible ? _formatRupiah(member.simpananWajib) : 'Rp ••••••',
-                              accentColor: const Color(0xFF93C5FD),
-                            ),
-                          ),
-                        ),
-                        Container(
-                          width: 1,
-                          height: 38,
-                          color: Colors.white.withValues(alpha: 0.15),
-                        ),
-
-                        // Pilar 3: Simpanan Sukarela
-                        Expanded(
-                          child: InkWell(
-                            onTap: widget.onOpenDeposit,
-                            borderRadius: BorderRadius.circular(10),
-                            child: _buildHeroSavingsPillar(
-                              title: 'Sukarela',
-                              status: 'Bisa Tarik',
-                              amount: _isBalanceVisible ? _formatRupiah(member.simpananSukarela) : 'Rp ••••••',
-                              accentColor: const Color(0xFFFDE68A),
-                            ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                _resolveGreetingEyebrow(),
+                                style: iOSTypography.caption1(
+                                  color: Colors.white.withValues(alpha: 0.88),
+                                  weight: FontWeight.w600,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                member.fullName,
+                                style: iOSTypography.headline(
+                                  color: Colors.white,
+                                  weight: FontWeight.w700,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ],
                           ),
                         ),
                       ],
                     ),
                   ),
+                  const SizedBox(width: 8),
+                  _buildHeaderIconButton(
+                    icon: Icons.notifications_none_rounded,
+                    tooltip: 'Notifikasi',
+                    hasBadge: true,
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => NotificationScreen(appState: widget.appState),
+                        ),
+                      );
+                    },
+                  ),
                 ],
               ),
-            ),
-          ],
+              const SizedBox(height: 16),
+
+              // Floating Crisp White Balance Card di atas Transisi Gradasi Emerald -> Putih
+              Container(
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(24),
+                  border: Border.all(color: AppColors.cardBorder),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF0F172A).withValues(alpha: 0.08),
+                      blurRadius: 24,
+                      offset: const Offset(0, 10),
+                    ),
+                  ],
+                ),
+                padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Total Balance Card Area
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      'Total Simpanan & Aset',
+                                      style: iOSTypography.footnote(
+                                        color: AppColors.mutedText,
+                                        weight: FontWeight.w600,
+                                      ),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  InkWell(
+                                    onTap: () {
+                                      if (widget.appState != null) {
+                                        widget.appState!.toggleBalanceSensor();
+                                      } else {
+                                        setState(() => _localBalanceVisible = !_localBalanceVisible);
+                                      }
+                                    },
+                                    borderRadius: BorderRadius.circular(12),
+                                    child: Padding(
+                                      padding: const EdgeInsets.all(2),
+                                      child: Icon(
+                                        _isBalanceVisible
+                                            ? Icons.visibility_outlined
+                                            : Icons.visibility_off_outlined,
+                                        size: 16,
+                                        color: AppColors.lightText,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                _isBalanceVisible
+                                    ? _formatRupiah(member.totalSimpanan)
+                                    : 'Rp ••••••••••',
+                                style: iOSTypography.heroBalance(color: AppColors.dark),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 9,
+                              vertical: 5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: member.isCalon ? const Color(0xFFFEF3C7) : AppColors.primaryLight,
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(
+                                color: member.isCalon ? const Color(0xFFFDE68A) : AppColors.primaryBorder,
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  member.isCalon ? Icons.hourglass_top_rounded : Icons.trending_up_rounded,
+                                  size: 13,
+                                  color: member.isCalon ? const Color(0xFF92400E) : AppColors.primaryDark,
+                                ),
+                                const SizedBox(width: 4),
+                                Flexible(
+                                  child: Text(
+                                    member.isCalon
+                                        ? (member.isStep3PaymentPending
+                                            ? 'Menunggu Setoran'
+                                            : 'Menunggu Verifikasi')
+                                        : '+8.5% SHU',
+                                    style: iOSTypography.pill(
+                                      color: member.isCalon ? const Color(0xFF92400E) : AppColors.primaryDark,
+                                      fontSize: 10.5,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+
+                    // Struktur 3 Pilar Simpanan Koperasi
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF8FAFC),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: AppColors.cardBorder,
+                          width: 0.9,
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          // Pilar 1: Pokok + Wajib
+                          Expanded(
+                            child: InkWell(
+                              onTap: widget.onOpenDeposit,
+                              borderRadius: BorderRadius.circular(10),
+                              child: _buildHeroSavingsPillar(
+                                title: 'Pokok + Wajib',
+                                status: member.hasAllFeaturesUnlocked
+                                    ? 'Full 1Jt'
+                                    : (member.hasLoanUnlocked
+                                        ? 'Pinjaman OK'
+                                        : (member.hasWajibUnlocked ? 'Simwa Aktif' : 'Belum')),
+                                amount: _isBalanceVisible ? _formatRupiah(member.totalPokokWajib) : 'Rp ••••••',
+                                accentColor: AppColors.primary,
+                              ),
+                            ),
+                          ),
+                          Container(
+                            width: 1,
+                            height: 38,
+                            color: AppColors.cardBorder,
+                          ),
+
+                          // Pilar 2: Simpanan Wajib
+                          Expanded(
+                            child: InkWell(
+                              onTap: widget.onOpenDeposit,
+                              borderRadius: BorderRadius.circular(10),
+                              child: _buildHeroSavingsPillar(
+                                title: 'Wajib',
+                                status: member.simpananWajib > 0 ? 'Rutin' : 'Belum',
+                                amount: _isBalanceVisible ? _formatRupiah(member.simpananWajib) : 'Rp ••••••',
+                                accentColor: const Color(0xFF0284C7),
+                              ),
+                            ),
+                          ),
+                          Container(
+                            width: 1,
+                            height: 38,
+                            color: AppColors.cardBorder,
+                          ),
+
+                          // Pilar 3: Simpanan Sukarela
+                          Expanded(
+                            child: InkWell(
+                              onTap: widget.onOpenDeposit,
+                              borderRadius: BorderRadius.circular(10),
+                              child: _buildHeroSavingsPillar(
+                                title: 'Sukarela',
+                                status: 'Bisa Tarik',
+                                amount: _isBalanceVisible ? _formatRupiah(member.simpananSukarela) : 'Rp ••••••',
+                                accentColor: AppColors.accentDark,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -461,24 +466,17 @@ class _HomeScreenState extends State<HomeScreen> {
         width: 38,
         height: 38,
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: Colors.white.withValues(alpha: 0.18),
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
-            color: AppColors.cardBorder,
+            color: Colors.white.withValues(alpha: 0.28),
             width: 1,
           ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.04),
-              blurRadius: 6,
-              offset: const Offset(0, 2),
-            ),
-          ],
         ),
         child: Stack(
           alignment: Alignment.center,
           children: [
-            Icon(icon, color: AppColors.primaryDark, size: 20),
+            Icon(icon, color: Colors.white, size: 20),
             if (hasBadge)
               Positioned(
                 top: 8,
@@ -523,9 +521,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   title,
                   style: const TextStyle(
                     fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white,
-                    letterSpacing: 0.2,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.mutedText,
+                    letterSpacing: 0.1,
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -542,7 +540,7 @@ class _HomeScreenState extends State<HomeScreen> {
               style: const TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w800,
-                color: Colors.white,
+                color: AppColors.dark,
                 letterSpacing: -0.2,
               ),
               maxLines: 1,
@@ -553,8 +551,8 @@ class _HomeScreenState extends State<HomeScreen> {
             status,
             style: TextStyle(
               fontSize: 9.5,
-              fontWeight: FontWeight.w600,
-              color: accentColor.withValues(alpha: 0.95),
+              fontWeight: FontWeight.w700,
+              color: accentColor,
             ),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
@@ -565,132 +563,132 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   // =========================================================
-  // WIDGET: JATUH TEMPO ANGSURAN ALERT
+  // WIDGET: PENGINGAT JATUH TEMPO RINGKAS (STRIP COMPACT)
   // =========================================================
   Widget _buildDueLoanAlert(
     LoanRecord activeLoan,
     LoanInstallment dueInstallment,
   ) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: const Color(0xFFFFF1F2),
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: const Color(0xFFFECDD3)),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFFE11D48).withValues(alpha: 0.06),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
+    final rawDue = dueInstallment.dueDate.trim();
+    final dt = DateTime.tryParse(rawDue);
+    const months = [
+      'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
+      'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des',
+    ];
+    final shortDue = dt != null
+        ? '${dt.day} ${months[dt.month - 1]} ${dt.year}'
+        : (rawDue.length >= 10 && rawDue.contains('-') ? rawDue.substring(0, 10) : rawDue);
+
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        onTap: widget.onOpenPayInstallment,
+        borderRadius: BorderRadius.circular(18),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: const Color(0xFFFEE2E2), width: 1.2),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.025),
+                blurRadius: 8,
+                offset: const Offset(0, 2),
+              ),
+            ],
           ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.center,
+          child: Row(
             children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFF1F2),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(
+                  Icons.event_note_rounded,
+                  size: 20,
+                  color: AppColors.alertRed,
+                ),
+              ),
+              const SizedBox(width: 12),
               Expanded(
-                child: Row(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Container(
-                      padding: const EdgeInsets.all(7),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFFEE2E2),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: const Icon(
-                        Icons.warning_amber_rounded,
-                        size: 18,
-                        color: Color(0xFFE11D48),
+                    Row(
+                      children: [
+                        Text(
+                          'Cicilan Bulan ke-${dueInstallment.monthIndex}',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.mutedText,
+                          ),
+                        ),
+                        if (shortDue.isNotEmpty) ...[
+                          const Text(
+                            ' • ',
+                            style: TextStyle(fontSize: 11, color: AppColors.lightText),
+                          ),
+                          Flexible(
+                            child: Text(
+                              'Jatuh tempo $shortDue',
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.alertRed,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      _formatRupiah(dueInstallment.nominal),
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.dark,
+                        letterSpacing: -0.2,
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'Jatuh Tempo Angsuran',
-                        style: iOSTypography.subhead(
-                          color: const Color(0xFF9F1239),
-                          weight: FontWeight.w700,
-                        ),
-                        overflow: TextOverflow.ellipsis,
+                    Text(
+                      activeLoan.businessName,
+                      style: const TextStyle(
+                        fontSize: 10.5,
+                        color: AppColors.lightText,
                       ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ],
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 10),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFEE2E2),
-                  borderRadius: BorderRadius.circular(8),
+                  color: AppColors.alertRed,
+                  borderRadius: BorderRadius.circular(10),
                 ),
-                child: Text(
-                  dueInstallment.dueDate,
-                  style: iOSTypography.caption2(
-                    color: const Color(0xFFBE123C),
-                    weight: FontWeight.w700,
+                child: const Text(
+                  'Bayar',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white,
                   ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 12),
-          Text(
-            'Tagihan Bulan ke-${dueInstallment.monthIndex}: ${_formatRupiah(dueInstallment.nominal)}',
-            style: iOSTypography.headline(
-              color: const Color(0xFF881337),
-              weight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Unit Usaha: ${activeLoan.businessName}',
-            style: iOSTypography.footnote(color: const Color(0xFF9F1239)),
-          ),
-          const SizedBox(height: 14),
-          SizedBox(
-            width: double.infinity,
-            height: 46,
-            child: ElevatedButton(
-              onPressed: widget.onOpenPayInstallment,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFE11D48),
-                foregroundColor: Colors.white,
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                padding: EdgeInsets.zero,
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: const [
-                  Icon(Icons.bolt_rounded, size: 18, color: Colors.white),
-                  SizedBox(width: 6),
-                  Flexible(
-                    child: Text(
-                      'Bayar Angsuran Sekarang (Verifikasi AI)',
-                      textAlign: TextAlign.center,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white,
-                        height: 1.2,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -882,17 +880,19 @@ class _HomeScreenState extends State<HomeScreen> {
         label: 'Setoran',
         color: const Color(0xFF09A46E),
         bgColor: const Color(0xFFE8F7F1),
-        onTap: isCalon ? () => _showCalonAccessRestrictionSheet(context, 'Setoran Simpanan') : widget.onOpenDeposit,
+        onTap: isCalon && !(widget.member.isStep3PaymentPending)
+            ? () => _showCalonAccessRestrictionSheet(context, 'Setoran Simpanan')
+            : widget.onOpenDeposit,
       ),
       _QuickServiceItem(
-        icon: Icons.add_business_rounded,
+        icon: Icons.storefront_rounded,
         label: 'Pinjaman',
         color: const Color(0xFF0284C7),
         bgColor: const Color(0xFFE0F2FE),
         onTap: isCalon ? () => _showCalonAccessRestrictionSheet(context, 'Pengajuan Pinjaman') : widget.onOpenApplyLoan,
       ),
       _QuickServiceItem(
-        icon: Icons.receipt_long_rounded,
+        icon: Icons.payments_rounded,
         label: 'Cicilan',
         color: const Color(0xFFD97706),
         bgColor: const Color(0xFFFEF3C7),
@@ -913,14 +913,14 @@ class _HomeScreenState extends State<HomeScreen> {
         onTap: isCalon ? () => _showCalonAccessRestrictionSheet(context, 'Buku Simpanan') : () => widget.onNavigateTab(2),
       ),
       _QuickServiceItem(
-        icon: Icons.assignment_outlined,
+        icon: Icons.receipt_long_rounded,
         label: 'Tagihan',
         color: const Color(0xFFEA580C),
         bgColor: const Color(0xFFFFEDD5),
         onTap: isCalon ? () => _showCalonAccessRestrictionSheet(context, 'Rincian Tagihan') : () => widget.onNavigateTab(1),
       ),
       _QuickServiceItem(
-        icon: Icons.calculate_outlined,
+        icon: Icons.calculate_rounded,
         label: 'Simulasi',
         color: const Color(0xFF4F46E5),
         bgColor: const Color(0xFFEEF2FF),
@@ -1109,7 +1109,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             width: 40,
                             height: 40,
                             decoration: const BoxDecoration(
-                              color: Color(0xFFE8F8F1),
+                              color: Color(0xFFF1F5F9),
                               shape: BoxShape.circle,
                             ),
                             child: const Icon(
@@ -1193,12 +1193,12 @@ class _HomeScreenState extends State<HomeScreen> {
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: const BoxDecoration(
-                      color: AppColors.primaryLight,
+                      color: Color(0xFFF1F5F9),
                       shape: BoxShape.circle,
                     ),
                     child: const Icon(
                       Icons.receipt_outlined,
-                      color: AppColors.primary,
+                      color: AppColors.mutedText,
                       size: 26,
                     ),
                   ),
@@ -1252,47 +1252,122 @@ class _HomeScreenState extends State<HomeScreen> {
   // =========================================================
   // WIDGET: DANA DEALS & KABAR TERKINI KOPERASI
   // =========================================================
-  Widget _buildDanaNewsAndDeals() {
+  String? _resolveCmsImageUrl(String rawUrl) {
+    final trimmed = rawUrl.trim();
+    if (trimmed.isEmpty) return null;
+    if (trimmed.startsWith('http://') ||
+        trimmed.startsWith('https://') ||
+        trimmed.startsWith('data:image')) {
+      return trimmed;
+    }
+    final apiBase = ApiService().baseUrl;
+    final hostBase = apiBase.endsWith('/api')
+        ? apiBase.substring(0, apiBase.length - 4)
+        : apiBase;
+    if (trimmed.startsWith('/')) {
+      return '$hostBase$trimmed';
+    }
+    return '$hostBase/$trimmed';
+  }
+
+  List<_NewsDealItem> _buildNewsDealItems() {
     final deals = <_NewsDealItem>[];
 
     // 1. Ambil berita & kegiatan terkini dari CMS backend (yang dikelola pengurus)
     final cmsGallery = widget.appState?.cmsData?.gallery ?? [];
-    for (final g in cmsGallery) {
+    const fallbackCovers = [
+      'assets/images/news_pelatihan.jpg',
+      'assets/images/news_umkm.jpg',
+      'assets/images/news_shu.jpg',
+    ];
+    for (var i = 0; i < cmsGallery.length; i++) {
+      final g = cmsGallery[i];
+      final hasDesc = g.description.trim().isNotEmpty;
+      final metaSummary = [
+        if (g.date.trim().isNotEmpty) g.date.trim(),
+        if (g.location.trim().isNotEmpty) g.location.trim(),
+      ].join(' • ');
       deals.add(
         _NewsDealItem(
           category: g.category.isNotEmpty ? g.category : 'KABAR KOPERASI',
           title: g.title,
-          subtitle: g.description.isNotEmpty ? g.description : '${g.date} • ${g.location}',
-          badgeColor: const Color(0xFF0F4E3A),
+          subtitle: hasDesc
+              ? g.description
+              : (metaSummary.isNotEmpty
+                    ? metaSummary
+                    : 'Informasi kegiatan resmi koperasi dan desa.'),
+          fullContent: hasDesc
+              ? g.description
+              : 'Kegiatan "${g.title}" merupakan agenda resmi Koperasi Jasa Buruh Migran Indramayu yang tercatat pada portal informasi desa.',
+          date: g.date.trim().isNotEmpty ? g.date.trim() : null,
+          location: g.location.trim().isNotEmpty ? g.location.trim() : null,
+          imageUrl: _resolveCmsImageUrl(g.imageUrl),
+          assetImage: fallbackCovers[i % fallbackCovers.length],
+          badgeColor: AppColors.primaryDark,
           icon: Icons.newspaper_rounded,
+          isOfficialCms: true,
         ),
       );
     }
 
     // 2. Berita & Info bawaan sebagai pelengkap
     deals.addAll([
-      const _NewsDealItem(
+      _NewsDealItem(
         category: 'Bagi Hasil',
         title: 'Bagi Hasil SHU Periode 2026 Segera Cair',
-        subtitle: 'Seluruh anggota aktif berhak menerima dividen berdasarkan simpanan dan keaktifan modal.',
-        badgeColor: Color(0xFF09A46E),
+        subtitle:
+            'Seluruh anggota aktif berhak menerima dividen berdasarkan simpanan dan keaktifan modal.',
+        fullContent:
+            'Pembagian Sisa Hasil Usaha (SHU) Periode 2026 dihitung secara transparan berdasarkan akumulasi Simpanan Pokok, Simpanan Wajib, serta kontribusi partisipasi usaha anggota sepanjang tahun buku.\n\nPastikan status keanggotaan Anda aktif dan simpanan wajib rutin terpenuhi agar pencairan SHU langsung masuk ke rekening atau saldo simpanan sukarela Anda.',
+        date: 'Periode Tahun Buku 2026',
+        location: 'Kantor Koperasi, Karanganyar',
+        assetImage: 'assets/images/news_shu.jpg',
+        badgeColor: AppColors.primary,
         icon: Icons.card_giftcard_rounded,
+        actionLabel: 'Lihat Simpanan',
+        onActionTap: () => widget.onNavigateTab(2),
       ),
-      const _NewsDealItem(
+      _NewsDealItem(
         category: 'Pinjaman UMKM',
         title: 'Bunga Ringan 0.8% untuk Modal Warung & Tani',
-        subtitle: 'Fasilitas modal usaha produktif bagi purna buruh migran dan keluarga di Indramayu.',
-        badgeColor: Color(0xFF0284C7),
+        subtitle:
+            'Fasilitas modal usaha produktif bagi purna buruh migran dan keluarga di Indramayu.',
+        fullContent:
+            'Program pembiayaan produktif Koperasi Jasa Buruh Migran hadir dengan margin ringan 0.8% flat per bulan untuk membantu keluarga dan purna PMI mengembangkan usaha warung, pertanian, perikanan, dan UMKM desa.\n\nPengajuan dapat dilakukan langsung melalui aplikasi dengan proses verifikasi cepat oleh pengurus serta pilihan tenor cicilan yang fleksibel.',
+        date: 'Program Berjalan 2026',
+        location: 'Kec. Pasekan, Kab. Indramayu',
+        assetImage: 'assets/images/news_umkm.jpg',
+        badgeColor: const Color(0xFF0284C7),
         icon: Icons.trending_up_rounded,
+        actionLabel: 'Ajukan Pinjaman',
+        onActionTap: widget.onOpenApplyLoan,
       ),
-      const _NewsDealItem(
+      _NewsDealItem(
         category: 'Pelatihan',
         title: 'Pendampingan Manajemen Keuangan & Bisnis',
-        subtitle: 'Bimbingan berkala bersama tim pendamping lapangan desa dan asisten digital Kiko AI.',
-        badgeColor: Color(0xFFD97706),
+        subtitle:
+            'Bimbingan berkala bersama tim pendamping lapangan desa dan asisten digital Kiko AI.',
+        fullContent:
+            'Koperasi secara rutin mengadakan pendampingan literasi keuangan keluarga, pencatatan arus kas UMKM, dan strategi pengembangan usaha desa bagi anggota maupun calon anggota.\n\nAnda juga dapat berkonsultasi kapan saja selama 24 jam melalui fitur Konsultan Kiko AI untuk simulasi angsuran, perencanaan modal, dan informasi layanan koperasi.',
+        date: 'Jadwal Rutin Bulanan',
+        location: 'Balai Desa & Online (Kiko AI)',
+        assetImage: 'assets/images/news_pelatihan.jpg',
+        badgeColor: AppColors.accentDark,
         icon: Icons.lightbulb_outline_rounded,
+        actionLabel: 'Tanya Kiko AI',
+        onActionTap: () => showKikoMascotSheet(
+          context,
+          initialState: KikoState.aiConsultant,
+          memberName: widget.member.fullName.split(' ').first,
+        ),
       ),
     ]);
+
+    return deals;
+  }
+
+  Widget _buildDanaNewsAndDeals() {
+    final deals = _buildNewsDealItems();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1318,7 +1393,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
-                        color: Color(0xFF1E293B),
+                        color: AppColors.textMain,
                         letterSpacing: -0.2,
                       ),
                       overflow: TextOverflow.ellipsis,
@@ -1328,19 +1403,37 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
             const SizedBox(width: 8),
-            const Text(
-              'Info Resmi',
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                color: Color(0xFF94A3B8),
+            InkWell(
+              onTap: () => _showAllNewsSheet(deals),
+              borderRadius: BorderRadius.circular(10),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: const [
+                    Text(
+                      'Lihat Semua',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                    SizedBox(width: 2),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      size: 16,
+                      color: AppColors.primary,
+                    ),
+                  ],
+                ),
               ),
             ),
           ],
         ),
         const SizedBox(height: 12),
         SizedBox(
-          height: 148,
+          height: 236,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             physics: const BouncingScrollPhysics(),
@@ -1349,73 +1442,793 @@ class _HomeScreenState extends State<HomeScreen> {
             itemBuilder: (ctx, idx) {
               final it = deals[idx];
               return Container(
-                width: 270,
-                padding: const EdgeInsets.all(16),
+                width: 248,
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: AppColors.surface,
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: const Color(0xFFE5E7EB)),
+                  border: Border.all(color: AppColors.cardBorder),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.03),
-                      blurRadius: 10,
-                      offset: const Offset(0, 3),
+                      color: Colors.black.withValues(alpha: 0.04),
+                      blurRadius: 12,
+                      offset: const Offset(0, 4),
                     ),
                   ],
                 ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Row(
+                child: Material(
+                  color: Colors.transparent,
+                  borderRadius: BorderRadius.circular(20),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(20),
+                    onTap: () => _showNewsDetailSheet(it),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
-                          decoration: BoxDecoration(
-                            color: it.badgeColor.withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(8),
+                        // Cover Foto di Atas Card
+                        ClipRRect(
+                          borderRadius: const BorderRadius.vertical(
+                            top: Radius.circular(19),
                           ),
-                          child: Text(
-                            it.category,
-                            style: TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w700,
-                              color: it.badgeColor,
+                          child: SizedBox(
+                            height: 106,
+                            width: double.infinity,
+                            child: Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                _buildNewsCoverPhoto(
+                                  it,
+                                  height: 106,
+                                  width: double.infinity,
+                                ),
+                                Container(
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(
+                                      begin: Alignment.topCenter,
+                                      end: Alignment.bottomCenter,
+                                      colors: [
+                                        Colors.black.withValues(alpha: 0.24),
+                                        Colors.transparent,
+                                        Colors.black.withValues(alpha: 0.14),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                                Positioned(
+                                  top: 10,
+                                  left: 10,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 4,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: Colors.white.withValues(alpha: 0.94),
+                                      borderRadius: BorderRadius.circular(8),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: Colors.black.withValues(
+                                            alpha: 0.08,
+                                          ),
+                                          blurRadius: 6,
+                                          offset: const Offset(0, 2),
+                                        ),
+                                      ],
+                                    ),
+                                    child: Text(
+                                      it.category,
+                                      style: TextStyle(
+                                        fontSize: 9.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: it.badgeColor,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                Positioned(
+                                  top: 10,
+                                  right: 10,
+                                  child: Container(
+                                    width: 26,
+                                    height: 26,
+                                    decoration: BoxDecoration(
+                                      color: Colors.white.withValues(alpha: 0.92),
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: Icon(
+                                      it.icon,
+                                      size: 14,
+                                      color: it.badgeColor,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ),
-                        const Spacer(),
-                        Icon(it.icon, size: 18, color: it.badgeColor),
+                        // Konten Teks Ringkas & Aksi Detail
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(13, 10, 13, 11),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  it.title,
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.dark,
+                                    height: 1.25,
+                                  ),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  it.subtitle,
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    color: AppColors.mutedText,
+                                    height: 1.3,
+                                  ),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                const Spacer(),
+                                Row(
+                                  children: [
+                                    if (it.date != null && it.date!.isNotEmpty) ...[
+                                      const Icon(
+                                        Icons.schedule_rounded,
+                                        size: 11.5,
+                                        color: AppColors.lightText,
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Expanded(
+                                        child: Text(
+                                          it.date!,
+                                          style: const TextStyle(
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w600,
+                                            color: AppColors.lightText,
+                                          ),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                    ] else
+                                      const Spacer(),
+                                    Text(
+                                      'Detail',
+                                      style: TextStyle(
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: it.badgeColor,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 2),
+                                    Icon(
+                                      Icons.arrow_forward_ios_rounded,
+                                      size: 10,
+                                      color: it.badgeColor,
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
                       ],
                     ),
-                    Text(
-                      it.title,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: Color(0xFF1E293B),
-                        height: 1.25,
-                      ),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    Text(
-                      it.subtitle,
-                      style: const TextStyle(
-                        fontSize: 11,
-                        color: Color(0xFF64748B),
-                        height: 1.3,
-                      ),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
+                  ),
                 ),
               );
             },
           ),
         ),
       ],
+    );
+  }
+
+  void _showAllNewsSheet(List<_NewsDealItem> deals) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        return DraggableScrollableSheet(
+          initialChildSize: 0.72,
+          minChildSize: 0.45,
+          maxChildSize: 0.92,
+          expand: false,
+          builder: (_, scrollController) {
+            return Container(
+              decoration: const BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+              ),
+              child: Column(
+                children: [
+                  const SizedBox(height: 10),
+                  Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: AppColors.cardBorder,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 16, 16, 12),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 36,
+                          height: 36,
+                          decoration: BoxDecoration(
+                            color: AppColors.primaryLight,
+                            borderRadius: BorderRadius.circular(11),
+                          ),
+                          child: const Icon(
+                            Icons.campaign_rounded,
+                            color: AppColors.primary,
+                            size: 20,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        const Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Kabar Koperasi & Info Desa',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.dark,
+                                ),
+                              ),
+                              Text(
+                                'Ketuk salah satu info untuk membaca detail lengkap',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  color: AppColors.mutedText,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          onPressed: () => Navigator.pop(ctx),
+                          icon: const Icon(
+                            Icons.close_rounded,
+                            color: AppColors.mutedText,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Divider(height: 1, color: AppColors.cardBorder),
+                  Expanded(
+                    child: ListView.separated(
+                      controller: scrollController,
+                      padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+                      itemCount: deals.length,
+                      separatorBuilder: (_, __) => const SizedBox(height: 10),
+                      itemBuilder: (_, idx) {
+                        final it = deals[idx];
+                        return Container(
+                          decoration: BoxDecoration(
+                            color: AppColors.surfaceMuted,
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(color: AppColors.cardBorder),
+                          ),
+                          child: Material(
+                            color: Colors.transparent,
+                            borderRadius: BorderRadius.circular(18),
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(18),
+                              onTap: () {
+                                Navigator.pop(ctx);
+                                _showNewsDetailSheet(it);
+                              },
+                              child: Padding(
+                                padding: const EdgeInsets.all(14),
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    ClipRRect(
+                                      borderRadius: BorderRadius.circular(14),
+                                      child: SizedBox(
+                                        width: 78,
+                                        height: 78,
+                                        child: _buildNewsCoverPhoto(
+                                          it,
+                                          height: 78,
+                                          width: 78,
+                                          compactFallback: true,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 7,
+                                              vertical: 2.5,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: it.badgeColor.withValues(
+                                                alpha: 0.12,
+                                              ),
+                                              borderRadius:
+                                                  BorderRadius.circular(6),
+                                            ),
+                                            child: Text(
+                                              it.category,
+                                              style: TextStyle(
+                                                fontSize: 9.5,
+                                                fontWeight: FontWeight.w700,
+                                                color: it.badgeColor,
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(height: 6),
+                                          Text(
+                                            it.title,
+                                            style: const TextStyle(
+                                              fontSize: 13.5,
+                                              fontWeight: FontWeight.w700,
+                                              color: AppColors.dark,
+                                              height: 1.25,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 4),
+                                          Text(
+                                            it.subtitle,
+                                            style: const TextStyle(
+                                              fontSize: 11.5,
+                                              color: AppColors.mutedText,
+                                              height: 1.35,
+                                            ),
+                                            maxLines: 2,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    const Padding(
+                                      padding: EdgeInsets.only(top: 12),
+                                      child: Icon(
+                                        Icons.chevron_right_rounded,
+                                        size: 18,
+                                        color: AppColors.lightText,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildNewsCoverPhoto(
+    _NewsDealItem item, {
+    required double height,
+    double? width,
+    bool compactFallback = false,
+  }) {
+    Widget buildFallback() {
+      if (item.assetImage != null && item.assetImage!.isNotEmpty) {
+        return Image.asset(
+          item.assetImage!,
+          height: height,
+          width: width,
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => compactFallback
+              ? Container(
+                  height: height,
+                  width: width,
+                  color: item.badgeColor.withValues(alpha: 0.12),
+                  child: Icon(item.icon, color: item.badgeColor, size: 24),
+                )
+              : _buildNewsBannerFallback(item),
+        );
+      }
+      if (compactFallback) {
+        return Container(
+          height: height,
+          width: width,
+          color: item.badgeColor.withValues(alpha: 0.12),
+          child: Icon(item.icon, color: item.badgeColor, size: 24),
+        );
+      }
+      return _buildNewsBannerFallback(item);
+    }
+
+    if (item.imageUrl != null && item.imageUrl!.isNotEmpty) {
+      return Image.network(
+        item.imageUrl!,
+        height: height,
+        width: width,
+        fit: BoxFit.cover,
+        loadingBuilder: (context, child, loadingProgress) {
+          if (loadingProgress == null) return child;
+          return Container(
+            height: height,
+            width: width,
+            color: AppColors.primaryLight,
+            child: const Center(
+              child: SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: AppColors.primary,
+                ),
+              ),
+            ),
+          );
+        },
+        errorBuilder: (_, __, ___) => buildFallback(),
+      );
+    }
+
+    return buildFallback();
+  }
+
+  void _showNewsDetailSheet(_NewsDealItem item) {
+    final hasAction = item.actionLabel != null && item.onActionTap != null;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        return DraggableScrollableSheet(
+          initialChildSize: 0.74,
+          minChildSize: 0.45,
+          maxChildSize: 0.92,
+          expand: false,
+          builder: (_, scrollController) {
+            return Container(
+              decoration: const BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+              ),
+              child: Column(
+                children: [
+                  const SizedBox(height: 10),
+                  Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: AppColors.cardBorder,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                  Expanded(
+                    child: SingleChildScrollView(
+                      controller: scrollController,
+                      padding: const EdgeInsets.fromLTRB(22, 16, 22, 24),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(18),
+                            child: _buildNewsCoverPhoto(
+                              item,
+                              height: 196,
+                              width: double.infinity,
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 6,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 4.5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: item.badgeColor.withValues(
+                                    alpha: 0.12,
+                                  ),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Text(
+                                  item.category,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    color: item.badgeColor,
+                                  ),
+                                ),
+                              ),
+                              if (item.date != null && item.date!.isNotEmpty)
+                                _buildMetaChip(
+                                  Icons.calendar_today_rounded,
+                                  item.date!,
+                                ),
+                              if (item.location != null &&
+                                  item.location!.isNotEmpty)
+                                _buildMetaChip(
+                                  Icons.location_on_rounded,
+                                  item.location!,
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: 14),
+                          Text(
+                            item.title,
+                            style: const TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.dark,
+                              height: 1.3,
+                              letterSpacing: -0.2,
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          const Divider(height: 1, color: AppColors.cardBorder),
+                          const SizedBox(height: 14),
+                          Text(
+                            (item.fullContent != null &&
+                                    item.fullContent!.trim().isNotEmpty)
+                                ? item.fullContent!
+                                : item.subtitle,
+                            style: const TextStyle(
+                              fontSize: 13.5,
+                              color: AppColors.textMain,
+                              height: 1.6,
+                            ),
+                          ),
+                          const SizedBox(height: 18),
+                          Container(
+                            padding: const EdgeInsets.all(13),
+                            decoration: BoxDecoration(
+                              color: AppColors.surfaceMuted,
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(color: AppColors.cardBorder),
+                            ),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 32,
+                                  height: 32,
+                                  decoration: BoxDecoration(
+                                    color: AppColors.primaryLight,
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: const Icon(
+                                    Icons.verified_rounded,
+                                    color: AppColors.primary,
+                                    size: 18,
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    item.isOfficialCms
+                                        ? 'Dipublikasikan resmi oleh Pengurus Koperasi Jasa Buruh Migran Indramayu.'
+                                        : 'Informasi resmi layanan Koperasi Jasa Buruh Migran Indramayu.',
+                                    style: const TextStyle(
+                                      fontSize: 11.5,
+                                      color: AppColors.mutedText,
+                                      height: 1.35,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  Container(
+                    padding: EdgeInsets.fromLTRB(
+                      22,
+                      12,
+                      22,
+                      MediaQuery.of(ctx).padding.bottom + 16,
+                    ),
+                    decoration: const BoxDecoration(
+                      color: AppColors.surface,
+                      border: Border(
+                        top: BorderSide(color: AppColors.cardBorder),
+                      ),
+                    ),
+                    child: hasAction
+                        ? Row(
+                            children: [
+                              Expanded(
+                                child: OutlinedButton(
+                                  onPressed: () => Navigator.pop(ctx),
+                                  style: OutlinedButton.styleFrom(
+                                    foregroundColor: AppColors.mutedText,
+                                    side: const BorderSide(
+                                      color: AppColors.cardBorder,
+                                    ),
+                                    minimumSize: const Size.fromHeight(48),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(16),
+                                    ),
+                                  ),
+                                  child: const Text(
+                                    'Tutup',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                flex: 2,
+                                child: ElevatedButton(
+                                  onPressed: () {
+                                    Navigator.pop(ctx);
+                                    item.onActionTap!();
+                                  },
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: AppColors.primary,
+                                    foregroundColor: Colors.white,
+                                    elevation: 0,
+                                    minimumSize: const Size.fromHeight(48),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(16),
+                                    ),
+                                  ),
+                                  child: Text(
+                                    item.actionLabel!,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          )
+                        : SizedBox(
+                            width: double.infinity,
+                            height: 48,
+                            child: ElevatedButton(
+                              onPressed: () => Navigator.pop(ctx),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: AppColors.primary,
+                                foregroundColor: Colors.white,
+                                elevation: 0,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(16),
+                                ),
+                              ),
+                              child: const Text(
+                                'Tutup',
+                                style: TextStyle(fontWeight: FontWeight.w800),
+                              ),
+                            ),
+                          ),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildNewsBannerFallback(_NewsDealItem item) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 20),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [
+            item.badgeColor.withValues(alpha: 0.14),
+            AppColors.primaryLight,
+          ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: item.badgeColor.withValues(alpha: 0.2)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 52,
+            height: 52,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              boxShadow: [
+                BoxShadow(
+                  color: item.badgeColor.withValues(alpha: 0.12),
+                  blurRadius: 10,
+                  offset: const Offset(0, 3),
+                ),
+              ],
+            ),
+            child: Icon(item.icon, color: item.badgeColor, size: 26),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Kabar Koperasi & Info Desa',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: item.badgeColor,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                const Text(
+                  'Informasi Resmi Koperasi Jasa Buruh Migran',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.dark,
+                    height: 1.3,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMetaChip(IconData icon, String label) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4.5),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceMuted,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: AppColors.cardBorder),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 12, color: AppColors.mutedText),
+          const SizedBox(width: 5),
+          Flexible(
+            child: Text(
+              label,
+              style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: AppColors.mutedText,
+              ),
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
+      ),
     );
   }
   // =========================================================
@@ -1426,10 +2239,10 @@ class _HomeScreenState extends State<HomeScreen> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: AppColors.primaryBorder),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
         boxShadow: [
           BoxShadow(
-            color: AppColors.primary.withValues(alpha: 0.04),
+            color: Colors.black.withValues(alpha: 0.03),
             blurRadius: 12,
             offset: const Offset(0, 4),
           ),
@@ -1464,12 +2277,36 @@ class _HomeScreenState extends State<HomeScreen> {
                         children: [
                           Expanded(
                             child: Text(
-                              'Kiko • Sahabat AI Usaha',
+                              'Sahabat AI Usaha',
                               style: iOSTypography.subhead(
                                 color: AppColors.dark,
-                                weight: FontWeight.w700,
+                                weight: FontWeight.w800,
                               ),
                               overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF1F5F9),
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: const [
+                                Icon(Icons.auto_awesome_rounded, size: 10, color: AppColors.primary),
+                                SizedBox(width: 3),
+                                Text(
+                                  'AI',
+                                  style: TextStyle(
+                                    fontSize: 9,
+                                    fontWeight: FontWeight.w800,
+                                    color: AppColors.dark,
+                                    letterSpacing: 0.3,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ],
@@ -1477,7 +2314,9 @@ class _HomeScreenState extends State<HomeScreen> {
                       const SizedBox(height: 8),
                       Text(
                         widget.activeLoan != null
-                            ? '"Halo ${widget.member.fullName}, pinjaman usaha ${widget.activeLoan!.businessName} Anda berjalan lancar dengan sisa pokok ${_formatRupiah(widget.activeLoan!.remainingBalance)}. Sisihkan sebagian laba harian ke Simpanan Sukarela untuk pelunasan tepat waktu."'
+                            ? (widget.activeLoan!.hasDueInstallment
+                                ? '"Halo ${widget.member.fullName}, pinjaman ${widget.activeLoan!.businessName} memiliki ${widget.activeLoan!.dueInstallmentsCount} angsuran jatuh tempo/terlambat dengan sisa pokok ${_formatRupiah(widget.activeLoan!.remainingBalance)}. Yuk cek detail jadwal di menu Tagihan atau tanya Sahabat AI."'
+                                : '"Halo ${widget.member.fullName}, pinjaman usaha ${widget.activeLoan!.businessName} Anda berjalan lancar dengan sisa pokok ${_formatRupiah(widget.activeLoan!.remainingBalance)}. Sisihkan sebagian laba harian ke Simpanan Sukarela untuk pelunasan tepat waktu."')
                             : '"Halo ${widget.member.fullName}, total simpanan Anda saat ini ${_formatRupiah(widget.member.totalSimpanan)}. Anda dapat mengajukan fasilitas Pinjaman Modal Usaha Produktif dengan analisis kelayakan AI instan."',
                         style: const TextStyle(
                           fontSize: 12.5,
@@ -1502,10 +2341,10 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                 decoration: const BoxDecoration(
-                  color: AppColors.primaryLight,
+                  color: Color(0xFFF8FAFC),
                   borderRadius: BorderRadius.vertical(bottom: Radius.circular(21)),
                   border: Border(
-                    top: BorderSide(color: AppColors.primaryBorder, width: 1),
+                    top: BorderSide(color: Color(0xFFE2E8F0), width: 1),
                   ),
                 ),
                 child: Row(
@@ -1513,7 +2352,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     const Icon(
                       Icons.chat_bubble_outline_rounded,
                       size: 16,
-                      color: AppColors.primary,
+                      color: AppColors.mutedText,
                     ),
                     const SizedBox(width: 8),
                     const Expanded(
@@ -1524,7 +2363,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         style: TextStyle(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w700,
-                          color: AppColors.primary,
+                          color: AppColors.dark,
                         ),
                       ),
                     ),
@@ -1955,14 +2794,30 @@ class _NewsDealItem {
   final String category;
   final String title;
   final String subtitle;
+  final String? fullContent;
+  final String? date;
+  final String? location;
+  final String? imageUrl;
+  final String? assetImage;
   final Color badgeColor;
   final IconData icon;
+  final bool isOfficialCms;
+  final String? actionLabel;
+  final VoidCallback? onActionTap;
 
   const _NewsDealItem({
     required this.category,
     required this.title,
     required this.subtitle,
+    this.fullContent,
+    this.date,
+    this.location,
+    this.imageUrl,
+    this.assetImage,
     required this.badgeColor,
     required this.icon,
+    this.isOfficialCms = false,
+    this.actionLabel,
+    this.onActionTap,
   });
 }

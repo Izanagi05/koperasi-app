@@ -1,5 +1,5 @@
 enum SavingsType { pokok, wajib, sukarela }
-enum PaymentChannel { bankTransfer, agenBrilink, kasKeliling }
+enum PaymentChannel { bankTransfer, agenBrilink, kasKeliling, dokuGateway }
 
 class SavingsTransaction {
   final String id;
@@ -25,6 +25,15 @@ class SavingsTransaction {
   });
 
   factory SavingsTransaction.fromJson(Map<String, dynamic> json) {
+    final simpananObj = json['simpanan'] is Map<String, dynamic>
+        ? json['simpanan'] as Map<String, dynamic>
+        : null;
+    final jenisObj = (simpananObj?['jenis_simpanan'] ??
+            simpananObj?['jenisSimpanan'] ??
+            json['jenis_simpanan'] ??
+            json['jenisSimpanan'])
+        as Map<String, dynamic>?;
+
     SavingsType parseType(String? t) {
       final s = (t ?? '').toUpperCase();
       if (s.contains('POKOK')) return SavingsType.pokok;
@@ -34,26 +43,61 @@ class SavingsTransaction {
 
     PaymentChannel parseMethod(String? m) {
       final s = (m ?? '').toUpperCase();
+      if (s.contains('DOKU') || s.contains('GATEWAY') || s.contains('QRIS')) {
+        return PaymentChannel.dokuGateway;
+      }
       if (s.contains('BRILINK')) return PaymentChannel.agenBrilink;
       if (s.contains('TUNAI') || s.contains('KAS')) return PaymentChannel.kasKeliling;
       return PaymentChannel.bankTransfer;
     }
 
-    final rawAmount = json['amount'];
+    String normalizeTxStatus(dynamic raw) {
+      final s = (raw ?? 'diterima').toString().toLowerCase().trim();
+      if (s == 'menunggu' || s == 'pending') return 'PENDING';
+      if (s == 'ditolak' || s == 'rejected') return 'REJECTED';
+      if (s == 'diterima' || s == 'confirmed' || s == 'terverifikasi') return 'CONFIRMED';
+      return s.toUpperCase();
+    }
+
+    final rawAmount = json['nominal'] ?? json['amount'];
     final int amount = rawAmount is int
         ? rawAmount
         : (double.tryParse(rawAmount?.toString() ?? '0') ?? 0).toInt();
 
+    final typeHint = (jenisObj?['kode'] ??
+            jenisObj?['nama'] ??
+            json['tipe'] ??
+            json['type'] ??
+            '')
+        .toString();
+
+    final idStr = (json['id_transaksi_simpanan'] ?? json['id'] ?? '').toString();
+    final dateStr = (json['tanggal_pembayaran'] ??
+            json['transactionDate'] ??
+            json['date'] ??
+            json['created_at'] ??
+            '')
+        .toString();
+
     return SavingsTransaction(
-      id: json['id']?.toString() ?? '',
-      date: json['transactionDate'] ?? json['date'] ?? '',
-      type: parseType(json['type']),
+      id: idStr,
+      date: dateStr.length >= 10 ? dateStr.substring(0, 10) : dateStr,
+      type: parseType(typeHint),
       amount: amount,
-      method: parseMethod(json['paymentMethod'] ?? json['method'] ?? json['source']),
-      referenceNumber: json['referenceNumber'] ?? json['reference_number'] ?? 'SAV-REF',
-      status: json['status'] ?? 'CONFIRMED',
-      proofImageUrl: json['proofImageUrl'] ?? json['proof_image_url'],
-      note: json['notes'] ?? json['note'],
+      method: parseMethod((json['metode_pembayaran'] ??
+              json['paymentMethod'] ??
+              json['method'] ??
+              json['source'])
+          ?.toString()),
+      referenceNumber: (json['referenceNumber'] ??
+              json['reference_number'] ??
+              (idStr.isNotEmpty ? 'SAV-$idStr' : 'SAV-REF'))
+          .toString(),
+      status: normalizeTxStatus(json['status']),
+      proofImageUrl:
+          (json['bukti_pembayaran'] ?? json['proofImageUrl'] ?? json['proof_image_url'])
+              ?.toString(),
+      note: (json['catatan'] ?? json['notes'] ?? json['note'])?.toString(),
     );
   }
 
@@ -75,7 +119,9 @@ class SavingsTransaction {
       case PaymentChannel.agenBrilink:
         return 'Agen BRILink Desa';
       case PaymentChannel.kasKeliling:
-        return 'Kas Keliling Petugas';
+        return 'Bayar di Tempat';
+      case PaymentChannel.dokuGateway:
+        return 'DOKU QRIS';
     }
   }
 }

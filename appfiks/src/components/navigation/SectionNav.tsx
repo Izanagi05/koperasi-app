@@ -5,6 +5,7 @@ import {
   BookOpen,
   Boxes,
   Building2,
+  Calculator,
   CalendarCheck,
   CheckCircle2,
   Coins,
@@ -29,7 +30,7 @@ import {
   Users,
   Wallet,
 } from "lucide-react";
-import { SECTION_NAV } from "@/config/navigation";
+import { SECTION_NAV, SYSTEM_NAV_ITEMS } from "@/config/navigation";
 import { ROUTES } from "@/config/routes";
 import { canAccess } from "@/config/access";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
@@ -92,11 +93,14 @@ const getSectionIcon = (label: string) => {
     case "Penjualan":
       return <ShoppingCart size={17} />;
     case "Rekap":
+    case "Laporan":
     case "PHU":
     case "Neraca":
     case "Arus Kas":
     case "Neraca Saldo":
       return <FileSpreadsheet size={17} />;
+    case "Perhitungan":
+      return <Calculator size={17} />;
     case "Riwayat Transaksi":
     case "Akun":
     case "Saldo Awal":
@@ -241,7 +245,7 @@ export default function SectionNav({ onOpenProfile }: SectionNavProps) {
         className="sticky top-[82px] hidden h-[calc(100vh-100px)] max-h-[calc(100vh-100px)] w-[72px] shrink-0 flex-col items-center justify-between py-1 print:hidden lg:flex z-30"
       >
         {/* Contextual Sub-Features Pill */}
-        <div className="flex flex-col items-center gap-1.5">
+        <div className="flex w-full flex-col items-center gap-1.5">
           <span className="max-w-[68px] truncate rounded-full border border-[#09A46E]/20 bg-[#E8F7F1] px-2 py-0.5 text-center text-[9px] font-extrabold uppercase tracking-wider text-[#09A46E]">
             {dockTitle}
           </span>
@@ -299,7 +303,7 @@ export default function SectionNav({ onOpenProfile }: SectionNavProps) {
                 <NavLink
                   to={ROUTES.admin.dashboard.root}
                   aria-label="Kembali ke Dashboard"
-                  className="flex h-10 w-10 items-center justify-center rounded-full text-[#6B7280] hover:bg-[#E8F7F1] hover:text-[#09A46E] transition-all"
+                  className="flex h-10 w-10 items-center justify-center rounded-full text-[#6B7280] hover:bg-[#E8F7F1] hover:text-[#09A46E] transition-colors duration-150"
                 >
                   <CheckCircle2 size={17} />
                 </NavLink>

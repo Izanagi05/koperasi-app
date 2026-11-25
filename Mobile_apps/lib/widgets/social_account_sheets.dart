@@ -297,8 +297,15 @@ class SocialAccountsSettingsCard extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(color: AppColors.cardBorder),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF0F172A).withValues(alpha: 0.03),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -310,7 +317,7 @@ class SocialAccountsSettingsCard extends StatelessWidget {
                 width: 34,
                 height: 34,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFE8F8F1),
+                  color: AppColors.primaryLight,
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: const Icon(
@@ -327,9 +334,9 @@ class SocialAccountsSettingsCard extends StatelessWidget {
                     const Text(
                       'Akun Tertaut & Login SSO',
                       style: TextStyle(
-                        fontSize: 13,
+                        fontSize: 13.5,
                         fontWeight: FontWeight.w800,
-                        color: Color(0xFF17211C),
+                        color: AppColors.dark,
                       ),
                     ),
                     const SizedBox(height: 1),
@@ -339,7 +346,7 @@ class SocialAccountsSettingsCard extends StatelessWidget {
                           : 'Masuk cepat dengan akun Google atau Facebook Anda',
                       style: const TextStyle(
                         fontSize: 11,
-                        color: Color(0xFF526158),
+                        color: AppColors.mutedText,
                       ),
                     ),
                   ],
@@ -352,9 +359,14 @@ class SocialAccountsSettingsCard extends StatelessWidget {
                 ),
                 decoration: BoxDecoration(
                   color: linkedCount > 0
-                      ? const Color(0xFFE8F8F1)
-                      : const Color(0xFFF0F3EF),
-                  borderRadius: BorderRadius.circular(8),
+                      ? AppColors.primaryLight
+                      : AppColors.background,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: linkedCount > 0
+                        ? AppColors.primaryBorder
+                        : AppColors.cardBorder,
+                  ),
                 ),
                 child: Text(
                   '$linkedCount/${providers.length} Aktif',

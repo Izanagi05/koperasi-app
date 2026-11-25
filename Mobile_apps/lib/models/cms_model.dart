@@ -131,9 +131,9 @@ class CmsServiceItem {
     return CmsServiceItem(
       id: json['id'] is int ? json['id'] : int.tryParse(json['id'].toString()) ?? 0,
       title: json['title'] ?? '',
-      description: json['description'] ?? '',
+      description: json['desc'] ?? json['description'] ?? '',
       icon: json['icon'] ?? 'Sparkles',
-      badge: json['badge'] ?? '',
+      badge: json['tag'] ?? json['badge'] ?? '',
     );
   }
 }

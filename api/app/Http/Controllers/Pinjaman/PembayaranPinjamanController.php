@@ -84,6 +84,36 @@ class PembayaranPinjamanController extends Controller
             if (!$request->filled('catatan') && $request->filled('notes')) {
                 $mergeData['catatan'] = $request->input('notes');
             }
+
+            // Tangani upload bukti_pembayaran (file multipart atau base64 data:image)
+            $buktiPath = null;
+            if ($request->hasFile('bukti_pembayaran')) {
+                $path = $request->file('bukti_pembayaran')->store('bukti_pinjaman', 'public');
+                $buktiPath = '/storage/' . ltrim($path, '/');
+            } else {
+                $rawBukti = $request->input('bukti_pembayaran') ?? $request->input('proofImage');
+                if (is_string($rawBukti) && trim($rawBukti) !== '') {
+                    $rawBukti = trim($rawBukti);
+                    if (str_starts_with($rawBukti, 'data:image')) {
+                        $buktiPath = \App\Services\ImageCompressionService::compressAndSave(
+                            $rawBukti,
+                            'bukti_pinjaman',
+                            1200,
+                            1200,
+                            80,
+                            'public'
+                        );
+                    } else {
+                        $buktiPath = substr($rawBukti, 0, 255);
+                    }
+                }
+            }
+            if ($buktiPath) {
+                $existingNotes = trim((string) ($mergeData['catatan'] ?? $request->input('catatan') ?? ''));
+                if (!str_contains($existingNotes, $buktiPath)) {
+                    $mergeData['catatan'] = trim($existingNotes . ' [Bukti: ' . $buktiPath . ']');
+                }
+            }
             if (!$request->filled('nomor_kwitansi')) {
                 $mergeData['nomor_kwitansi'] = \App\Services\NomorUnikService::generateNomorKwitansiPembayaranPinjaman();
             }
@@ -141,141 +171,7 @@ class PembayaranPinjamanController extends Controller
             // Gunakan user login sebagai pencatat asli (BUG-018)
             $validated['dicatat_oleh'] = $user ? $user->id : ($validated['dicatat_oleh'] ?? 1);
 
-            $item = DB::transaction(function () use ($validated, $user) {
-                $pinjaman = Pinjaman::query()->lockForUpdate()->findOrFail($validated['id_pinjaman']);
-
-                if ($pinjaman->status !== 'aktif') {
-                    throw ValidationException::withMessages([
-                        'id_pinjaman' => ["Pembayaran tidak dapat diproses karena pinjaman berstatus '{$pinjaman->status}'. Hanya pinjaman aktif yang dapat menerima pembayaran."],
-                    ]);
-                }
-
-                $nominalBayar = (float) $validated['nominal'];
-
-                // 1. Alokasikan pembayaran ke jadwal angsuran (BUG-003)
-                $queryAngsuran = DB::table('angsuran_pinjaman')
-                    ->join('periode_pinjaman', 'angsuran_pinjaman.id_periode_pinjaman', '=', 'periode_pinjaman.id_periode_pinjaman')
-                    ->where('periode_pinjaman.id_pinjaman', $pinjaman->id_pinjaman)
-                    ->where('angsuran_pinjaman.status', '!=', 'lunas')
-                    ->select('angsuran_pinjaman.*')
-                    ->orderBy('angsuran_pinjaman.tanggal_jatuh_tempo', 'asc')
-                    ->orderBy('angsuran_pinjaman.nomor_angsuran', 'asc');
-
-                $daftarAngsuran = $queryAngsuran->get();
-
-                // Jika ada target id_angsuran spesifik, tempatkan di prioritas pertama
-                if (!empty($validated['id_angsuran'])) {
-                    $targetAngsuran = $daftarAngsuran->firstWhere('id_angsuran', $validated['id_angsuran']);
-                    if ($targetAngsuran) {
-                        $daftarAngsuran = collect([$targetAngsuran])->concat($daftarAngsuran->where('id_angsuran', '!=', $validated['id_angsuran']));
-                    }
-                }
-
-                $sisaAlokasi = $nominalBayar;
-                foreach ($daftarAngsuran as $angsuran) {
-                    if ($sisaAlokasi <= 0) {
-                        break;
-                    }
-                    $sisaTagihan = (float) $angsuran->sisa_tagihan;
-                    $bayarPorsiIni = min($sisaAlokasi, $sisaTagihan);
-
-                    $dibayarBaru = (float) $angsuran->jumlah_dibayar + $bayarPorsiIni;
-                    $sisaTagihanBaru = max(0, (float) $angsuran->total_tagihan - $dibayarBaru);
-                    $statusBaru = ($sisaTagihanBaru <= 0) ? 'lunas' : $angsuran->status;
-
-                    DB::table('angsuran_pinjaman')
-                        ->where('id_angsuran', $angsuran->id_angsuran)
-                        ->update([
-                            'jumlah_dibayar' => $dibayarBaru,
-                            'sisa_tagihan' => $sisaTagihanBaru,
-                            'status' => $statusBaru,
-                            'updated_at' => now(),
-                        ]);
-
-                    $sisaAlokasi -= $bayarPorsiIni;
-                }
-
-                // 3b. Buat rincian komponen detail_pembayaran_pinjaman (pokok, jasa/administrasi) secara otomatis
-                $pinjaman->loadMissing('jenisPinjaman');
-                $persenJasa = (float) ($pinjaman->jenisPinjaman->persentase_jasa ?? 0);
-                $biayaAdminMaster = (float) ($pinjaman->jenisPinjaman->biaya_administrasi ?? 0);
-                $pokokPinjaman = (float) ($pinjaman->jumlah_pokok_disetujui ?: $pinjaman->jumlah_pokok_pengajuan ?: 0);
-
-                $porsiJasa = 0.0;
-                $porsiAdmin = 0.0;
-                if ($persenJasa > 0 && $pokokPinjaman > 0) {
-                    $jasaBulanan = round($pokokPinjaman * ($persenJasa / 100.0), 2);
-                    $porsiJasa = min($jasaBulanan, round($nominalBayar * 0.25, 2));
-                }
-                if ($biayaAdminMaster > 0 && $nominalBayar > $biayaAdminMaster) {
-                    $tenor = max(1, (int) ($pinjaman->tenor_bulan_disetujui ?: $pinjaman->tenor_bulan_diajukan ?: 1));
-                    $periodeBulan = max(1, (int) ($pinjaman->jenisPinjaman->periode_biaya_bulan ?? 3));
-                    $jumlahSiklus = max(1, (int) ceil($tenor / $periodeBulan));
-                    $adminPerAngsuran = round(($biayaAdminMaster * $jumlahSiklus) / $tenor, 2);
-                    $porsiAdmin = min($adminPerAngsuran, max(0.0, $nominalBayar - $porsiJasa));
-                }
-                $porsiPokok = max(0.0, round($nominalBayar - $porsiJasa - $porsiAdmin, 2));
-
-                // 2. Kurangi sisa_pinjaman HANYA sebesar porsi pokok (bukan seluruh nominal bayar)
-                $pinjaman->sisa_pinjaman = max(0, (float) $pinjaman->sisa_pinjaman - $porsiPokok);
-                if ($pinjaman->sisa_pinjaman <= 0) {
-                    $pinjaman->status = 'lunas';
-                    $pinjaman->dilunasi_pada = now();
-                }
-                $pinjaman->diubah_oleh = $user ? $user->id : $pinjaman->diubah_oleh;
-                $pinjaman->save();
-
-                // 3. Simpan baris pembayaran_pinjaman
-                try {
-                    $pembayaran = PembayaranPinjaman::query()->create($validated);
-                } catch (\Illuminate\Database\QueryException $e) {
-                    if ($e->getCode() === '23505' && str_contains($e->getMessage(), 'pembayaran_pinjaman_pkey')) {
-                        \App\Services\NomorUnikService::syncSequence('pembayaran_pinjaman', 'id_pembayaran_pinjaman');
-                        $pembayaran = PembayaranPinjaman::query()->create($validated);
-                    } else {
-                        throw $e;
-                    }
-                }
-
-                $komponenRows = [];
-                if ($porsiPokok > 0) {
-                    $komponenRows[] = [
-                        'id_pembayaran_pinjaman' => $pembayaran->id_pembayaran_pinjaman,
-                        'jenis_komponen' => 'pokok',
-                        'nominal' => $porsiPokok,
-                        'catatan' => 'Angsuran pokok pinjaman',
-                    ];
-                }
-                if ($porsiJasa > 0) {
-                    $komponenRows[] = [
-                        'id_pembayaran_pinjaman' => $pembayaran->id_pembayaran_pinjaman,
-                        'jenis_komponen' => 'jasa',
-                        'nominal' => $porsiJasa,
-                        'catatan' => 'Jasa pelayanan pinjaman',
-                    ];
-                }
-                if ($porsiAdmin > 0) {
-                    $komponenRows[] = [
-                        'id_pembayaran_pinjaman' => $pembayaran->id_pembayaran_pinjaman,
-                        'jenis_komponen' => 'administrasi',
-                        'nominal' => $porsiAdmin,
-                        'catatan' => 'Biaya administrasi periode pinjaman',
-                    ];
-                }
-                if (!empty($komponenRows)) {
-                    try {
-                        DB::table('detail_pembayaran_pinjaman')->insert($komponenRows);
-                    } catch (\Illuminate\Database\QueryException $e) {
-                        \App\Services\NomorUnikService::syncSequence('detail_pembayaran_pinjaman', 'id_detail_pembayaran');
-                        DB::table('detail_pembayaran_pinjaman')->insert($komponenRows);
-                    }
-                }
-
-                // 4. Catat penerimaan kas di transaksi_keuangan tanpa menelan exception (BUG-006 & BUG-017)
-                \App\Services\KeuanganService::recordPembayaranPinjaman($pembayaran, $pembayaran->dicatat_oleh);
-
-                return $pembayaran;
-            });
+            $item = self::recordSettledPayment($validated, $user);
 
             return $this->success('Data pembayaran pinjaman berhasil ditambahkan dan sisa pinjaman berhasil diperbarui.', $item->fresh(), 201);
         } catch (ValidationException $e) {

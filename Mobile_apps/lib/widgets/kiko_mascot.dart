@@ -35,27 +35,15 @@ class KikoMascotAvatar extends StatelessWidget {
     this.borderRadius = 16,
   });
 
-  String get _assetPath {
-    switch (state) {
-      case KikoState.aiConsultant:
-        return 'assets/images/kiko_fintech_ai.png';
-      case KikoState.reminder:
-        return 'assets/images/kiko_fintech_reminder.png';
-      case KikoState.happy:
-      case KikoState.celebrate:
-        return 'assets/images/kiko_fintech_happy.png';
-    }
-  }
-
   Color get _defaultBgColor {
     switch (state) {
       case KikoState.reminder:
         return const Color(0xFFFFF1F2);
       case KikoState.celebrate:
-        return const Color(0xFFFEF3C7);
+        return AppColors.accentLight;
       case KikoState.aiConsultant:
       case KikoState.happy:
-        return AppColors.primaryLight;
+        return const Color(0xFFF1F5F9);
     }
   }
 
@@ -64,10 +52,35 @@ class KikoMascotAvatar extends StatelessWidget {
       case KikoState.reminder:
         return const Color(0xFFFECDD3);
       case KikoState.celebrate:
-        return const Color(0xFFFDE68A);
+        return AppColors.accentBorder;
       case KikoState.aiConsultant:
       case KikoState.happy:
-        return AppColors.primaryBorder;
+        return const Color(0xFFE2E8F0);
+    }
+  }
+
+  Color get _iconColor {
+    switch (state) {
+      case KikoState.reminder:
+        return AppColors.alertRed;
+      case KikoState.celebrate:
+        return AppColors.accentDark;
+      case KikoState.aiConsultant:
+      case KikoState.happy:
+        return AppColors.primary;
+    }
+  }
+
+  IconData get _iconData {
+    switch (state) {
+      case KikoState.reminder:
+        return Icons.notifications_active_rounded;
+      case KikoState.celebrate:
+        return Icons.verified_rounded;
+      case KikoState.aiConsultant:
+        return Icons.auto_awesome_rounded;
+      case KikoState.happy:
+        return Icons.insights_rounded;
     }
   }
 
@@ -79,50 +92,33 @@ class KikoMascotAvatar extends StatelessWidget {
       decoration: BoxDecoration(
         color: backgroundColor ?? _defaultBgColor,
         borderRadius: BorderRadius.circular(borderRadius),
-        border: Border.all(color: _borderColor, width: 1.2),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.primary.withValues(alpha: 0.10),
-            blurRadius: 8,
-            offset: const Offset(0, 3),
-          ),
-        ],
+        border: Border.all(color: _borderColor, width: 1),
       ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(borderRadius - 1),
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            Image.asset(
-              _assetPath,
-              width: size,
-              height: size,
-              fit: BoxFit.cover,
-              errorBuilder: (context, error, stackTrace) {
-                return CustomPaint(
-                  size: Size(size, size),
-                  painter: KikoFintechPainter(state: state),
-                );
-              },
-            ),
-            if (showBadgeDot)
-              Positioned(
-                top: 3,
-                right: 3,
-                child: Container(
-                  width: size * 0.22,
-                  height: size * 0.22,
-                  decoration: BoxDecoration(
-                    color: state == KikoState.reminder
-                        ? const Color(0xFFE11D48)
-                        : AppColors.primary,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: Colors.white, width: 1.5),
-                  ),
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Icon(
+            _iconData,
+            size: size * 0.52,
+            color: _iconColor,
+          ),
+          if (showBadgeDot)
+            Positioned(
+              top: 4,
+              right: 4,
+              child: Container(
+                width: size * 0.20,
+                height: size * 0.20,
+                decoration: BoxDecoration(
+                  color: state == KikoState.reminder
+                      ? AppColors.alertRed
+                      : AppColors.primary,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white, width: 1.5),
                 ),
               ),
-          ],
-        ),
+            ),
+        ],
       ),
     );
 
@@ -622,7 +618,7 @@ class _KikoMascotSheetContentState extends State<_KikoMascotSheetContent> {
               Align(
                 alignment: Alignment.centerLeft,
                 child: Text(
-                  'STATUS & RESPON FINANSIAL KIKO:',
+                  'MODE CERDAS SAHABAT AI:',
                   style: iOSTypography.caption2(
                     color: AppColors.mutedText,
                     weight: FontWeight.w700,
@@ -659,44 +655,51 @@ class _KikoMascotSheetContentState extends State<_KikoMascotSheetContent> {
               ),
               const SizedBox(height: 16),
 
-              // Character Sheet Preview Card
+              // Smart Capability Summary Card (Tanpa foto maskot lama)
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF9FAFB),
+                  color: const Color(0xFFF8FAFC),
                   borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: const Color(0xFFE5E7EB)),
+                  border: Border.all(color: const Color(0xFFE2E8F0)),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
                       children: [
-                        const Icon(
-                          Icons.verified_user_rounded,
-                          size: 15,
-                          color: AppColors.primary,
+                        Container(
+                          padding: const EdgeInsets.all(6),
+                          decoration: BoxDecoration(
+                            gradient: AppColors.primaryGradient,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: const Icon(
+                            Icons.auto_awesome_rounded,
+                            size: 14,
+                            color: Colors.white,
+                          ),
                         ),
-                        const SizedBox(width: 6),
+                        const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            'Kiko • Fintech Smart Companion Identity',
+                            'Sahabat AI • Asisten Cerdas Koperasi',
                             style: iOSTypography.caption1(
                               color: AppColors.dark,
-                              weight: FontWeight.w700,
+                              weight: FontWeight.w800,
                             ),
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 8),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(12),
-                      child: Image.asset(
-                        'assets/images/kiko_fintech_sheet.png',
-                        fit: BoxFit.contain,
-                        errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                    const SizedBox(height: 10),
+                    const Text(
+                      'Membantu simulasi modal usaha, memantau jadwal angsuran, pencatatan kas warung, serta panduan aturan Koperasi PMI Indramayu secara cepat.',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: AppColors.mutedText,
+                        height: 1.45,
                       ),
                     ),
                   ],

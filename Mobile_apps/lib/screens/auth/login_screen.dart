@@ -54,7 +54,8 @@ class _LoginScreenState extends State<LoginScreen> {
         if (mounted) {
           setState(() {
             _isLoading = false;
-            _errorMessage = 'Email/NIK atau kata sandi tidak cocok dengan data database koperasi.';
+            _errorMessage = widget.appState?.apiSyncError ??
+                'Email/NIK atau kata sandi tidak cocok dengan data database koperasi.';
           });
         }
         return;
@@ -373,7 +374,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
               // 1-Click Demo Login Terintegrasi Database
               InkWell(
-                onTap: _isLoading ? null : () => _handleLogin('anggota@koperasi.id', 'password123'),
+                onTap: _isLoading ? null : () => _handleLogin('ashen_kuraesin@koperasi.id', 'default123'),
                 borderRadius: BorderRadius.circular(22),
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -408,7 +409,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             ),
                             SizedBox(height: 2),
                             Text(
-                              'Hj. Siti Masitoh (Purna PMI)',
+                              'Ashen Kuraesin (Purna PMI)',
                               style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w900,
@@ -416,7 +417,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               ),
                             ),
                             Text(
-                              'NIK: 3212015509880002 • Data Riil PostgreSQL',
+                              'NIK: 3212018800000002 • Data Riil PostgreSQL',
                               style: TextStyle(
                                 fontSize: 10,
                                 color: AppColors.mutedText,

@@ -310,6 +310,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           style: ElevatedButton.styleFrom(
                             backgroundColor: AppColors.primaryLight,
                             foregroundColor: AppColors.primary,
+                            iconColor: AppColors.primary,
                             elevation: 0,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(20),
@@ -338,6 +339,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           style: ElevatedButton.styleFrom(
                             backgroundColor: AppColors.primaryLight,
                             foregroundColor: AppColors.primary,
+                            iconColor: AppColors.primary,
                             elevation: 0,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(20),
@@ -1171,8 +1173,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                             : FontWeight.w600,
                                     color:
                                         !showBackSide
-                                            ? const Color(0xFF0F4E3A)
-                                            : const Color(0xFF64748B),
+                                            ? AppColors.primaryDark
+                                            : AppColors.mutedText,
                                   ),
                                 ),
                               ),
@@ -1215,8 +1217,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                             : FontWeight.w600,
                                     color:
                                         showBackSide
-                                            ? const Color(0xFF0F4E3A)
-                                            : const Color(0xFF64748B),
+                                            ? AppColors.primaryDark
+                                            : AppColors.mutedText,
                                   ),
                                 ),
                               ),
@@ -1311,8 +1313,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           ),
                         ),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF0F4E3A),
+                          backgroundColor: AppColors.primary,
                           foregroundColor: Colors.white,
+                          elevation: 0,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(26),
                           ),
@@ -1329,291 +1332,120 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  // --- WIDGET HELPER KTA CLEAN DESIGN ---
+  // --- WIDGET HELPER KTA CLEAN DESIGN (SELARAS HERO CARD HOME PAGE) ---
   Widget _buildCleanKtaFront(
     MemberProfile member, {
     bool isDownloadPreview = false,
   }) {
+    final isVerified = member.isVerified;
+    final statusLabel = isVerified
+        ? 'ANGGOTA AKTIF'
+        : (member.isStep3PaymentPending
+            ? 'MENUNGGU SETORAN'
+            : 'CALON ANGGOTA');
+
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF0F4E3A), Color(0xFF0A3A2B), Color(0xFF06261C)],
-        ),
-        borderRadius: BorderRadius.circular(22),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: AppColors.cardBorder),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF09A46E).withValues(alpha: 0.28),
-            blurRadius: 20,
-            offset: const Offset(0, 8),
+            color: const Color(0xFF0F172A).withValues(alpha: 0.08),
+            blurRadius: 24,
+            offset: const Offset(0, 10),
           ),
         ],
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(24),
         child: Stack(
           children: [
-            // Watermark Guilloche Security Pattern
-            const Positioned.fill(
-              child: CustomPaint(painter: _KtaGuillochePainter()),
+            // Watermark Guilloche Security Pattern lembut senada emerald Home
+            Positioned.fill(
+              child: CustomPaint(
+                painter: _KtaGuillochePainter(
+                  color: AppColors.primary.withValues(alpha: 0.055),
+                ),
+              ),
             ),
-            // Radial Glow Highlight
+            // Soft Mint Halo Corner Accent
             Positioned(
-              top: -35,
-              right: -35,
+              top: -40,
+              right: -40,
               child: Container(
-                width: 140,
-                height: 140,
+                width: 145,
+                height: 145,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: const Color(0xFF10B981).withValues(alpha: 0.12),
+                  color: AppColors.primary.withValues(alpha: 0.06),
                 ),
               ),
             ),
             // Card Content
             Padding(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Header Bar
+                  // Header Bar: Brand Emblem + Status Pill (matching Home Pill)
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Container(
-                            width: 38,
-                            height: 38,
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(10),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.12),
-                                  blurRadius: 6,
-                                  offset: const Offset(0, 2),
-                                ),
-                              ],
-                            ),
-                            child: Center(
-                              child: Image.asset(
-                                'assets/images/logo.png',
-                                width: 26,
-                                height: 26,
-                                fit: BoxFit.contain,
-                                errorBuilder:
-                                    (_, __, ___) => const Icon(
-                                      Icons.account_balance_rounded,
-                                      size: 22,
-                                      color: Color(0xFF0F4E3A),
-                                    ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: const [
-                              Text(
-                                'KOPERASI PMI INDRAMAYU',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w800,
-                                  color: Colors.white,
-                                  letterSpacing: 0.6,
-                                ),
-                              ),
-                              SizedBox(height: 2),
-                              Text(
-                                'Badan Hukum Akta No. 29 Tahun 2023',
-                                style: TextStyle(
-                                  fontSize: 8.5,
-                                  color: Colors.white70,
-                                  fontWeight: FontWeight.w400,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.14),
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(color: Colors.white24, width: 0.8),
-                        ),
-                        child: Text(
-                          member.category == MemberCategory.pmiPurna
-                              ? 'PURNA PMI'
-                              : 'KELUARGA PMI',
-                          style: const TextStyle(
-                            fontSize: 9,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFF6EE7B7),
-                            letterSpacing: 0.6,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 18),
-
-                  // Middle Row: KTA Badge + Member Photo
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 5,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.20),
-                            width: 0.8,
-                          ),
-                        ),
-                        child: const Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.badge_rounded,
-                              size: 14,
-                              color: Color(0xFF6EE7B7),
-                            ),
-                            SizedBox(width: 6),
-                            Text(
-                              'KARTU TANDA ANGGOTA',
-                              style: TextStyle(
-                                fontSize: 9.5,
-                                fontWeight: FontWeight.w800,
-                                color: Color(0xFFF1F5F9),
-                                letterSpacing: 0.8,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      GestureDetector(
-                        onTap: isDownloadPreview ? null : _showEditProfileSheet,
-                        child: Stack(
-                          clipBehavior: Clip.none,
-                          children: [
-                            Container(
-                              width: 48,
-                              height: 48,
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(13),
-                                border: Border.all(
-                                  color: const Color(
-                                    0xFFE5C07B,
-                                  ).withValues(alpha: 0.85),
-                                  width: 1.5,
-                                ),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Colors.black.withValues(alpha: 0.2),
-                                    blurRadius: 6,
-                                    offset: const Offset(0, 2),
-                                  ),
-                                ],
-                              ),
-                              child: ClipRRect(
-                                borderRadius: BorderRadius.circular(11.5),
-                                child: (member.avatarUrl.isNotEmpty &&
-                                        (member.avatarUrl.startsWith('http://') ||
-                                         member.avatarUrl.startsWith('https://') ||
-                                         member.avatarUrl.startsWith('data:image')))
-                                    ? Image.network(
-                                        member.avatarUrl,
-                                        fit: BoxFit.cover,
-                                        errorBuilder:
-                                            (_, __, ___) => Container(
-                                              color: const Color(0xFF0F4E3A),
-                                              alignment: Alignment.center,
-                                              child: const Icon(
-                                                Icons.person_rounded,
-                                                color: Colors.white,
-                                                size: 28,
-                                              ),
-                                            ),
-                                      )
-                                    : Container(
-                                        color: const Color(0xFF0F4E3A),
-                                        alignment: Alignment.center,
-                                        child: const Icon(
-                                          Icons.person_rounded,
-                                          color: Colors.white,
-                                          size: 28,
-                                        ),
-                                      ),
-                              ),
-                            ),
-                            if (!isDownloadPreview)
-                              Positioned(
-                                bottom: -2,
-                                right: -2,
-                                child: Container(
-                                  padding: const EdgeInsets.all(3),
-                                  decoration: const BoxDecoration(
-                                    color: Color(0xFF10B981),
-                                    shape: BoxShape.circle,
-                                  ),
-                                  child: const Icon(
-                                    Icons.camera_alt_rounded,
-                                    size: 9,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-
-                  // Nomor Anggota KTA
-                  Text(
-                    member.memberNumber,
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 2.2,
-                      color: Color(0xFFF8FAFC),
-                      fontFamily: 'monospace',
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-
-                  // Bottom Row: Nama Anggota & Status Pill
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    crossAxisAlignment: CrossAxisAlignment.end,
+                    crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
                       Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                        child: Row(
                           children: [
-                            Text(
-                              member.fullName.toUpperCase(),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w800,
-                                color: Colors.white,
-                                letterSpacing: 0.6,
+                            Container(
+                              width: 38,
+                              height: 38,
+                              padding: const EdgeInsets.all(5),
+                              decoration: BoxDecoration(
+                                color: AppColors.primaryLight,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: AppColors.primaryBorder,
+                                ),
+                              ),
+                              child: Image.asset(
+                                'assets/images/logo.png',
+                                fit: BoxFit.contain,
+                                errorBuilder: (_, __, ___) => const Icon(
+                                  Icons.account_balance_rounded,
+                                  size: 20,
+                                  color: AppColors.primary,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            const Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'KOPERASI MIGRANT CARE',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w800,
+                                      color: AppColors.dark,
+                                      letterSpacing: 0.3,
+                                    ),
+                                  ),
+                                  SizedBox(height: 1),
+                                  Text(
+                                    'Desa Peduli Buruh Migran • Indramayu',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 9.5,
+                                      color: AppColors.mutedText,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                           ],
@@ -1622,22 +1454,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       const SizedBox(width: 8),
                       Container(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 3,
+                          horizontal: 9,
+                          vertical: 5,
                         ),
                         decoration: BoxDecoration(
-                          color: Colors.black26,
-                          borderRadius: BorderRadius.circular(12),
+                          color: isVerified
+                              ? AppColors.primaryLight
+                              : const Color(0xFFFEF3C7),
+                          borderRadius: BorderRadius.circular(20),
                           border: Border.all(
-                            color:
-                                member.isVerified
-                                    ? const Color(
-                                      0xFF10B981,
-                                    ).withValues(alpha: 0.4)
-                                    : const Color(
-                                      0xFFF59E0B,
-                                    ).withValues(alpha: 0.4),
-                            width: 0.8,
+                            color: isVerified
+                                ? AppColors.primaryBorder
+                                : const Color(0xFFFDE68A),
                           ),
                         ),
                         child: Row(
@@ -1648,29 +1476,263 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               height: 6,
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
-                                color:
-                                    member.isVerified
-                                        ? const Color(0xFF34D399)
-                                        : const Color(0xFFFBBF24),
+                                color: isVerified
+                                    ? AppColors.primary
+                                    : AppColors.accentDark,
                               ),
                             ),
                             const SizedBox(width: 5),
                             Text(
-                              member.isVerified ? 'AKTIF' : 'MENUNGGU',
-                              style: TextStyle(
-                                fontSize: 9,
-                                fontWeight: FontWeight.w800,
-                                color:
-                                    member.isVerified
-                                        ? const Color(0xFF6EE7B7)
-                                        : const Color(0xFFFDE68A),
-                                letterSpacing: 0.5,
+                              statusLabel,
+                              style: iOSTypography.pill(
+                                color: isVerified
+                                    ? AppColors.primaryDark
+                                    : const Color(0xFF92400E),
+                                fontSize: 9.5,
                               ),
                             ),
                           ],
                         ),
                       ),
                     ],
+                  ),
+                  const SizedBox(height: 16),
+
+                  // Middle Row: Member Identity + Avatar Photo
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      GestureDetector(
+                        onTap: isDownloadPreview ? null : _showEditProfileSheet,
+                        child: Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            Container(
+                              width: 54,
+                              height: 54,
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(
+                                  color: AppColors.primaryBorder,
+                                  width: 1.5,
+                                ),
+                                color: AppColors.primaryLight,
+                              ),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(14.5),
+                                child: (member.avatarUrl.isNotEmpty &&
+                                        (member.avatarUrl.startsWith('http://') ||
+                                         member.avatarUrl.startsWith('https://') ||
+                                         member.avatarUrl.startsWith('data:image')))
+                                    ? Image.network(
+                                        member.avatarUrl,
+                                        fit: BoxFit.cover,
+                                        errorBuilder: (_, __, ___) => Container(
+                                          color: AppColors.primaryLight,
+                                          alignment: Alignment.center,
+                                          child: const Icon(
+                                            Icons.person_rounded,
+                                            color: AppColors.primary,
+                                            size: 28,
+                                          ),
+                                        ),
+                                      )
+                                    : Container(
+                                        color: AppColors.primaryLight,
+                                        alignment: Alignment.center,
+                                        child: const Icon(
+                                          Icons.person_rounded,
+                                          color: AppColors.primary,
+                                          size: 28,
+                                        ),
+                                      ),
+                              ),
+                            ),
+                            if (!isDownloadPreview)
+                              Positioned(
+                                bottom: -3,
+                                right: -3,
+                                child: Container(
+                                  padding: const EdgeInsets.all(4),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.primary,
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: Colors.white,
+                                      width: 1.5,
+                                    ),
+                                  ),
+                                  child: const Icon(
+                                    Icons.camera_alt_rounded,
+                                    size: 10,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'KARTU TANDA ANGGOTA',
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.primary,
+                                letterSpacing: 0.6,
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              member.fullName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: iOSTypography.title3(
+                                color: AppColors.dark,
+                                weight: FontWeight.w800,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              member.activeBusinessName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: iOSTypography.footnote(
+                                color: AppColors.mutedText,
+                                weight: FontWeight.w500,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+
+                  // Bottom Inner Identity Strip (identik dengan Strip 3-Pilar Home Page)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 11,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.background,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: AppColors.cardBorder,
+                        width: 0.9,
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          flex: 6,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Container(
+                                    width: 6,
+                                    height: 6,
+                                    decoration: const BoxDecoration(
+                                      color: AppColors.primary,
+                                      shape: BoxShape.circle,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 5),
+                                  const Text(
+                                    'Nomor Anggota',
+                                    style: TextStyle(
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.mutedText,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 3),
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: Text(
+                                  member.memberNumber,
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: 1.1,
+                                    color: AppColors.dark,
+                                    fontFamily: 'monospace',
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Container(
+                          width: 1,
+                          height: 34,
+                          margin: const EdgeInsets.symmetric(horizontal: 12),
+                          color: AppColors.cardBorder,
+                        ),
+                        Expanded(
+                          flex: 4,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Container(
+                                    width: 6,
+                                    height: 6,
+                                    decoration: BoxDecoration(
+                                      color: isVerified
+                                          ? AppColors.secondary
+                                          : AppColors.accentDark,
+                                      shape: BoxShape.circle,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 5),
+                                  const Text(
+                                    'Tingkat Akses',
+                                    style: TextStyle(
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.mutedText,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                member.hasAllFeaturesUnlocked
+                                    ? 'Level 3 • Penuh'
+                                    : (member.hasLoanUnlocked
+                                        ? 'Level 2 • Pinjaman'
+                                        : (member.hasWajibUnlocked
+                                            ? 'Level 1 • Aktif'
+                                            : 'Verifikasi')),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w800,
+                                  color: isVerified
+                                      ? AppColors.primaryDark
+                                      : AppColors.accentDark,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -1685,53 +1747,87 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF0F261E), Color(0xFF081B15), Color(0xFF030D0A)],
-        ),
-        borderRadius: BorderRadius.circular(22),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: AppColors.cardBorder),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.25),
-            blurRadius: 20,
-            offset: const Offset(0, 8),
+            color: const Color(0xFF0F172A).withValues(alpha: 0.08),
+            blurRadius: 24,
+            offset: const Offset(0, 10),
           ),
         ],
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Pita Magnetik
+            // Pita Header Emerald Gradien Selaras Home Page
             Container(
-              height: 38,
-              margin: const EdgeInsets.only(top: 18),
-              color: const Color(0xFF0A0F12),
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+              decoration: const BoxDecoration(
+                gradient: AppColors.heroGradient,
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    'KARTU TANDA ANGGOTA DIGITAL',
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white,
+                      letterSpacing: 0.7,
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.2),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: const Text(
+                      'KTA-ID',
+                      style: TextStyle(
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                        letterSpacing: 0.8,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
             const SizedBox(height: 14),
 
             // Strip Tanda Tangan Anggota
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
+              padding: const EdgeInsets.symmetric(horizontal: 18),
               child: Row(
                 children: [
                   Expanded(
                     child: Container(
-                      height: 32,
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      height: 36,
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
                       alignment: Alignment.centerLeft,
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF8FAFC),
-                        borderRadius: BorderRadius.circular(4),
+                        color: AppColors.background,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: AppColors.cardBorder),
                       ),
                       child: Text(
                         member.fullName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           fontFamily: 'cursive',
                           fontSize: 14,
-                          color: Color(0xFF1E293B),
+                          color: AppColors.dark,
                           fontStyle: FontStyle.italic,
                         ),
                       ),
@@ -1739,20 +1835,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
                   const SizedBox(width: 10),
                   Container(
-                    height: 32,
+                    height: 36,
                     padding: const EdgeInsets.symmetric(horizontal: 10),
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: Colors.white12,
-                      borderRadius: BorderRadius.circular(4),
+                      color: AppColors.primaryLight,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: AppColors.primaryBorder),
                     ),
                     child: const Text(
-                      'KTA-ID',
+                      'TERVERIFIKASI',
                       style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white70,
-                        letterSpacing: 1.0,
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.primaryDark,
+                        letterSpacing: 0.6,
                       ),
                     ),
                   ),
@@ -1763,41 +1860,41 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
             // Ketentuan & QR Code
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+              padding: const EdgeInsets.fromLTRB(18, 0, 18, 18),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
+                  const Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
-                      children: const [
+                      children: [
                         Text(
-                          'KETENTUAN KARTU ANGGOTA:',
+                          'KETENTUAN KARTU ANGGOTA',
                           style: TextStyle(
-                            fontSize: 8.5,
+                            fontSize: 9,
                             fontWeight: FontWeight.w800,
-                            color: Color(0xFF6EE7B7),
+                            color: AppColors.primaryDark,
                             letterSpacing: 0.5,
                           ),
                         ),
-                        SizedBox(height: 4),
+                        SizedBox(height: 5),
                         Text(
-                          '1. Kartu resmi identitas anggota Koperasi Konsumen PMI Indramayu.\n'
+                          '1. Kartu resmi identitas anggota Koperasi Migrant Care Indramayu.\n'
                           '2. Hak akses layanan simpan pinjam & partisipasi RAT.\n'
                           '3. Jika menemukan kartu ini, harap kembalikan ke sekretariat.',
                           style: TextStyle(
-                            fontSize: 8,
-                            color: Colors.white70,
-                            height: 1.35,
+                            fontSize: 8.5,
+                            color: AppColors.mutedText,
+                            height: 1.4,
                           ),
                         ),
                         SizedBox(height: 6),
                         Text(
-                          'Sekretariat: Desa Juntinyuat, Kec. Juntinyuat, Indramayu\nAkta Pendirian No. 29/2023 • Kemenkop UKM RI',
+                          'Akta Pendirian No. 29/2023 • Kemenkop UKM RI',
                           style: TextStyle(
-                            fontSize: 7.5,
-                            color: Colors.white54,
-                            height: 1.3,
+                            fontSize: 8,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.lightText,
                           ),
                         ),
                       ],
@@ -1807,24 +1904,25 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   Column(
                     children: [
                       Container(
-                        padding: const EdgeInsets.all(5),
+                        padding: const EdgeInsets.all(6),
                         decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(8),
+                          color: AppColors.primaryLight,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: AppColors.primaryBorder),
                         ),
                         child: const Icon(
                           Icons.qr_code_2_rounded,
-                          size: 52,
-                          color: Color(0xFF0F4E3A),
+                          size: 50,
+                          color: AppColors.primaryDark,
                         ),
                       ),
                       const SizedBox(height: 4),
                       const Text(
-                        'SCAN TO VERIFY',
+                        'SCAN VERIFY',
                         style: TextStyle(
-                          fontSize: 7,
+                          fontSize: 7.5,
                           fontWeight: FontWeight.w700,
-                          color: Colors.white70,
+                          color: AppColors.mutedText,
                           letterSpacing: 0.5,
                         ),
                       ),
@@ -1884,26 +1982,25 @@ class _ProfileScreenState extends State<ProfileScreen> {
           padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 6),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0xFFE2E8F0)),
+            border: Border.all(color: AppColors.cardBorder),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.02),
-                blurRadius: 6,
-                offset: const Offset(0, 2),
+                color: const Color(0xFF0F172A).withValues(alpha: 0.03),
+                blurRadius: 10,
+                offset: const Offset(0, 3),
               ),
             ],
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, size: 15, color: const Color(0xFF09A46E)),
+              Icon(icon, size: 15, color: AppColors.primary),
               const SizedBox(width: 6),
               Text(
                 label,
-                style: const TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w700,
-                  color: Color(0xFF1E293B),
+                style: iOSTypography.caption1(
+                  color: AppColors.dark,
+                  weight: FontWeight.w700,
                 ),
               ),
             ],
@@ -2054,12 +2151,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                         ),
                                         const SizedBox(height: 8),
                                         const Text(
-                                          'KOPERASI PEDULI BURUH MIGRAN INDRAMAYU',
+                                          'KOPERASI MIGRANT CARE INDRAMAYU',
                                           textAlign: TextAlign.center,
                                           style: TextStyle(
                                             fontSize: 12,
                                             fontWeight: FontWeight.w800,
-                                            color: Color(0xFF0F4E3A),
+                                            color: AppColors.primaryDark,
                                             letterSpacing: 0.4,
                                           ),
                                         ),
@@ -2080,16 +2177,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                             vertical: 4,
                                           ),
                                           decoration: BoxDecoration(
-                                            color: const Color(
-                                              0xFF0F4E3A,
-                                            ).withValues(alpha: 0.08),
+                                            color: AppColors.primaryLight,
                                             borderRadius: BorderRadius.circular(
                                               20,
                                             ),
                                             border: Border.all(
-                                              color: const Color(
-                                                0xFF0F4E3A,
-                                              ).withValues(alpha: 0.2),
+                                              color: AppColors.primaryBorder,
                                             ),
                                           ),
                                           child: const Text(
@@ -2098,7 +2191,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                             style: TextStyle(
                                               fontSize: 9.5,
                                               fontWeight: FontWeight.w800,
-                                              color: Color(0xFF0F4E3A),
+                                              color: AppColors.primaryDark,
                                               letterSpacing: 0.6,
                                             ),
                                           ),
@@ -2141,7 +2234,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                     style: TextStyle(
                                       fontSize: 10,
                                       fontWeight: FontWeight.w800,
-                                      color: Color(0xFF0F4E3A),
+                                      color: AppColors.primaryDark,
                                       letterSpacing: 0.5,
                                     ),
                                   ),
@@ -2162,7 +2255,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                     'Total Simpanan Aktif',
                                     _formatRupiah(member.totalSimpanan),
                                     isBold: true,
-                                    valueColor: const Color(0xFF0F4E3A),
+                                    valueColor: AppColors.primaryDark,
                                   ),
                                   const SizedBox(height: 10),
                                   const Divider(
@@ -2177,7 +2270,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                     style: TextStyle(
                                       fontSize: 10,
                                       fontWeight: FontWeight.w800,
-                                      color: Color(0xFF0F4E3A),
+                                      color: AppColors.primaryDark,
                                       letterSpacing: 0.5,
                                     ),
                                   ),
@@ -2205,20 +2298,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                       vertical: 12,
                                     ),
                                     decoration: BoxDecoration(
-                                      gradient: const LinearGradient(
-                                        colors: [
-                                          Color(0xFF0F4E3A),
-                                          Color(0xFF0A3A2B),
-                                        ],
-                                        begin: Alignment.topLeft,
-                                        end: Alignment.bottomRight,
-                                      ),
+                                      gradient: AppColors.heroGradient,
                                       borderRadius: BorderRadius.circular(14),
                                       boxShadow: [
                                         BoxShadow(
-                                          color: const Color(
-                                            0xFF0F4E3A,
-                                          ).withValues(alpha: 0.22),
+                                          color: AppColors.primary.withValues(
+                                            alpha: 0.22,
+                                          ),
                                           blurRadius: 10,
                                           offset: const Offset(0, 4),
                                         ),
@@ -2228,17 +2314,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                       mainAxisAlignment:
                                           MainAxisAlignment.spaceBetween,
                                       children: [
-                                        Expanded(
+                                        const Expanded(
                                           child: Column(
                                             crossAxisAlignment:
                                                 CrossAxisAlignment.start,
-                                            children: const [
+                                            children: [
                                               Text(
                                                 'TOTAL ESTIMASI SHU DITERIMA',
                                                 style: TextStyle(
                                                   fontSize: 9.5,
                                                   fontWeight: FontWeight.w800,
-                                                  color: Color(0xFF6EE7B7),
+                                                  color: Color(0xFFD1FAE5),
                                                   letterSpacing: 0.5,
                                                 ),
                                               ),
@@ -2306,16 +2392,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                         decoration: BoxDecoration(
                                           shape: BoxShape.circle,
                                           border: Border.all(
-                                            color: const Color(
-                                              0xFF0F4E3A,
-                                            ).withValues(alpha: 0.25),
+                                            color: AppColors.primaryBorder,
                                             width: 1.2,
                                           ),
                                         ),
                                         child: const Icon(
                                           Icons.verified_rounded,
                                           size: 22,
-                                          color: Color(0xFF0F4E3A),
+                                          color: AppColors.primary,
                                         ),
                                       ),
                                       Expanded(
@@ -2423,8 +2507,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ),
                       ),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF0F4E3A),
+                        backgroundColor: AppColors.primary,
                         foregroundColor: Colors.white,
+                        elevation: 0,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(26),
                         ),
@@ -2474,7 +2559,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 color:
                     valueColor ??
                     (isBold
-                        ? const Color(0xFF0F4E3A)
+                        ? AppColors.primaryDark
                         : const Color(0xFF1E293B)),
               ),
             ),
@@ -2767,6 +2852,140 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
+  BoxDecoration _sectionCardDecoration() {
+    return BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(20),
+      border: Border.all(color: AppColors.cardBorder),
+      boxShadow: [
+        BoxShadow(
+          color: const Color(0xFF0F172A).withValues(alpha: 0.03),
+          blurRadius: 12,
+          offset: const Offset(0, 4),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildHeaderIconButton({
+    required IconData icon,
+    required String tooltip,
+    required VoidCallback onTap,
+  }) {
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          width: 38,
+          height: 38,
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.18),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: Colors.white.withValues(alpha: 0.28),
+              width: 1,
+            ),
+          ),
+          child: Icon(icon, color: Colors.white, size: 19),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildProfileHeroHeader(MemberProfile member) {
+    return Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            AppColors.primaryDark,
+            AppColors.primary,
+            AppColors.secondary,
+            Color(0xFFA7E8CE),
+            AppColors.background,
+          ],
+          stops: [0.0, 0.28, 0.56, 0.80, 1.0],
+        ),
+      ),
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          widget.appState.isOfficer
+                              ? 'Migrant Care • Portal Pengurus'
+                              : 'Migrant Care • Portal Anggota',
+                          style: iOSTypography.caption1(
+                            color: Colors.white.withValues(alpha: 0.88),
+                            weight: FontWeight.w600,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Profil & Pengaturan',
+                          style: iOSTypography.headline(
+                            color: Colors.white,
+                            weight: FontWeight.w700,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _buildHeaderIconButton(
+                        icon: Icons.qr_code_2_rounded,
+                        tooltip: 'Kartu Anggota Digital (e-KTA)',
+                        onTap: _showDownloadKtaSheet,
+                      ),
+                      const SizedBox(width: 8),
+                      _buildHeaderIconButton(
+                        icon: Icons.sync_rounded,
+                        tooltip: 'Sinkronisasi Data',
+                        onTap: () async {
+                          await widget.appState.refreshAllData();
+                          if (mounted) {
+                            TopNotification.success(
+                              context,
+                              'Data profil & simpanan berhasil disinkronkan!',
+                            );
+                          }
+                        },
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+
+              // Floating Crisp KTA Card di atas Transisi Gradasi Emerald -> Canvas
+              _buildCleanKtaFront(member, isDownloadPreview: false),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final member = widget.member;
@@ -2774,41 +2993,36 @@ class _ProfileScreenState extends State<ProfileScreen> {
         widget.appState.isPinEnabled && widget.appState.hasPinSet;
 
     return Scaffold(
-      backgroundColor: AppColors.surface,
-      appBar: AppBar(
-        title: const Text('Profil & Pengaturan Aplikasi'),
-        automaticallyImplyLeading: false,
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.only(
-          left: 16,
-          right: 16,
-          top: 12,
-          bottom: 110,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // ===============================================================
-            // 1. KARTU ANGGOTA DIGITAL (e-KTA) BERKONSEP CLEAN FINTECH
-            // ===============================================================
-            _buildCleanKtaFront(member, isDownloadPreview: false),
-            const SizedBox(height: 12),
+      backgroundColor: AppColors.background,
+      body: RefreshIndicator(
+        color: AppColors.primary,
+        onRefresh: () => widget.appState.refreshAllData(),
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(
+            parent: BouncingScrollPhysics(),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // 1. HERO EMERALD HEADER & FLOATING KARTU ANGGOTA (SELARAS HOME)
+              _buildProfileHeroHeader(member),
 
-            // 2. QUICK ACTION DOCK (UNDUH e-KTA, QR ANGGOTA, EDIT PROFIL)
-            _buildCardActionRow(),
-            const SizedBox(height: 18),
+              // 2. BODY CONTENT
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 110),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // QUICK ACTION DOCK (UNDUH e-KTA, QR ANGGOTA, EDIT PROFIL)
+                    _buildCardActionRow(),
+                    const SizedBox(height: 18),
 
-            // ===============================================================
-            // RINGKASAN SIMPANAN (MENDUKUNG SENSOR PRIVASI SALDO)
-            // ===============================================================
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(22),
-                border: Border.all(color: AppColors.cardBorder),
-              ),
+                    // ===============================================================
+                    // RINGKASAN SIMPANAN (MENDUKUNG SENSOR PRIVASI SALDO)
+                    // ===============================================================
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: _sectionCardDecoration(),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -2955,11 +3169,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             // ===============================================================
             Container(
               padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(22),
-                border: Border.all(color: AppColors.cardBorder),
-              ),
+              decoration: _sectionCardDecoration(),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -3023,11 +3233,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             // ===============================================================
             Container(
               padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(22),
-                border: Border.all(color: AppColors.cardBorder),
-              ),
+              decoration: _sectionCardDecoration(),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -3187,7 +3393,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                       style: const TextStyle(
                                         fontSize: 9,
                                         fontWeight: FontWeight.w900,
-                                        color: Color(0xFF0F4E3A),
+                                        color: AppColors.primaryDark,
                                       ),
                                     ),
                                   ),
@@ -3239,7 +3445,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: Colors.white,
-                          foregroundColor: const Color(0xFF0F4E3A),
+                          foregroundColor: AppColors.primaryDark,
                           elevation: 0,
                           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 0),
                           shape: RoundedRectangleBorder(
@@ -3265,11 +3471,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             // ===============================================================
             Container(
               padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(22),
-                border: Border.all(color: AppColors.cardBorder),
-              ),
+              decoration: _sectionCardDecoration(),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -3341,11 +3543,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             // ===============================================================
             Container(
               padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(22),
-                border: Border.all(color: AppColors.cardBorder),
-              ),
+              decoration: _sectionCardDecoration(),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -3463,14 +3661,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
               ),
               style: OutlinedButton.styleFrom(
+                backgroundColor: Colors.white,
                 minimumSize: const Size.fromHeight(50),
                 side: const BorderSide(color: Color(0xFFFECDD3), width: 1.5),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(24),
+                  borderRadius: BorderRadius.circular(18),
                 ),
               ),
             ),
-          ],
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -3685,13 +3888,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
 /// CustomPainter untuk menggambar pola guilloche gelombang keamanan pada kartu KTA
 class _KtaGuillochePainter extends CustomPainter {
-  const _KtaGuillochePainter();
+  final Color color;
+
+  const _KtaGuillochePainter({
+    this.color = const Color(0x0D09A46E),
+  });
 
   @override
   void paint(Canvas canvas, Size size) {
     final paint =
         Paint()
-          ..color = Colors.white.withValues(alpha: 0.04)
+          ..color = color
           ..style = PaintingStyle.stroke
           ..strokeWidth = 1.0;
 

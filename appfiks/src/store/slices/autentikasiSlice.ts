@@ -71,6 +71,7 @@ const initialState: AuthState = {
 const ROLE_VALUES: readonly PenggunaRole[] = [
   'calon_anggota',
   'anggota',
+  'admin',
   'ketua',
   'sekretaris',
   'bendahara',

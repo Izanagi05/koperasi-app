@@ -56,7 +56,7 @@ export const router = createBrowserRouter([
 
       {
         loader: requireRoleLoader(
-          ["anggota", "ketua", "sekretaris", "bendahara", "pengawas"],
+          ["anggota", "admin", "ketua", "sekretaris", "bendahara", "pengawas"],
           false,
           true,
         ),
@@ -70,7 +70,7 @@ export const router = createBrowserRouter([
       },
 
       {
-        loader: requireRoleLoader(["ketua", "sekretaris", "bendahara", "pengawas"], true),
+        loader: requireRoleLoader(["admin", "ketua", "sekretaris", "bendahara", "pengawas"], true),
         element: <RequireAdmin />,
         children: [
           {

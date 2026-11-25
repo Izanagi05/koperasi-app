@@ -41,21 +41,21 @@ class CustomBottomNavBar extends StatelessWidget {
             children: [
               _buildNavItem(
                 index: 0,
-                icon: Icons.home_rounded,
+                icon: Icons.home_outlined,
                 activeIcon: Icons.home_rounded,
                 label: 'Beranda',
               ),
               _buildNavItem(
                 index: 1,
-                icon: Icons.account_balance_wallet_outlined,
-                activeIcon: Icons.account_balance_wallet_rounded,
+                icon: Icons.request_quote_outlined,
+                activeIcon: Icons.request_quote_rounded,
                 label: 'Pinjaman',
                 hasBadge: hasDueInstallment,
               ),
               _buildNavItem(
                 index: 2,
-                icon: Icons.layers_outlined,
-                activeIcon: Icons.layers_rounded,
+                icon: Icons.savings_outlined,
+                activeIcon: Icons.savings_rounded,
                 label: 'Simpanan',
               ),
               _buildNavItem(
@@ -123,6 +123,8 @@ class CustomBottomNavBar extends StatelessWidget {
             const SizedBox(height: 3),
             Text(
               label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontSize: 10.5,
                 fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,

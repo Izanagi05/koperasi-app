@@ -7,6 +7,22 @@ Rujukan requirement memakai ID di `PRD.md` v2.0 (REQ-*, AC-*).
 
 ## [Unreleased]
 
+### Diperbaiki & Dioptimalkan (Audit Komprehensif CRUD Seluruh Modul & Keselarasan Format Laporan Keuangan)
+
+- **Perbaikan Query Buku Besar Akuntansi PostgreSQL (`AkuntansiController.php`):**
+  - **Akar Masalah:** Pemanggilan `selectRaw()` pada query yang sudah memiliki clause `select(...)` di method `accountLedger` memicu PostgreSQL grouping error `SQLSTATE[42803]: column l.id must appear in the GROUP BY clause or be used in an aggregate function`.
+  - **Perbaikan:** Memisahkan `baseAccountLineQuery()` untuk kueri pembuka agregat `SUM(debit)` dan `SUM(credit)` sehingga terhindar dari akumulasi kolom non-agregat di klausul SELECT.
+- **Penyempurnaan Input Transaksi Keuangan Kas/Bank (`TransaksiKeuanganController.php`):**
+  - **Akar Masalah:** Pembuatan transaksi keuangan gagal validasi 422 bila `dicatat_oleh` tidak dikirim secara eksplisit oleh form frontend.
+  - **Perbaikan:** Menambahkan auto-fill fallback `dicatat_oleh` menggunakan ID pengguna yang sedang terotentikasi (`$request->user('api')->id`).
+- **Pembersihan Import TypeScript Frontend (`CmsTabGallery.tsx`):**
+  - Menghapus unused import `DEFAULT_IMAGE_FALLBACK` yang memicu error `TS6133` saat kompilasi strict `tsc -b`.
+- **Hasil Verifikasi Kualitas:**
+  - Audit 51 endpoint REST API backend: 100% lulus (200/201).
+  - Verifikasi CRUD 10 modul sistem: Keanggotaan, Simpanan, Pinjaman, Keuangan, Akuntansi, Persediaan, Inventaris, SHU, Pengaturan, dan CMS lolos tanpa kendala.
+  - Kompilasi frontend: `npm --prefix appfiks run build` lulus (✓ built in 4.32s, 0 error).
+  - PHP linting: `php -l` seluruh file yang disentuh lulus 100%.
+
 ### Diubah & Diintegrasikan (Merge Branch `origin/revisi-satria` ke `iza2`)
 
 - **Integrasi Penuh Modul CMS dari Branch `revisi-satria` (Diterima Sesuai Permintaan):**

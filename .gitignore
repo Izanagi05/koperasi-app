@@ -1,6 +1,7 @@
 # Dependencies
 node_modules/
 vendor/
+scratch/
 
 # Environment files
 .env

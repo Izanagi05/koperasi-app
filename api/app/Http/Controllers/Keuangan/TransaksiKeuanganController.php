@@ -49,6 +49,11 @@ class TransaksiKeuanganController extends Controller
                     'nomor_transaksi' => \App\Services\NomorUnikService::generateNomorTransaksiKeuangan($prefix)
                 ]);
             }
+            if (!$request->filled('dicatat_oleh')) {
+                $request->merge([
+                    'dicatat_oleh' => $request->user('api')?->id ?? auth('api')->id()
+                ]);
+            }
             $validated = $request->validate([
                 'nomor_transaksi' => ['required', 'string', Rule::unique('transaksi_keuangan', 'nomor_transaksi')],
                 'id_kategori_transaksi' => ['required', 'integer', 'exists:kategori_transaksi_keuangan,id_kategori_transaksi'],

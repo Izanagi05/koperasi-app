@@ -676,7 +676,7 @@ export default function AdminKeanggotaanIndexPage() {
           setDeleteTargetAnggota(null);
           notify(
             res.message ||
-              `Anggota ${memberName} berhasil dikeluarkan dan dana simpanan telah dikembalikan.`,
+            `Anggota ${memberName} berhasil dikeluarkan dan dana simpanan telah dikembalikan.`,
           );
           return true;
         },

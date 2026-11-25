@@ -49,11 +49,13 @@ export default function AdminPersediaanBarangIndexPage() {
     { key: "j", header: "Harga Jual", align: "right", render: (i) => <span className="tabular-nums">{rp(i.sellingPrice)}</span> },
     { key: "v", header: "Nilai", align: "right", render: (i) => <span className="tabular-nums font-semibold">{rp(i.currentStock * i.averageCost)}</span> },
     { key: "t", header: "", render: (i) => (i.isActive ? null : <Badge variant="neutral" size="sm">Nonaktif</Badge>) },
-    ...(canEdit ? [{ key: "x", header: "", align: "right" as const, render: (i: MerchandiseItem) => (
-      <div className="flex justify-end gap-3 font-semibold" onClick={(e) => e.stopPropagation()}>
-        <button type="button" className="text-[#09A46E] hover:underline cursor-pointer" onClick={() => { setError(""); setForm({ ...i, categoryId: i.categoryId ?? "", minimumStock: i.minimumStock ?? 0 }); }}>Ubah</button>
-        <button type="button" className="text-amber-700 hover:underline cursor-pointer" onClick={() => { setError(""); setAdjust({ item: i, qty: i.currentStock, notes: "" }); }}>Opname</button>
-      </div>) }] : []),
+    ...(canEdit ? [{
+      key: "x", header: "", align: "right" as const, render: (i: MerchandiseItem) => (
+        <div className="flex justify-end gap-3 font-semibold" onClick={(e) => e.stopPropagation()}>
+          <button type="button" className="text-[#09A46E] hover:underline cursor-pointer" onClick={() => { setError(""); setForm({ ...i, categoryId: i.categoryId ?? "", minimumStock: i.minimumStock ?? 0 }); }}>Ubah</button>
+          <button type="button" className="text-amber-700 hover:underline cursor-pointer" onClick={() => { setError(""); setAdjust({ item: i, qty: i.currentStock, notes: "" }); }}>Opname</button>
+        </div>)
+    }] : []),
   ];
 
   const save = async () => {

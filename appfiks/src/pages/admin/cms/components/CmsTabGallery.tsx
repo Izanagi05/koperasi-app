@@ -4,7 +4,7 @@ import type { CmsGalleryPayload } from "@/services/api/cmsApi";
 import { cmsApi } from "@/services/api/cmsApi";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
-import { resolveImageUrl, DEFAULT_IMAGE_FALLBACK } from "@/utils/imageUrl";
+import { resolveImageUrl } from "@/utils/imageUrl";
 import { CmsImageUploader } from "./CmsImageUploader";
 
 interface CmsTabGalleryProps {

@@ -28,7 +28,7 @@ const STATUS_INFORMATION: Record<string, string> = {
   menunggu_revisi:
     "Berkas pendaftaran Anda memerlukan perbaikan. Silakan periksa catatan revisi dari pengurus dan lengkapi kembali dokumen yang diperlukan.",
   menunggu_sp:
-    "Berkas pendaftaran Anda telah diverifikasi oleh Sekretaris/Ketua. Formulir pembayaran Simpanan Pokok Rp 100.000 telah terbuka. Silakan selesaikan pembayaran via transfer online atau setor tunai di kantor koperasi.",
+    "Berkas pendaftaran Anda telah diverifikasi oleh Sekretaris/Ketua. Silakan datang ke kantor koperasi untuk melakukan pembayaran tunai Simpanan Pokok sebesar Rp 100.000 langsung kepada kasir/bendahara.",
   aktif:
     "Keanggotaan Anda sudah aktif. Anda dapat melihat informasi simpanan dan riwayat transaksi melalui menu yang tersedia.",
   keluar:

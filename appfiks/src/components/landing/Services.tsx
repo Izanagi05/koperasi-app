@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { Check } from "lucide-react";
 import { ScrollReveal, ScrollRevealGroup } from "./ScrollReveal";
 import { useAppSelector } from "@/store/hooks";
 
@@ -6,80 +7,67 @@ const DEFAULT_SERVICES = [
   {
     id: "srv-1",
     code: "01",
-    tag: "Pembiayaan Adil",
-    title: "Simpan Pinjam Anggota",
-    desc: "Membantu permodalan usaha, biaya pendidikan, dan kebutuhan keluarga anggota tanpa bunga bergulung dan tanpa denda keterlambatan.",
+    tag: "Pembiayaan Anggota",
+    title: "Simpan Pinjam",
+    desc: "Membantu anggota mengakses pembiayaan untuk kebutuhan usaha, pendidikan, dan kebutuhan keluarga.",
     points: [
-      "Plafon pinjaman mikro adil hingga Rp1.000.000",
-      "Jasa koperasi 2% flat per bulan (tanpa denda harian)",
-      "Akses terbuka setelah simpanan pokok minimal Rp500.000",
+      "Simpanan Pokok & Simpanan Wajib gotong royong anggota",
+      "Pembiayaan usaha produktif, pendidikan, dan keluarga",
+      "Pengajuan transparan dan tanpa denda bunga berbunga",
     ],
     footerNote: "Tersedia bagi Anggota Aktif Koperasi",
   },
   {
     id: "srv-2",
     code: "02",
-    tag: "Ekonomi Bersama",
-    title: "Unit Usaha & Niaga Desa",
-    desc: "Pengembangan usaha bersama anggota, penyediaan sembako berkualitas, dan etalase komoditas lokal untuk memutar roda ekonomi di kampung halaman.",
+    tag: "Usaha Bersama",
+    title: "Unit Usaha",
+    desc: "Pengembangan usaha bersama anggota, seperti toko koperasi, produk lokal, dan usaha produktif lainnya.",
     points: [
-      "Penyediaan kebutuhan sembako dengan harga bersahabat",
-      "Fasilitasi etalase pemasaran produk UMKM purna migran",
-      "Sistem kemitraan konsinyasi dan perputaran hasil usaha",
+      "Pengelolaan toko koperasi & kebutuhan pokok anggota",
+      "Pemasaran produk lokal unggulan anggota & desa",
+      "Pengembangan unit usaha produktif berbasis kolaborasi",
     ],
     footerNote: "Mendorong Perputaran Ekonomi Lokal",
   },
   {
     id: "srv-3",
     code: "03",
-    tag: "Kapasitas Anggota",
+    tag: "Kapasitas Purna PMI",
     title: "Pemberdayaan Purna PMI",
-    desc: "Pelatihan kewirausahaan, pembinaan pembukuan keuangan mikro, serta bimbingan usaha agar purna buruh migran berdaya dan mandiri di tanah air.",
+    desc: "Pelatihan keterampilan, pendampingan usaha, dan akses pasar bagi purna PMI dan keluarganya.",
     points: [
-      "Pelatihan pengelolaan arus kas usaha mikro dan keluarga",
-      "Pendampingan diversifikasi usaha produktif mandiri",
-      "Jejaring pendampingan dan mentoring sesama purna PMI",
+      "Pelatihan keterampilan wirausaha purna PMI & keluarga",
+      "Pendampingan manajemen usaha berkelanjutan",
+      "Pembukaan akses pasar produk purna migran",
     ],
-    footerNote: "Mandiri Finansial di Kampung Halaman",
+    footerNote: "Mandiri di Kampung Halaman",
   },
   {
     id: "srv-4",
     code: "04",
     tag: "Advokasi & Edukasi",
-    title: "Informasi & Perlindungan Migran",
-    desc: "Penyuluhan migrasi aman (safe migration), pemahaman hak ketenagakerjaan, serta layanan rujukan advokasi perlindungan buruh migran dan keluarganya.",
+    title: "Informasi & Perlindungan",
+    desc: "Edukasi migrasi aman, informasi hak dan kewajiban, serta rujukan layanan jika mengalami masalah.",
     points: [
-      "Edukasi prosedur migrasi resmi dan perlindungan hukum",
-      "Konsultasi pemenuhan hak ketenagakerjaan di luar negeri",
-      "Rujukan pendampingan kasus bersama jejaring Migrant CARE",
+      "Edukasi migrasi aman (safe migration) pra-keberangkatan",
+      "Informasi hak dan kewajiban pekerja migran",
+      "Rujukan layanan pendampingan bersama Migrant CARE",
     ],
     footerNote: "Sinergi Komunitas Perlindungan Migran",
   },
   {
     id: "srv-5",
     code: "05",
-    tag: "Sinergi Wilayah",
+    tag: "Kolaborasi Lokal",
     title: "Penguatan Ekonomi Desa",
-    desc: "Kolaborasi erat bersama Pemerintah Desa Juntinyuat, kelompok tani, nelayan, dan komunitas desa untuk memperkuat ketahanan ekonomi wilayah.",
+    desc: "Kolaborasi dengan pemerintah desa, lembaga, dan komunitas untuk mendorong ekonomi lokal.",
     points: [
-      "Integrasi program ketahanan pangan dan ekonomi desa",
-      "Sirkulasi modal tetap berputar di dalam wilayah Juntinyuat",
-      "Kemitraan strategis dengan BUMDes dan kelompok usaha lokal",
+      "Kemitraan dengan pemerintah desa (DESBUMI) di Indramayu",
+      "Sinergi lembaga & komunitas peduli buruh migran",
+      "Penguatan ekosistem ekonomi lokal berbasis partisipasi",
     ],
     footerNote: "Gotong Royong Membangun Desa",
-  },
-  {
-    id: "srv-6",
-    code: "06",
-    tag: "Transparansi Digital",
-    title: "Tata Kelola Akuntabel & SHU",
-    desc: "Pencatatan pembukuan digital transparan, pelaporan berkala, dan pembagian Sisa Hasil Usaha (SHU) secara proporsional dan adil kepada seluruh anggota.",
-    points: [
-      "Pencatatan mutasi kas dan simpanan berbasis sistem digital",
-      "Pengawasan independen kepatuhan anggaran oleh Dewan Pengawas",
-      "Pembagian SHU tahunan adil pada Rapat Anggota Tahunan (RAT)",
-    ],
-    footerNote: "Audit Berkala & Akuntabilitas RAT",
   },
 ];
 
@@ -254,10 +242,9 @@ export default function Services() {
           <div className="lg:col-span-4">
             <ScrollReveal animation="fade-up" delay={200}>
               <p className="text-stone-400 text-sm sm:text-base leading-relaxed lg:text-right">
-                Enam pilar program terpadu Koperasi Konsumen Desa Peduli
-                Buruh Migran Indramayu untuk mendukung produktivitas anggota,
-                perlindungan keluarga buruh migran, dan ketahanan ekonomi
-                desa.
+                Lima layanan dan kegiatan utama Koperasi Konsumen Desa Peduli
+                Buruh Migran Indramayu untuk kesejahteraan anggota,
+                pemberdayaan purna PMI, dan ekonomi desa.
               </p>
             </ScrollReveal>
           </div>
@@ -312,8 +299,8 @@ export default function Services() {
                       key={idx}
                       className="flex items-start gap-2 text-xs text-stone-300"
                     >
-                      <span className="text-emerald-400 font-bold shrink-0 mt-0.5">
-                        ✓
+                      <span className="text-emerald-400 shrink-0 mt-0.5">
+                        <Check className="w-3.5 h-3.5 stroke-[2.75]" />
                       </span>
 
                       <span className="leading-snug">{point}</span>

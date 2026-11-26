@@ -1,5 +1,5 @@
+import { Star } from "lucide-react";
 import { ScrollReveal } from "./ScrollReveal";
-import { COOPERATIVE_INFO } from "@/config/constants/rules";
 import { useAppSelector } from "@/store/hooks";
 import { resolveImageUrl } from "@/utils/imageUrl";
 
@@ -16,17 +16,18 @@ export default function Hero({ onNavigate }: HeroProps) {
 
   const heroData = {
     badge:
-      heroCms?.badge || "Koperasi Simpan Pinjam Berizin Resmi",
+      heroCms?.badge ||
+      "Koperasi Konsumen Berizin Akta No. 29 tanggal 17 Mei 2023",
 
-    titleLine1: heroCms?.titleLine1 || "Koperasi Amanah",
+    titleLine1: heroCms?.titleLine1 || "Koperasi Peduli",
 
-    titleHighlight: heroCms?.titleHighlight || "& SEJAHTERA",
+    titleHighlight: heroCms?.titleHighlight || "BURUH MIGRAN",
 
-    titleLine2: heroCms?.titleLine2 || "BERSAMA.",
+    titleLine2: heroCms?.titleLine2 || "INDRAMAYU.",
 
     description:
       heroCms?.description ||
-      `${COOPERATIVE_INFO.TAGLINE}. Mengelola simpanan pokok & wajib, serta pinjaman adil tanpa sistem bunga bergulung ataupun denda penalti harian.`,
+      "Wadah ekonomi bersama berlandaskan Pancasila, UUD 1945, dan asas kekeluargaan untuk meningkatkan kesejahteraan anggota serta pemberdayaan komunitas peduli buruh migran di Kabupaten Indramayu.",
 
     ctaText: heroCms?.ctaText || "Daftar Calon Anggota",
 
@@ -35,7 +36,7 @@ export default function Hero({ onNavigate }: HeroProps) {
       "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=800&h=1060&fit=crop&crop=top&auto=format",
 
     memberCountBadge:
-      heroCms?.memberCountBadge || "500+ Anggota Aktif",
+      heroCms?.memberCountBadge || "48 Anggota DESBUMI",
 
     taglineBadge:
       heroCms?.taglineBadge || "Pemberdayaan Purna PMI & Desa",
@@ -231,8 +232,9 @@ export default function Hero({ onNavigate }: HeroProps) {
                       />
                     </div>
 
-                    <span className="text-[10px] font-extrabold text-emerald-800 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">
-                      ★ 4.9 Terpercaya
+                    <span className="inline-flex items-center gap-1 text-[10px] font-extrabold text-emerald-800 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">
+                      <Star className="w-3 h-3 fill-amber-400 text-amber-500" />
+                      <span>4.9 Terpercaya</span>
                     </span>
                   </div>
                 </div>

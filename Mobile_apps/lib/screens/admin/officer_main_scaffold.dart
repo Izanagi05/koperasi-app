@@ -3317,10 +3317,11 @@ class _OfficerMainScaffoldState extends State<OfficerMainScaffold> {
 
   Widget _buildOfficersStructureList() {
     final fallbackOfficers = [
-      {'fullName': 'H. Tarjono, S.Pd.', 'role': 'KETUA', 'skNumber': 'SK-KOP-PMI/2023/001', 'email': 'ketua@koperasipmi.id'},
-      {'fullName': 'Casinih, A.Md.', 'role': 'SEKRETARIS', 'skNumber': 'SK-KOP-PMI/2023/002', 'email': 'sekretaris@koperasipmi.id'},
-      {'fullName': 'Darminah, S.E.', 'role': 'BENDAHARA', 'skNumber': 'SK-KOP-PMI/2023/003', 'email': 'bendahara@koperasipmi.id'},
-      {'fullName': 'Drs. H. Suwandi', 'role': 'PENGAWAS', 'skNumber': 'SK-KOP-PMI/2023/004', 'email': 'pengawas@koperasipmi.id'},
+      {'fullName': 'Ashen Kuraesin', 'role': 'KETUA', 'skNumber': 'SK-01/KOP-PMI/V/2023', 'email': 'ashen_kuraesin@koperasi.id'},
+      {'fullName': 'Nurliawati', 'role': 'SEKRETARIS', 'skNumber': 'SK-02/KOP-PMI/V/2023', 'email': 'nurliawati@koperasi.id'},
+      {'fullName': 'Wiwin C', 'role': 'BENDAHARA', 'skNumber': 'SK-03/KOP-PMI/V/2023', 'email': 'wiwin_c@koperasi.id'},
+      {'fullName': 'Laely Khiyaroh', 'role': 'PENGAWAS', 'skNumber': 'SK-04/KOP-PMI/V/2023', 'email': 'laely_khiyaroh@koperasi.id'},
+      {'fullName': 'Winda Meylani', 'role': 'PENGAWAS', 'skNumber': 'SK-05/KOP-PMI/V/2023', 'email': 'winda_meylani@koperasi.id'},
     ];
     final displayList = _officersList.isNotEmpty ? _officersList : fallbackOfficers;
 

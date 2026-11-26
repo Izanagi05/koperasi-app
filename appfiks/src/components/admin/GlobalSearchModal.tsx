@@ -21,8 +21,17 @@ import {
   Wallet,
   X,
 } from "lucide-react";
-import { useAppSelector } from "@/store/hooks";
-import { ADMIN_MENU } from "@/config/navigation";
+import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import { fetchAnggota } from "@/store/slices/anggotaSlice";
+import { fetchKeuanganTransaksi } from "@/store/slices/keuanganSlice";
+import { fetchManagedPengguna } from "@/store/slices/penggunaSlice";
+import { fetchPinjaman } from "@/store/slices/pinjamanSlice";
+import { fetchSimpanan } from "@/store/slices/simpananSlice";
+import {
+  ADMIN_MENU,
+  SECTION_NAV,
+  SYSTEM_NAV_ITEMS,
+} from "@/config/navigation";
 import { canAccess } from "@/config/access";
 import { ROUTES } from "@/config/routes";
 
@@ -68,6 +77,55 @@ const CATEGORY_META: Record<
 
 const formatRupiah = (n: number) =>
   `Rp ${Number(n || 0).toLocaleString("id-ID")}`;
+
+const PAGE_KEYWORD_ALIASES: Record<string, string> = {
+  [ROUTES.admin.pengaturan]: "setting settings konfigurasi qris barcode level simpanan profil koperasi",
+  [ROUTES.admin.auditLog]: "log aktivitas riwayat history jejak audit",
+  [ROUTES.admin.pengguna.root]: "user akun login staf petugas pengguna",
+  [ROUTES.admin.peran]: "role jabatan pengurus peran",
+  [ROUTES.admin.hakAkses]: "permission otorisasi akses hak akses",
+  [ROUTES.admin.konten.hero]: "cms landing page beranda hero banner",
+  [ROUTES.admin.konten.gallery]: "cms foto kegiatan gambar galeri",
+  [ROUTES.admin.konten.services]: "cms produk layanan koperasi",
+  [ROUTES.admin.konten.contact]: "cms alamat whatsapp email telepon lokasi peta",
+  [ROUTES.admin.konten.faqs]: "cms pertanyaan bantuan tanya jawab",
+  [ROUTES.admin.konten.media]: "cms logo ikon media gambar identitas",
+  [ROUTES.admin.konten.about]: "cms profil tentang misi visi koperasi",
+  [ROUTES.admin.konten.officers]: "cms struktur pengurus koperasi",
+  [ROUTES.admin.akuntansi.jurnal.root]: "jurnal umum akuntansi pembukuan",
+  [ROUTES.admin.akuntansi.neracaSaldo]: "trial balance neraca saldo",
+  [ROUTES.admin.akuntansi.akun]: "coa chart of accounts bagan akun",
+};
+
+function scoreTextMatch(
+  value: string | number | null | undefined,
+  queryLower: string,
+): number {
+  if (value === undefined || value === null || !queryLower) return 0;
+  const text = String(value).trim().toLowerCase();
+  if (!text) return 0;
+  if (text === queryLower) return 100;
+  if (text.startsWith(queryLower)) return 85;
+  const words = text.split(/[\s\-_/·•—]+/).filter(Boolean);
+  if (words.some((w) => w === queryLower)) return 75;
+  if (words.some((w) => w.startsWith(queryLower))) return 60;
+  if (text.includes(queryLower)) return 40;
+  return 0;
+}
+
+interface SearchablePageItem {
+  id: string;
+  label: string;
+  subtitle: string;
+  keywords: string;
+  path: string;
+  icon: React.ReactNode;
+}
+
+interface ScoredResultItem {
+  item: ResultItem;
+  score: number;
+}
 
 const Highlight: React.FC<{ text: string; query: string }> = ({
   text,
@@ -117,6 +175,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
   onClose,
   onOpenProfile,
 }) => {
+  const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const location = useLocation();
   const currentUser = useAppSelector((state) => state.autentikasi.currentUser);
@@ -127,12 +186,14 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
   const legacyCashTxs = useAppSelector(
     (state) => state.keuangan.cashTransactions,
   );
+  const penggunaItems = useAppSelector((state) => state.pengguna.items);
 
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<FilterKey>("all");
   const [activeIndex, setActiveIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const preloadedOpenRef = useRef(false);
 
   const q = query.trim().toLowerCase();
 
@@ -142,8 +203,29 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
       setFilter("all");
       setActiveIndex(0);
       setTimeout(() => inputRef.current?.focus(), 40);
+    } else {
+      preloadedOpenRef.current = false;
     }
   }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen || preloadedOpenRef.current) return;
+    preloadedOpenRef.current = true;
+
+    // Pastikan data modul utama tersedia saat pencarian dibuka dari halaman mana pun (mis. /admin/pengaturan)
+    void dispatch(fetchAnggota());
+    void dispatch(fetchPinjaman());
+    void dispatch(fetchSimpanan());
+    if (!Array.isArray(keuanganTxs) || keuanganTxs.length === 0) {
+      void dispatch(fetchKeuanganTransaksi());
+    }
+    if (
+      (!Array.isArray(penggunaItems) || penggunaItems.length === 0) &&
+      (!currentUser || canAccess(ROUTES.admin.pengguna.root, currentUser.role))
+    ) {
+      void dispatch(fetchManagedPengguna());
+    }
+  }, [isOpen, dispatch, currentUser, keuanganTxs, penggunaItems]);
 
   const menuItems: GlobalSearchMenuItem[] = useMemo(() => {
     const safeMembers = Array.isArray(members) ? members : [];
@@ -199,7 +281,109 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
     });
   }, [currentUser, members, loans, savings]);
 
-  const grouped = useMemo<Record<ResultCategory, ResultItem[]>>(() => {
+  const searchablePages: SearchablePageItem[] = useMemo(() => {
+    const byPath = new Map<string, SearchablePageItem>();
+    const isAllowed = (to: string) =>
+      !currentUser || canAccess(to, currentUser.role);
+
+    const registerPage = (
+      to: string,
+      label: string,
+      subtitle: string,
+      extraKeywords = "",
+      preferLabel = false,
+    ) => {
+      if (!isAllowed(to)) return;
+      const existing = byPath.get(to);
+      const alias = PAGE_KEYWORD_ALIASES[to] ?? "";
+      const mergedKeywords = [
+        existing?.keywords ?? "",
+        label,
+        subtitle,
+        to,
+        alias,
+        extraKeywords,
+      ]
+        .filter(Boolean)
+        .join(" ");
+
+      if (!existing || preferLabel) {
+        byPath.set(to, {
+          id: to,
+          label,
+          subtitle,
+          keywords: mergedKeywords,
+          path: to,
+          icon: getModuleIcon(to),
+        });
+      } else {
+        existing.keywords = mergedKeywords;
+      }
+    };
+
+    for (const item of ADMIN_MENU) {
+      registerPage(item.to, item.label, `Modul Utama • ${item.label}`);
+    }
+
+    for (const sysItem of SYSTEM_NAV_ITEMS) {
+      registerPage(
+        sysItem.to,
+        sysItem.label,
+        `Sistem & Konfigurasi • ${sysItem.label}`,
+        "sistem",
+        true,
+      );
+    }
+
+    const genericSubLabels = new Set([
+      "Ringkasan",
+      "Transaksi",
+      "Jenis",
+      "Aturan",
+      "Laporan",
+      "Pengaturan",
+      "Rekening",
+    ]);
+
+    for (const group of SECTION_NAV) {
+      const parentMenu = ADMIN_MENU.find(
+        (m) => m.to === group.prefix || m.to.startsWith(`${group.prefix}/`),
+      );
+      const parentLabel = parentMenu?.label || "Navigasi";
+
+      for (const sub of group.items) {
+        const alreadyExists = byPath.has(sub.to);
+        const displayLabel =
+          !alreadyExists &&
+          genericSubLabels.has(sub.label) &&
+          !sub.label.toLowerCase().includes(parentLabel.toLowerCase())
+            ? `${parentLabel} — ${sub.label}`
+            : sub.label;
+
+        registerPage(
+          sub.to,
+          displayLabel,
+          `${parentLabel} • ${sub.label}`,
+          `${parentLabel} ${sub.label}`,
+          alreadyExists,
+        );
+      }
+    }
+
+    return Array.from(byPath.values());
+  }, [currentUser]);
+
+  const { grouped, sortedCategoryOrder } = useMemo<{
+    grouped: Record<ResultCategory, ResultItem[]>;
+    sortedCategoryOrder: ResultCategory[];
+  }>(() => {
+    const defaultOrder: ResultCategory[] = [
+      "modules",
+      "members",
+      "loans",
+      "savings",
+      "cash",
+    ];
     const empty: Record<ResultCategory, ResultItem[]> = {
       modules: [],
       members: [],
@@ -207,223 +391,361 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
       savings: [],
       cash: [],
     };
-    if (!q) return empty;
+    if (!q) return { grouped: empty, sortedCategoryOrder: defaultOrder };
 
-    const has = (v?: string | number | null) =>
-      v !== undefined && v !== null && String(v).toLowerCase().includes(q);
+    const rankAndSlice = (scored: ScoredResultItem[], limit = 8): ResultItem[] =>
+      scored
+        .sort((a, b) => b.score - a.score)
+        .slice(0, limit)
+        .map((entry) => entry.item);
 
-    // 1. Modul Navigasi
-    empty.modules = menuItems
-      .filter((m) => has(m.label) || has(m.path))
-      .map((m) => ({
-        key: `mod-${m.id}`,
-        category: "modules",
-        title: m.label,
-        subtitle: `Buka halaman modul ${m.shortLabel}`,
-        icon: m.icon,
-        iconClass: "bg-[#E8F7F1] text-[#09A46E]",
-        target: m.path,
-      }));
+    const bestScore = (fields: Array<{ v: string | number | null | undefined; boost?: number }>) => {
+      let max = 0;
+      for (const f of fields) {
+        const base = scoreTextMatch(f.v, q);
+        if (base > 0) {
+          max = Math.max(max, base + (f.boost ?? 0));
+        }
+      }
+      return max;
+    };
+
+    // 1. Modul, Sub-menu & Akun Pengurus/Pengguna
+    const scoredModules: ScoredResultItem[] = [];
+    for (const p of searchablePages) {
+      const score = bestScore([
+        { v: p.label, boost: 20 },
+        { v: p.path, boost: 5 },
+        { v: p.subtitle, boost: 0 },
+        { v: p.keywords, boost: -10 },
+      ]);
+      if (score > 0) {
+        scoredModules.push({
+          score,
+          item: {
+            key: `mod-${p.id}`,
+            category: "modules",
+            title: p.label,
+            subtitle: `Buka ${p.subtitle} (${p.path})`,
+            icon: p.icon,
+            iconClass: "bg-[#E8F7F1] text-[#09A46E]",
+            target: p.path,
+          },
+        });
+      }
+    }
+
+    if (
+      Array.isArray(penggunaItems) &&
+      (!currentUser || canAccess(ROUTES.admin.pengguna.root, currentUser.role))
+    ) {
+      for (const u of penggunaItems as any[]) {
+        const uid = u.id ?? u.id_pengguna;
+        const uname = u.fullName || u.nama_lengkap || u.name || u.email || "Pengguna";
+        const urole = u.role || u.peran?.nama || "";
+        const score = bestScore([
+          { v: uname, boost: 10 },
+          { v: u.email, boost: 8 },
+          { v: urole, boost: 0 },
+        ]);
+        if (score > 0 && uid) {
+          scoredModules.push({
+            score,
+            item: {
+              key: `usr-${uid}`,
+              category: "modules",
+              title: `${uname} (Akun Sistem)`,
+              subtitle: `${u.email || "-"} • Peran: ${String(urole || "-").toUpperCase()}`,
+              icon: <ShieldCheck size={15} />,
+              iconClass: "bg-[#E8F7F1] text-[#09A46E]",
+              target: ROUTES.admin.pengguna.detail.replace(":id", String(uid)),
+            },
+          });
+        }
+      }
+    }
+    empty.modules = rankAndSlice(scoredModules, 8);
 
     // 2. Data Anggota
     const safeMembers = Array.isArray(members) ? members : [];
-    empty.members = safeMembers
-      .filter(
-        (m: any) =>
-          has(m.nama_lengkap ?? m.fullName) ||
-          has(m.nomor_anggota ?? m.memberNumber) ||
-          has(m.nomor_register) ||
-          has(m.nik) ||
-          has(m.nomor_telepon ?? m.phone),
-      )
-      .slice(0, 6)
-      .map((m: any) => {
-        const name = m.nama_lengkap || m.fullName || "Anggota";
-        const num = m.nomor_anggota || m.nomor_register || m.memberNumber || "No-ID";
+    const scoredMembers: ScoredResultItem[] = [];
+    for (const m of safeMembers as any[]) {
+      const name = m.nama_lengkap || m.fullName || "Anggota";
+      const num = m.nomor_anggota || m.nomor_register || m.memberNumber || "No-ID";
+      const phone = m.no_hp ?? m.nomor_telepon ?? m.phone;
+      const score = bestScore([
+        { v: name, boost: 15 },
+        { v: num, boost: 20 },
+        { v: m.nik, boost: 18 },
+        { v: m.email, boost: 10 },
+        { v: phone, boost: 5 },
+      ]);
+      if (score > 0) {
+        const memberId = m.id_anggota ?? m.id;
         const st = String(m.status_keanggotaan ?? m.status ?? "calon").toLowerCase();
         const isActive = st === "aktif" || st === "active";
-        return {
-          key: `mem-${m.id_anggota ?? m.id}`,
-          category: "members",
-          title: name,
-          subtitle: (
-            <span className="flex items-center gap-1.5 font-mono text-[11px]">
-              <span className="text-[#09A46E] font-bold">{num}</span>
-              <span className="text-[#D1D5DB]">•</span>
-              <span className="text-[#6B7280]">NIK: {m.nik || "-"}</span>
-            </span>
-          ),
-          icon: (
-            <span className="text-xs font-bold">
-              {String(name).charAt(0).toUpperCase()}
-            </span>
-          ),
-          iconClass: "bg-[#E8F7F1] text-[#09A46E] rounded-full",
-          trailing: (
-            <span
-              className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                isActive
-                  ? "bg-[#E8F7F1] text-[#09A46E]"
-                  : "bg-amber-50 text-amber-700"
-              }`}
-            >
-              {isActive ? "Aktif" : st.replaceAll("_", " ")}
-            </span>
-          ),
-          target: ROUTES.admin.keanggotaan.root,
-        };
-      });
+        scoredMembers.push({
+          score,
+          item: {
+            key: `mem-${memberId ?? num}`,
+            category: "members",
+            title: name,
+            subtitle: (
+              <span className="flex items-center gap-1.5 font-mono text-[11px]">
+                <span className="text-[#09A46E] font-bold">{num}</span>
+                <span className="text-[#D1D5DB]">•</span>
+                <span className="text-[#6B7280]">NIK: {m.nik || "-"}</span>
+              </span>
+            ),
+            icon: (
+              <span className="text-xs font-bold">
+                {String(name).charAt(0).toUpperCase()}
+              </span>
+            ),
+            iconClass: "bg-[#E8F7F1] text-[#09A46E] rounded-full",
+            trailing: (
+              <span
+                className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                  isActive
+                    ? "bg-[#E8F7F1] text-[#09A46E]"
+                    : "bg-amber-50 text-amber-700"
+                }`}
+              >
+                {isActive ? "Aktif" : st.replaceAll("_", " ")}
+              </span>
+            ),
+            target: memberId
+              ? ROUTES.admin.keanggotaan.detail.replace(":id", String(memberId))
+              : ROUTES.admin.keanggotaan.root,
+          },
+        });
+      }
+    }
+    empty.members = rankAndSlice(scoredMembers, 8);
 
     // 3. Pinjaman & Pembiayaan
     const safeLoans = Array.isArray(loans) ? loans : [];
-    empty.loans = safeLoans
-      .filter(
-        (l: any) =>
-          has(l.loanNumber ?? l.nomor_pengajuan) ||
-          has(l.memberName ?? l.nama_anggota),
-      )
-      .slice(0, 6)
-      .map((l: any) => {
-        const loanNo = l.loanNumber || l.nomor_pengajuan || `PINJ-${l.id ?? l.id_pinjaman}`;
-        const name = l.memberName || l.nama_anggota || "Anggota";
+    const scoredLoans: ScoredResultItem[] = [];
+    for (const l of safeLoans as any[]) {
+      const loanId = l.id_pinjaman ?? l.id;
+      const loanNo = l.nomor_pengajuan || l.loanNumber || `PINJ-${loanId}`;
+      const name =
+        l.anggota?.nama_lengkap || l.memberName || l.nama_anggota || "Anggota";
+      const memberNo = l.anggota?.nomor_anggota || l.memberNumber || "";
+      const purpose = l.tujuan || l.purpose || "";
+      const score = bestScore([
+        { v: loanNo, boost: 22 },
+        { v: name, boost: 12 },
+        { v: memberNo, boost: 10 },
+        { v: purpose, boost: 0 },
+      ]);
+      if (score > 0) {
         const amount = Number(
-          l.principalAmount ?? l.jumlah_pokok_disetujui ?? l.jumlah_pokok_pengajuan ?? 0,
+          l.jumlah_pokok_disetujui ??
+            l.jumlah_pokok_pengajuan ??
+            l.principalAmount ??
+            0,
         );
-        return {
-          key: `loan-${l.id ?? l.id_pinjaman}`,
-          category: "loans",
-          title: name,
-          subtitle: (
-            <span className="flex items-center gap-1.5 font-mono text-[11px]">
-              <span className="text-[#09A46E] font-bold">{loanNo}</span>
-              <span className="text-[#D1D5DB]">•</span>
-              <span className="text-[#6B7280]">{formatRupiah(amount)}</span>
-            </span>
-          ),
-          icon: <Coins size={16} />,
-          iconClass: "bg-blue-50 text-blue-600",
-          trailing: (
-            <span className="text-[10px] font-bold font-mono px-2 py-0.5 rounded-full bg-[#F2F6F4] text-[#526158] uppercase">
-              {String(l.status || "-").replaceAll("_", " ")}
-            </span>
-          ),
-          target: ROUTES.admin.pinjaman.root,
-        };
-      });
+        scoredLoans.push({
+          score,
+          item: {
+            key: `loan-${loanId ?? loanNo}`,
+            category: "loans",
+            title: `${name} · ${loanNo}`,
+            subtitle: (
+              <span className="flex items-center gap-1.5 font-mono text-[11px]">
+                <span className="text-[#09A46E] font-bold">{loanNo}</span>
+                <span className="text-[#D1D5DB]">•</span>
+                <span className="text-[#6B7280]">{formatRupiah(amount)}</span>
+              </span>
+            ),
+            icon: <Coins size={16} />,
+            iconClass: "bg-blue-50 text-blue-600",
+            trailing: (
+              <span className="text-[10px] font-bold font-mono px-2 py-0.5 rounded-full bg-[#F2F6F4] text-[#526158] uppercase">
+                {String(l.status || "-").replaceAll("_", " ")}
+              </span>
+            ),
+            target: loanId
+              ? ROUTES.admin.pinjaman.detail.replace(":id", String(loanId))
+              : ROUTES.admin.pinjaman.root,
+          },
+        });
+      }
+    }
+    empty.loans = rankAndSlice(scoredLoans, 8);
 
     // 4. Simpanan Anggota
     const safeSavings = Array.isArray(savings) ? savings : [];
-    empty.savings = safeSavings
-      .filter(
-        (s: any) =>
-          has(s.referenceNumber ?? s.nomor_referensi) ||
-          has(s.memberName ?? s.nama_anggota) ||
-          has(s.memberNumber) ||
-          has(s.type ?? s.jenis_simpanan),
-      )
-      .slice(0, 6)
-      .map((s: any) => {
-        const name = s.memberName || s.nama_anggota || "Anggota";
-        const tipe = s.type || s.jenis_simpanan || "SIMPANAN";
-        const ref = s.referenceNumber || s.nomor_referensi || `SIMP-${s.id ?? s.id_transaksi_simpanan}`;
+    const scoredSavings: ScoredResultItem[] = [];
+    for (const s of safeSavings as any[]) {
+      const txId = s.id_transaksi_simpanan ?? s.id;
+      const name =
+        s.anggota?.nama_lengkap || s.memberName || s.nama_anggota || "Anggota";
+      const memberNo = s.anggota?.nomor_anggota || s.memberNumber || "";
+      const tipe =
+        s.simpanan?.jenis_simpanan?.nama ||
+        s.simpanan?.jenis_simpanan?.kode ||
+        (typeof s.jenis_simpanan === "string"
+          ? s.jenis_simpanan
+          : s.jenis_simpanan?.nama) ||
+        s.type ||
+        "SIMPANAN";
+      const ref =
+        s.referenceNumber ||
+        s.nomor_referensi ||
+        (txId ? `TRX-${String(txId).padStart(5, "0")}` : `SIMP-${txId}`);
+      const accountNo = s.simpanan?.nomor_rekening_simpanan || "";
+
+      const score = bestScore([
+        { v: ref, boost: 22 },
+        { v: name, boost: 12 },
+        { v: accountNo, boost: 12 },
+        { v: memberNo, boost: 10 },
+        { v: tipe, boost: 0 },
+      ]);
+      if (score > 0) {
         const nominal = Number(s.amount ?? s.nominal ?? 0);
-        return {
-          key: `sav-${s.id ?? s.id_transaksi_simpanan}`,
-          category: "savings",
-          title: `${name} · ${tipe}`,
-          subtitle: (
-            <span className="flex items-center gap-1.5 font-mono text-[11px]">
-              <span className="text-[#09A46E] font-bold">{ref}</span>
-              <span className="text-[#D1D5DB]">•</span>
-              <span className="text-[#6B7280]">{formatRupiah(nominal)}</span>
-            </span>
-          ),
-          icon: <Wallet size={16} />,
-          iconClass: "bg-[#E8F7F1] text-[#09A46E]",
-          trailing: (
-            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#E8F7F1] text-[#09A46E] uppercase">
-              {s.status || "DITERIMA"}
-            </span>
-          ),
-          target: ROUTES.admin.simpanan.root,
-        };
-      });
+        scoredSavings.push({
+          score,
+          item: {
+            key: `sav-${txId ?? ref}`,
+            category: "savings",
+            title: `${name} · ${tipe}`,
+            subtitle: (
+              <span className="flex items-center gap-1.5 font-mono text-[11px]">
+                <span className="text-[#09A46E] font-bold">{ref}</span>
+                <span className="text-[#D1D5DB]">•</span>
+                <span className="text-[#6B7280]">{formatRupiah(nominal)}</span>
+              </span>
+            ),
+            icon: <Wallet size={16} />,
+            iconClass: "bg-[#E8F7F1] text-[#09A46E]",
+            trailing: (
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#E8F7F1] text-[#09A46E] uppercase">
+                {s.status || "DITERIMA"}
+              </span>
+            ),
+            target: txId
+              ? ROUTES.admin.simpanan.transaksi.detail.replace(":id", String(txId))
+              : ROUTES.admin.simpanan.transaksi.root,
+          },
+        });
+      }
+    }
+    empty.savings = rankAndSlice(scoredSavings, 8);
 
     // 5. Buku Kas & Jurnal
-    const cashList =
-      Array.isArray(keuanganTxs) && keuanganTxs.length > 0
-        ? keuanganTxs
-        : Array.isArray(legacyCashTxs)
-          ? legacyCashTxs
-          : [];
+    const usingFinanceTx = Array.isArray(keuanganTxs) && keuanganTxs.length > 0;
+    const cashList = usingFinanceTx
+      ? keuanganTxs
+      : Array.isArray(legacyCashTxs)
+        ? legacyCashTxs
+        : [];
 
-    empty.cash = cashList
-      .filter(
-        (c: any) =>
-          has(c.referenceNumber ?? c.nomor_transaksi) ||
-          has(c.description ?? c.deskripsi) ||
-          has(c.recipientOrVendor),
-      )
-      .slice(0, 6)
-      .map((c: any) => {
-        const dir = String(c.direction ?? c.type ?? c.arah_transaksi ?? "").toUpperCase();
+    const scoredCash: ScoredResultItem[] = [];
+    for (const c of cashList as any[]) {
+      const cashId = c.id ?? c.id_transaksi_keuangan;
+      const ref = c.referenceNumber || c.nomor_transaksi || `TRX-${cashId}`;
+      const desc = c.description || c.deskripsi || "Transaksi Kas Koperasi";
+      const categoryName = c.categoryName || c.kategori?.nama || "";
+      const accountName = c.cashBankAccountName || c.akun_kas?.nama || "";
+      const score = bestScore([
+        { v: ref, boost: 22 },
+        { v: desc, boost: 10 },
+        { v: c.recipientOrVendor, boost: 8 },
+        { v: categoryName, boost: 0 },
+        { v: accountName, boost: 0 },
+      ]);
+      if (score > 0) {
+        const dir = String(
+          c.direction ?? c.type ?? c.arah_transaksi ?? "",
+        ).toUpperCase();
         const isIncome = dir === "INCOME" || dir === "MASUK";
-        const ref = c.referenceNumber || c.nomor_transaksi || `TRX-${c.id}`;
-        const desc = c.description || c.deskripsi || "Transaksi Kas Koperasi";
         const amt = Number(c.amount ?? c.nominal ?? 0);
-        return {
-          key: `cash-${c.id ?? c.id_transaksi_keuangan}`,
-          category: "cash",
-          title: desc,
-          subtitle: (
-            <span className="flex items-center gap-1.5 font-mono text-[11px]">
-              <span className="font-bold text-[#17211C]">{ref}</span>
-              {c.date && (
-                <>
-                  <span className="text-[#D1D5DB]">•</span>
-                  <span className="text-[#6B7280]">{c.date}</span>
-                </>
-              )}
-            </span>
-          ),
-          icon: isIncome ? (
-            <ArrowDownLeft size={16} />
-          ) : (
-            <ArrowUpRight size={16} />
-          ),
-          iconClass: isIncome
-            ? "bg-[#E8F7F1] text-[#09A46E]"
-            : "bg-red-50 text-red-600",
-          trailing: (
-            <span
-              className={`text-[11px] font-bold font-mono px-2 py-0.5 rounded-lg ${
-                isIncome
-                  ? "bg-[#E8F7F1] text-[#09A46E]"
-                  : "bg-red-50 text-red-700"
-              }`}
-            >
-              {isIncome ? "+" : "−"}
-              {formatRupiah(amt)}
-            </span>
-          ),
-          target: ROUTES.admin.keuangan.root,
-        };
-      });
+        scoredCash.push({
+          score,
+          item: {
+            key: `cash-${cashId ?? ref}`,
+            category: "cash",
+            title: desc,
+            subtitle: (
+              <span className="flex items-center gap-1.5 font-mono text-[11px]">
+                <span className="font-bold text-[#17211C]">{ref}</span>
+                {c.date && (
+                  <>
+                    <span className="text-[#D1D5DB]">•</span>
+                    <span className="text-[#6B7280]">{c.date}</span>
+                  </>
+                )}
+              </span>
+            ),
+            icon: isIncome ? (
+              <ArrowDownLeft size={16} />
+            ) : (
+              <ArrowUpRight size={16} />
+            ),
+            iconClass: isIncome
+              ? "bg-[#E8F7F1] text-[#09A46E]"
+              : "bg-red-50 text-red-600",
+            trailing: (
+              <span
+                className={`text-[11px] font-bold font-mono px-2 py-0.5 rounded-lg ${
+                  isIncome
+                    ? "bg-[#E8F7F1] text-[#09A46E]"
+                    : "bg-red-50 text-red-700"
+                }`}
+              >
+                {isIncome ? "+" : "−"}
+                {formatRupiah(amt)}
+              </span>
+            ),
+            target:
+              usingFinanceTx && cashId
+                ? ROUTES.admin.keuangan.transaksi.detail.replace(":id", String(cashId))
+                : ROUTES.admin.keuangan.transaksi.root,
+          },
+        });
+      }
+    }
+    empty.cash = rankAndSlice(scoredCash, 8);
 
-    return empty;
-  }, [q, menuItems, members, loans, savings, keuanganTxs, legacyCashTxs]);
+    const catMaxScore: Record<ResultCategory, number> = {
+      modules: scoredModules[0]?.score ?? 0,
+      members: scoredMembers[0]?.score ?? 0,
+      loans: scoredLoans[0]?.score ?? 0,
+      savings: scoredSavings[0]?.score ?? 0,
+      cash: scoredCash[0]?.score ?? 0,
+    };
 
-  const categoryOrder: ResultCategory[] = [
-    "modules",
-    "members",
-    "loans",
-    "savings",
-    "cash",
-  ];
+    const sortedCategoryOrder = [...defaultOrder].sort((a, b) => {
+      const diff = catMaxScore[b] - catMaxScore[a];
+      if (diff !== 0) return diff;
+      return defaultOrder.indexOf(a) - defaultOrder.indexOf(b);
+    });
+
+    return { grouped: empty, sortedCategoryOrder };
+  }, [
+    q,
+    searchablePages,
+    penggunaItems,
+    currentUser,
+    members,
+    loans,
+    savings,
+    keuanganTxs,
+    legacyCashTxs,
+  ]);
+
+  const categoryOrder = sortedCategoryOrder;
   const visibleCategories = categoryOrder.filter(
     (c) => grouped[c].length > 0 && (filter === "all" || filter === c),
   );
   const flatResults = visibleCategories.flatMap((c) => grouped[c]);
+  const safeActiveIndex =
+    flatResults.length > 0
+      ? Math.min(activeIndex, flatResults.length - 1)
+      : 0;
   const totalCount = categoryOrder.reduce(
     (sum, c) => sum + grouped[c].length,
     0,
@@ -435,10 +757,10 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
 
   useEffect(() => {
     const el = listRef.current?.querySelector<HTMLElement>(
-      `[data-index="${activeIndex}"]`,
+      `[data-index="${safeActiveIndex}"]`,
     );
     el?.scrollIntoView({ block: "nearest" });
-  }, [activeIndex]);
+  }, [safeActiveIndex]);
 
   const openItem = (item: ResultItem) => {
     navigate(item.target);
@@ -457,18 +779,31 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
     return () => window.removeEventListener("keydown", handleGlobalKey);
   }, [isOpen, onClose]);
 
+  const openPrimaryResult = () => {
+    if (flatResults.length > 0) {
+      const item = flatResults[safeActiveIndex] ?? flatResults[0];
+      if (item) openItem(item);
+      return;
+    }
+    if (!q && menuItems.length > 0) {
+      navigate(menuItems[0].path);
+      onClose();
+    }
+  };
+
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (!flatResults.length) return;
+    if (e.nativeEvent.isComposing) return;
     if (e.key === "ArrowDown") {
+      if (!flatResults.length) return;
       e.preventDefault();
       setActiveIndex((i) => (i + 1) % flatResults.length);
     } else if (e.key === "ArrowUp") {
+      if (!flatResults.length) return;
       e.preventDefault();
       setActiveIndex((i) => (i - 1 + flatResults.length) % flatResults.length);
     } else if (e.key === "Enter") {
       e.preventDefault();
-      const item = flatResults[activeIndex];
-      if (item) openItem(item);
+      openPrimaryResult();
     }
   };
 
@@ -532,14 +867,21 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
         </div>
 
         {/* ─── 2. Search Input Bar ─── */}
-        <div className="px-4 sm:px-6 py-3 bg-white border-b border-[#E4EDE8] flex items-center gap-3 shrink-0">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            openPrimaryResult();
+          }}
+          className="px-4 sm:px-6 py-3 bg-white border-b border-[#E4EDE8] flex items-center gap-3 shrink-0"
+        >
           <Search size={18} className="text-[#09A46E] shrink-0" />
           <input
             ref={inputRef}
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Ketik nama anggota, NIK, nomor pinjaman, atau referensi kas..."
+            onKeyDown={handleKeyDown}
+            placeholder="Ketik halaman (mis. Pengaturan), nama anggota, NIK, nomor pinjaman, atau referensi kas..."
             className="flex-1 min-w-0 bg-transparent text-sm sm:text-[15px] font-semibold text-[#17211C] placeholder:text-[#9CA3AF] placeholder:font-normal focus:outline-hidden py-1"
           />
           {query ? (
@@ -559,7 +901,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
               ESC
             </kbd>
           )}
-        </div>
+        </form>
 
         {/* ─── 3. Filter Chips ─── */}
         {q && (
@@ -760,7 +1102,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
                     {grouped[cat].map((item) => {
                       runningIndex += 1;
                       const idx = runningIndex;
-                      const active = idx === activeIndex;
+                      const active = idx === safeActiveIndex;
                       return (
                         <button
                           key={item.key}

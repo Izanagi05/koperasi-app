@@ -62,9 +62,13 @@ export const fetchSimpanan = createAsyncThunk<
       if (query && query.force) return true;
       const state = getState() as { simpanan?: SimpananState };
       if (state.simpanan?.loadingAll) return false;
+      const hasFilter = Boolean(
+        query?.memberId || query?.type || query?.from || query?.to,
+      );
       if (
-        !query?.memberId &&
+        !hasFilter &&
         state.simpanan &&
+        !state.simpanan.allItemsFiltered &&
         state.simpanan.allItems.length > 0 &&
         isCacheFresh(state.simpanan.lastFetchedSavings)
       ) {
@@ -457,6 +461,7 @@ interface SimpananState {
   loadingJenisSimpananMutation: boolean;
   jenisSimpananError: string | null;
   lastFetchedSavings: number | null;
+  allItemsFiltered: boolean;
   error: string | null;
 }
 
@@ -478,6 +483,7 @@ const initialState: SimpananState = {
   loadingJenisSimpananMutation: false,
   jenisSimpananError: null,
   lastFetchedSavings: null,
+  allItemsFiltered: false,
   error: null,
 };
 
@@ -511,8 +517,13 @@ const simpananSlice = createSlice({
       })
       .addCase(fetchSimpanan.fulfilled, (state, action) => {
         state.loadingAll = false;
+        const arg = action.meta.arg;
+        const hasFilter = Boolean(
+          arg && (arg.memberId || arg.type || arg.from || arg.to),
+        );
         state.allItems = action.payload;
-        state.lastFetchedSavings = Date.now();
+        state.allItemsFiltered = hasFilter;
+        state.lastFetchedSavings = hasFilter ? null : Date.now();
       })
       .addCase(fetchSimpanan.rejected, (state, action) => {
         state.loadingAll = false;

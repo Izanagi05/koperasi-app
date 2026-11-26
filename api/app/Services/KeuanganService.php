@@ -30,6 +30,7 @@ use App\Models\UnitUsaha\PenjualanBarang;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Throwable;
 
 class KeuanganService
@@ -145,6 +146,35 @@ class KeuanganService
             $data['status'] = 'dibukukan';
         }
 
+        $skipAutoJournal = !empty($data['skip_auto_journal']);
+        unset($data['skip_auto_journal']);
+
+        // Validasi kecukupan saldo kas/bank agar rekening tidak menjadi minus pada pengeluaran atau mutasi
+        $statusTrx = strtolower((string) $data['status']);
+        if (
+            in_array($arah, ['keluar', 'mutasi'], true) &&
+            in_array($statusTrx, ['dibukukan', 'terverifikasi'], true) &&
+            !empty($data['id_akun_kas_asal'])
+        ) {
+            $akunAsalId = (int) $data['id_akun_kas_asal'];
+            $saldoTersedia = self::getSaldoAkunKasBank($akunAsalId);
+            $nominalKeluar = (float) ($data['nominal'] ?? 0);
+            if ($saldoTersedia + 0.001 < $nominalKeluar) {
+                $akunAsal = AkunKasBank::find($akunAsalId);
+                $namaAkun = $akunAsal ? $akunAsal->nama : "Akun #{$akunAsalId}";
+                throw ValidationException::withMessages([
+                    'id_akun_kas_asal' => [
+                        sprintf(
+                            'Saldo %s tidak mencukupi (tersedia: Rp %s, dibutuhkan: Rp %s). Gunakan rekening/kas yang memiliki saldo cukup.',
+                            $namaAkun,
+                            number_format($saldoTersedia, 0, ',', '.'),
+                            number_format($nominalKeluar, 0, ',', '.')
+                        ),
+                    ],
+                ]);
+            }
+        }
+
         try {
             $trx = TransaksiKeuangan::create($data);
         } catch (\Illuminate\Database\QueryException $e) {
@@ -158,7 +188,7 @@ class KeuanganService
         }
 
         // Hubungkan L2 (TransaksiKeuangan) -> L3 (JurnalUmum) secara otomatis jika status dibukukan/terverifikasi
-        if (in_array(strtolower((string) $trx->status), ['dibukukan', 'terverifikasi'], true)) {
+        if (!$skipAutoJournal && in_array(strtolower((string) $trx->status), ['dibukukan', 'terverifikasi'], true)) {
             self::generateAutoJournalForKeuangan($trx, $kategori);
         }
 
@@ -532,6 +562,7 @@ class KeuanganService
             'dicatat_oleh' => $catatUser,
             'diverifikasi_oleh' => $pembayaran->diverifikasi_oleh ?? $catatUser,
             'diverifikasi_pada' => now(),
+            'skip_auto_journal' => true,
         ]);
 
         $pembayaran->update(['id_transaksi_keuangan' => $keuangan->id_transaksi_keuangan]);

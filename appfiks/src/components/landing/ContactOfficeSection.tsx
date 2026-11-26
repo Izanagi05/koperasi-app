@@ -1,3 +1,4 @@
+import { MessageCircle } from "lucide-react";
 import { ScrollReveal } from "./ScrollReveal";
 import { COOPERATIVE_INFO } from "@/config/constants/rules";
 import { useAppSelector } from "@/store/hooks";
@@ -258,7 +259,8 @@ export default function ContactOfficeSection() {
                 rel="noopener noreferrer"
                 className="w-full inline-flex items-center justify-center gap-2 py-4 px-6 rounded-full font-bold text-sm bg-emerald-600 hover:bg-emerald-500 text-white transition-all shadow-md active:scale-[0.98]"
               >
-                <span>💬 WhatsApp Sekretariat Koperasi</span>
+                <MessageCircle className="w-4 h-4 shrink-0" />
+                <span>WhatsApp Sekretariat Koperasi</span>
               </a>
             </div>
           </div>

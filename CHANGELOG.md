@@ -7,290 +7,397 @@ Rujukan requirement memakai ID di `PRD.md` v2.0 (REQ-*, AC-*).
 
 ## [Unreleased]
 
-### Diperbaiki & Dioptimalkan (Audit Komprehensif CRUD Seluruh Modul & Keselarasan Format Laporan Keuangan)
+### Ditambahkan (PDF Panduan Pengguna Bahasa Sederhana Per Peran Tanpa Routing — Lokal)
+- **Panduan Pengguna End-User (`draft/PANDUAN_PENGGUNAAN_MIGRANTCARE.pdf`):**
+  - Menyusun buku panduan praktis **10 halaman A4** (`620.147 bytes`) memakai bahasa sehari-hari tanpa jalur routing website maupun istilah developer, disusun terpisah per peran (**Pengunjung Umum**, **Calon Anggota**, **Anggota Aktif Level 1–3**, **Sekretaris**, **Bendahara**, **Ketua Koperasi**, **Badan Pengawas**, **Administrator Sistem**, serta halaman **Bantuan & Tips Praktis**) merujuk nama tombol/menu nyata pada layar Website & Aplikasi Mobile.
+- **Verifikasi:** Validasi regex bebas-routing lulus, PDF dirender via Google Chrome Headless ke `draft/PANDUAN_PENGGUNAAN_MIGRANTCARE.pdf` (`bytes=620147`, `pages=10`), dan seluruh 10 halaman diverifikasi visual bebas pemotongan dan bebas halaman sisa.
 
-- **Perbaikan Query Buku Besar Akuntansi PostgreSQL (`AkuntansiController.php`):**
-  - **Akar Masalah:** Pemanggilan `selectRaw()` pada query yang sudah memiliki clause `select(...)` di method `accountLedger` memicu PostgreSQL grouping error `SQLSTATE[42803]: column l.id must appear in the GROUP BY clause or be used in an aggregate function`.
-  - **Perbaikan:** Memisahkan `baseAccountLineQuery()` untuk kueri pembuka agregat `SUM(debit)` dan `SUM(credit)` sehingga terhindar dari akumulasi kolom non-agregat di klausul SELECT.
-- **Penyempurnaan Input Transaksi Keuangan Kas/Bank (`TransaksiKeuanganController.php`):**
-  - **Akar Masalah:** Pembuatan transaksi keuangan gagal validasi 422 bila `dicatat_oleh` tidak dikirim secara eksplisit oleh form frontend.
-  - **Perbaikan:** Menambahkan auto-fill fallback `dicatat_oleh` menggunakan ID pengguna yang sedang terotentikasi (`$request->user('api')->id`).
-- **Pembersihan Import TypeScript Frontend (`CmsTabGallery.tsx`):**
-  - Menghapus unused import `DEFAULT_IMAGE_FALLBACK` yang memicu error `TS6133` saat kompilasi strict `tsc -b`.
-- **Hasil Verifikasi Kualitas:**
-  - Audit 51 endpoint REST API backend: 100% lulus (200/201).
-  - Verifikasi CRUD 10 modul sistem: Keanggotaan, Simpanan, Pinjaman, Keuangan, Akuntansi, Persediaan, Inventaris, SHU, Pengaturan, dan CMS lolos tanpa kendala.
-  - Kompilasi frontend: `npm --prefix appfiks run build` lulus (✓ built in 4.32s, 0 error).
-  - PHP linting: `php -l` seluruh file yang disentuh lulus 100%.
+### Ditambahkan (Manual Book Resmi Fitur & Cara Penggunaan 7 Peran — Lokal)
+- **Dokumentasi Operasional (`draft/MANUAL_BOOK_MIGRANTCARE.pdf`):**
+  - Menyusun **Manual Book PDF 11 halaman** (`822.662 bytes`) berisi panduan fitur, kewenangan, diagram alur estafet & pinjaman 2 tahap, serta SOP langkah-demi-langkah penggunaan Website (`appfiks/`) & Aplikasi Mobile (`Mobile_apps/`) untuk Pengunjung Publik dan seluruh **7 peran pengguna** (`calon_anggota`, `anggota` Level 1–3, `sekretaris`, `bendahara`, `ketua`, `pengawas`, `admin`), beserta Lampiran referensi akun resmi DESBUMI (`data_acc.md` / `draft/data_acc.pdf`) dan panduan pemecahan masalah.
+- **Verifikasi:** Dirender via Google Chrome Headless ke `draft/MANUAL_BOOK_MIGRANTCARE.pdf` (`rc: 0`, `822662 bytes`, `11` halaman) dan diverifikasi secara visual di seluruh 11 halaman.
 
-### Diubah & Diintegrasikan (Merge Branch `origin/revisi-satria` ke `iza2`)
+### Diperbaiki (Guard Saldo Kas, Jurnal Majemuk Angsuran, & Constraint Status Periode SHU — Lokal)
+- **Keuangan & Jurnal Otomatis (`api/app/Services/KeuanganService.php`):**
+  - Menambahkan pemeriksaan saldo kas/bank pada `catatTransaksiKeuangan()` untuk transaksi `keluar` / `mutasi` berstatus `dibukukan`/`terverifikasi` agar pengeluaran dari akun bersaldo `Rp 0` (mis. `BANK-BRI` pasca pembersihan dummy) ditolak rapi (`ValidationException` HTTP `422`) alih-alih membuat saldo rekening negatif.
+  - Menambahkan flag internal `skip_auto_journal` dari `recordPembayaranPinjaman()` ke `catatTransaksiKeuangan()` agar `generateJournalForPembayaranPinjaman()` selalu dijalankan dan memisahkan `1201` (pokok pinjaman) vs `4201` (jasa & biaya admin pinjaman) ke PHU/SHU.
+- **SHU (`api/app/Http/Controllers/Shu/PeriodeShuController.php`):**
+  - Mengubah status bawaan saat membuat periode SHU via `accountingPeriodId` dari `'terbuka'` ke `'persiapan'` (serta memetakan `'terbuka'`/`'ditutup'`) sesuai check constraint PostgreSQL `chk_periode_shu_status`.
+- **Verifikasi:** `php -l` lulus untuk `KeuanganService.php` dan `PeriodeShuController.php`; uji HTTP Kernel dalam `DB::beginTransaction()`/`DB::rollBack()` atas state bersih (`Rp 25.185.000`) membuktikan seluruh alur simpanan, pinjaman, guard kas, Neraca Saldo, Neraca (`isBalanced=YES`), PHU (`JasaPinjam=25000`), SHU (`HTTP 201`), serta Unit Usaha HPP lulus dan database kembali ke `Rp 25.185.000`.
 
-- **Integrasi Penuh Modul CMS dari Branch `revisi-satria` (Diterima Sesuai Permintaan):**
-  - Mengadopsi perbaikan modul CMS: `CmsTabBranding.tsx`, `CmsTabGallery.tsx`, `CmsTabOfficers.tsx`, `CmsImageUploader.tsx`, dan penataan footer landing page `Footer.tsx`.
-  - Normalisasi URL aset gambar dengan SVG data URI fallback dan penanganan Wi-Fi LAN access (`imageUrl.ts`).
-  - Penambahan konfigurasi Vite `allowedHosts: true` untuk fleksibilitas testing di jaringan lokal.
-- **Harmonisasi Fitur Pengguna & Peran (Gabungan Fitur `revisi-satria` + `iza2`):**
-  - **Backend (`PenggunaController.php`, `routes/api.php`):** Menyediakan Full CRUD Pengguna (`store`, `show`, `update`, `destroy`, `resetPassword`, `toggleStatus`) ditambah rute dedicated `PATCH /api/admin/users/{id}/role` (`updateRole`).
-  - **Frontend Pengguna (`UsersView.tsx`, `usersApi.ts`, `penggunaSlice.ts`):** Full CRUD modal tambah/edit pengguna, reset password, switch status aktif, dropdown ganti peran cepat dengan konfirmasi modal, dan badge emerald.
-  - **Frontend Peran (`pages/admin/peran.tsx`):** Full CRUD Peran (tambah, edit nama/deskripsi peran, hapus peran non-sistem) serta fitur modal daftar akun per peran dari branch `revisi-satria`.
-  - **Penyelarasan Tipe (`types/auth.ts`, `rbac.ts`, `access.ts`):** Menambahkan role `'admin'` ke union `Role` dan mendefinisikan permission penuh pada `ROLE_PERMISSIONS` dan `HOME_BY_ROLE`.
-- **Verifikasi Kualitas:**
-  - `php -l api/app/Http/Controllers/Sistem/PenggunaController.php; php -l api/routes/api.php` (Lolos 100% tanpa error).
-  - `npm --prefix appfiks run build` (`tsc -b && vite build` lolos 100% tanpa error, 2214 modul ditransformasikan).
+### Diubah & Diperbaiki (Pembersihan Penuh Dummy Keuangan & Grafik Riil Dashboard — Lokal)
+- **Seeder Keuangan & Master (`api/database/seeders/`):**
+  - Mengubah `saldo_awal` seluruh rekening pada `AkunKasBankSeeder.php` menjadi `0.00`, menyelaraskan metode setoran simpanan DESBUMI menjadi `tunai` pada `SimpananSeeder.php`, serta menghapus transaksi dummy pada `PinjamanSeeder.php` (4 `jenis_pinjaman` master tetap dipertahankan), `UnitUsahaSeeder.php` (5 `kategori_barang` tetap dipertahankan), `AsetSeeder.php`, dan `ShuSeeder.php` (1 `skema_shu` AD/ART 2026 tetap dipertahankan).
+  - Menghapus `$operationalTx` dan jurnal pembuka/operasional dummy pada `KeuanganDanAkuntansiSeeder.php` lalu membangkitkan `9` jurnal umum bulanan `POSTED` (`2025-01` s/d `2025-09`) langsung dari `171` mutasi simpanan riil (`Debit 1101 = Rp 25.185.000`, `Kredit 3101 = Rp 20.490.000`, `Kredit 3102 = Rp 4.695.000`), serta membersihkan entri `log_audit` dummy pada `PengaturanSistemSeeder.php`.
+- **Grafik & Riwayat Dashboard (`appfiks/src/components/dashboard/DashboardParts.tsx`):**
+  - Mengganti simulasi persentase statis (`steps`, `MEI–OKT`, `+14.8%`) pada grafik batang **Pertumbuhan Kas & Aset / Pertumbuhan Anggota Koperasi** (mode Bulanan & Tahunan) dengan agregasi riil dari `transactions`, `cashBankAccounts`, `simpanan`, dan `anggota`, serta mengarahkan klik baris riwayat transaksi langsung ke rute detail `:id`.
+- **Verifikasi:** `php -l` lulus seluruh 8 berkas seeder; re-seed 8 seeder + verifikasi HTTP Kernel menunjukkan `saldoKas = 25185000`, `totalSimpanan = 25185000`, `totalAset = 25185000`, `shuBerjalan = 0`, dan jurnal seimbang (`Debit = 25185000.00 == Kredit = 25185000.00`); `npm --prefix appfiks run build` lulus (`exit code 0`, `✓ 2432 modules transformed.`, `✓ built in 3.68s`).
 
-### Ditambahkan & Diperbaiki (Monitoring Pengajuan Pinjaman, Pembayaran Angsuran Interaktif, & Kelengkapan Riwayat Transaksi Anggota)
+### Diperbaiki (Total Simpanan Dashboard Pengurus Menampilkan Seluruh 171 Mutasi / Rp 25.185.000 — Lokal)
+- **Bootstrap & Cache Simpanan Website (`appfiks/src/App.tsx`, `appfiks/src/store/slices/simpananSlice.ts`, `appfiks/src/services/api/simpananApi.ts`, `appfiks/src/components/dashboard/DashboardParts.tsx`):**
+  - Memperbaiki `AppDataBootstrap` di `App.tsx` agar filter `memberId` pada `fetchSimpanan()` hanya diterapkan ketika peran yang login adalah `anggota` atau `calon_anggota` (pengurus resmi yang juga anggota tetap memuat seluruh `171` mutasi `Rp 25.185.000` dengan `force: true`).
+  - Menambahkan state `allItemsFiltered` pada `simpananSlice.ts` agar hasil query terfilter (`memberId`/`type`/`from`/`to`) tidak mengaktifkan cache 30 detik yang menghalangi fetch penuh oleh dashboard pengurus.
+  - Memperbarui `simpananApi.list()` memakai `per_page=500` dan loop multi-halaman (`last_page`), serta menyelaraskan kartu **Total Simpanan Anggota Sah** di `DashboardParts.tsx` agar memakai total resmi dari `keuanganOverview.totalSimpanan` ketika store dalam keadaan terfilter.
+- **Verifikasi:** Endpoint `/api/transaksi-simpanan` sebagai Ketua (`Ashen`) mengembalikan `171` baris (`Rp 25.185.000`) dan `KeuanganService::getRingkasanKeuangan()` mengembalikan `totalSimpanan = 25185000`; `npm --prefix appfiks run build` (`tsc -b && vite build`) lulus (`exit code 0`, `✓ 2432 modules transformed.`, `✓ built in 2.10s`).
 
-- **Monitoring Status Pengajuan Pinjaman Anggota (`pages/anggota/pinjaman/index.tsx`, `pinjamanSlice.ts`, `pinjamanApi.ts`):**
-  - **Akar Masalah:** Pinjaman berstatus pengajuan (`diajukan` dan `disetujui`) tidak muncul karena filter lama hanya mencari status `ACTIVE` / `EXTENDED`, properti kepemilikan mengacu ke `l.memberId` bukan `l.id_anggota`, serta tidak adanya pemanggilan `fetchPinjamanSaya` saat komponen dimount.
-  - **Fitur Baru & Perbaikan:**
-    - Memuat data secara otomatis saat mount (`fetchJenisPinjaman()`, `fetchPinjamanSaya({ force: true })`, `fetchAnggota()`, `fetchSimpanan()`).
-    - Mengkategorisasikan pinjaman secara tangguh menjadi `pendingPinjaman` (proses pengajuan/persetujuan/antrean pencairan), `activePinjaman` (aktif berjalan), dan `completedPinjaman` (riwayat lunas/ditolak/batal).
-    - Menampilkan kartu monitoring **Status Pengajuan Pinjaman** dengan visual **Stepper Progress 4 Tahap**:
-      1. *Tahap 1: Pengajuan Dikirim* (Selesai ✓)
-      2. *Tahap 2: Peninjauan Bendahara* (✓ Selesai jika disetujui; ⏳ Sedang Ditinjau jika diajukan)
-      3. *Tahap 3: Persetujuan Ketua* (✓ Selesai jika disetujui; ⏳ Menunggu jika masih tahap 1)
-      4. *Tahap 4: Pencairan Dana Kas* (💰 Dalam Antrean Pencairan oleh Bendahara jika disetujui)
-    - Melengkapi kartu dengan rincian nomor pengajuan, tanggal, jenis produk, pokok pengajuan, tenor, estimasi angsuran pokok bulanan, rencana penggunaan, serta tombol *Batalkan Pengajuan* jika masih berstatus `diajukan`.
-- **Monitoring & Pembayaran Angsuran Pinjaman Interaktif (`pages/anggota/pinjaman/index.tsx`, `PembayaranPinjamanController.php`):**
-  - **Normalisasi Jadwal Angsuran:** Menormalisasi siklus periode 3 bulanan dan daftar angsuran bulanan dari relasi backend (`periode[].angsuran`) menjadi struktur siap render lengkap dengan nomor bulan, periode, tanggal jatuh tempo, total tagihan, jumlah dibayar, sisa tagihan, dan status `PAID` / `UPCOMING`.
-  - **Filter Jadwal Angsuran:** Menyediakan filter tab interaktif (`Semua`, `Belum Lunas`, `Lunas`) baik pada tampilan desktop (DataTable) maupun mobile card view.
-  - **Modal Interaktif Pembayaran Angsuran:**
-    - Tombol *Bayar Angsuran* membuka modal rincian angsuran terpilih (bulan ke-X, jatuh tempo, sisa tagihan).
-    - Fleksibilitas pembayaran: input nominal bebas (bisa melunasi seluruh sisa tagihan atau bayar cicilan sebagian).
-    - Tiga opsi metode pembayaran yang ramah anggota:
-      - `TUNAI`: Bayar langsung di loket kasir kantor koperasi.
-      - `TRANSFER BANK`: Menampilkan informasi rekening resmi penampungan koperasi (Nama Bank, Nomor Rekening, dan Atas Nama) secara dinamis dari pengaturan sistem.
-      - `QRIS`: Menampilkan gambar QRIS Universal resmi koperasi secara dinamis lengkap dengan tautan unduh QRIS.
-    - Catatan/referensi pembayaran opsional.
-    - Re-fetch otomatis setelah pembayaran sukses (`fetchPinjamanSaya`, `fetchCashTransaksi`, `fetchKeuanganOverview`).
-  - **Backend Fallback & Guard Otorisasi (`PembayaranPinjamanController::store`):**
-    - Fallback otomatis nominal pembayaran dari `sisa_tagihan` / `total_tagihan` pada `angsuran_pinjaman` jika tidak dikirim.
-    - Fallback tanggal pembayaran ke `now()->toDateString()` dan metode pembayaran ke `'TUNAI'` jika null.
-    - Guard hak akses kepemilikan: anggota hanya diizinkan membayar pinjaman miliknya sendiri (mencegah pembayaran liar, validasi 422/403).
-- **Kelengkapan Seluruh Riwayat Transaksi Finansial Anggota (`pages/anggota/riwayat-transaksi.tsx`):**
-  - **Akar Masalah:** Data transaksi pinjaman sebelumnya berusaha menyaring tabel kas pengurus `transaksi_keuangan` (`cashTransaksi`) yang tidak dapat diakses oleh anggota biasa, filter anggota `s.memberId === anggotaId` gagal karena ID fallback `"MEM-001"`, dan tidak adanya pemanggilan fetch data saat mount.
-  - **Agregasi 3 Sumber Transaksi Riil Anggota:**
-    1. *Transaksi Simpanan* (`transaksi_simpanan`): seluruh setoran dan penarikan Simpanan Pokok, Wajib, dan Sukarela.
-    2. *Pencairan Pinjaman* (`pinjaman.pencairan`): dana modal pinjaman yang masuk (Inflow) ke rekening anggota.
-    3. *Pembayaran Angsuran Pinjaman* (`pinjaman.pembayaran`): dana cicilan yang dibayarkan keluar (Outflow) oleh anggota.
-  - **Stat Cards Ringkasan Finansial Anggota:**
-    - *Total Riwayat Transaksi* (akumulasi jumlah transaksi mutasi).
-    - *Total Dana Masuk (Inflow)* (akumulasi setoran simpanan + pencairan modal pinjaman).
-    - *Total Dana Keluar (Outflow)* (akumulasi penarikan simpanan + pembayaran angsuran).
-  - **Filter Kategori Terpadu:** Tab filter cepat `Semua Transaksi`, `Simpanan`, dan `Pinjaman & Cicilan` dengan pencarian teks no. bukti, keterangan, atau petugas.
-- **Verifikasi Terminal Bebas Regresi (GEMINI.md §12 & §13):**
-  - `php -l api/app/Http/Controllers/Pinjaman/PembayaranPinjamanController.php`: Lulus 100% (No syntax errors detected).
-  - `npm --prefix appfiks run build`: Lulus 100% (`tsc -b && vite build` sukses dalam 6.36s, 0 errors).
+### Diperbaiki (Navigasi Langsung Global Search `Enter` & Detail Pinjaman Backend — Lokal)
+- **Pencarian Terpadu Website (`appfiks/src/components/admin/GlobalSearchModal.tsx`):**
+  - Memperluas cakupan halaman yang diindeks dari 12 menu utama (`ADMIN_MENU`) menjadi seluruh halaman berhak-akses di `ADMIN_MENU`, `SYSTEM_NAV_ITEMS` (`Pengguna`, `Peran`, `Hak Akses`, `Audit Log`, `Pengaturan`), dan seluruh sub-menu `SECTION_NAV`, serta mengindeks daftar akun pengguna (`state.pengguna.items`) dan kata kunci alias rute (`PAGE_KEYWORD_ALIASES`).
+  - Mengubah target navigasi data anggota (`/admin/keanggotaan/:id`), pinjaman (`/admin/pinjaman/:id`), transaksi simpanan (`/admin/simpanan/transaksi/:id`), transaksi keuangan (`/admin/keuangan/transaksi/:id`), dan pengguna (`/admin/pengguna/:id`) agar mengarah langsung ke detail item terkait alih-alih halaman root.
+  - Memperbaiki pembacaan relasi Laravel (`anggota.nama_lengkap`, `simpanan.jenis_simpanan`, `no_hp`), mengganti pemotongan sebelum sortir menjadi peringkat skor relevansi (`scoreTextMatch` + urutan kategori dinamis), menambahkan pre-fetch Redux sekali per pembukaan modal dari halaman mana pun, serta membungkus input dengan `<form onSubmit>` + `openPrimaryResult` + `safeActiveIndex` agar menekan `Enter` selalu membuka hasil terbaik langsung.
+- **Pencarian Tabel & Detail Pinjaman (`appfiks/src/components/common/DataTable.tsx`, `appfiks/src/pages/admin/pinjaman/detail.tsx`):**
+  - Menambahkan dukungan tombol `Enter` pada input pencarian `DataTable` untuk langsung memicu `onRowClick` saat hasil terfilter tersisa 1 baris atau 1 kecocokan persis.
+  - Menyesuaikan `AdminPinjamanDetailPage` (`pinjaman/detail.tsx`) agar mengenali `id_pinjaman` dan merender kolom/relasi API Laravel (`nomor_pengajuan`, `anggota`, `periode`, `pembayaran`, `angsuran`).
+- **Verifikasi:** `npm --prefix appfiks run build` (`tsc -b && vite build`) lulus (`exit code 0`, `✓ 2432 modules transformed.`, `✓ built in 2.38s`).
 
-### Diubah & Disederhanakan (Penyatuan Menu Navigasi Utama 'Sistem' & Sub-Menu Sidebar/Dock)
+### Ditambahkan & Diperbaiki (Auto-Kompresi Gambar Client-First & Safeguard Backend <= 5 MB — Lokal)
+- **Backend (`api/`):**
+  - Menambahkan kompresi iteratif berbasis batas ukuran `DEFAULT_MAX_BYTES = 5 * 1024 * 1024` (`encodeWithinMaxBytes` + `isSupportedImageUpload`) pada `ImageCompressionService::compressAndSave()`.
+  - Mengubah seluruh endpoint upload multipart (`hasFile`) yang sebelumnya menyimpan mentah via `->store()` di `AuthController.php`, `AnggotaController.php`, `TransaksiSimpananController.php`, dan `PembayaranPinjamanController.php` agar wajib melewati `ImageCompressionService::compressAndSave()`, serta menaikkan batas fallback validasi masuk hingga `50 MB` (`max:51200`) di `CmsAdminController.php`, `PengaturanSistemController.php`, `AuthController.php`, dan `AnggotaController.php`.
+- **Website (`appfiks/`):**
+  - Menambahkan utilitas kompresi Canvas `appfiks/src/utils/imageCompressor.ts` (`compressImageFile`, `compressImageToDataUrl`) dan menerapkannya pada `CmsImageUploader.tsx`, `register.tsx`, `MemberDepositModal.tsx`, `ProfileSettingsModal.tsx` (termasuk perbaikan agar `data:image/` avatar benar-benar terkirim ke backend & penyesuaian tipe `AuthPengguna` di `authService.ts`), `MemberDocuments.tsx`, dan `pengaturan.tsx` (QRIS).
+- **Mobile (`Mobile_apps/`):**
+  - Menambahkan dependensi `image` ke `Mobile_apps/pubspec.yaml` dan memperbarui `ImagePickerHelper` (`Mobile_apps/lib/services/image_picker_helper.dart`) agar gambar dari kamera/galeri/`FilePicker` otomatis dikompresi di background isolate hingga `<= 5 MB`.
+- **Verifikasi:** `php -l` lulus seluruh 7 file PHP yang disentuh; uji kompresi backend mengubah PNG `12.38 MB` (`12,982,673 bytes`) -> `619,952 bytes` WebP serta seluruh `21/21` skenario alur login 5 peran, endpoint inti Pengurus, Anggota, CMS upload, dan QRIS upload lulus (`failed: 0`); `npm --prefix appfiks run build` lulus (`✓ 2431 modules transformed.`, `✓ built in 1.78s`); `flutter analyze --no-fatal-infos Mobile_apps/lib/services/image_picker_helper.dart` lulus (`No issues found!`).
 
-- **Penyatuan Menu Sistem pada Navigasi Utama Pengurus (`navigation.ts`, `routes.ts`, `access.ts`, `admin.routes.ts`, `AuthNavbar.tsx`, `SectionNav.tsx`, `AdminSidebar.tsx`):**
-  - **Menu Utama Ringkas:** Menyatukan 4 item terpisah (*Peran*, *Hak Akses*, *Audit Log*, dan *Pengaturan*) pada bilah navigasi atas pengurus (`ADMIN_MENU`) menjadi 1 menu utama elegan bernama **"Sistem"** (`ROUTES.admin.sistem` -> `/admin/pengaturan`).
-  - **Sub-Menu Sidebar & Dock Terpadu:**
-    - Pada bilah samping kiri / vertical icon dock desktop (`SectionNav.tsx`) dan mobile drawer sidebar (`AdminSidebar.tsx`), saat pengurus membuka modul Sistem, ditampilkan 4 sub-fitur lengkap dengan ikon masing-masing:
-      1. **Pengaturan** (Master Settings, Rekening Bank Penampungan, QRIS Universal, Aturan Simpan Pinjam, dll.)
-      2. **Peran** (Role Management & Hirarki Akun)
-      3. **Hak Akses** (Permission Matrix & Kewenangan)
-      4. **Audit Log** (Jejak Rekam Aktivitas & Akuntabilitas)
-    - Pada perangkat mobile, sub-menu pill bar di atas halaman otomatis menampilkan keempat sub-fitur ini secara horizontal scrollable.
-  - **Otorisasi Role Dinamis:** Mengatur rute target menu secara cerdas melalui `canAccess`: peran `pengawas` (yang hanya memiliki hak audit) otomatis diarahkan ke halaman Audit Log saat mengklik menu Sistem, sedangkan `ketua` dan `admin` diarahkan ke Pusat Pengaturan dengan akses penuh ke keempat sub-fitur.
-- **Verifikasi Terminal Bebas Regresi (GEMINI.md §12 & §13):**
-  - `npm --prefix appfiks run build`: Lulus 100% (`tsc -b && vite build` sukses dalam 4.14s, 0 errors).
+### Diubah & Diperbaiki (Finalisasi Konten Resmi, Logo Migrant CARE, & Verifikasi End-to-End CMS — Lokal)
+- Memperbarui logo resmi `MIGRANT CARE` (`548×274` RGBA) ke `appfiks/public/logo.png`, `appfiks/public/assets/logo.png`, dan `Mobile_apps/assets/images/logo.png`.
+- Menyelaraskan seluruh konten resmi koperasi (**Akta Pendirian Nomor 29 tanggal 17 Mei 2023**, **Desa Juntinyuat**, **Visi**, **4 Misi**, **5 Layanan & Kegiatan**, **Kriteria Bergabung**, serta **Kontak Karangampel** `+62 813-2385-0043` / `Indramayu@migrantcare.net`) pada `CmsContentSeeder.php`, `PengaturanSistemSeeder.php`, `cmsTypes.ts`, `CmsManagement.tsx`, `Hero.tsx`, `About.tsx`, `Services.tsx`, `HowItWorks.tsx`, `pengaturan.tsx`, `Mobile_apps/lib/models/cms_model.dart`, dan `profile_screen.dart` (menghilangkan seluruh teks lama `24 Mei 2023`, `0812-3456-7890`, `info@koperasi.test`, `Koperasi Sejahtera Bersama`, dan badge fiktif `500+`).
+- Mengubah validasi `footer_note` di `CmsAdminController::storeService()` dan `updateService()` menjadi `nullable|string` agar layanan dengan catatan kaki kosong tidak gagal HTTP `422`.
+- **Verifikasi:** `php -l` lulus seluruh berkas PHP yang disentuh; pengetesan end-to-end CMS melewati HTTP Kernel pada seluruh endpoint CMS & guard otorisasi lulus **28/28 (`failed: 0`)** sebelum di-restore oleh `CmsContentSeeder`; `npm --prefix appfiks run build` lulus (`✓ 2431 modules transformed.`, `✓ built in 1.86s`); `flutter analyze --no-fatal-infos` pada `cms_model.dart` dan `profile_screen.dart` lulus tanpa error.
 
-### Diubah, Ditambahkan & Keamanan (Konsolidasi Menu Modul Admin, Kartu Jenis Simpanan Collapsible, Public Slug Identifier & POST Query Body Synchronization)
+### Diubah (Dataset 48 Anggota & Pengurus Resmi DESBUMI di Seeder, Backend, Website & Mobile — Lokal)
+- Memperbarui `api/database/seeders/data/excel_members_juli.json` menjadi 48 anggota (`AGT-2025-001` s/d `AGT-2025-048`) dengan pembukuan Jan–Sep 2025 (`SP = Rp 20.490.000`, `SW = Rp 4.695.000`, `Total = Rp 25.185.000`, `171` transaksi).
+- Mengubah `UserSeeder.php`, `BaseModularSeeder.php`, `AnggotaSeeder.php`, `SimpananSeeder.php`, `PinjamanSeeder.php`, `UnitUsahaSeeder.php`, `ShuSeeder.php`, `KeuanganDanAkuntansiSeeder.php`, dan `PengaturanSistemSeeder.php` agar 5 pengurus resmi DESBUMI (**Ketua:** Ashen Kuraesin, **Bendahara:** Wiwin C, **Sekretaris:** Nurliawati, **Pengawas Koperasi:** Laely Khiyaroh & Winda Meylani) tertanam langsung dengan password `password123`, memigrasi FK lama via `reassignLegacyUserIds()`, dan menghapus akun fiktif ID `2..5`.
+- Menyelaraskan `$loginPrefixMap` di `AuthController.php`, data `officers` di `CmsContentSeeder.php`, `appfiks/src/components/landing/About.tsx`, `appfiks/src/pages/login.tsx`, `Mobile_apps/lib/screens/auth/login_screen.dart` (`eha@koperasi.id` sebagai quick-demo anggota biasa), `Mobile_apps/lib/screens/profile/profile_screen.dart`, `Mobile_apps/lib/screens/admin/officer_main_scaffold.dart`, `data_acc.md`, serta `draft/data_acc.pdf` (`3` halaman PDF resmi berisi 5 pengurus + 2 admin sistem + 48 anggota DESBUMI).
+- Menghapus import ikon tak terpakai (`Check`, `Lock`) di `appfiks/src/components/anggota/CalonAnggotaSimpananPokok.tsx`.
+- **Verifikasi Terminal:** `php -l` lulus seluruh berkas PHP yang diubah; `php api/artisan db:seed --force` & query PostgreSQL terkonfirmasi (`users=50`, `anggota=48`, `POKOK=20490000`, `WAJIB=4695000`, `TOTAL=25185000`); `npm --prefix appfiks run build` lulus (`✓ 2431 modules transformed.`, `✓ built in 1.68s`); `flutter analyze --no-fatal-infos` pada 3 file Mobile lulus tanpa error.
 
-- **Konsolidasi Modul Keanggotaan & Pengguna Menjadi "Anggota & Akun" (`navigation.ts`, `SectionNav.tsx`, `admin.routes.ts`, `MemberAccountModal.tsx`, `MemberManagementTables.tsx`, `pages/admin/keanggotaan/index.tsx`, `anggota-aktif.tsx`, `detail.tsx`):**
-  - Menghapus submenu redundan `pages/admin/keanggotaan/verifikasi.tsx` karena proses verifikasi calon anggota dan pembayaran SP sudah terintegrasi penuh di halaman Ringkasan Keanggotaan (`pages/admin/keanggotaan/index.tsx`).
-  - Menggabungkan menu **Keanggotaan** dan **Pengguna** menjadi **"Anggota & Akun"** untuk menghindari duplikasi data antara profil anggota dan akun login.
-  - Membuat komponen `MemberAccountModal.tsx` yang memungkinkan pengurus melakukan **Reset Password**, **Ubah Email Login**, **Ubah Peran**, **Nonaktifkan / Aktifkan Akun Login**, atau **Membuatkan Akun Login Baru** langsung dari tabel anggota maupun halaman profil detail anggota (`detail.tsx`), dilengkapi tab *"Akun & Pengurus"* (`PenggunaView`) di halaman Anggota & Akun.
-  - Menyederhanakan navigasi kelompok Sistem (`SectionNav.tsx`) sehingga hanya memuat **Peran**, **Hak Akses**, **Audit Log**, dan **Pengaturan**.
-- **Konsolidasi Modul Simpanan & Pembatasan Kartu Jenis Simpanan Dinamis (`pages/anggota/simpanan/index.tsx`, `pages/admin/simpanan/index.tsx`, `SavingsTransactionsView.tsx`):**
-  - Menyatukan halaman manajemen transaksi & verifikasi simpanan (`SavingsTransactionsView`) langsung ke dalam halaman utama Ringkasan Simpanan (`pages/admin/simpanan/index.tsx`), serta menghapus submenu redundan *Transaksi*.
-  - Pada halaman simpanan anggota (`pages/anggota/simpanan/index.tsx`) dan ringkasan simpanan admin (`SavingsTransactionsView.tsx`), kartu rincian saldo per jenis simpanan (`jenis_simpanan`) dibatasi maksimal 2 kartu pada tampilan awal dan dilengkapi tombol toggle **"Lihat Semua Jenis (N) ↓"** / **"Sembunyikan Sebagian ↑"** agar tampilan tetap ringkas saat jenis simpanan bertambah banyak.
-- **Konsolidasi Modul Pinjaman (`pages/admin/pinjaman/angsuran.tsx`, `pembayaran/index.tsx`, `pembayaran/detail.tsx`, `detail.tsx`, `navigation.ts`, `admin.routes.ts`):**
-  - Menghapus submenu `pengajuan.tsx` dan `persetujuan.tsx` karena pengajuan serta persetujuan 2 tahap (Bendahara & Ketua / Admin) dilakukan langsung di halaman Ringkasan Pinjaman (`pages/admin/pinjaman/index.tsx`).
-  - Menghapus submenu `aturan.tsx` karena aturan minimal/maksimal pinjaman sudah terpusat di Pengaturan Utama (`pages/admin/pengaturan.tsx`) dan Master Jenis Pinjaman (`pages/admin/pinjaman/jenis.tsx`).
-  - Menyatukan menu **Angsuran** dan **Pembayaran** menjadi satu halaman terpadu **"Angsuran & Pembayaran Pinjaman"** (`pages/admin/pinjaman/angsuran.tsx`) dengan 2 tab: *Jadwal & Tagihan Angsuran* (pencatatan bayar angsuran langsung dari jadwal tagihan) dan *Riwayat Pembayaran & Kwitansi* (pencarian bukti/referensi pembayaran dan modal kwitansi).
-- **Keamanan Identifier (Non-Guessable Public Slug), Sinkronisasi `per_page`, & POST Body Query (`utils/identifier.ts`, `Controller.php`, `routes/api.php`, seluruh Controller & API Service FE):**
-  - **Non-Guessable Public Slug (`toPublicId` / `encodePublicId` & `decodePublicId` / `resolveEntityId`):** Mengganti penggunaan ID numerik sekuensial mentah (`1`, `2`, `12`) pada URL halaman detail dan parameter endpoint dengan public slug terenkapsulasi (kombinasi prefix kode bisnis + token XOR `384917` + checksum 16-bit dalam base36, contoh: `ang-202610-0001-8904-0quu`, `pjm-2026-0001-8904-0quu`).
-  - **POST Request Body untuk Query Spesifik (Tanpa Query String `?variabel=blabla`):** Menambahkan rute `POST /api/anggota/query`, `POST /api/admin/users/query`, `POST /api/simpanan/query`, `POST /api/simpanan/ringkasan-anggota`, `POST /api/transaksi-simpanan/query`, `POST /api/pinjaman/query`, `POST /api/pencairan-pinjaman/query`, `POST /api/pembayaran-pinjaman/query`, dan `POST /api/transaksi-keuangan/query` sehingga filter dan parameter spesifik dikirim melalui JSON request body.
-  - **Sinkronisasi `per_page` FE & BE (`resolvePerPage`):** Menambahkan helper `resolvePerPage($request, 200, 1000)` di base `Controller.php` dan menerapkannya pada seluruh controller daftar data serta menyertakan eager-loading `periode.angsuran`, `pembayaran`, dan `pencairan` pada `PinjamanController`, sehingga data tabel frontend tidak pernah terpotong secara diam-diam di 15 baris.
-- **Verifikasi Terminal Bebas Regresi (GEMINI.md §12 & §13):**
-  - `php -l` pada seluruh 41 file controller di `api/app/Http/Controllers` dan `api/routes/api.php`: Lulus 100% (0 syntax errors).
-  - `php api/artisan route:list --path=query` & `--path=ringkasan-anggota`: Lulus (9 endpoint POST query terdaftar).
-  - Uji eksekusi HTTP kernel langsung terhadap seluruh endpoint `POST /api/.../query`, `POST /api/simpanan/ringkasan-anggota`, dan `GET /api/{modul}/{public_slug}`: Lulus 100% (HTTP 200 OK).
-  - `npm --prefix appfiks run build`: Lulus 100% (`tsc -b && vite build` sukses dalam 5.37s, 0 errors).
+### Ditambahkan (Pelengkapan Biodata Pendaftaran Website & Persistensi Backend — Lokal)
+- **Formulir Pendaftaran Website (`appfiks/src/pages/register.tsx`, `appfiks/src/services/api/authService.ts`):**
+  - Menambahkan input **Tempat Lahir**, **Tanggal Lahir**, **Jenis Kelamin** (`Laki-laki` / `Perempuan`), dan **Pekerjaan / Kategori Anggota** pada Langkah 2 registrasi calon anggota beserta validasi frontend dan ringkasannya pada halaman hasil pendaftaran (tanpa barcode/QRIS).
+  - Menambahkan field `tempat_lahir`, `tanggal_lahir`, `jenis_kelamin`, dan `pekerjaan` ke `RegisterAnggotaDto` & `FormData` `authService.registerAnggota()`.
+- **Backend Registrasi (`api/app/Http/Controllers/AuthController.php`):**
+  - Memperbarui `registerAnggota()` agar memvalidasi dan menyimpan `tempat_lahir`, `tanggal_lahir`, `jenis_kelamin`, dan `pekerjaan` ke tabel `anggota` serta mengembalikannya pada payload response.
+- **Verifikasi:** `php -l api/app/Http/Controllers/AuthController.php` lulus (`No syntax errors detected`) dan `npm --prefix appfiks run build` (`tsc -b && vite build`) lulus (`exit code 0`, `✓ 2431 modules transformed.`, `✓ built in 2.33s`).
 
-### Diperbaiki & Diubah (Penyelarasan Seluruh Modul Tabel ke Template BaseTable / DataTable Terpadu)
+### Diubah (Pembayaran Pendaftaran Website Khusus Tunai di Kantor Tanpa Bank/QRIS — Lokal)
+- **Alur Pendaftaran & Calon Anggota (`appfiks/src/pages/register.tsx`, `appfiks/src/components/anggota/CalonAnggotaSimpananPokok.tsx`, `appfiks/src/components/anggota/DashboardTiket.tsx`, `appfiks/src/components/anggota/CalonSteps.tsx`, `appfiks/src/pages/calon-anggota/dashboard.tsx`):**
+  - Menghapus tampilan QRIS, nomor rekening bank penampungan, serta tab/form Transfer Bank dari layar konfirmasi registrasi (`register.tsx`), formulir Simpanan Pokok calon anggota (`CalonAnggotaSimpananPokok.tsx`), tiket registrasi (`DashboardTiket.tsx`), dan teks langkah onboarding (`CalonSteps.tsx`, `calon-anggota/dashboard.tsx`).
+  - Menampilkan instruksi pembayaran tunai langsung di kantor koperasi (`COOPERATIVE_INFO.ADDRESS` & `OFFICE_HOURS`) lengkap dengan nomor registrasi untuk diserahkan kepada Bendahara/Kasir di tempat.
+- **Verifikasi:** `rg` mengonfirmasi `0` sisa referensi bank/QRIS pada alur pendaftaran & calon anggota dan `npm --prefix appfiks run build` (`tsc -b && vite build`) lulus (`exit code 0`, `✓ 2431 modules transformed.`, `✓ built in 1.54s`).
 
-- **Standardisasi & Penyeragaman Seluruh Modul Tabel (`BaseTable.tsx`, `DataTable.tsx`):**
-  - **Arsitektur Tabel Terpadu:** Memastikan kedua template tabel inti (`BaseTable` di `components/ui/BaseTable.tsx` dan `DataTable` di `components/common/DataTable.tsx`) memiliki standar visual yang 100% konsisten, setara, dan modern (border `border-[#DCE3DE]`, container `rounded-2xl`, thead `bg-[#F8FAF7] text-[#526158] font-bold uppercase tracking-wider`, hover baris `hover:bg-[#F8FAF7] transition-colors`, status pills, pagination segmented rows per page 10/15/25/50, navigasi page numbers, dan tombol refresh data anti-spam jeda 3 detik).
-  - **Migrasi Modul yang Menggunakan Tag `<table>` Manual:**
-    1. **Audit Trail & Log Akuntabilitas (`pages/admin/audit-log.tsx`):** Mengganti implementasi tabel manual dengan `BaseTable`, mengintegrasikan filter pills dinamis per modul (`Semua Modul`, `Anggota`, `Simpanan`, `Pinjaman`, `Kas & Bank`, `Akuntansi`, `Pengguna`), pencarian terpadu, pagination bawaan, refresh button anti-spam, dan modal rincian snapshot audit log.
-    2. **Master Rekening Kas & Bank (`components/keuangan/AkunKasBankTable.tsx`):** Mengganti tabel manual dengan `DataTable`, dilengkapi pencarian instan nama akun, kode, nomor rekening, dan pemilik rekening, serta indikator visual akun terpilih.
-    3. **Riwayat Transaksi Keuangan Anggota (`pages/anggota/riwayat-transaksi.tsx`):** Mengganti tabel manual dengan `BaseTable`, dilengkapi tab filter kategori (`Semua`, `Simpanan`, `Pinjaman & Cicilan`), pencarian deskripsi/bukti transaksi, pagination bawaan, dan ikon penunjuk arus kas (inflow/outflow).
-    4. **Portal Anggota — Simpanan (`pages/anggota/simpanan/index.tsx`):** Mengonversi tabel mutasi simpanan ke `DataTable`, dilengkapi pagination bawaan, preview bukti setoran, dan penandaan visual antrean verifikasi.
-    5. **Portal Anggota — Pinjaman (`pages/anggota/pinjaman/index.tsx`):** Mengonversi tabel Jadwal Angsuran Bulanan dan tabel Riwayat Pinjaman Terdahulu ke `DataTable` terpadu dengan pagination dan tombol aksi pembayaran yang clean.
-    6. **Portal Anggota — Dashboard (`pages/anggota/dashboard/index.tsx`):** Mengonversi tabel 5 mutasi simpanan terbaru menjadi `DataTable` terpadu.
-    7. **Akuntansi — Saldo Awal (`pages/admin/akuntansi/saldo-awal.tsx`):** Mengganti tabel manual dengan `DataTable` lengkap dengan pencarian kode/nama akun dan footer baris total debit/kredit yang rapi.
-    8. **Akuntansi — Neraca Saldo (`pages/admin/akuntansi/neraca-saldo.tsx`):** Mengganti tabel manual dengan `DataTable` lengkap dengan pencarian dan footer baris total seimbang.
-- **Verifikasi Terminal Bebas Regresi (GEMINI.md §12 & §13):**
-  - `npm --prefix appfiks run build`: Lulus 100% (`tsc -b && vite build` sukses dalam 4.71s, 0 errors).
+### Diubah (Tombol Keluar Langsung ke Landing Page pada Portal Anggota — Lokal)
+- **Portal Anggota (`appfiks/src/layouts/MemberLayout.tsx`):**
+  - Mengganti tombol `Ke Web Utama` pada navbar desktop dan menghapus `Ke Halaman Web Utama` pada dropdown mobile dengan tombol `Keluar` berikon `LogOut` (`lucide-react`).
+  - Memperbarui `handleLogout()` untuk mengarahkan ke `ROUTES.home` (`/`) lalu membersihkan sesi via `queueMicrotask(() => dispatch(logoutPengguna()))` agar tidak ter-intercept guard `/login` dan navbar landing page tidak menampilkan tombol `Keluar`.
+- **Verifikasi:** `npm --prefix appfiks run build` (`tsc -b && vite build`) lulus (`exit code 0`, `✓ 2431 modules transformed.`, `✓ built in 1.90s`).
 
-### Diperbaiki & Ditambahkan (Perbaikan Bug Rekening Simpanan & Full CRUD Modul Rekening Simpanan Admin)
+### Diubah (Penyelarasan UI Halaman Register Dua Kolom Identik dengan Login — Lokal)
+- **Layout & Halaman Autentikasi (`appfiks/src/components/auth/AuthSplitShowcaseLayout.tsx`, `appfiks/src/pages/login.tsx`, `appfiks/src/pages/register.tsx`):**
+  - Mengekstrak tata letak dua kolom full-screen dari halaman Login ke `AuthSplitShowcaseLayout` agar `/login` dan `/register` memakai struktur yang seragam (`bg-[#FAFAF8]`, header `Kembali ke Beranda` + `Portal Resmi Koperasi`, header logo brand, serta panel visual showcase + testimoni di kanan).
+  - Mendesain ulang `register.tsx` memakai `AuthSplitShowcaseLayout`, input `rounded-2xl` berikon `lucide-react` dengan toggle sandi `Eye`/`EyeOff`, stepper 2 langkah, unggah KTP `FileImage`, dan halaman sukses pendaftaran dengan kartu QRIS/rekening yang konsisten.
+- **Verifikasi:** `npm --prefix appfiks run build` (`tsc -b && vite build`) lulus (`exit code 0`, `✓ 2431 modules transformed.`, `✓ built in 1.83s`).
 
-- **Penyelesaian Masalah Data Tidak Tampil di Halaman Rekening Simpanan (`appfiks/src/pages/admin/simpanan/rekening/index.tsx` & `detail.tsx`):**
-  - **Akar Masalah:**
-    1. Halaman `simpanan/rekening/index.tsx` tidak memiliki pemanggilan data (`useEffect` / `dispatch`) sama sekali saat dimuat langsung via URL, sehingga state Redux `accounts`, `anggota.allItems`, dan `simpanan.allItems` kosong.
-    2. Filter anggota sebelumnya menggunakan perbandingan statis `m.status === 'ACTIVE'`, padahal data status anggota dari backend adalah `'aktif'`.
-    3. Halaman sebelumnya hanya menampilkan tabel ringkasan statis per anggota tanpa memanfaatkan 123 data riil buku rekening pada tabel database `simpanan`.
-    4. Halaman `detail.tsx` langsung menampilkan *"Rekening Tidak Ditemukan"* jika diakses langsung atau di-refresh karena tidak memuat data secara asinkron dan tidak memetakan ID rekening/anggota secara fleksibel.
-  - **Solusi & Implementasi Komprehensif:**
-    - **Pemuatan Data Reaktif:** Menambahkan `useEffect` pada `index.tsx` dan `detail.tsx` untuk memuat data lengkap (`fetchSimpananAccounts({ all: true })`, `fetchSimpanan()`, `fetchAnggota()`, `fetchJenisSimpanan()`) serta tombol *"Segarkan"* interaktif.
-    - **Tab Tampilan Ganda (Buku Rekening Riil & Rekapitulasi Anggota):**
-      - **Tab 1: Buku Rekening Simpanan:** Menampilkan data riil dari tabel `simpanan` (Nomor Rekening unik `SP-xxx`/`SW-xxx`, Nama & Nomor Anggota, Badge Jenis Simpanan dinamis, Saldo Terverifikasi, Target Simpanan, Tanggal Dibuka, Badge Status Rekening, dan tombol aksi Detail, Edit, Tutup).
-      - **Tab 2: Rekapitulasi Anggota:** Menampilkan ringkasan Simpanan Pokok, Simpanan Wajib, Simpanan Sukarela, Total Simpanan Sah, dan waktu setoran terakhir untuk seluruh anggota aktif.
-    - **Filter & Pencarian Dinamis:** Input pencarian nomor rekening/nama anggota, dropdown filter jenis simpanan dinamis dari database, dan filter status rekening (Semua, Aktif, Dibekukan, Ditutup).
-    - **Full CRUD Rekening Simpanan:**
-      - **Create (Buka Rekening Baru):** Modal form interaktif untuk membuka rekening baru anggota dengan pilihan jenis simpanan dinamis, target simpanan opsional, penomoran unik otomatis dari backend (`NomorUnikService`), dan sinkronisasi sequence PostgreSQL.
-      - **Read (Buku Rekening & Detail Mutasi):** Tampilan daftar rekening riil dan halaman detail mutasi (`detail.tsx`) yang menampilkan ringkasan simpanan pokok, wajib, sukarela, total simpanan sah, daftar rekening fisik anggota, mutasi transaksi dengan running balance, serta box transparan transaksi dalam antrean verifikasi pending.
-      - **Update (Ubah Rekening):** Modal edit target simpanan dan status rekening (aktif, dibekukan, ditutup) dengan pencatatan audit log `UBAH_REKENING_SIMPANAN`.
-      - **Delete / Close (Tutup/Hapus Rekening):** Konfirmasi penutupan/penghapusan rekening dengan perlindungan data keuangan: jika rekening memiliki riwayat mutasi transaksi, sistem otomatis mengubah status menjadi `ditutup` (tidak di-hard delete) untuk menjaga integritas akuntansi, dan mencatat audit log `TUTUP_REKENING_SIMPANAN`.
-- **Backend & State Layer Enhancement (`SimpananController.php`, `Simpanan.php`, `simpananApi.ts`, `simpananSlice.ts`):**
-  - `api/app/Models/Simpanan/Simpanan.php`: Menambahkan `$appends = ['saldo']` dan accessor `getSaldoAttribute()` untuk menghitung saldo riil terverifikasi (setor dikurangi tarik) secara atomik.
-  - `api/app/Http/Controllers/Simpanan/SimpananController.php`: Mendukung query parameter `search`, `jenis`, `id_jenis_simpanan`, dan `all=1`, serta pengamanan method `store`, `update`, dan `destroy` dengan audit log dan sinkronisasi sequence PostgreSQL.
-  - `appfiks/src/services/api/simpananApi.ts`: Menyempurnakan `listAccounts(query)` dengan auto-unwrap data, serta menambahkan method `createAccount`, `updateAccount`, `deleteAccount`, dan `getAccountDetail`.
-  - `appfiks/src/store/slices/simpananSlice.ts`: Menambahkan async thunk `createSimpananAccount`, `updateSimpananAccount`, `deleteSimpananAccount` beserta penanganan reducers `extraReducers`.
-- **Verifikasi Terminal Bebas Regresi (GEMINI.md §12 & §13):**
-  - `php -l api/app/Http/Controllers/Simpanan/SimpananController.php`: Lulus (0 syntax errors).
-  - `php -l api/app/Models/Simpanan/Simpanan.php`: Lulus (0 syntax errors).
-  - `php api/artisan route:list --path=simpanan`: Lulus (21 rute simpanan terdaftar valid).
-  - `npm --prefix appfiks run build`: Lulus 100% (`tsc -b && vite build` sukses dalam 4.15s, 0 errors).
+### Diubah (Penghapusan Emoji UI menjadi Ikon Konsisten di Website & Mobile Apps — Lokal)
+- **Website (`appfiks/src/`):** Menghapus seluruh emoji & karakter dekoratif pada landing page, auth, portal anggota/calon anggota, modal simpanan/pinjaman/persediaan/jurnal, serta halaman admin (`pengaturan`, `cms`, `inventaris-kantor`, `shu/skema`, `hak-akses`) dan menggantinya dengan komponen ikon `lucide-react`.
+- **Mobile Apps (`Mobile_apps/lib/`):** Menghapus emoji pada `app_state.dart` (sapaan awal AI), `register_screen.dart` (toast unggah KTP & lencana `Terunggah` memakai `Icons.check_circle_rounded`), `profile_screen.dart`, dan `savings_screen.dart`.
+- **Verifikasi:** Scan Unicode emoji pada `Mobile_apps/lib` (`0` sisa emoji) dan `appfiks/src` (`0` sisa emoji bergambar), `flutter analyze Mobile_apps/lib` lulus tanpa error, dan `npm --prefix appfiks run build` lulus (`exit code 0`).
 
-### Diperbaiki & Ditambahkan (Perbaikan TypeError pengguna.filter, Full CRUD Modul Pengguna & Modul Peran)
+### Diperbaiki (Bug 404 Not Found Saat Reload / Akses Langsung Section Landing Page Website — Lokal)
+- **Registrasi Rute Semantic Section Landing Page (`appfiks/src/config/routes.ts`, `appfiks/src/router/index.tsx`):**
+  - Menambahkan `LANDING_SECTION_ROUTES`, `LANDING_SECTION_BY_PATH`, `normalizeLandingPath()`, dan `isLandingPath()` di `routes.ts`, serta mendaftarkan seluruh clean slug section (`/tentang-koperasi`, `/layanan-simpan-pinjam`, `/galeri-kegiatan`, `/simulasi-pinjaman`, `/alur-keanggotaan`, `/kantor-dan-kontak`) ke `LandingPage` di `router/index.tsx` agar refresh browser maupun Back/Forward tidak jatuh ke `NotFoundPage` 404.
+- **Stabilisasi Layout & Pemulihan Scroll Section (`appfiks/src/layouts/RootLayout.tsx`, `appfiks/src/pages/landing-page.tsx`, `appfiks/src/components/landing/Navbar.tsx`):**
+  - Mengelompokkan seluruh slug section landing page ke area `"landing"` di `RootLayout.tsx` agar navigasi antar slug section tidak mereset scroll ke atas secara paksa atau me-remount `LandingPage`.
+  - Menambahkan pemulihan scroll halus ke section tujuan saat halaman di-reload/dibuka langsung via URL section ataupun navigasi Back/Forward (`popstate`) di `LandingPage`, menyinkronkan `navLinks` dari `LANDING_SECTION_ROUTES`, menginisialisasi `activeSection` dari pathname aktif, dan memastikan klik logo di `Navbar.tsx` selalu menyelaraskan URL kembali ke `/`.
+- **Verifikasi:** `npm --prefix appfiks run build` (`tsc -b && vite build`) lulus (`exit code 0`, `✓ 2430 modules transformed.`, `✓ built in 2.06s`).
 
-- **Penyelesaian Bug `TypeError: pengguna.filter is not a function` (`UsersView.tsx`, `peran.tsx`, `penggunaSlice.ts`, `usersApi.ts`):**
-  - **Akar Masalah:** Response API backend mengembalikan envelope `{ message, status, data: [...] }`. Pada `usersApi.ts`, `apiRequest` mengembalikan raw object tersebut tanpa unwrap, sehingga Redux state `state.pengguna.items` terisi object `{ message, status, data: [...] }` dan bukan array `[...]`, memicu crash saat memanggil `.filter()`.
-  - **Penyelesaian Berlapis:**
-    1. **Service API (`usersApi.ts`):** Menambahkan auto-unwrap cerdas pada `penggunaApi.list()` untuk mengekstrak array `res.data` atau `res.data.data` dan menjamin kembalian selalu array `[]`.
-    2. **Redux Slice (`penggunaSlice.ts`):** Memasang guard `Array.isArray` pada seluruh extraReducers (`fetchManagedPengguna.fulfilled`, `.rejected`, `create`, `update`, `setActive`, `delete`) sehingga `state.items` selalu berstatus array aman.
-    3. **Komponen FE (`UsersView.tsx` & `peran.tsx`):** Membungkus pemanggilan state dengan proteksi mutlak `const pengguna = Array.isArray(rawPengguna) ? rawPengguna : [];` serta menerapkan optional chaining `?.` pada seluruh filter dan kalkulasi stat card.
-- **Implementasi Penuh CRUD Modul Pengguna / Users (`PenggunaController.php`, `routes/api.php`, `usersApi.ts`, `UsersView.tsx`):**
-  - **Backend:**
-    - `POST /api/admin/users`: Endpoint penambahan akun pengguna baru (validasi nama, email unik, password min 6, peran, status aktif) dengan sinkronisasi sequence PostgreSQL dan pencatatan audit log `TAMBAH_PENGGUNA`.
-    - `PUT/PATCH /api/admin/users/{id}`: Endpoint pembaruan profil pengguna, peran, status, dan opsi ganti password baru dengan audit log `UBAH_PENGGUNA`.
-    - `DELETE /api/admin/users/{id}`: Endpoint penghapusan akun pengguna aman dengan proteksi tidak dapat menghapus akun sendiri dan tidak dapat menghapus akun yang terikat anggota aktif.
-    - `PATCH /api/admin/users/{id}/status`: Toggle status aktif/nonaktif akun dengan proteksi anti self-deactivation.
-  - **Frontend:**
-    - Modal *"Tambah Pengguna Baru"* dengan form interaktif (Nama, Email, Password, Dropdown Peran, Status).
-    - Modal *"Edit Pengguna"* untuk memperbarui nama, email, peran, status akun, dan reset password.
-    - Konfirmasi hapus akun dengan modal konfirmasi bahaya (*ConfirmModal*).
-- **Implementasi Penuh CRUD Modul Peran / Roles (`PeranController.php`, `Peran.php`, `roleApi.ts`, `peran.tsx`):**
-  - **Backend:**
-    - `GET /api/peran?all=1`: Mengembalikan seluruh daftar peran lengkap dengan penghitungan relasi akun riil (`withCount('users')`).
-    - `POST /api/peran`: Penambahan peran kustom baru dengan audit log `TAMBAH_PERAN`.
-    - `PUT/PATCH /api/peran/{id}`: Pembaruan peran dengan proteksi peran sistem inti (`CORE_ROLES`: admin, ketua, bendahara, sekretaris, pengawas, anggota, calon_anggota) agar nama slug tidak rusak.
-    - `DELETE /api/peran/{id}`: Penghapusan peran dengan proteksi ganda (peran sistem inti dilarang dihapus dan peran yang masih memiliki anggota terdaftar dilarang dihapus).
-  - **Frontend:**
-    - Memuat daftar peran dinamis dari database lengkap dengan statistik jumlah akun riil per peran.
-    - Modal *"Tambah Peran Baru"* (Nama peran slug dan deskripsi).
-    - Modal *"Edit Peran"* (Deskripsi dan nama peran kustom).
-    - Aksi hapus peran kustom dengan modal konfirmasi.
-    - Proteksi badge visual *"SISTEM INTI"* vs *"KUSTOM"*.
-- **Verifikasi Terminal Bebas Regresi (GEMINI.md §12 & §13):**
-  - `php -l` pada `PenggunaController.php`, `PeranController.php`, `Peran.php`, `routes/api.php`: 0 syntax errors.
-  - `php artisan route:list`: 7 rute `admin/users` dan 12 rute `peran` terdaftar valid.
-  - Eksekusi skrip pengujian CRUD end-to-end: Semua operasi (List, Create, Update, Status, Delete) lulus 100%.
-  - `npm --prefix appfiks run build`: Lulus 100% (`tsc -b && vite build` sukses dalam 4.3 detik, 0 errors).
+### Diubah (Redesign Modul Pinjaman Selaras Estetika Splash Screen & Onboarding — Lokal)
+- **Halaman Utama Pinjaman (`Mobile_apps/lib/screens/loans/loans_screen.dart`):**
+  - Mengganti `AppBar` datar dengan Hero Header gradasi Emerald-to-Canvas (`AppColors.primaryDark` → `primary` → `secondary` → `#A7E8CE` → `AppColors.background`) beserta tombol kaca translucent (`Sinkronisasi` & `Ajukan`).
+  - Memperbarui kartu utama pinjaman aktif menjadi kartu mengambang `radius 24` dengan progres pelunasan kapsul bergaya Onboarding (`_buildCapsuleProgressRow`), strip metrik 3 kolom `#F8FAFC`, CTA `#111827`, kartu skor AI dengan orb `sahabat_ai_orb.jpg`, switcher pill `Pinjaman Aktif | Riwayat Lunas`, baris angsuran minimalis, banner transparansi SHU, serta state kosong yang mengadopsi langsung kartu Onboarding Slide 2 (`news_umkm.jpg`).
+- **Sub-Halaman Pengajuan & Bayar Angsuran (`apply_loan_screen.dart`, `pay_installment_screen.dart`):**
+  - Menyamakan header Emerald-to-Canvas + kartu simulasi/tagihan mengambang, kartu AI Generator / AI OCR berikon `sahabat_ai_orb.jpg`, selector pilihan bersih, serta sticky footer CTA `#111827` **full-width tetap** (`width: double.infinity` + `CrossAxisAlignment.stretch`) dengan label konstan (`Lanjutkan Pengajuan` / `Lanjutkan Pembayaran`) dan memindahkan CTA `LoansScreen` ke satu bar bawah tetap (`_buildFixedBottomActionBar`) agar lebar & posisinya konsisten.
+- **Verifikasi:** `flutter analyze --no-fatal-infos` pada ketiga file modul pinjaman lulus (`exit code 0`, `0` error, `0` warning).
 
-### Ditambahkan (Modul Pengaturan Akun & QRIS Universal Koperasi Dinamis & Fitur Unduh Berkas)
+### Diperbaiki (Koreksi Otomatis EXIF Orientation Foto Vertikal/Potret saat Upload — Lokal)
+- **Normalisasi EXIF Orientation 1–8 (`api/app/Services/ImageCompressionService.php`):**
+  - Menambahkan `fixExifOrientation()` dan `extractExifOrientation()` (membaca EXIF `Orientation` via `exif_read_data` stream memori + fallback parser biner TIFF APP1 tag `0x0112`) pada `ImageCompressionService::compressAndSave()` sebelum resize GD, sehingga foto potret vertikal dari kamera/galeri HP tidak berubah menjadi horizontal ketika metadata EXIF terhapus saat kompresi WebP/JPEG.
+  - Memperbaiki orientasi foto profil `storage/app/public/avatars/user_8.webp` yang sudah terunggah menjadi tegak vertikal (`400x600`).
+- **Verifikasi:** `php -l api/app/Services/ImageCompressionService.php` lulus (`No syntax errors detected`).
 
-- **Backend Arsitektur Akun & QRIS Terpusat (`PengaturanSistemController.php`, `routes/api.php`):**
-  - **Endpoint Publik Informasi Pembayaran:** Menambahkan rute publik `GET /api/pengaturan-pembayaran` yang mengembalikan info dinamis rekening penampungan (`nama_bank`, `nomor_rekening`, `atas_nama`) dan URL berkas QRIS universal (`qris_image_url`, `has_custom_qris`, `qris_download_url`) tanpa mewajibkan autentikasi JWT sehingga dapat diakses oleh publik/pendaftar online.
-  - **Endpoint Upload Gambar QRIS Universal:** Menambahkan rute `POST /api/pengaturan-sistem/upload-qris` (middleware `role:admin,ketua,bendahara`) yang memvalidasi berkas gambar (`.png`, `.jpg`, `.jpeg`, `.webp`, max 10MB), memproses penyimpanan teroptimasi ke `storage/app/public/qris/...` via `ImageCompressionService`, dan memperbarui kunci `pembayaran.qris_image_url` di tabel `pengaturan_sistem`.
-  - **Endpoint Streaming Download QRIS:** Menambahkan rute `GET /api/pengaturan-pembayaran/download-qris` yang mengirimkan berkas gambar QRIS sebagai unduhan langsung dengan header `Content-Disposition: attachment; filename="qris-koperasi.png"` dan `Cache-Control: no-cache`.
-- **Panel Admin Web: Tab 'Akun Bank & QRIS' (`pages/admin/pengaturan.tsx`, `pengaturanApi.ts`):**
-  - **Form Rekening Bank Penampungan:** Menyediakan input teks untuk Nama Bank Penampungan (contoh: *Bank Mandiri / BCA*), Nomor Rekening (*123-00-9876543-1*), dan Atas Nama Rekening (*KOPERASI JASA SIMPAN PINJAM*).
-  - **Unggah Berkas QRIS Universal:** Menyediakan form input berkas gambar dengan tombol pilih berkas, validasi format/ukuran, tombol reset ke default, dan tombol simpan batch terintegrasi.
-  - **Pratinjau Langsung & Tombol Unduh Admin:** Menampilkan preview visual kartu QRIS aktif, badge status (*QRIS Kustom Aktif* / *QRIS Default Sistem*), simulasi tampilan anggota/kasir, dan tombol *"Unduh Gambar QRIS"*.
-- **Integrasi Menyeluruh Portal Anggota, Pendaftaran Online & Kasir (`usePaymentQris.ts`, `imageUrl.ts`):**
-  - **Custom Hook `usePaymentQris` & Utilitas `downloadImage`:** Menyediakan abstraksi reaktif untuk memuat info rekening/QRIS dan mengunduh berkas gambar QRIS langsung ke galeri/perangkat pengguna via blob download.
-  - **Halaman Pendaftaran Anggota Online (`register.tsx`):** Menampilkan kartu opsi pembayaran Simpanan Pokok awal dengan Akun Bank dan QRIS universal koperasi dinamis lengkap dengan tombol *"Unduh QRIS"* saat registrasi berhasil.
-  - **Tiket Pembayaran Calon Anggota (`DashboardTiket.tsx` & `CalonAnggotaSimpananPokok.tsx`):** Mengganti rekening statis dan QR generator hardcoded dengan rekening bank dinamis, nama pemilik, dan QRIS universal koperasi resmi lengkap dengan tombol *"Unduh Gambar QRIS"*.
-  - **Modal Setoran Simpanan Anggota (`MemberDepositModal.tsx`):** Menghubungkan metode pembayaran QRIS ke gambar QRIS dinamis koperasi beserta tombol *"Unduh Gambar QRIS"*.
-  - **Modul Pembayaran Kasir / Setor Admin (`AdminDepositModal.tsx`):** Menampilkan kartu bantuan kasir saat memilih metode QRIS (QRIS universal yang dapat ditunjukkan ke anggota di kasir) atau Transfer Bank (info rekening dan tombol salin nomor rekening), lengkap dengan tombol *"Unduh QRIS"* untuk dicetak/disimpan kasir.
-- **Verifikasi Terminal Bebas Regresi (GEMINI.md §13 — Non-Token-Heavy):**
-  - `php -l api/app/Http/Controllers/Sistem/PengaturanSistemController.php`: Lulus 100% (No syntax errors detected, exit code 0).
-  - `php -l api/routes/api.php`: Lulus 100% (No syntax errors detected, exit code 0).
-  - `php api/artisan route:list --path=pengaturan`: Lulus 100% (13 rute pengaturan dan pembayaran terdaftar).
-  - `php api/artisan tinker --execute="..."`: Lulus 100% (Respons JSON valid).
-  - `npm --prefix appfiks run build`: Lulus 100% (`tsc -b && vite build` sukses dengan exit code 0, 2217 modules ditransformasikan tanpa galat).
+### Diperbaiki (Perbaikan Timeout Upload Foto Profil & Seluruh Endpoint Unggah Foto Mobile Apps — Lokal)
+- **Auto-Host & Timeout Seluruh Endpoint Mobile (`Mobile_apps/lib/services/api_service.dart`, `app_state.dart`, `admin_management_screen.dart`):**
+  - Mengubah fallback Android `ApiService.baseUrl` dari `http://10.0.2.2:8000/api` (IP khusus emulator yang memicu `TimeoutException` 12–15 detik di HP fisik USB) ke `http://127.0.0.1:8000/api`.
+  - Membungkus seluruh endpoint yang sebelumnya memanggil `$baseUrl` langsung (`updateProfile`, `submitDeposit`, `submitPayment`, `uploadCmsImage`, `postCmsGallery`, `updateCmsHero`, `changePassword`, SSO, DOKU, serta operasional pengurus) menggunakan `_runWithAutoHost()` dengan timeout unggah foto 25 detik, serta menambahkan batas resolusi kompresi `1400x1400` (`quality: 82`) di `AdminManagementScreen`.
+- **Kompresi & Penyimpanan Foto Profil & Bukti Angsuran Backend (`api/app/Http/Controllers/AuthController.php`, `PembayaranPinjamanController.php`):**
+  - Menghapus batas `'max:2048'` pada `avatar_url` di `AuthController::updateProfile()` yang sebelumnya menolak payload `data:image/...;base64,...`, mengompresi foto profil via `ImageCompressionService::compressAndSave()` ke `storage/app/public/avatars/user_{id}.{ext}`, dan menyertakan `avatar_url` pada `AuthController::userPayload()`.
+  - Menambahkan penyimpanan terkompresi `bukti_pembayaran` base64 ke `storage/app/public/bukti_pinjaman` pada `PembayaranPinjamanController::store()`.
+- **Verifikasi:** `php -l` lulus, `flutter analyze --no-fatal-infos --no-fatal-warnings` lulus (`exit code 0`, `0` error), dan uji live `PUT /api/auth/profile` dengan foto base64 mengembalikan `HTTP 200` + path `/storage/avatars/...`.
 
-### Diperbaiki & Ditambahkan (Standardisasi Menyeluruh Seluruh Modal Dialog & Penampil Gambar Bebas Broken Image)
+### Diubah (Penyelarasan Desain Profile, Kartu Anggota & Pengaturan Aplikasi dengan Home Page — Lokal)
+- **Header & Kanvas Profile Selaras Home (`Mobile_apps/lib/screens/profile/profile_screen.dart`):** Mengganti `AppBar` datar dengan `_buildProfileHeroHeader` bergradasi Emerald-to-Canvas (`AppColors.primaryDark` → `primary` → `secondary` → `#A7E8CE` → `AppColors.background`), tombol ikon kaca translucent (`QR e-KTA` & `Sinkronisasi`), `RefreshIndicator`, dan helper `_sectionCardDecoration()` ber-radius `20`.
+- **Redesain Warna Kartu Anggota (`_buildCleanKtaFront`, `_buildCleanKtaBack`, `_KtaGuillochePainter`):** Menghapus seluruh palet hijau-hitam lama (`#0F4E3A`–`#030D0A`) dan menggantinya dengan kartu putih mengambang (`radius 24`, `AppColors.cardBorder`), guilloche watermark emerald lembut, status pill `ANGGOTA AKTIF` / `CALON ANGGOTA`, strip identitas `#F8FAFC` (Nomor Anggota & Tingkat Akses), serta sisi belakang putih dengan pita `AppColors.heroGradient`.
+- **Keseragaman Kartu Pengaturan (`Mobile_apps/lib/widgets/social_account_sheets.dart`, `profile_screen.dart`):** Menyelaraskan warna modal e-KTA, laporan RAT/SHU, spanduk pengurus, serta `SocialAccountsSettingsCard` ke token `AppColors`.
+- **Verifikasi:** `flutter analyze --no-fatal-infos --no-fatal-warnings Mobile_apps/lib/screens/profile/profile_screen.dart Mobile_apps/lib/widgets/social_account_sheets.dart` lulus (`exit code 0`, `0` error).
 
-- **Penyelarasan Helper URL Gambar & Fallback SVG Mandiri (`appfiks/src/utils/imageUrl.ts`):**
-  - Mengembangkan utilitas `resolveImageUrl` agar secara cerdas mengenali format gambar bervariasi: Base64 data URI (`data:`), Blob URL (`blob:`), URL absolut (`http://` / `https://`), path API streaming backend (`/api/...`), serta path direktori penyimpanan Laravel (`/storage/...` dan path relatif `ktp/...`, `bukti_simpanan/...`, `cms/...`).
-  - Mencegah *Mixed Content Security Block* pada lingkungan HTTPS/Cloudflare tunnel dengan otomatis memetakan path absolut localhost menjadi path relatif yang diproxy Vite.
-  - Menyediakan `DEFAULT_IMAGE_FALLBACK` menggunakan SVG Data URI resmi koperasi yang independen (tidak bergantung pada file eksternal yang rentan 404).
-- **Perbaikan Modal Dialog & Lightbox Penampil Gambar:**
-  - **Modal Verifikasi Keanggotaan (`MemberVerificationModal.tsx`):** Menghapus concatenation hardcoded `/storage/` yang sebelumnya merusak URL streaming KTP (`/api/anggota/{id}/foto-ktp` menjadi 404), beralih ke `resolveImageUrl` murni serta menambahkan `onError` fallback ke `DEFAULT_IMAGE_FALLBACK`.
-  - **Modal Pratinjau Bukti Transfer Simpanan Anggota & Admin (`pages/anggota/simpanan/index.tsx`, `SavingsTransactionsView.tsx`):** Membungkus modal preview gambar ukuran penuh dengan `resolveImageUrl`, menambahkan `onError` fallback, serta menyediakan tombol eksternal *"Buka Gambar Penuh ↗"*.
-  - **Modal Setoran & QRIS Pembayaran (`DashboardTiket.tsx`, `MemberDepositModal.tsx`):** Mengganti referensi placeholder QRIS statis yang tidak ada di server dengan generator QR dinamis yang stabil (`https://api.qrserver.com/v1/create-qr-code/?size=...`), serta melindungi preview upload struk setoran.
-  - **Modal Profil & Avatar Pengguna (`ProfileSettingsModal.tsx`, `AuthNavbar.tsx`, `AdminSidebar.tsx`, `MemberNavbar.tsx`, `MemberLayout.tsx`):** Membungkus seluruh avatar pengguna dan logo navigasi dengan `resolveImageUrl` serta menambahkan handler `onError` yang otomatis beralih ke avatar inisial nama berlatar hijau emerald atau SVG brand resmi jika gambar gagal di-load.
-  - **Modul Pengelolaan CMS Admin (`CmsImageUploader.tsx`, `branding.tsx`, `galery.tsx`, `hero.tsx`, `officers.tsx`, `CmsTabBranding.tsx`, `CmsTabGallery.tsx`, `CmsTabHero.tsx`, `CmsTabOfficers.tsx`):** Menyelaraskan seluruh preview upload gambar banner hero, logo navbar, dokumentasi galeri kegiatan, dan foto pengurus dengan `resolveImageUrl` dan `onError` fallback terpercaya, mengeliminasi referensi `/assets/logo.png` dan `/assets/default-avatar.png` yang sebelumnya 404.
-  - **Komponen Publik & Landing Page (`About.tsx`, `FAQ.tsx`, `Footer.tsx`, `Hero.tsx`, `Navbar.tsx`, `polaroid-line-carousel.tsx`, `sign-in.tsx`):** Melindungi seluruh `<img>` dengan `resolveImageUrl` dan `onError` fallback dinamis.
-- **Verifikasi Terminal Bebas Regresi (GEMINI.md §13 — Non-Token-Heavy):**
-  - `npm --prefix appfiks run build`: Lulus 100% (`tsc -b && vite build` sukses dengan exit code 0, 2216 modules ditransformasikan tanpa galat sintaks maupun tipe data).
+### Diubah (Redesign Loading Screen Login & Logout Selaras Onboarding — Lokal)
+- **Penyelarasan Bahasa Visual Onboarding (`Mobile_apps/lib/widgets/app_loading_screen.dart`):**
+  - Menghapus elemen dekoratif berlebih (*glow orb*, cincin orbital berputar, lencana ikon sudut, kotak pill berbingkai, shimmer bar, dan footer gembok) dari `MigrantCareLoadingScreen`.
+  - Mengadopsi penuh struktur dan estetika Slide 4 `OnboardingScreen`: top brand bar `Migrant Care` di atas scrim emerald, hero 3D maskot burung (`onboarding_hero_3d.jpg`) emerald-to-white dengan gerak mengambang halus, label status `MASUK PORTAL` / `KELUAR SESI` / `MEMULIHKAN SESI`, headline editorial di kanvas putih bersih, subteks status *crossfade*, serta indikator 4 kapsul mulus (`8px` → `24px`, `#CBD5E1` → `AppColors.primary`).
+- **Verifikasi:** `flutter analyze --no-fatal-infos Mobile_apps/lib/widgets/app_loading_screen.dart Mobile_apps/lib/main.dart` lulus (`exit code 0`, `0` error, `0` warning).
 
-### Diperbaiki & Ditambahkan (Penyempurnaan Visualisasi Komprehensif Data Antrean Simpanan Anggota)
+### Diubah (Redesign Loading Screen Login & Logout Selaras Onboarding — Lokal)
+- **Penyelarasan Bahasa Visual Onboarding (`Mobile_apps/lib/widgets/app_loading_screen.dart`):**
+  - Menghapus elemen dekoratif berlebih (*glow orb*, cincin orbital berputar, lencana ikon sudut, kotak pill berbingkai, shimmer bar, dan footer gembok) dari `MigrantCareLoadingScreen`.
+  - Mengadopsi penuh struktur dan estetika Slide 4 `OnboardingScreen`: top brand bar `Migrant Care` di atas scrim emerald, hero 3D maskot burung (`onboarding_hero_3d.jpg`) emerald-to-white dengan gerak mengambang halus, label status `MASUK PORTAL` / `KELUAR SESI` / `MEMULIHKAN SESI`, headline editorial di kanvas putih bersih, subteks status *crossfade*, serta indikator 4 kapsul mulus (`8px` → `24px`, `#CBD5E1` → `AppColors.primary`).
+- **Verifikasi:** `flutter analyze --no-fatal-infos Mobile_apps/lib/widgets/app_loading_screen.dart Mobile_apps/lib/main.dart` lulus (`exit code 0`, `0` error, `0` warning).
 
-- **Hero Tracking Card & Transparansi Dana Antrean (`appfiks/src/pages/anggota/simpanan/index.tsx`):**
-  - **Hero Card Tracking Antrean:** Menghadirkan kartu pelacak berbingkai khusus (`bg-gradient-to-br from-amber-50 via-orange-50/40 to-amber-100/50 border-2 border-amber-300`) yang merinci total dana tertahan, jumlah transaksi antrean, dan penjelasan transparansi akuntansi.
-  - **Itemized Cards Transaksi Antrean:** Menyajikan rincian setiap transaksi pending dalam bentuk kartu-kartu visual interaktif (bukan list teks sempit) lengkap dengan nomor referensi kuitansi, badge jenis simpanan & arah transaksi (setor/tarik), nominal tebal monospace, metode pembayaran, tanggal pengajuan, status indicator berdenyut (*Menunggu verifikasi kasir/bendahara*), dan tombol langsung *"Lihat Struk"* untuk pratinjau bukti pembayaran.
-  - **Dedicated Card KPI Dana Dalam Antrean:** Menambahkan kartu metrik KPI bergradien emas-amber di jajaran StatCard utama yang menampilkan nominal total dana antrean (`+Rp...`), jumlah transaksi pending, serta tautan cepat *"Lihat Rincian →"* untuk memfilter tabel mutasi.
-  - **Tab Filter Khusus Antrean Mutasi:** Menambahkan tab `⏳ Antrean (N)` pada filter bar buku mutasi simpanan sehingga anggota dapat menyaring dan memeriksa mutasi yang sedang menunggu verifikasi hanya dengan satu klik.
-  - **Aksen Visual Baris Antrean pada Tabel & Kartu Mobile:** Memberikan efek highlight latar `bg-amber-50/70`, border kiri kontras `border-l-4 border-l-amber-500`, badge status berdenyut dengan ikon jam, dan label keterangan nominal `(Tertahan di Antrean)`.
-- **Verifikasi Terminal Bebas Regresi (GEMINI.md §13):**
-  - `npm --prefix appfiks run build`: Sukses 100% (exit code 0, ✓ built in 5.64s).
+### Diperbaiki & Ditingkatkan (Migrasi Built-in Kotlin Android & Pembaruan Plugin Bebas Warning KGP — Lokal)
+- **Konfigurasi Android Built-in Kotlin (`Mobile_apps/android/gradle.properties`, `app/build.gradle.kts`, `settings.gradle.kts`, `build.gradle.kts`):** Mengaktifkan `android.builtInKotlin=true`, menghapus `kotlin-android` & `org.jetbrains.kotlin.android`, serta membersihkan workaround `file_picker 11.x` lama.
+- **Upgrade Plugin & API Picker (`Mobile_apps/pubspec.yaml`, `pubspec.lock`, `lib/services/image_picker_helper.dart`):** Memperbarui `shared_preferences_android` (`2.5.5`), `webview_flutter_android` (`4.14.1`), dan `file_picker` (`^13.4.1`), serta menyatukan pemanggilan ke `_pickWithFilePicker()` memakai `FilePicker.pickFiles(type: FileType.image)` & `await file.readAsBytes()`.
+- **Verifikasi:** `flutter analyze --no-fatal-infos Mobile_apps/lib/services/image_picker_helper.dart` (`No issues found!`) dan `flutter build apk --debug` berhasil (`√ Built build\app\outputs\flutter-apk\app-debug.apk`, `exit code 0`) tanpa warning KGP sama sekali.
 
-### Diperbaiki & Ditambahkan (Idempotensi State Verifikasi Transaksi Simpanan & Dinamisasi Setting Bebas Hardcode)
+### Diperbaiki (Pemulihan Sesi Tanpa Splash Berulang & Center Layout Splash Screen — Lokal)
+- **Skip Splash Setelah Keluar APK / Logout (`Mobile_apps/lib/services/session_service.dart`, `app_state.dart`, `main.dart`):** Menambahkan `SessionService.hasSeenSplash()`, menyelaraskan pembacaan `has_seen_splash` & `has_seen_onboarding` paralel pada `AppState.restoreSession()`, dan menonblocking `fetchUserDataFromApi()` serta biometrik agar reopening APK langsung membuka `LoginScreen` atau `Home`/`PIN` tanpa terjebak splash berulang.
+- **Tata Letak Presisi Tengah Splash Screen (`Mobile_apps/lib/screens/splash/splash_screen.dart`):** Mengganti layout `Spacer(flex: 5/6)` yang tidak center menjadi `Stack` + `Center` simetris vertikal & horizontal dengan emblem halo burung, `Migrant Care`, subjudul koperasi, dan pill lokasi di bagian bawah.
+- **Verifikasi:** `flutter analyze --no-fatal-infos` pada ke-4 file terkait lulus (`exit code 0`, `0` error, `0` warning).
 
-- **Backend Idempotensi & Audit Trail Verifikasi Simpanan (REQ-SIM-01, REQ-SIM-04, `TransaksiSimpananController.php`):**
-  - **Validasi State Idempotensi:** Menolak pemrosesan verifikasi ulang jika status transaksi saat ini bukan `menunggu` (`status === 'diterima'` ditolak dengan pesan bahwa transaksi telah diverifikasi sebelumnya; `status === 'ditolak'` ditolak dengan pesan bahwa transaksi telah ditolak sebelumnya dan tidak dapat diubah sembarangan).
-  - **Audit Logging Otomatis:** Mencatat audit log melalui `AuditLogService::record` untuk aksi `VERIFIKASI_TRANSAKSI_SIMPANAN` dan `TOLAK_TRANSAKSI_SIMPANAN` dengan mencatat ID pengguna pengurus, waktu, dan nominal.
-  - **Penghapusan Hardcode Minimal SP:** Menghapus hardcode nominal `5000.0` pada `TransaksiSimpananController::store`, menggantinya dengan pembacaan dinamis dari database setting `$simpananAkun->jenisSimpanan->minimal_setoran`.
-- **Frontend Guard Verifikasi & Reaktivitas Cache Redux (`SavingsTransactionsView.tsx`, `anggotaSlice.ts`):**
-  - **Guard Aksi di Tabel & Handler Verifikasi:** Memvalidasi status transaksi pada `handleApproveDeposit` dan `handleExecuteReject` agar memastikan `row.isPending && row.status === 'menunggu'` sebelum menjalankan dispatch, serta menyembunyikan tombol Terima dan Tolak pada baris yang tidak berstatus `menunggu`.
-  - **Invalidasi Cache Anggota Pasca-Verifikasi:** Menambahkan handler `.addCase(verifySavingsDeposit.fulfilled, ...)` di `anggotaSlice.ts` yang mereset cache (`state.lastFetched = null`), sehingga data keanggotaan langsung ter-fetch fresh dari server setelah verifikasi simpanan.
-- **Dinamisasi Simpanan Bebas Hardcode (`MemberDepositModal.tsx`, `AdminDepositModal.tsx`, `MemberVerificationModal.tsx`):**
-  - **Form Setor Anggota (`MemberDepositModal.tsx`):** Mengganti hardcode Rp 5.000 dengan `jenisPokok?.minimal_setoran` dan `selectedJenis?.minimal_setoran`, serta target penuh dari `jenisPokok?.nominal_standar`.
-  - **Modal Setor Pengurus (`AdminDepositModal.tsx`):** Menambahkan `minDeposit?: number` pada `SavingsTypeOption`, membaca `minPokokSetor = jenisPokok?.minDeposit`, dan memvalidasi batas minimal setoran dinamis untuk seluruh jenis simpanan (mengganti hardcode 5k dan 10k).
-  - **Modal Verifikasi Keanggotaan (`MemberVerificationModal.tsx`):** Menghapus konstanta statis `BASIC_SAVINGS_AMOUNT = 1_000_000` dan `INITIAL_SAVINGS_AMOUNT = 100_000`. Mengambil nilai dinamis dari Redux store `jenisSimpananItems` untuk `targetSpSetting`, `minSpSetting`, dan `initialSpSetting`, serta menyelaraskan teks notifikasi dan batas nominal setoran awal.
-- **Dinamisasi Modul Pinjaman Anggota (`pages/anggota/pinjaman/index.tsx`):**
-  - **Integrasi Produk Pinjaman Aktif:** Menghubungkan pilihan produk `jenis_pinjaman` aktif dari database via `fetchJenisPinjaman` dan `activeJenisList`.
-  - **Plafon & Tenor Dinamis:** Mengganti batasan statis `COOPERATIVE_RULES` dengan `selectedJenis.minimal_pinjaman` s.d. `selectedJenis.maksimal_pinjaman`, serta rentang pilihan tenor dinamis dari `minimal_tenor` s.d. `maksimal_tenor`.
-  - **Kalkulasi Biaya Administrasi Dinamis:** Menghitung biaya administrasi berbasis `biaya_administrasi` dan `periode_biaya_bulan` dari database produk yang dipilih, serta mengirimkan `id_jenis_pinjaman` pada payload `applyForPinjaman`.
-- **Verifikasi Terminal Bebas Regresi (GEMINI.md §13 — Non-Token-Heavy):**
-  - `php -l api/app/Http/Controllers/Simpanan/TransaksiSimpananController.php`: Lulus 100% (No syntax errors detected, exit code 0).
-  - `npm --prefix appfiks run build`: Lulus 100% (`tsc -b && vite build` sukses dengan exit code 0, 2216 modules ditransformasi tanpa galat).
+### Ditambahkan & Diubah (Alur Onboarding 4 Tahap Sebelum Desain Burung — Lokal)
+- **Onboarding Multi-Slide (`Mobile_apps/lib/screens/onboarding/onboarding_screen.dart`):** Menambahkan 3 tahap onboarding pengenalan (**Simpanan Digital**, **Pembiayaan UMKM**, **Sahabat AI 24 Jam**) dengan `PageView` terpisah dari footer sehingga hanya konten halaman yang ikut bergeser, indikator dot kapsul yang bermorfing mulus secara *real-time* mengikuti geseran (`_buildSmoothPageIndicators()`), **1 tombol `Lanjut` tetap** di bagian bawah (Tahap 1–3), serta transisi halus ke CTA final pada **Tahap 4 (desain burung `onboarding_hero_3d.jpg` asli)**.
+- **Verifikasi:** `flutter analyze --no-fatal-infos Mobile_apps/lib/screens/onboarding/onboarding_screen.dart` lulus (`exit code 0`, `0` error, `0` warning).
 
-### Diperbaiki & Ditambahkan (Logika Integritas Saldo Simpanan Sah & Kejelasan Transparansi Status Antrean Verifikasi)
+### Ditambahkan & Diubah (Animasi Loading Screen Login & Logout + Restorasi Splash Minimalis — Lokal)
+- **Restorasi Splash Screen Minimalis (`Mobile_apps/lib/screens/splash/splash_screen.dart`):** Mengembalikan tampilan splash awal yang bersih dan minimalis (emblem logo burung + `Migrant Care` di atas gradasi Emerald-to-White).
+- **Animasi Transisi Login & Logout (`Mobile_apps/lib/widgets/app_loading_screen.dart`, `app_state.dart`, `main.dart`, `login_screen.dart`):**
+  - Menambahkan `AuthTransitionState` (`loggingIn`, `loggingOut`) + `authTransitionName` di `AppState` untuk login kredensial, demo, SSO sosial, dan seluruh alur logout.
+  - Menampilkan `MigrantCareLoadingScreen` sebagai overlay global halus di `MaterialApp.builder` (`main.dart`) dengan mode warna khusus: **Login** (Emerald-to-White + cincin orbital mint-emas + sapaan *Selamat Datang*) dan **Logout** (Deep Teal-Mist tenang + cincin orbital berlawanan + sapaan *Sampai Jumpa*).
+- **Verifikasi:** `flutter analyze --no-fatal-infos` pada ke-5 file Dart terkait lulus (`exit code 0`, `0` error, `0` warning).
 
-- **Prinsip Konsistensi Data Akuntansi Simpanan Sah vs Antrean Pending (REQ-SIM-01, REQ-SIM-02, REQ-KEA-06):**
-  - **Larangan Premature Balance / Target Deduction:** Mencegah saldo aktif, total simpanan, target kewajiban, dan sisa tagihan Simpanan Pokok/Wajib berkurang atau bertambah sebelum transaksi di-ACC oleh Bendahara/Ketua (`status = 'diterima'`).
-  - **Pemisahan Kueri & Kalkulasi Mutasi Sah vs Pending:**
-    - `appfiks/src/pages/anggota/simpanan/index.tsx`: Memfilter `verifiedSavingsHistory` murni berstatus `diterima` (beserta sinonim valid `terverifikasi`, `confirmed`, `verified`, `accepted`) untuk menghitung saldo sah (`summary.pokok`, `summary.wajib`, `summary.total`). Menghitung `pendingSummary` secara terpisah untuk mencatat total dana yang tertahan dalam antrean verifikasi.
-    - `appfiks/src/components/savings/MemberDepositModal.tsx`: Memisahkan `verifiedPaidPokok` (hanya transaksi sah) dan `pendingPaidPokok` (transaksi menunggu). Menetapkan `paidPokok` murni membaca `verifiedPaidPokok`, sehingga `remainingPokok = Math.max(0, pokokFullAmount - paidPokok)` tidak berkurang saat setoran baru berstatus pending diajukan.
-    - `appfiks/src/pages/anggota/pinjaman/index.tsx`: Menyelaraskan `totalSimpananPokok` agar murni menjumlahkan transaksi `POKOK` terverifikasi (`setor` dikurangi `tarik`), mencegah pembukaan fasilitas pinjaman (Level 2) sebelum setoran SP diverifikasi bendahara.
-    - `appfiks/src/pages/anggota/dashboard/index.tsx`: Memisahkan akumulasi `simpananSummary` menjadi nominal sah (`pokok`, `wajib`, `lain`, `total`) dan antrean (`pendingPokok`, `pendingWajib`, `pendingTotal`, `pendingCount`).
-    - `appfiks/src/store/slices/anggotaSlice.ts`: Menyelaraskan listener `createSimpananTransaksi.fulfilled` agar pemeriksaan `isConfirmed` konsisten dengan seluruh sinonim status terverifikasi (`diterima`, `confirmed`, `terverifikasi`, `verified`, `accepted`).
-- **Kejelasan Transparansi Kartu (Card) & Notifikasi Visual Anggota:**
-  - **Kartu Simpanan e-KTA Digital & Simpanan Wajib:** Label diperbarui menjadi **"Total Simpanan Sah"** dan **"Simpanan Wajib Sah"**, dilengkapi badge dinamis `⏳ Antrean: +Rp... (Menunggu ACC)` bila ada setoran pending.
-  - **Banner Notifikasi Antrean Verifikasi:** Menyediakan notifikasi visual kotak kuning di halaman Dashboard dan halaman Simpanan jika terdapat setoran pending, merinci jumlah antrean dan total nominal yang sedang diproses oleh Bendahara.
-  - **Anti-Overpay & Form Modal Simpanan Pokok:** Menampilkan informasi transparan di `MemberDepositModal` saat ada setoran SP dalam antrean, serta membatasi setoran baru maksimal sebesar `maxAllowedPokokDeposit = Math.max(0, remainingPokok - pendingPaidPokok)` agar kuota batas Rp1.000.000 tidak terlampaui.
-  - **Pemberitahuan Status Pinjaman:** Menyediakan notifikasi edukatif di halaman Pinjaman jika pembukaan Level 2 sedang menunggu verifikasi setoran Simpanan Pokok oleh bendahara.
-- **Verifikasi Terminal Bebas Regresi (GEMINI.md §13 — Non-Token-Heavy):**
-  - `npm --prefix appfiks run build`: Lulus 100% (`tsc -b && vite build` sukses dengan exit code 0, 2216 modules ditransformasi tanpa kesalahan).
+### Diubah (Redesign Detail Notifikasi Bergaya Fintech Mobile — Lokal)
+- **Halaman Detail Notifikasi Dedicated (`Mobile_apps/lib/screens/notifications/notification_screen.dart`):**
+  - Mengganti bottom sheet detail lama dengan `NotificationDetailScreen` (navigasi `MaterialPageRoute`) yang mengadopsi gradasi Emerald-to-Canvas `HomeScreen`, floating hero card `24px` dengan double-ring emblem, status pill, metrik/nominal utama (`highlightValue`), kartu pesan lengkap, kartu rincian struk bergaya `SavingsScreen` dengan salin No. Referensi (`Clipboard` + `HapticFeedback` + `TopNotification`), banner keaslian koperasi, tombol tandai belum dibaca di header, serta sticky pill CTA di bawah.
+- **Verifikasi:** `flutter analyze --no-fatal-infos Mobile_apps/lib/screens/notifications/notification_screen.dart` lulus (`exit code 0`, `0` error, `0` warning).
+
+### Diubah (Header Sapaan Home Mobile Apps — Lokal)
+- **Header Beranda (`Mobile_apps/lib/screens/home/home_screen.dart`):**
+  - Menghapus pill badge `PURNA PMI` dan teks nomor anggota di atas nama pada hero header Home, lalu menggantinya dengan sapaan dinamis berbasis waktu (`_resolveGreetingEyebrow()`: `Sampurasun • Selamat Pagi/Siang/Sore/Malam`) disertai nama anggota di bawahnya.
+- **Verifikasi:** `flutter analyze --no-fatal-infos --no-fatal-warnings Mobile_apps/lib/screens/home/home_screen.dart` lulus (`exit code 0`, `0` error/warning).
+
+### Ditambahkan & Diubah (Persiapan Konteks AI & Migrasi Folder Workspace ke `MigrantCare` — Lokal)
+- **Aturan Memori Workspace (`AGENTS.md`):** Menambahkan panduan konteks monorepo menyeluruh di root proyek yang otomatis dimuat Antigravity untuk folder `MigrantCare` (struktur 3 aplikasi, fakta PostgreSQL, konfigurasi USB & AI, UI/UX terbaru, serta tautan transkrip riwayat).
+- **Normalisasi Path Relatif (`CHANGELOG.md`):** Mengubah tautan absolut lama menjadi tautan relatif [`data_acc.md`](data_acc.md) agar seluruh dokumentasi tetap portabel setelah perubahan nama folder.
+
+### Ditambahkan & Diperbaiki (Tampilan Detail & Sinkronisasi Notifikasi Mobile — Lokal)
+- **Detail Notifikasi & Data Real Akun (`Mobile_apps/lib/screens/notifications/notification_screen.dart`):**
+  - Menambahkan `_showNotificationDetailSheet()` ketika item notifikasi diketuk: otomatis menandai terbaca, menampilkan banner ikon & kategori, isi lengkap notifikasi, kotak metadata terstruktur (`Sumber / Pengirim`, `Waktu`, `Kode Referensi`, `Kategori`), tombol `Belum Dibaca`, serta tombol aksi navigasi ke tab terkait.
+  - Menyajikan notifikasi dinamis dari data nyata `AppState` (angsuran terlambat/aktif, transaksi simpanan terbaru, level akses anggota), siaran `/api/notifications`, serta `RefreshIndicator`.
+- **Auto-Host Endpoints Notifikasi (`Mobile_apps/lib/services/api_service.dart`):**
+  - Membungkus `getNotifications`, `postBroadcastNotification`, dan `deleteBroadcastNotification` menggunakan `_runWithAutoHost()`.
+- **Verifikasi:** `flutter analyze --no-fatal-infos --no-fatal-warnings Mobile_apps/lib` lulus penuh (`exit code 0`, `0` error/warning).
+
+### Ditambahkan & Diperbaiki (Foto Sampul Kartu Home & Detail Kabar Koperasi — Lokal)
+- **Foto Sampul & Desain Konsisten (`Mobile_apps/lib/screens/home/home_screen.dart`, `Mobile_apps/assets/images/news_shu.jpg`, `news_umkm.jpg`, `news_pelatihan.jpg`):**
+  - Menambahkan 3 aset foto lokal beresolusi tinggi sebagai sampul default & fallback offline serta helper `_buildNewsCoverPhoto()` yang memprioritaskan `imageUrl` dari CMS backend.
+  - Memperbarui kartu **Kabar Koperasi & Info Desa** di beranda menjadi desain editorial berfoto (`height: 236`, foto `106px` dengan overlay badge kategori), menyamakan thumbnail `78x78` pada modal **Lihat Semua**, dan menampilkan foto sampul penuh (`196px`) di tampilan detail `_showNewsDetailSheet`.
+- **Verifikasi:** File `news_shu.jpg`, `news_umkm.jpg`, `news_pelatihan.jpg` terverifikasi di `Mobile_apps/assets/images/` dan `flutter analyze --no-fatal-infos --no-fatal-warnings Mobile_apps/lib/screens/home/home_screen.dart` lulus (`exit code 0`).
+
+### Diperbaiki (Akurasi Output, Fallback & Aksi Cepat Sahabat AI — Lokal)
+- **Backend AI Controller (`api/app/Http/Controllers/Ai/AiConsultantController.php`):**
+  - Menambahkan `extractGeminiText()` yang menggabungkan seluruh `parts` non-`thought` agar jawaban Gemini tidak terpotong di tengah kata (`parts[0]` bug) dan tidak membocorkan blok reasoning internal model.
+  - Memperbarui `resolveActiveModels()` ke model aktif (`gemini-flash-lite-latest`, `gemini-3.8-flash`, `gemini-3.5-flash-lite`, `gemini-flash-latest`) menggantikan `gemini-2.5-flash` / `gemini-2.0-flash` yang menghasilkan HTTP `404`, lengkap dengan batas anggaran waktu request `18s`.
+  - Mengganti aturan hardcode lama pada `buildSystemPrompt()` dengan data nyata dari tabel `jenis_simpanan` dan `jenis_pinjaman`, honorifik berbasis `jenis_kelamin`, rincian angsuran lunas/terlambat, serta menyusun ulang `generateSmartFallback()` agar seluruh aksi cepat (`Hitung Modal Usaha`, `Sisa Angsuran`, `Catat Kas Warung`, `Aturan Pinjaman`, `Setor Sukarela`) terjawab spesifik saat Gemini mengalami `503`.
+- **Mobile AI Client, Fallback & Formatter (`Mobile_apps/lib/services/api_service.dart`, `app_state.dart`, `loan_model.dart`, `formatted_ai_text.dart`, `home_screen.dart`):**
+  - Membungkus `sendAiChat`, `analyzeBusinessAi`, dan `scanReceiptAi` ke `_runWithAutoHost()` (dan timeout chat `28s`) agar kompatibel penuh dengan USB `adb reverse`.
+  - Memperbaiki `_buildOfflineAiFallback()` dan sapaan awal di `AppState` agar mengikuti gaya bahasa AI terpilih serta data real `LoanRecord` (menambah `paidInstallmentsCount` & `dueInstallmentsCount`), membersihkan heading `###` / pembatas `---` / backtick di `FormattedAiText`, serta menyelaraskan kartu insight AI & aksi tab Simpanan (`onNavigateTab(2)`) di `HomeScreen`.
+- **Verifikasi:** `php -l api/app/Http/Controllers/Ai/AiConsultantController.php` lulus; `flutter analyze --no-fatal-infos --no-fatal-warnings` pada 5 file Dart tersentuh lulus (`exit code 0`); serta pengujian 5 prompt aksi cepat sebagai akun `Ashen Kuraesin` menghasilkan data simpanan, sisa pinjaman, tunggakan `4` angsuran `Rp 2.080.000`, dan kalkulasi kas warung `Rp 350.000 - Rp 200.000 = Rp 150.000` dengan akurat.
+
+### Ditambahkan & Diperbaiki (Detail Kabar Koperasi & Info Desa di Mobile Apps — Lokal)
+- **Tampilan Detail & Daftar Lengkap (`Mobile_apps/lib/screens/home/home_screen.dart`):**
+  - Menambahkan interaksi ketuk (`InkWell`) pada setiap kartu `Kabar Koperasi & Info Desa` dan indikator `Detail`, serta tombol `Lihat Semua` untuk membuka daftar lengkap (`_showAllNewsSheet`).
+  - Menambahkan `_showNewsDetailSheet()` dengan desain bottom sheet konsisten `AppColors` (foto dokumentasi CMS via `_resolveCmsImageUrl` atau banner gradient fallback, chip kategori/tanggal/lokasi, teks isi lengkap, kotak keterangan resmi, dan tombol aksi cepat kontekstual).
+- **Verifikasi:** `flutter analyze --no-fatal-infos --no-fatal-warnings Mobile_apps/lib/screens/home/home_screen.dart` lulus (`exit code 0`, `0` error/warning).
+
+### Diperbaiki (Konektivitas API Debugging Mobile USB & Wi-Fi — Lokal)
+- **Host Detection & Kandidat Base URL (`Mobile_apps/lib/services/api_service.dart`):**
+  - Mengarahkan prioritas utama koneksi Android ke `http://127.0.0.1:8000/api` untuk mendukung debugging via USB (`adb reverse tcp:8000 tcp:8000`).
+  - Menambahkan IP Wi-Fi laptop terbaru (`192.168.1.103:8000`) ke dalam kandidat host fallback.
+  - Mengubah probing URL pada `_probeReachableBaseUrl()` agar berjalan serentak (paralel) dengan timeout 1.8 detik per kandidat tanpa jeda buatan, sehingga host yang aktif langsung terpilih instan.
+- **Verifikasi:** Perangkat fisik terdeteksi via ADB (`6da11ba6`), port reverse `tcp:8000` berhasil dipasang, request dari HP ke backend menghasilkan `HTTP/1.1 200 OK`, dan `flutter analyze --no-fatal-infos --no-fatal-warnings Mobile_apps/lib/services/api_service.dart` lulus tanpa fatal error (exit code `0`).
+
+### Diperbaiki (Stabilisasi Transisi Menu Dashboard Pengurus — Lokal)
+- **CSS Transisi Halaman (`appfiks/src/index.css`):** Mengubah `@keyframes page-transition-enter` dari `opacity: 0; transform: translateY(6px)` (`220ms`) menjadi transisi opacity murni (`opacity: 0.92` → `1`, `140ms ease-out`) tanpa `transform` agar konten tidak meloncat naik dan konteks `position: sticky` tetap stabil.
+- **Layout Admin (`appfiks/src/layouts/AdminLayout.tsx`):** Menghapus state/timer buatan `isPageSwitching` (`200ms`) yang menukar `<Outlet />` ke `<AdminModuleSkeleton />` saat perpindahan rute, dan langsung merender `<Suspense fallback={<AdminModuleSkeleton ... />}><Outlet /></Suspense>` tanpa wrapper `key` + `page-transition-enter`.
+- **Root Layout & Scroll Sync (`appfiks/src/layouts/RootLayout.tsx`):** Menjalankan reset scroll hanya saat `window.scrollY > 0` menggunakan `window.lenis?.scrollTo(0, { immediate: true })` (dengan fallback `window.scrollTo({ top: 0, behavior: "instant" })`), serta menghapus kelas `page-transition-enter` pada wrapper luar area `admin`/`member`.
+- **Sidebar Dock & Navbar Pengurus (`appfiks/src/components/navigation/SectionNav.tsx`, `appfiks/src/components/ui/AuthNavbar.tsx`):** Menambahkan `w-full` pada kontainer dock (`flex w-full flex-col items-center gap-1.5`), mengganti `scale-105` + `transition-all duration-200` dengan `transition-colors duration-150` di `SectionNav.tsx`, serta mempertahankan `font-semibold` konsisten (tanpa lompat ke `font-bold`) + `transition-colors duration-150` pada tab aktif `AuthNavbar.tsx`.
+- **Verifikasi:** `npm --prefix appfiks run build` (`tsc -b && vite build`) lulus (`exit code 0`, `✓ 2430 modules transformed.`, `✓ built in 1.93s`).
+
+### Ditambahkan, Diubah & Diperbaiki (Audit & Penyelarasan Penuh Website, Mobile Pengurus, 7 Peran, Notifikasi & SSO Sosial — Lokal)
+
+- **Tahap 1 — Website `appfiks/` & Rate Limiter Backend (`api/app/Providers/RouteServiceProvider.php`):**
+  - **Dukungan Penuh Peran `admin` di Portal Web (`types/auth.ts`, `autentikasiSlice.ts`, `config/access.ts`, `router/index.tsx`, `router/guards.tsx`, `MemberLayout.tsx`, `services/rbac.ts`, `UsersView.tsx`, `peran.tsx`, `hak-akses.tsx`, `ProfileSettingsModal.tsx`):** Menambahkan peran `admin` agar setara dengan `ketua` di seluruh alur autentikasi, garda route, RBAC menu, manajemen pengguna/peran, dan modal profil.
+  - **Penyelarasan RBAC & Antrean Pinjaman / Keanggotaan (`services/rbac.ts`, `LoanQueueView.tsx`, `StatusBadge.tsx`, `pengajuan.tsx`, `pencairan.tsx`, `verifikasi.tsx`, `calon.tsx`, `AdminLayout.tsx`):** Memberikan izin `loans.review` & `loans.approve` kepada `bendahara` (mencocokkan middleware `role:admin,bendahara,ketua`), menormalisasi payload snake_case Laravel di `LoanQueueView` & mengirimkan `nominal` + `metode_pembayaran` pada `pencairan.tsx`, memperbaiki filter `verifikasi.tsx` ke `menunggu_verifikasi`, menjaga tombol aksi di `calon.tsx` berdasarkan hak akses, mencegah `AdminLayout.tsx` menembak endpoint 403 (`/log-audit`, `/akuntansi/*`, `/shu/*`, `/cms/admin/*`) saat dimuat oleh peran `sekretaris`/`bendahara`, serta menaikkan `RateLimiter::for('api')` ke `300/menit` guna mencegah galat `429` saat preload dashboard.
+  - **SHU Anggota Terkoneksi API Nyata (`pages/anggota/shu/index.tsx`, `pages/anggota/shu/riwayat.tsx`, `shuApi.ts`, `shuSlice.ts`):** Memuat `/periode-shu`, `/hasil-alokasi-shu`, `/hasil-shu-penerima?id_anggota=...&all=1`, `/detail-hasil-shu`, `/pembayaran-shu`, dan `/komponen-skema-shu` secara paralel serta menghapus dead-call `saveDistributionRules`.
+- **Tahap 2 — Aplikasi Mobile Pengurus (`Mobile_apps/lib/services/api_service.dart`, `app_state.dart`, `officer_main_scaffold.dart`, `admin_management_screen.dart`):**
+  - **Normalisasi Respon & Perbaikan Parsing Nominal Desimal (`api_service.dart`, `officer_main_scaffold.dart`):** Memetakan respon snake_case backend ke kontrak UI untuk `getAdminMembers`, `getAdminSavings`, `getAdminLoans`, `getAdminPayments`, `getCashTransactions`, `getInventoryItems`, `getAuditLogs`, dan mengalihkan `getAdminOfficers` ke `/admin/users`; memperbaiki `_toInt()` / `_parseIntAmount()` agar string desimal `".00"` dari PostgreSQL tidak terlipat 100x menjadi integer tanpa titik desimal.
+  - **Perbaikan Payload & Upload Multipart (`api_service.dart`, `officer_main_scaffold.dart`, `app_state.dart`):** Menambahkan `getFinanceCategories()`, memilih kategori riil & `dicatat_oleh` pada `_showAddCashDialog()` / `postCashTransaction()`, menyelaraskan field `postInventoryItem()` + input umur manfaat pada `_showAddInventoryDialog()`, menyertakan `nominal` & `metode_pembayaran` di `disburseApprovedLoan()`, mengubah `uploadCmsImage()` ke `http.MultipartRequest` (`image` file field) + auto-upload gambar base64 saat `postCmsGallery`/`updateCmsHero`, menghapus tombol hapus transaksi simpanan yang melanggar integritas keuangan (`422`), dan menegakkan batas RBAC UI (`pengawas` read-only, otoritas terpisah `sekretaris`/`bendahara`/`ketua`/`admin`, serta pencegahan fetch `/log-audit` oleh `sekretaris`/`bendahara`).
+- **Tahap 3 — Notifikasi Siaran & Akun Sosial / SSO Login Backend (`api/`):**
+  - **Migrasi, Model, Controller & Rute (`2026_11_22_000001_create_notifikasi_and_social_accounts_tables.php`, `NotifikasiSiaran.php`, `UserSocialAccount.php`, `User.php`, `AuthController.php`, `NotifikasiSiaranController.php`, `SocialAccountController.php`, `routes/api.php`):** Menambahkan tabel `notifikasi_siaran` & `user_social_accounts` ber-guard sequence PostgreSQL, endpoint `GET /api/notifications`, `POST/DELETE /api/admin/notifications` (`role:admin,ketua,sekretaris,bendahara`), serta `GET/POST/DELETE /api/auth/social-accounts*`, `GET /api/auth/social-accounts/public`, dan `POST /api/auth/social-login`.
+- **Verifikasi Terminal:** `php -l` seluruh file PHP, `php api/artisan migrate --force`, `php api/artisan route:list`, uji HTTP E2E seluruh 7 peran + RBAC + CRUD notifikasi + linking/login sosial + burst 80 request (`TOTAL_FAILURES=0`, `HTTP_429=0`), `npm --prefix appfiks run build` (`tsc -b && vite build` dalam `2.21s`), `flutter analyze --no-fatal-warnings --no-fatal-infos Mobile_apps` (`0` error), dan `flutter build apk --debug` (`app-debug.apk`) seluruhnya lulus.
+
+### Diperbaiki (Deteksi Otomatis Host API Mobile & Penghapusan Ketergantungan IP Statis `192.168.1.182` — Lokal)
+
+- **Auto-Discovery & Failover Host Backend (`Mobile_apps/lib/services/api_service.dart`):**
+  - **Akar Masalah:** `ApiService.baseUrl` mematok IP Wi-Fi statis `192.168.1.182:8000`, sehingga saat IP Wi-Fi DHCP mesin host berubah menjadi `192.168.1.27`, aplikasi di Android Emulator terkena `TimeoutException after 0:00:10.000000: Future not completed` pada `/api/auth/login` meskipun `php artisan serve --host=0.0.0.0 --port=8000` aktif.
+  - Mengubah default Android ke `http://10.0.2.2:8000/api` (loopback host Android Emulator) serta menambahkan mekanisme `resolveBaseUrl()` dan `_runWithAutoHost()` yang mem-probe kandidat (`10.0.2.2:8000`, `192.168.1.27:8000`, `127.0.0.1:8000` untuk `adb reverse`, dan fallback `192.168.1.182:8000`) melalui endpoint publik `/api/pengaturan-pembayaran`, otomatis retry sekali saat koneksi timeout/gagal, serta menghasilkan pesan error koneksi yang informatif via `_formatConnectionError()`.
+  - **Verifikasi Terminal:** `C:\flutter\bin\flutter.bat analyze Mobile_apps/lib/services/api_service.dart` lulus (`No issues found`, `5.7s`) dan `flutter analyze --no-fatal-warnings --no-fatal-infos Mobile_apps` lulus (exit code `0`, `0` error Dart).
+
+### Diperbaiki (Kompatibilitas Build Android Gradle 9.5.0, AGP 9.3.1, Kotlin 2.4.20 & `CardThemeData` Flutter 3.50.1 — Lokal)
+
+- **Pembaruan Toolchain Android Gradle untuk Flutter 3.50.1 (`Mobile_apps/android/gradle/wrapper/gradle-wrapper.properties`, `Mobile_apps/android/settings.gradle.kts`, `Mobile_apps/android/app/build.gradle.kts`, `Mobile_apps/android/gradle.properties`):**
+  - **Akar Masalah:** Setelah SDK Flutter di mesin naik ke `3.50.1` (`Dart 3.14.0`), `flutter run` gagal pada `Gradle task assembleDebug` karena `gradle-8.10.2` berada di bawah batas minimum Flutter (`9.3.1`), diikuti target minimum AGP `9.1.1` / Kotlin `2.4.10` / Java `17`.
+  - Memperbarui Gradle wrapper dari `8.10.2` ke `9.5.0`, AGP (`com.android.application`) dari `8.7.0` ke `9.3.1`, Kotlin (`org.jetbrains.kotlin.android`) dari `1.8.22` ke `2.4.20`, serta menyelaraskan `app/build.gradle.kts` ke `ndkVersion = flutter.ndkVersion`, `JavaVersion.VERSION_17`, dan `kotlin { compilerOptions { jvmTarget = JvmTarget.JVM_17 } }` (menghilangkan `kotlinOptions` lama) bersama flag migrator `android.builtInKotlin=false` & `android.newDsl=false` di `gradle.properties`.
+- **Workaround Subproject Plugin `:file_picker` (`Mobile_apps/android/build.gradle.kts`):**
+  - **Akar Masalah:** `file_picker` `11.0.3` melewati penerapan plugin `org.jetbrains.kotlin.android` saat mendeteksi `AGP >= 9` dengan asumsi `builtInKotlin=true`, sehingga saat `android.builtInKotlin=false` aktif (untuk menjaga kompatibilitas plugin lain seperti `shared_preferences_android` & `webview_flutter_android`), `:file_picker` gagal dikompilasi dan memicu `error: cannot find symbol class FilePickerPlugin` pada `GeneratedPluginRegistrant.java`.
+  - Menambahkan hook `plugins.withId("com.android.library")` pada `subprojects` untuk `:file_picker` guna menerapkan `org.jetbrains.kotlin.android` dengan `JvmTarget.JVM_17` ketika `android.builtInKotlin=false`.
+- **Perbaikan Compile Error Material 3 Theme (`Mobile_apps/lib/theme/app_theme.dart`):**
+  - Mengganti `CardTheme(...)` pada `ThemeData.cardTheme` (baris 201) menjadi `CardThemeData(...)` agar sesuai tanda tangan parameter Flutter `3.50.1` (`argument_type_not_assignable`).
+- **Verifikasi Terminal:** `C:\flutter\bin\flutter.bat build apk --debug` di `Mobile_apps` lulus (exit code `0`, menghasilkan `build\app\outputs\flutter-apk\app-debug.apk`) dan `C:\flutter\bin\flutter.bat analyze --no-fatal-warnings --no-fatal-infos Mobile_apps` lulus (exit code `0`, 0 error Dart dari 58 info/warning lint).
+
+### Diubah & Diperbaiki (Input Nominal Manual Inline di Setoran Simpanan & Auto-Open WebView/Browser DOKU — Lokal)
+
+- **Input Nominal Manual Langsung (`Mobile_apps/lib/screens/savings/deposit_screen.dart`):**
+  - Menambahkan kolom `TextField` input nominal manual langsung di bawah quick preset chips (`Pilih Nominal Setoran`) yang tersinkronisasi dua arah dengan chips dan pilihan jenis simpanan (`Sukarela`, `Wajib`, `Pokok`), menggantikan dialog pop-up terpisah sehingga angka nominal manual (misal Rp 75.000) langsung terbawa ke sesi Checkout DOKU / QRIS.
+- **Auto-Launch WebView DOKU & Fallback Native `MainActivity` (`Mobile_apps/lib/widgets/doku_checkout_sheet.dart`):**
+  - Mengubah `DokuCheckoutSheet` agar otomatis langsung membuka halaman Checkout DOKU di WebView (`_DokuWebViewScreen`) segera setelah invoice DOKU dibuat, dengan QR tautan dibuat opsional (`Tampilkan Kode QR Link`).
+  - Menambahkan fallback ke channel native Android `MethodChannel('com.koperasi.indramayu/device_accounts')` → `openExternalUrl` (sudah terkompilasi di APK `MainActivity.kt`) apabila build APK berjalan belum me-rebuild plugin `webview_flutter`/`url_launcher`, sehingga DOKU Checkout tetap bisa dibuka di Chrome sambil menyarankan Stop & `flutter run` ulang 1x untuk WebView in-app.
+  - **Verifikasi Terminal:** `C:\flutter\bin\flutter.bat analyze Mobile_apps/lib/screens/savings/deposit_screen.dart Mobile_apps/lib/widgets/doku_checkout_sheet.dart` lulus (`No issues found`, `2.6s`).
+
+### Diperbaiki (Layar Putih Kosong pada In-App WebView DOKU Checkout — Lokal)
+
+- **Await Inisialisasi `WebViewController`, User-Agent Mobile Chrome & Fallback Otomatis Blank-SPA (`Mobile_apps/lib/widgets/doku_checkout_sheet.dart`):**
+  - **Akar Masalah:** Halaman `https://staging.doku.com/checkout-link-v2/...` menggunakan Angular SPA (`<app-root>`) dengan bundle ES module (`type="module"`) dan cookie WAF (`acw_tc`), sementara `setJavaScriptMode(JavaScriptMode.unrestricted)` serta konfigurasi controller sebelumnya tidak di-`await` sebelum `loadRequest()` dipanggil sehingga `app-root` dapat gagal ter-render menjadi putih kosong di WebView emulator.
+  - Menyusun ulang urutan inisialisasi dengan meng-`await` `setJavaScriptMode(JavaScriptMode.unrestricted)`, `setBackgroundColor`, `setUserAgent` (Chrome Mobile Android), `setOnConsoleMessage`, dan `setNavigationDelegate` sebelum `loadRequest()`.
+  - Menambahkan deteksi otomatis pasca-muat (`onPageFinished` + pengecekan DOM `app-root`): bila WebView emulator tetap kosong (`children.length == 0` dan `innerText.length == 0`), layar otomatis menampilkan **QR Code Checkout DOKU (`QrImageView`)** beserta tombol **`Buka di Browser Chrome`** (`LaunchMode.inAppBrowserView` → `externalApplication` → `platformDefault`).
+  - **Verifikasi Terminal:** `C:\flutter\bin\flutter.bat analyze Mobile_apps/lib/widgets/doku_checkout_sheet.dart` (`No issues found`, `1.7s`) dan `--no-fatal-warnings --no-fatal-infos Mobile_apps` lulus (exit code `0`).
+
+### Ditambahkan & Diperbaiki (Tampilan QRIS Langsung Pure-Dart & Guard Anti-Error `WebViewPlatform` — Lokal)
+
+- **Kartu QRIS Instan (`qr_flutter`) & Proteksi WebView (`Mobile_apps/pubspec.yaml`, `Mobile_apps/pubspec.lock`, `Mobile_apps/lib/widgets/doku_checkout_sheet.dart`):**
+  - **Akar Masalah:** Sebelum aplikasi mengalami cold rebuild APK (`flutter run`), `WebViewController()` pada build APK lama melempar `AssertionError ('WebViewPlatform.instance != null')` di dalam `_DokuWebViewScreenState` dan memunculkan layar merah, selain sebelumnya juga belum menampilkan kode QR langsung di sheet DOKU.
+  - Menambahkan paket pure-Dart `qr_flutter: ^4.1.0` (`qr: ^3.0.3`) untuk menampilkan kode QR tautan Checkout DOKU beserta nominal & nomor invoice secara langsung di dalam `DokuCheckoutSheet` (langsung muncul meskipun tanpa native rebuild).
+  - Mengubah pembuatan `WebViewController()` agar dievaluasi dan ditangkap (`try/catch`) sebelum navigasi (`_openCheckoutUrl`), sehingga bila `WebViewPlatform.instance` belum siap, aplikasi tidak lagi mendorong `_DokuWebViewScreen` dan otomatis fallback ke `url_launcher` / salin tautan + `TopNotification`.
+  - **Verifikasi Terminal:** `flutter pub add qr_flutter` lulus (exit code `0`); `C:\flutter\bin\flutter.bat analyze Mobile_apps/lib/widgets/doku_checkout_sheet.dart` (`No issues found`, `2.5s`) dan `--no-fatal-warnings --no-fatal-infos Mobile_apps` lulus (exit code `0`).
+
+### Diperbaiki (Visibilitas Ikon `ElevatedButton.icon` Tombol Kamera Material 3 — Lokal)
+
+- **Penyelarasan `iconColor` Tema Global & Override Tombol Latar Terang (`Mobile_apps/lib/theme/app_theme.dart`, `Mobile_apps/lib/screens/savings/deposit_screen.dart`, `Mobile_apps/lib/screens/savings/savings_screen.dart`, `Mobile_apps/lib/screens/loans/pay_installment_screen.dart`, `Mobile_apps/lib/screens/profile/profile_screen.dart`, `Mobile_apps/lib/screens/admin/officer_main_scaffold.dart`):**
+  - **Akar Masalah:** Di Flutter Material 3 (`useMaterial3: true`), `ElevatedButton.styleFrom` mewarisi `iconColor` dari `colorScheme.primary` (`AppColors.primary`), membuat ikon kamera (`Icons.camera_alt_rounded`) pada tombol **`Kamera`** di `DepositScreen` menyatu/hilang dengan latar `AppColors.primary`.
+  - Menetapkan `iconColor: Colors.white` pada `AppTheme.lightTheme.elevatedButtonTheme`, menambahkan `color: Colors.white` & `iconColor: Colors.white` pada tombol **Kamera** di `deposit_screen.dart`, serta menyematkan `iconColor` kontras pada tombol `ElevatedButton.icon` berlatar putih/emerald-muda/emas (`savings_screen.dart`, `pay_installment_screen.dart`, `profile_screen.dart`, `officer_main_scaffold.dart`).
+  - **Verifikasi Terminal:** `C:\flutter\bin\flutter.bat analyze` pada file terkait dan `--no-fatal-warnings --no-fatal-infos Mobile_apps` lulus (exit code `0`).
+
+### Diperbaiki (Tampilan Halaman Checkout DOKU In-App WebView & Notifikasi Fallback di Bottom Sheet — Lokal)
+
+- **Layar In-App WebView & Multi-Fallback Browser DOKU (`Mobile_apps/pubspec.yaml`, `Mobile_apps/pubspec.lock`, `Mobile_apps/lib/widgets/doku_checkout_sheet.dart`):**
+  - **Akar Masalah:** `ScaffoldMessenger.showSnackBar()` di dalam `showModalBottomSheet` dirender di belakang modal overlay sehingga tidak terlihat ketika `url_launcher` gagal (misalnya sebelum native rebuild atau tanpa browser default), membuat tombol **Buka Halaman Bayar DOKU** terkesan tidak merespons.
+  - Menambahkan paket `webview_flutter: ^4.13.0` (`_DokuWebViewScreen`) agar halaman Checkout DOKU terbuka langsung di dalam aplikasi lengkap dengan tombol **Sudah Bayar? Cek Status Otomatis** dan menu browser eksternal.
+  - Menambahkan fallback berantai `url_launcher` (`inAppBrowserView` -> `externalApplication` -> `platformDefault`), pratinjau tautan `SelectableText(checkoutUrl)`, kotak status inline di dalam sheet, serta mengganti SnackBar tersembunyi menjadi `TopNotification` berbasis `rootOverlay`.
+  - **Verifikasi Terminal:** `flutter pub add webview_flutter` lulus (exit code `0`); `C:\flutter\bin\flutter.bat analyze Mobile_apps/lib/widgets/doku_checkout_sheet.dart` (`No issues found`, `2.2s`) dan `--no-fatal-warnings --no-fatal-infos Mobile_apps` lulus (exit code `0`).
+
+### Diperbaiki (Kebocoran Data Pinjaman Mock `LOAN-2026-088` & Galat `ID Pinjaman tidak valid.` — Lokal)
+
+- **Sinkronisasi Sesi, Deteksi Token JWT 401 & Self-Heal ID Pinjaman (`Mobile_apps/lib/providers/app_state.dart`, `Mobile_apps/lib/services/api_service.dart`, `Mobile_apps/lib/screens/auth/login_screen.dart`, `api/.env`):**
+  - **Akar Masalah:** Saat aplikasi dijalankan ulang dengan sesi JWT yang kedaluwarsa (> 60 menit default `JWT_TTL`), `AppState.restoreSession()` tidak membersihkan default mock `_activeLoan` (`LOAN-2026-088` / *Warung Sembako & Olahan Mangga "Berkah Purna"*), tidak menunggu `fetchUserDataFromApi()`, dan `ApiService.getMe()` mengembalikan `null` diam-diam pada HTTP `401` sehingga UI terjebak menampilkan data mock lama dan gagal parsing `int.tryParse('LOAN-2026-088')` saat menekan **Lanjut ke DOKU QRIS**.
+  - Menambahkan `ApiService.lastUnauthorized` pada `getMe()` HTTP `401`, mereset `_activeLoan`/`_loanHistory`/`_savingsHistory` saat `restoreSession()` dan `logout()`, memicu `logout()` otomatis bila token lama tidak lagi valid (`401`), memaksa `createDokuCheckout()` menyinkronkan ulang data API sebelum validasi, serta memperpanjang `JWT_TTL=10080` di `api/.env` dan menyelaraskan tombol **Demo Login** (`login_screen.dart`) ke akun riil PostgreSQL `ashen_kuraesin@koperasi.id` (`AGT-2025-002`).
+  - **Verifikasi Terminal:** `php api/artisan config:clear` lulus; uji HTTP `POST /api/auth/login` + `POST /api/payment-gateway/doku/create` melalui `http://192.168.1.182:8000` untuk akun `ashen_kuraesin@koperasi.id` (`id_pinjaman: 2`) menghasilkan checkout URL `https://staging.doku.com/checkout-link-v2/...`; dan `flutter analyze` lulus (`No issues found` pada 3 file terkait; exit code `0` seluruh `Mobile_apps`).
+
+### Diubah (Penyederhanaan Pilihan Metode Pembayaran Mobile: Hanya DOKU QRIS & Bayar di Tempat — Lokal)
+
+- **Layar Setoran Simpanan & Bayar Angsuran (`Mobile_apps/lib/screens/savings/deposit_screen.dart`, `Mobile_apps/lib/screens/loans/pay_installment_screen.dart`, `Mobile_apps/lib/models/savings_model.dart`, `Mobile_apps/lib/services/api_service.dart`, `Mobile_apps/lib/widgets/doku_checkout_sheet.dart`):**
+  - Menghapus opsi transfer rekening manual Bank Mandiri & Agen BRILink dari antarmuka pemilihan metode bayar di Mobile Apps sehingga pengguna hanya memilih antara **`DOKU QRIS`** (default, membuka DOKU Checkout Sandbox + cek status realtime) dan **`Bayar di Tempat`** (setor/bayar tunai langsung di Kantor Koperasi Desa PMI Indramayu → `TUNAI`), sambil mempertahankan kartu unggah struk/screenshot untuk **AI Vision OCR**.
+  - Memperbarui `PaymentChannel.methodLabel` (`DOKU QRIS`, `Bayar di Tempat`) dan `ApiService._normalizePaymentMethod()` untuk mengenali alias `DOKU`/`QRIS` dan `TEMPAT`/`TUNAI` tanpa merusak pembacaan riwayat transaksi lama.
+  - **Verifikasi Terminal:** `flutter analyze` pada 5 file Dart yang diubah (`No issues found`) dan `C:\flutter\bin\flutter.bat analyze --no-fatal-warnings --no-fatal-infos Mobile_apps` lulus (exit code `0`).
+
+### Ditambahkan (Integrasi Payment Gateway DOKU Sandbox & AI Vision OCR Struk — Lokal)
+
+- **Backend DOKU Sandbox Checkout, Check Status, Webhook HMAC-SHA256 & Pembukuan Idempoten (`api/config/services.php`, `api/.env`, `api/.env.example`, `api/app/Services/DokuService.php`, `api/app/Http/Controllers/Keuangan/DokuPaymentController.php`, `api/app/Http/Controllers/Simpanan/TransaksiSimpananController.php`, `api/app/Http/Controllers/Pinjaman/PembayaranPinjamanController.php`, `api/routes/api.php`):**
+  - Menambahkan `DokuService` untuk pembuatan tautan Checkout DOKU (`/checkout/v1/payment`), pengecekan status realtime (`/orders/v1/status/{invoice}`), dan verifikasi tanda tangan webhook HMAC-SHA256 (`HTTP Notifications`).
+  - Mendaftarkan `POST /api/payment-gateway/doku/create` dan `GET /api/payment-gateway/doku/status/{invoice}` di bawah grup `api-auth`, serta `POST /api/payment-gateway/doku/webhook` untuk notifikasi server-to-server DOKU.
+  - Mengekstrak helper bersama `TransaksiSimpananController::validateAndResolveSimpanan`, `TransaksiSimpananController::executeSimpananTransaction`, `TransaksiSimpananController::activateMemberAfterSpIfEligible`, dan `PembayaranPinjamanController::recordSettledPayment` sehingga pelunasan DOKU Sandbox (simpanan maupun angsuran pinjaman) terbukukan atomik (`DB::transaction` + `lockForUpdate` + `Cache::lock` idempoten) ke `KeuanganService` dan jurnal otomatis tanpa duplikasi logika maupun migrasi tabel baru.
+- **Upgrade Endpoint AI Vision OCR Struk Nyata (`api/app/Http/Controllers/Ai/AiConsultantController.php`, `api/routes/api.php`):**
+  - Menambahkan `POST /api/ai/scan-receipt` terautentikasi JWT yang mengirim gambar struk (`image_base64`) ke Google Gemini Vision (`gemini-flash-lite-latest`) untuk mengekstrak nominal, tanggal, nomor referensi, kanal/bank pengirim, merchant penerima, `confidenceScore`, serta validasi kecocokan `isAmountMatching` terhadap `expected_nominal`.
+- **Integrasi DOKU Checkout Sheet & AI Vision OCR di Mobile Apps (`Mobile_apps/pubspec.yaml`, `Mobile_apps/lib/models/savings_model.dart`, `Mobile_apps/lib/models/ai_analysis_model.dart`, `Mobile_apps/lib/services/api_service.dart`, `Mobile_apps/lib/providers/app_state.dart`, `Mobile_apps/lib/widgets/doku_checkout_sheet.dart`, `Mobile_apps/lib/widgets/ocr_result_card.dart`, `Mobile_apps/lib/screens/savings/deposit_screen.dart`, `Mobile_apps/lib/screens/loans/pay_installment_screen.dart`):**
+  - Menambahkan paket `url_launcher`, kanal pembayaran `PaymentChannel.dokuGateway` pada Setoran Simpanan dan opsi DOKU Gateway pada Pembayaran Angsuran Pinjaman, bottom sheet interaktif `DokuCheckoutSheet` (buka Checkout URL DOKU + salin invoice/link + cek status bayar realtime), dan komponen terpadu `OcrResultCard`.
+  - **Verifikasi Terminal:** `php -l` pada seluruh file PHP terkait lulus; `php api/artisan route:list --path=api/ai` (3 rute) dan `--path=api/payment-gateway` (3 rute) lulus; smoke check endpoint DOKU Checkout create (`201`), DOKU status (`200`), webhook bad/valid signature (`401`/`200`), dan Gemini AI Vision OCR (`200`) lulus; serta `flutter analyze` pada 8 file Dart yang disentuh (`No issues found`) & `--no-fatal-warnings --no-fatal-infos Mobile_apps` (exit code 0) lulus.
+
+### Ditambahkan & Diperbaiki (Aktivasi Endpoint Backend Sahabat AI + Gemini LLM & Sinkronisasi Chat Mobile — Lokal)
+
+- **Aktivasi `AiConsultantController` Berbasis Skema PostgreSQL & JWT (`api/app/Http/Controllers/Ai/AiConsultantController.php`, `api/routes/api.php`, `api/config/services.php`):**
+  - **Akar Masalah:** Fitur **Sahabat AI** dan **Analisis Kelayakan Usaha AI** di Mobile selalu jatuh ke teks fallback statis karena endpoint `POST /api/ai/chat` dan `POST /api/ai/analyze-business` belum dipindahkan ke branch `revisi-satria` (hanya ada di branch `satria` lama berskema Inggris) meskipun `GEMINI_API_KEY` dan `GEMINI_MODEL=gemini-flash-lite-latest` sudah terpasang di `api/.env`.
+  - Membangun ulang `AiConsultantController` mengikuti skema PostgreSQL bahasa Indonesia (`Anggota`, `Simpanan`, `TransaksiSimpanan`, `JenisSimpanan`, `Pinjaman`, `PeriodePinjaman`, `AngsuranPinjaman`) dengan autentikasi JWT `auth('api')->user()`, standar envelope `Controller::success()`, serta konjeksi konteks finansial anggota (saldo Pokok/Wajib/Sukarela & pinjaman/angsuran berjalan) ke Google Gemini API (`gemini-flash-lite-latest`, `gemini-2.5-flash`, `gemini-2.0-flash`, `gemini-flash-latest`) lengkap dengan fallback kontekstual.
+  - Mendaftarkan `POST /api/ai/chat` dan `POST /api/ai/analyze-business` di dalam grup middleware `api-auth` pada `api/routes/api.php` dan konfigurasi `services.gemini` di `api/config/services.php`.
+- **Sinkronisasi Multi-Turn History & Proteksi Riwayat Chat Mobile (`Mobile_apps/lib/services/api_service.dart`, `Mobile_apps/lib/providers/app_state.dart`):**
+  - Menyesuaikan `ApiService.sendAiChat()` untuk membaca envelope `data['data']['reply']` maupun `data['message']` serta mengirimkan `history` percakapan terakhir agar percakapan Sahabat AI bersifat kontekstual multi-turn.
+  - Memperbaiki `AppState.fetchUserDataFromApi()` agar tidak lagi menghapus riwayat chat `_chatMessages.clear()` secara berulang saat refresh/resume kecuali saat akun anggota berubah.
+
+### Diubah (Kesinambungan Gradasi Emerald Splash → Home Screen & Maskot 3D Onboarding Dinamis — Lokal)
+
+- **Hero Gradient Ala Splash Screen, Kartu Saldo Putih & Strip Jatuh Tempo Ringkas (`Mobile_apps/lib/screens/home/home_screen.dart`, `Mobile_apps/lib/models/loan_model.dart`):**
+  - Menerapkan gradasi atmosfer vertikal **Emerald-to-White** yang sama persis dengan `SplashScreen` (`AppColors.primaryDark` → `AppColors.primary` → `AppColors.secondary` → `#A7E8CE` → `AppColors.background`) pada area header atas Beranda.
+  - Menampilkan sapaan dan badge kategori berwarna putih bersih dengan aksen glass transparan di atas langit emerald, serta menjadikan **Hero Card Saldo** mengambang dengan latar **putih bersih** (`#FFFFFF`, shadow lembut) agar kontras, lega di mata, dan selaras dari Splash → Onboarding → Home.
+  - Memindahkan pengingat angsuran jatuh tempo (`_buildDueLoanAlert`) ke **bawah 8-Grid Menu** dalam format **strip ringkas berlatar putih** (`Cicilan Bulan ke-X • Jatuh tempo 15 Mei 2026`, nominal, dan tombol `Bayar`), serta menormalisasi format tanggal ISO (`2026-05-15T00:00:00.000000Z`) di `LoanInstallment` dan `LoanRecord` menjadi format singkat Indonesia (`15 Mei 2026`) agar tidak menabrak judul.
+- **Penggantian Aset Ilustrasi Onboarding ke Maskot 3D Dinamis (`Mobile_apps/assets/images/onboarding_hero_3d.jpg`, `Mobile_apps/lib/screens/onboarding/onboarding_screen.dart`):**
+  - Mengganti ilustrasi pot statis menjadi karakter maskot **3D soft-matte dinamis** melayang menyapa dengan bintang hangat di atas gradasi emerald-ke-putih agar terasa hidup dan tidak kaku.
+  - **Verifikasi Terminal:** `C:\flutter\bin\flutter.bat analyze --no-fatal-warnings --no-fatal-infos Mobile_apps` lulus (exit code 0, 0 error Dart).
+
+### Diubah (Redesain Splash Screen & Onboarding Screen Bergaya Minimalis Emerald — Lokal)
+
+- **Redesain Minimalis Splash Screen & Onboarding Screen (`Mobile_apps/assets/images/onboarding_hero_3d.jpg`, `Mobile_apps/lib/screens/splash/splash_screen.dart`, `Mobile_apps/lib/screens/onboarding/onboarding_screen.dart`, `Mobile_apps/lib/main.dart`):**
+  - Memperbarui `SplashScreen` dengan gradasi penuh dari Emerald (`AppColors.primaryDark` → `AppColors.primary` → `AppColors.secondary`) yang memudar mulus ke putih di bagian bawah, dilengkapi logo melingkar putih + wordmark `Migrant Care` di tengah.
+  - Merancang ulang `OnboardingScreen` menjadi layar penyambutan tunggal bergaya Apple/fintech modern: setengah bagian atas menampilkan ilustrasi **3D soft-clay koperasi** (`onboarding_hero_3d.jpg`) di atas gradasi emerald-ke-putih + header logo kecil di atas, dan setengah bagian bawah berlatar putih bersih dengan headline tebal, tombol primer gelap **`Mulai Sekarang`** (langsung mengarahkan ke pendaftaran anggota `RegisterScreen`), tombol sekunder netral **`Saya Sudah Punya Akun`** (ke `LoginScreen`), serta catatan privasi ringkas.
+  - **Verifikasi Terminal:** `C:\flutter\bin\flutter.bat analyze --no-fatal-warnings --no-fatal-infos Mobile_apps` lulus (exit code 0, 0 error Dart).
+
+### Diubah (Penerapan Desain Clean 60-30-10 Opsi A pada Mobile Apps — Lokal)
+
+- **Pengurangan Dominasi Hijau & Pembersihan Surface Netral (`Mobile_apps/lib/theme/app_theme.dart`, `Mobile_apps/lib/widgets/kiko_mascot.dart`, `Mobile_apps/lib/screens/home/home_screen.dart`, `Mobile_apps/lib/screens/ai/ai_consultant_screen.dart`):**
+  - Mengubah latar belakang global (`background` & `surfaceMuted`) ke off-white/slate netral `#F8FAFC` dan border kartu `cardBorder` ke `#E2E8F0` agar mata tidak lelah oleh tint hijau berlebihan, sementara Hero Card saldo tetap memakai `AppColors.heroGradient` emerald agar konsisten dengan halaman lain.
+  - Membersihkan badge kategori anggota, ikon aktivitas terkini, kartu **Sahabat AI Usaha** di Beranda (border `#E2E8F0`, footer netral `#F8FAFC` dengan teks `#0F172A`, badge `AI` abu-abu netral `#F1F5F9`) dan kotak ikon `KikoMascotAvatar` menjadi latar slate `#F1F5F9` + border `#E2E8F0`.
+  - Merapikan layar chat **Sahabat AI** (`AiConsultantScreen`) dengan latar `#F8FAFC`, AppBar putih bersih, chip saran putih berborder `#E2E8F0`, dan tombol kirim solid `AppColors.primary`.
+  - **Verifikasi Terminal:** `C:\flutter\bin\flutter.bat analyze --no-fatal-warnings --no-fatal-infos Mobile_apps` lulus (exit code 0, 0 error Dart).
+
+### Diubah (Pembaruan Visual Avatar Sahabat AI 3D Orb & Peningkatan Ikon Eye-Catching Mobile Apps)
+
+- **Penyederhanaan Ikon Avatar Sahabat AI (`Mobile_apps/lib/widgets/kiko_mascot.dart`, `Mobile_apps/lib/screens/ai/ai_consultant_screen.dart`, `Mobile_apps/lib/screens/home/home_screen.dart`):**
+  - Menghapus tampilan foto maskot lama (`kiko_fintech_*.png`) dan avatar orb + ring tebal + corner badge yang berlebihan, lalu menggantinya dengan ikon vektor datar yang bersih dan minimalis (`Icons.auto_awesome_rounded`, `Icons.insights_rounded`, `Icons.notifications_active_rounded`, `Icons.verified_rounded`) dalam kotak lembut `AppColors.primaryLight` + border 1px `AppColors.primaryBorder`.
+  - Menggunakan ikon AI standar yang bersih pada title AppBar `AiConsultantScreen`, mengganti emoji polos pada chip saran prompt dengan ikon vektor seragam (`AppColors.primary`, `primaryDark`, `primaryMedium`, `accentDark`), serta mengubah tombol kirim chat menjadi tombol melingkar dengan `AppColors.primaryGradient`.
+- **Peningkatan Ikon Bottom Navigation & 8-Grid Menu Beranda (`Mobile_apps/lib/widgets/bottom_nav_bar.dart`, `Mobile_apps/lib/screens/home/home_screen.dart`):**
+  - Memperbarui ikon `CustomBottomNavBar` (`home_outlined/rounded`, `request_quote_outlined/rounded`, `savings_outlined/rounded` menggantikan `layers`, `auto_awesome_outlined/rounded` untuk **Sahabat AI** secara bersih tanpa background pill tambahan).
+  - Mempertahankan warna pastel lingkaran awal pada 8 ikon menu cepat di Beranda (`Setoran`, `Pinjaman`, `Cicilan`, `Sahabat AI`, `Simpanan`, `Tagihan`, `Simulasi`, `Tim Desa`) dengan ikon vektor yang lebih tajam (`storefront_rounded`, `payments_rounded`, `receipt_long_rounded`, `calculate_rounded`).
+  - **Verifikasi Terminal:** `C:\flutter\bin\flutter.bat analyze --no-fatal-warnings --no-fatal-infos Mobile_apps` lulus (exit code 0, 0 error Dart, 0 isu di seluruh file yang diubah).
+
+### Ditambahkan & Diperbaiki (Sinkronisasi & Penyambungan Aplikasi Mobile Flutter `Mobile_apps/` ke Backend Laravel `api/`)
+
+- **Penyambungan Endpoint, Envelope & Model Aplikasi Mobile (`Mobile_apps/lib/services/api_service.dart`, `Mobile_apps/lib/models/member_model.dart`, `Mobile_apps/lib/models/savings_model.dart`, `Mobile_apps/lib/models/loan_model.dart`, `Mobile_apps/lib/models/cms_model.dart`):**
+  - Menyelaraskan seluruh endpoint HTTP `ApiService` dengan rute resmi `api/routes/api.php` (tanpa `/v1`): `GET /cms/content`, `POST /auth/register-anggota` (dengan `nama_lengkap`, `nik`, `nomor_telepon`, `alamat`, `password`, `password_confirmation`, `foto_ktp`), `POST /auth/login`, `GET /auth/me`, `PUT /auth/profile`, `PUT /auth/change-password`, `GET /transaksi-simpanan/saya`, `POST /transaksi-simpanan`, `GET /jenis-pinjaman`, `GET /pinjaman` + `GET /pinjaman/{id}`, `POST /pinjaman/storeDariAnggota`, `POST /pembayaran-pinjaman`, `GET /hasil-shu-penerima`, serta rute operasional pengurus (`keuangan/overview`, `anggota`, `anggota/verifikasiAnggota`, `anggota/{id}/terima-dan-aktifkan`, `pinjaman/{id}/setujui|tolak`, `pencairan-pinjaman`, `inventaris-aset`, `log-audit`, `cms/admin/*`).
+  - Menambahkan helper parsing terstandar (`_isOk`, `_extractData`, `_extractList`, `_extractErrorMessage`) agar kompatibel dengan envelope standar Laravel (`{ status: true, message, data, error }`), object paginator (`data.data`), dan CMS (`{ success: true, data }`), serta memperbarui default IP LAN perangkat fisik ke `192.168.1.182:8000/api`.
+  - Memperbarui factory parser `MemberProfile.fromApi`, `SavingsTransaction.fromJson`, `LoanRecord.fromJson`, `LoanInstallment.fromJson`, dan `CmsServiceItem.fromJson` untuk membaca kolom skema PostgreSQL bahasa Indonesia (`anggota`, `status_keanggotaan`, `total_simpanan_pokok`, `id_transaksi_simpanan`, `nominal`, `id_pinjaman`, `periode[].angsuran[]`, `desc`/`tag`).
+- **Sinkronisasi State & Alur Pengguna Nyata (`Mobile_apps/lib/providers/app_state.dart`, `Mobile_apps/lib/screens/auth/register_screen.dart`, `Mobile_apps/lib/screens/auth/login_screen.dart`, `Mobile_apps/lib/screens/savings/deposit_screen.dart`, `Mobile_apps/lib/screens/loans/apply_loan_screen.dart`, `Mobile_apps/lib/screens/loans/pay_installment_screen.dart`):**
+  - Menghapus update optimistik palsu pada `submitDepositTransaction`, `payInstallment`, dan `submitLoanApplication`; ketiganya kini menunggu respons server backend dan hanya menyegarkan state dari API bila berhasil.
+  - Memperbarui validasi pendaftaran `RegisterScreen` menjadi minimal 8 karakter dan wajib melampirkan foto e-KTP sesuai kontrak `AuthController::registerAnggota`, serta menampilkan pesan error asli backend pada `LoginScreen`.
+  - Membuka akses `DepositScreen` khusus `Simpanan Pokok` bagi calon anggota berstatus `menunggu_sp` (`isStep3PaymentPending`) agar alur estafet pendaftaran → verifikasi berkas → setoran awal SP berjalan penuh di mobile.
+  - **Verifikasi Terminal:** `C:\flutter\bin\flutter.bat analyze --no-fatal-warnings --no-fatal-infos Mobile_apps` lulus (exit code 0, 0 error Dart) dan uji kontrak HTTP internal terhadap `api/` untuk `/cms/content`, `/auth/login`, `/auth/me`, `/transaksi-simpanan/saya`, `/pinjaman`, `/jenis-pinjaman`, dan `/hasil-shu-penerima` semuanya mengembalikan HTTP 200.
+
+### Diperbaiki (Perbaikan Error Duplikasi Import `resolveImageUrl` Pasca-Merge `iza2` pada Keanggotaan & Simpanan)
+
+- **Penghapusan Duplikasi Import `resolveImageUrl` (`appfiks/src/components/members/MemberVerificationModal.tsx`, `appfiks/src/components/savings/SavingsTransactionsView.tsx`):**
+  - Menghapus baris import ganda `import { resolveImageUrl } from "@/utils/imageUrl";` yang masuk saat merge `iza2` (`88102e8`) dan memicu error kompilasi `TS2300: Duplicate identifier 'resolveImageUrl'` ketika membuka halaman **Keanggotaan** maupun **Transaksi Simpanan**.
+
+### Diubah (Penyesuaian Navbar Atas & Sidebar Kiri Panel Pengurus — Eliminasi Duplikasi Menu Sistem)
+
+- **Konsolidasi 5 Menu Sistem Duplikat dari Navbar ke Sidebar (`appfiks/src/config/navigation.ts`, `appfiks/src/components/ui/AuthNavbar.tsx`, `appfiks/src/components/navigation/SectionNav.tsx`, `appfiks/src/components/navigation/AdminSidebar.tsx`):**
+  - Menggabungkan 5 tombol yang sebelumnya muncul ganda di Navbar atas dan Sidebar kiri (`Pengguna`, `Peran`, `Hak Akses`, `Audit Log`, `Pengaturan`) menjadi **1 menu induk `"Sistem"`** di Navbar atas (`ADMIN_MENU` menyusut dari 16 → 12 menu utama), sementara kelima sub-menunya tetap tersedia rapi di Sidebar kiri (`SectionNav.tsx`) dan mobile drawer (`AdminSidebar.tsx`) melalui sumber tunggal `SYSTEM_NAV_ITEMS`.
+  - Menambahkan `matchPrefixes` pada `NavItem` sehingga tombol `"Sistem"` di Navbar aktif saat membuka salah satu dari 5 rute sistem, serta otomatis mengarahkan ke sub-menu pertama yang boleh diakses role pengguna.
+  - Memfilter seluruh sub-menu `SectionNav` berdasarkan `canAccess(item.to, pengguna.role)` dan melengkapi ikon `Laporan` (`FileSpreadsheet`) serta `Perhitungan` (`Calculator`) di `SectionNav.tsx`.
 
 ### Diubah (Penyederhanaan Desain Footer Tanpa Link Navigasi — Logo, Identitas & Hak Cipta)
 

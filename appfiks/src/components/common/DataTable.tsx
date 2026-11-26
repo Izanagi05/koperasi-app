@@ -110,6 +110,20 @@ export default function DataTable<T>({
                   setQuery(e.target.value);
                   setPage(1);
                 }}
+                onKeyDown={(e) => {
+                  if (e.key !== "Enter" || e.nativeEvent.isComposing || !onRowClick) return;
+                  if (filtered.length === 1) {
+                    e.preventDefault();
+                    onRowClick(filtered[0]);
+                  } else if (filtered.length > 1 && query.trim() && searchText) {
+                    const q = query.trim().toLowerCase();
+                    const exact = filtered.filter((r) => searchText(r).toLowerCase() === q);
+                    if (exact.length === 1) {
+                      e.preventDefault();
+                      onRowClick(exact[0]);
+                    }
+                  }
+                }}
                 placeholder={searchPlaceholder}
                 className="w-full sm:w-64 pl-8 pr-7 py-1.5 text-xs rounded-xl border border-[#DCE3DE] focus:border-[#09A46E] focus:outline-none bg-[#F8FAF7] text-[#17211C]"
               />

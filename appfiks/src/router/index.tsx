@@ -1,5 +1,5 @@
 import { createBrowserRouter } from "react-router-dom";
-import { ROUTES } from "@/config/routes";
+import { LANDING_SECTION_ROUTES } from "@/config/routes";
 import { PageRouteSkeleton } from "@/components/ui/PageRouteSkeleton";
 import RootLayout from "@/layouts/RootLayout";
 import AuthLayout from "@/layouts/AuthLayout";
@@ -30,7 +30,10 @@ export const router = createBrowserRouter([
       />
     ),
     children: [
-      { path: ROUTES.home, ...page(() => import("@/pages/landing-page")) },
+      ...LANDING_SECTION_ROUTES.map((section) => ({
+        path: section.slug,
+        ...page(() => import("@/pages/landing-page")),
+      })),
 
       {
         loader: guestOnlyLoader,

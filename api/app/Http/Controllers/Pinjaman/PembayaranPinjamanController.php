@@ -85,11 +85,17 @@ class PembayaranPinjamanController extends Controller
                 $mergeData['catatan'] = $request->input('notes');
             }
 
-            // Tangani upload bukti_pembayaran (file multipart atau base64 data:image)
+            // Tangani upload bukti_pembayaran (file multipart atau base64 data:image) dengan auto-kompresi <= 5MB
             $buktiPath = null;
             if ($request->hasFile('bukti_pembayaran')) {
-                $path = $request->file('bukti_pembayaran')->store('bukti_pinjaman', 'public');
-                $buktiPath = '/storage/' . ltrim($path, '/');
+                $buktiPath = \App\Services\ImageCompressionService::compressAndSave(
+                    $request->file('bukti_pembayaran'),
+                    'bukti_pinjaman',
+                    1600,
+                    1600,
+                    82,
+                    'public'
+                );
             } else {
                 $rawBukti = $request->input('bukti_pembayaran') ?? $request->input('proofImage');
                 if (is_string($rawBukti) && trim($rawBukti) !== '') {

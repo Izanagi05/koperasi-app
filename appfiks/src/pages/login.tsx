@@ -4,13 +4,12 @@ import {
   Eye,
   EyeOff,
   ArrowRight,
-  ArrowLeft,
   User,
   Lock,
   AlertCircle,
-  CheckCircle2,
   HelpCircle,
-  Sparkles,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react'
 import { useAppDispatch } from '@/store/hooks'
 import { useLoading } from '@/context/LoadingContext'
@@ -18,6 +17,7 @@ import { loginWithCredentials } from '../store/slices/autentikasiSlice'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { getAuthorizedReturnPath, HOME_BY_ROLE } from '@/config/access'
 import { ROUTES } from '@/config/routes'
+import AuthSplitShowcaseLayout from '@/components/auth/AuthSplitShowcaseLayout'
 
 interface DemoRole {
   role: string
@@ -47,38 +47,45 @@ const LOGIN_TESTIMONIALS = [
 const DEMO_ROLES: DemoRole[] = [
   {
     role: 'ketua',
-    label: 'Ketua Koperasi',
+    label: 'Ketua (Ashen Kuraesin)',
     desc: 'Persetujuan akhir pinjaman & kebijakan',
-    user: 'admin / ketua',
-    identifier: 'ketua',
-  },
-  {
-    role: 'bendahara',
-    label: 'Bendahara',
-    desc: 'Kas, bank & pencairan pinjaman',
-    user: 'bendahara',
-    identifier: 'bendahara',
+    user: 'ashen_kuraesin / ketua',
+    identifier: 'ashen_kuraesin',
   },
   {
     role: 'sekretaris',
-    label: 'Sekretaris',
+    label: 'Sekretaris (Nurliawati)',
     desc: 'Verifikasi anggota & dokumen',
-    user: 'sekretaris',
-    identifier: 'sekretaris',
+    user: 'nurliawati / sekretaris',
+    identifier: 'nurliawati',
+  },
+  {
+    role: 'bendahara',
+    label: 'Bendahara (Wiwin C)',
+    desc: 'Kas, simpanan & pencairan pinjaman',
+    user: 'wiwin_c / bendahara',
+    identifier: 'wiwin_c',
   },
   {
     role: 'pengawas',
-    label: 'Dewan Pengawas',
+    label: 'Pengawas (Laely Khiyaroh)',
     desc: 'Audit kepatuhan & laporan RAT',
-    user: 'pengawas',
-    identifier: 'pengawas',
+    user: 'laely_khiyaroh / pengawas',
+    identifier: 'laely_khiyaroh',
+  },
+  {
+    role: 'pengawas2',
+    label: 'Pengawas (Winda Meylani)',
+    desc: 'Pengawas unit usaha & keuangan',
+    user: 'winda_meylani',
+    identifier: 'winda_meylani',
   },
   {
     role: 'anggota',
-    label: 'Anggota Aktif',
+    label: 'Anggota Aktif (Anisa)',
     desc: 'Simpanan & pengajuan pinjaman',
-    user: 'anisa / ashen_kuraesin',
-    identifier: 'ashen_kuraesin',
+    user: 'anisa / eha',
+    identifier: 'anisa',
   },
 ]
 
@@ -167,7 +174,18 @@ export default function LoginPage(): React.JSX.Element {
   }
 
   const handlePickDemo = (identifier: string): void => {
-    const isOfficer = ['ketua', 'bendahara', 'sekretaris', 'pengawas', 'admin'].includes(identifier)
+    const isOfficer = [
+      'ketua',
+      'bendahara',
+      'sekretaris',
+      'pengawas',
+      'admin',
+      'ashen_kuraesin',
+      'nurliawati',
+      'wiwin_c',
+      'laely_khiyaroh',
+      'winda_meylani',
+    ].includes(identifier)
     setForm({
       identifier,
       password: isOfficer ? 'password123' : 'default123',
@@ -176,56 +194,13 @@ export default function LoginPage(): React.JSX.Element {
   }
 
   return (
-    <div className="min-h-screen w-full bg-[#FAFAF8] text-stone-900 flex flex-col lg:flex-row overflow-x-hidden selection:bg-emerald-100 selection:text-emerald-900">
-      {/* ─── LEFT COLUMN: SIGN-IN FORM & HEADER ─── */}
-      <section className="w-full lg:w-[50%] xl:w-[46%] min-h-screen flex flex-col justify-between p-6 sm:p-10 lg:p-12 xl:p-16 relative z-10">
-        {/* Top bar: Back to Home + Status Badge */}
-        <div className="flex items-center justify-between gap-4 mb-8">
-          <button
-            type="button"
-            onClick={() => navigate(ROUTES.home)}
-            className="inline-flex items-center gap-2 text-xs font-bold text-stone-600 hover:text-emerald-800 transition-colors group cursor-pointer"
-          >
-            <div className="w-8 h-8 rounded-xl border border-stone-200 bg-white shadow-2xs flex items-center justify-center group-hover:border-emerald-600 group-hover:bg-emerald-50 transition-colors">
-              <ArrowLeft className="w-4 h-4 text-stone-600 group-hover:text-emerald-800 transition-transform group-hover:-translate-x-0.5" />
-            </div>
-            <span>Kembali ke Beranda</span>
-          </button>
-
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-bold tracking-wide">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse" />
-            <span>Portal Resmi Koperasi</span>
-          </div>
-        </div>
-
-        {/* Center: Main Form Card */}
-        <div className="w-full max-w-md mx-auto my-auto py-4">
-          {/* Header Brand */}
-          <div className="mb-7">
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-2xl bg-white border border-stone-200 shadow-2xs mb-4">
-              <img
-                src="/assets/logo.png"
-                alt="Logo Koperasi"
-                className="w-6 h-6 object-contain rounded-md"
-                onError={(e) => {
-                  (e.currentTarget as HTMLImageElement).style.display = 'none'
-                }}
-              />
-              <span className="text-[11px] font-bold text-stone-800">
-                Koperasi Peduli Buruh Migran
-              </span>
-            </div>
-
-            <h1 className="text-3xl sm:text-4xl font-black text-stone-950 tracking-tight leading-tight">
-              Masuk ke Portal
-            </h1>
-            <p className="text-xs sm:text-sm text-stone-600 mt-2 leading-relaxed">
-              Silakan masukkan username atau email beserta password untuk mengakses layanan anggota dan pengurus.
-            </p>
-          </div>
-
-          {/* Form */}
-          <form className="space-y-4" onSubmit={handleSubmit} noValidate>
+    <AuthSplitShowcaseLayout
+      title="Masuk ke Portal"
+      subtitle="Silakan masukkan username atau email beserta password untuk mengakses layanan anggota dan pengurus."
+      testimonial={LOGIN_TESTIMONIALS[0]}
+    >
+      {/* Form */}
+      <form className="space-y-4" onSubmit={handleSubmit} noValidate>
             {/* Error Banner */}
             {error && (
               <div
@@ -364,7 +339,19 @@ export default function LoginPage(): React.JSX.Element {
                 <HelpCircle className="w-3.5 h-3.5 text-emerald-700" />
                 <span>Petunjuk Akun Uji Coba (Demo Mode)</span>
               </span>
-              <span className="text-xs font-mono">{showDemoHelp ? '▲ Tutup' : '▼ Buka'}</span>
+              <span className="inline-flex items-center gap-1 text-xs font-medium">
+                {showDemoHelp ? (
+                  <>
+                    <ChevronUp className="w-3.5 h-3.5" />
+                    <span>Tutup</span>
+                  </>
+                ) : (
+                  <>
+                    <ChevronDown className="w-3.5 h-3.5" />
+                    <span>Buka</span>
+                  </>
+                )}
+              </span>
             </button>
 
             {showDemoHelp && (
@@ -399,120 +386,12 @@ export default function LoginPage(): React.JSX.Element {
             <button
               type="button"
               onClick={() => navigate(ROUTES.auth.register)}
-              className="text-emerald-800 font-black hover:underline cursor-pointer"
+              className="text-emerald-800 font-black hover:underline cursor-pointer inline-flex items-center gap-1"
             >
-              Daftar Calon Anggota Baru →
+              <span>Daftar Calon Anggota Baru</span>
+              <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </p>
-        </div>
-
-        {/* Bottom Legal / Copyright */}
-        <div className="pt-6 border-t border-stone-200 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-stone-500">
-          <span>Badan Hukum No. AHU-0001234.AH.01.26.TAHUN 2023 • Desa Juntinyuat</span>
-          <span>© {new Date().getFullYear()} Koperasi Peduli Buruh Migran</span>
-        </div>
-      </section>
-
-      {/* ─── RIGHT COLUMN: VISUAL BRAND SHOWCASE (Desktop only) ─── */}
-      <section className="hidden lg:flex flex-1 relative p-4 xl:p-6 min-h-screen">
-        <div
-          className="w-full h-full rounded-[32px] overflow-hidden relative shadow-2xl border border-stone-800 bg-cover bg-center flex flex-col justify-between p-8 xl:p-12 text-white"
-          style={{
-            backgroundImage: `url('https://images.unsplash.com/photo-1600880292089-90a7e086ee0c?w=1400&h=1000&fit=crop&auto=format')`,
-          }}
-        >
-          {/* Deep Dark Green Gradient Overlay */}
-          <div className="absolute inset-0 bg-gradient-to-t from-[#07190D] via-[#07190D]/75 to-black/40 pointer-events-none" />
-
-          {/* Top Status Bar */}
-          <div className="relative z-10 flex items-center justify-between gap-4">
-            <div className="flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-white/10 backdrop-blur-md border border-white/20 text-xs font-bold text-white shadow-xs">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-              <span>Sistem Koperasi Berbadan Hukum RI</span>
-            </div>
-
-            <div className="font-mono text-xs text-stone-200 bg-black/40 px-3.5 py-1.5 rounded-full backdrop-blur-md border border-white/10">
-              UU No. 25/1992
-            </div>
-          </div>
-
-          {/* Center: Mission & Value Proposition */}
-          <div className="relative z-10 max-w-lg my-auto py-8">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 text-xs font-bold font-mono uppercase tracking-wider mb-4 border border-emerald-500/30">
-              <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
-              <span>Gotong Royong & Kemandirian Finansial</span>
-            </div>
-
-            <h2 className="text-3xl xl:text-4xl font-black text-white tracking-tight leading-tight mb-4">
-              Pengelolaan Transparan,<br />
-              <span className="text-emerald-400">Bebas Rentenir & Denda Rente.</span>
-            </h2>
-
-            <p className="text-stone-300 text-sm leading-relaxed mb-6">
-              Mewujudkan kesejahteraan bersama bagi purna buruh migran dan masyarakat desa melalui pembukuan digital yang akuntabel serta kemudahan simpan pinjam yang adil.
-            </p>
-
-            {/* 3 Pillars Row */}
-            <div className="grid grid-cols-3 gap-3 pt-2 border-t border-white/15">
-              <div className="p-3 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-xs">
-                <div className="flex items-center gap-1.5 text-emerald-400 text-xs font-bold mb-1">
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  <span>Tanpa Denda</span>
-                </div>
-                <div className="text-[11px] text-stone-300 leading-tight">
-                  Evaluasi 3 bulan tanpa bunga berbunga
-                </div>
-              </div>
-
-              <div className="p-3 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-xs">
-                <div className="flex items-center gap-1.5 text-emerald-400 text-xs font-bold mb-1">
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  <span>Buku Kas Terbuka</span>
-                </div>
-                <div className="text-[11px] text-stone-300 leading-tight">
-                  Saldo kas & bank diaudit berkala
-                </div>
-              </div>
-
-              <div className="p-3 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-xs">
-                <div className="flex items-center gap-1.5 text-emerald-400 text-xs font-bold mb-1">
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  <span>SHU Transparan</span>
-                </div>
-                <div className="text-[11px] text-stone-300 leading-tight">
-                  Dibagikan adil di Rapat Tahunan (RAT)
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Bottom Testimonials Card */}
-          <div className="relative z-10 pt-4">
-            <div className="p-5 rounded-3xl bg-white/10 backdrop-blur-xl border border-white/15 shadow-xl max-w-xl">
-              <div className="flex items-start gap-4">
-                <img
-                  src={LOGIN_TESTIMONIALS[0].avatarSrc}
-                  alt={LOGIN_TESTIMONIALS[0].name}
-                  className="w-12 h-12 rounded-2xl object-cover border-2 border-white/30 shrink-0"
-                />
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-extrabold text-sm text-white">
-                      {LOGIN_TESTIMONIALS[0].name}
-                    </span>
-                    <span className="text-[10px] font-mono font-semibold text-emerald-300 bg-emerald-950/80 px-2 py-0.5 rounded-full border border-emerald-700/50">
-                      {LOGIN_TESTIMONIALS[0].handle}
-                    </span>
-                  </div>
-                  <p className="text-xs text-stone-200 mt-1.5 leading-relaxed italic">
-                    "{LOGIN_TESTIMONIALS[0].text}"
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-    </div>
+    </AuthSplitShowcaseLayout>
   )
 }

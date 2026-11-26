@@ -1,8 +1,11 @@
 import { Suspense, useEffect, useRef, useState } from "react";
 import { Outlet, useLocation, useNavigation } from "react-router-dom";
 import { PageRouteSkeleton } from "@/components/ui/PageRouteSkeleton";
+import { isLandingPath } from "@/config/routes";
 
-function getRouteArea(pathname: string): "admin" | "member" | "auth" | "public" {
+function getRouteArea(
+  pathname: string,
+): "admin" | "member" | "auth" | "landing" | "public" {
   const p = (pathname || "/").toLowerCase();
   if (p.startsWith("/admin")) return "admin";
   if (p.startsWith("/anggota") || p.startsWith("/calon")) return "member";
@@ -15,6 +18,7 @@ function getRouteArea(pathname: string): "admin" | "member" | "auth" | "public" 
   ) {
     return "auth";
   }
+  if (isLandingPath(p)) return "landing";
   return "public";
 }
 
@@ -42,6 +46,10 @@ export default function RootLayout() {
     const prevArea = getRouteArea(prevPath);
     const nextArea = getRouteArea(location.pathname);
     prevLocationKeyRef.current = location.pathname;
+
+    // Tetap pada LandingPage yang sama saat berpindah antar clean slug section
+    // (misalnya / <-> /tentang-koperasi) agar tidak reset scroll atau re-mount halaman.
+    if (prevArea === "landing" && nextArea === "landing") return;
 
     // Scroll ke atas hanya bila halaman sedang tidak berada di posisi atas
     // agar elemen sticky (navbar & sidebar dock) tidak ikut bergeser saat pindah menu.
@@ -95,7 +103,7 @@ export default function RootLayout() {
           <div
             key={currentArea === "public" || currentArea === "auth" ? location.pathname : currentArea}
             className={
-              currentArea === "public" || currentArea === "auth"
+              currentArea === "public" || currentArea === "auth" || currentArea === "landing"
                 ? "page-transition-enter min-h-screen"
                 : "min-h-screen"
             }

@@ -229,27 +229,27 @@ export default function CmsManagement() {
           cta_text: draft.hero.cta_text || "Daftar Calon Anggota",
           image_url: draft.hero.image_url || "",
           member_count_badge:
-            draft.hero.member_count_badge || "500+ Anggota Aktif",
+            draft.hero.member_count_badge || "48 Anggota DESBUMI",
           tagline_badge:
             draft.hero.tagline_badge || "Pemberdayaan Purna PMI & Desa",
         },
         about: {
-          badge: draft.about.badge || "( Profil Koperasi & Legalitas )",
+          badge: draft.about.badge || "( Tentang Kami )",
           headline:
             draft.about.headline ||
-            "Wadah Gotong Royong & Kemandirian Ekonomi Bersama",
+            "Wadah Ekonomi Bersama Komunitas Peduli Buruh Migran",
           description: draft.about.description || "",
           image_url: draft.about.image_url || "",
           image_caption: draft.about.image_caption || "",
           legal_number:
-            draft.about.legal_number ||
-            "Akta Pendirian Nomor 29 Tanggal 24 Mei 2023",
-          legal_date: draft.about.legal_date || "24 Mei 2023",
+            draft.about.legal_number || "Akta Pendirian Nomor 29",
+          legal_date: draft.about.legal_date || "17 Mei 2023",
           jurisdiction:
             draft.about.jurisdiction ||
-            "Kementerian Koperasi dan Usaha Kecil dan Menengah Republik Indonesia",
+            "Desa Juntinyuat, Kec. Juntinyuat, Kab. Indramayu",
           foundation_principle:
-            draft.about.foundation_principle || "Pancasila & UUD 1945",
+            draft.about.foundation_principle ||
+            "Pancasila, UUD 1945 & Asas Kekeluargaan",
           vision: draft.about.vision || "",
           missions: draft.about.missions || [],
         },

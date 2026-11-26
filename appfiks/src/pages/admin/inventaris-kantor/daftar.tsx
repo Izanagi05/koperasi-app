@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { Zap } from "lucide-react";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { useModules } from "@/context/ModulesContext";
 
@@ -272,7 +273,8 @@ export default function AdminInventarisKantorDaftarPage() {
                   onClick={() => aturPenyusutanTerbuka(true)}
                   className="flex items-center gap-1.5"
                 >
-                  ⚡ Proses Penyusutan
+                  <Zap className="h-3.5 w-3.5 text-amber-500" />
+                  <span>Proses Penyusutan</span>
                 </Button>
 
                 <Button

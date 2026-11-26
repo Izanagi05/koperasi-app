@@ -55,9 +55,18 @@ class PeriodeShuController extends Controller
                     'tanggal_mulai' => $accPeriod ? $accPeriod->tanggal_mulai : "{$tahun}-01-01",
                     'tanggal_selesai' => $accPeriod ? $accPeriod->tanggal_selesai : "{$tahun}-12-31",
                     'id_skema_shu' => $skema ? $skema->id_skema_shu : 1,
-                    'status' => 'terbuka',
+                    'status' => 'persiapan',
                     'dihitung_oleh' => $user ? $user->id : 1,
                 ]);
+            }
+
+            if ($request->filled('status')) {
+                $stNorm = strtolower(trim((string) $request->input('status')));
+                if ($stNorm === 'terbuka') {
+                    $request->merge(['status' => 'persiapan']);
+                } elseif ($stNorm === 'ditutup') {
+                    $request->merge(['status' => 'selesai']);
+                }
             }
 
             $validated = $request->validate([
@@ -70,7 +79,7 @@ class PeriodeShuController extends Controller
                 'shu_sebelum_pajak' => ['sometimes', 'numeric'],
                 'pajak_penghasilan' => ['sometimes', 'numeric'],
                 'shu_setelah_pajak' => ['sometimes', 'numeric'],
-                'status' => ['sometimes', Rule::in(['terbuka', 'persiapan', 'dihitung', 'diperiksa', 'disetujui', 'ditutup', 'selesai', 'dibatalkan'])],
+                'status' => ['sometimes', Rule::in(['persiapan', 'dihitung', 'diperiksa', 'disetujui', 'selesai', 'dibatalkan'])],
                 'tanggal_rapat' => ['nullable', 'date'],
                 'nomor_keputusan' => ['nullable', 'string'],
                 'dihitung_oleh' => ['required', 'integer', 'exists:users,id'],

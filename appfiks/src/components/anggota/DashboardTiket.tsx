@@ -1,17 +1,12 @@
 import React, { useState } from 'react';
-import { useAppDispatch } from '@/store/hooks';
-import { fetchSimpanan, submitSavingsDeposit } from '@/store/slices/simpananSlice';
+import { AlertTriangle, Lock } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
-import { Button } from '@/components/ui/Button';
 import {
-  IconCheck,
   IconClock,
   IconBuilding,
-  IconShield,
   IconAlertCircle,
 } from '@/components/ui/Icons';
 import { COOPERATIVE_INFO } from '@/config/constants/rules';
-import { usePaymentQris } from '@/hooks/usePaymentQris';
 
 interface DashboardTiketProps {
   nomorRegistrasi: string;
@@ -30,19 +25,9 @@ export const DashboardTiket: React.FC<DashboardTiketProps> = ({
   email,
   nik,
   phone,
-  memberId,
   statusKeanggotaan,
-  onRefresh,
 }) => {
-  const dispatch = useAppDispatch();
-  const { paymentInfo, downloadQris } = usePaymentQris();
-  const [activeTab, setActiveTab] = useState<'TRANSFER' | 'TUNAI'>('TRANSFER');
   const [copied, setCopied] = useState(false);
-  const [proofFile, setProofFile] = useState<File | null>(null);
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [submitSuccess, setSubmitSuccess] = useState(false);
-  const [errorMessage, setErrorMessage] = useState('');
 
   const normalizedStatus = String(statusKeanggotaan || '').toLowerCase();
   const isMenungguVerifikasi =
@@ -54,55 +39,6 @@ export const DashboardTiket: React.FC<DashboardTiketProps> = ({
     navigator.clipboard.writeText(nomorRegistrasi);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
-  };
-
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      if (file.size > 5 * 1024 * 1024) {
-        setErrorMessage('Ukuran bukti transfer maksimal 5 MB.');
-        return;
-      }
-      setProofFile(file);
-      setPreviewUrl(URL.createObjectURL(file));
-      setErrorMessage('');
-    }
-  };
-
-  const handleSubmitProof = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!proofFile && activeTab === 'TRANSFER') {
-      setErrorMessage('Silakan pilih berkas bukti transfer terlebih dahulu.');
-      return;
-    }
-
-    setIsSubmitting(true);
-    setErrorMessage('');
-
-    try {
-      if (memberId) {
-        await dispatch(
-          submitSavingsDeposit({
-            memberId: String(memberId),
-            memberName: namaLengkap,
-            type: 'POKOK',
-            amount: 100_000,
-            paymentMethod: 'TRANSFER',
-            proofImage: proofFile || undefined,
-            notes: `Pembayaran SP Awal Tiket ${nomorRegistrasi}`,
-            isPending: true,
-          })
-        ).unwrap();
-        void dispatch(fetchSimpanan({ memberId: String(memberId) }));
-      }
-
-      setSubmitSuccess(true);
-      if (onRefresh) onRefresh();
-    } catch (err: unknown) {
-      setErrorMessage(err instanceof Error ? err.message : 'Gagal mengirim bukti pembayaran.');
-    } finally {
-      setIsSubmitting(false);
-    }
   };
 
   return (
@@ -194,11 +130,13 @@ export const DashboardTiket: React.FC<DashboardTiketProps> = ({
           {isMenungguVerifikasi && (
             <div className="p-5 rounded-2xl bg-amber-50/85 border border-amber-200 text-amber-900 text-xs space-y-2.5">
               <div className="flex items-center gap-2 font-bold text-sm text-amber-950">
-                <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-amber-200 text-xs shrink-0">🔒</span>
+                <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-amber-200 text-amber-900 shrink-0">
+                  <Lock className="w-3.5 h-3.5" />
+                </span>
                 <span>Formulir Pembayaran Dinonaktifkan (Menunggu Verifikasi Sekretaris)</span>
               </div>
               <p className="leading-relaxed text-amber-800 pl-8">
-                Data pendaftaran dan foto e-KTP Anda sedang dalam proses verifikasi oleh Sekretaris / Ketua Koperasi. Formulir setoran awal (Transfer Bank, QRIS, maupun Setor Tunai di Kantor) dinonaktifkan sementara dan baru dapat digunakan setelah status Anda berubah menjadi <strong>Menunggu SP</strong>.
+                Data pendaftaran dan foto e-KTP Anda sedang dalam proses verifikasi oleh Sekretaris / Ketua Koperasi. Pembayaran Simpanan Pokok awal secara tunai di kantor koperasi baru dapat diproses setelah status Anda berubah menjadi <strong>Menunggu SP</strong>.
               </p>
             </div>
           )}
@@ -206,152 +144,15 @@ export const DashboardTiket: React.FC<DashboardTiketProps> = ({
           <div className="flex items-center justify-between">
             <h2 className="text-base sm:text-lg font-bold text-[#17211C] flex items-center gap-2">
               <span className="w-3 h-3 rounded-full bg-[#09A46E]" />
-              Pilih Metode Pembayaran Rp 100.000 {isMenungguVerifikasi && <span className="text-xs font-normal text-amber-700 font-semibold">(Terkunci)</span>}
+              Pembayaran Tunai di Kantor Koperasi (Rp 100.000) {isMenungguVerifikasi && <span className="text-xs font-normal text-amber-700 font-semibold">(Menunggu Verifikasi)</span>}
             </h2>
-
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={() => setActiveTab('TRANSFER')}
-                disabled={isMenungguVerifikasi}
-                className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${
-                  isMenungguVerifikasi
-                    ? 'bg-stone-100 text-stone-400 cursor-not-allowed opacity-60'
-                    : activeTab === 'TRANSFER'
-                      ? 'bg-[#09A46E] text-white shadow-sm cursor-pointer'
-                      : 'bg-[#F2F5F3] text-[#526158] hover:bg-[#E5ECE7] cursor-pointer'
-                }`}
-              >
-                1. Transfer / QRIS Online
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab('TUNAI')}
-                disabled={isMenungguVerifikasi}
-                className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${
-                  isMenungguVerifikasi
-                    ? 'bg-stone-100 text-stone-400 cursor-not-allowed opacity-60'
-                    : activeTab === 'TUNAI'
-                      ? 'bg-[#09A46E] text-white shadow-sm cursor-pointer'
-                      : 'bg-[#F2F5F3] text-[#526158] hover:bg-[#E5ECE7] cursor-pointer'
-                }`}
-              >
-                2. Setor Tunai di Kantor
-              </button>
-            </div>
           </div>
 
-          {/* TAB 1: TRANSFER / QRIS */}
-          {activeTab === 'TRANSFER' && (
-            <div className={`space-y-6 ${isMenungguVerifikasi ? 'opacity-60 pointer-events-none select-none' : ''}`}>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-center p-6 rounded-2xl bg-emerald-50/50 border border-emerald-200">
-                <div className="flex flex-col items-center justify-center p-4 bg-white rounded-2xl border border-emerald-200 shadow-2xs">
-                  <div className="w-52 bg-[#F8FAF7] border-2 border-dashed border-emerald-300 rounded-xl flex flex-col items-center justify-center p-3 relative">
-                    <img
-                      src={paymentInfo.qris_image_url}
-                      alt="QRIS Koperasi Resmi"
-                      className="w-40 h-40 object-contain mb-2"
-                      onError={(e) => {
-                        (e.target as HTMLImageElement).src =
-                          'https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=KOPERASI-SETORAN-QRIS';
-                      }}
-                    />
-                    <div className="text-center p-1 w-full">
-                      <div className="font-bold text-xs text-emerald-900">QRIS RESMI KOPERASI</div>
-                      <div className="text-[10px] text-emerald-700 mt-0.5">{paymentInfo.atas_nama}</div>
-                      <div className="mt-1 text-xs font-mono font-bold text-emerald-800">Nominal: Rp 100.000</div>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => void downloadQris(`qris-sp-${nomorRegistrasi || 'koperasi'}.png`)}
-                      className="mt-2.5 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs transition-all shadow-xs cursor-pointer w-full justify-center"
-                      title="Unduh berkas gambar QRIS ke perangkat"
-                    >
-                      <span>📥</span>
-                      <span>Unduh Gambar QRIS</span>
-                    </button>
-                  </div>
-                </div>
-
-                <div className="space-y-4 text-xs text-[#526158]">
-                  <h3 className="font-bold text-sm text-[#17211C]">Instruksi Transfer Manual:</h3>
-                  <div className="p-3 bg-white rounded-xl border border-emerald-200 space-y-1">
-                    <div className="text-[#7A857F]">Bank Koperasi:</div>
-                    <div className="font-bold text-[#17211C] text-sm">{paymentInfo.nama_bank || 'Bank Mandiri / BCA'}</div>
-                    <div className="font-mono font-bold text-emerald-800 text-sm">{paymentInfo.nomor_rekening || '123-00-9876543-1'}</div>
-                    <div className="text-[11px] text-[#526158]">a.n. {paymentInfo.atas_nama || 'KOPERASI JASA SIMPAN PINJAM'}</div>
-                  </div>
-                  <ul className="list-disc list-inside space-y-1 leading-relaxed">
-                    <li>Transfer nominal tepat <strong>Rp 100.000</strong>.</li>
-                    <li>Sertakan berita transfer: <strong>{nomorRegistrasi}</strong></li>
-                    <li>Unggah foto/tangkapan layar bukti transfer pada formulir di bawah ini.</li>
-                  </ul>
-                </div>
-              </div>
-
-              {/* Upload Proof Form */}
-              <form onSubmit={handleSubmitProof} className="p-6 rounded-2xl bg-white border border-[#DCE3DE] space-y-4">
-                <h3 className="font-bold text-sm text-[#17211C] flex items-center gap-2">
-                  <IconShield size={16} className="text-[#09A46E]" />
-                  Unggah Bukti Pembayaran
-                </h3>
-
-                {submitSuccess ? (
-                  <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-3">
-                    <IconCheck size={20} className="text-emerald-600 shrink-0" />
-                    <div>
-                      <strong>Bukti Pembayaran Berhasil Terkirim!</strong>
-                      <p className="mt-0.5 text-emerald-700">Admin/Bendahara sedang memvalidasi setoran Anda. Begitu divalidasi, akun Anda akan langsung aktif (Level 1).</p>
-                    </div>
-                  </div>
-                ) : (
-                  <>
-                    <div className="flex flex-col sm:flex-row gap-4 items-center">
-                      <input
-                        type="file"
-                        accept="image/jpeg,image/png,image/jpg"
-                        onChange={handleFileChange}
-                        disabled={isMenungguVerifikasi}
-                        className="text-xs file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 cursor-pointer w-full sm:w-auto disabled:cursor-not-allowed"
-                      />
-                      {previewUrl && (
-                        <div className="shrink-0 w-16 h-16 rounded-xl overflow-hidden border border-[#DCE3DE]">
-                          <img src={previewUrl} alt="Preview Bukti" className="w-full h-full object-cover" />
-                        </div>
-                      )}
-                    </div>
-
-                    {errorMessage && (
-                      <p className="text-xs font-semibold text-rose-600">{errorMessage}</p>
-                    )}
-
-                    <div className="flex justify-end">
-                      <Button
-                        type="submit"
-                        variant="primary"
-                        size="sm"
-                        disabled={isSubmitting || !proofFile || isMenungguVerifikasi}
-                      >
-                        {isMenungguVerifikasi
-                          ? 'Form Terkunci (Menunggu Verifikasi)'
-                          : isSubmitting
-                            ? 'Mengirim Bukti...'
-                            : 'Kirim Bukti Pembayaran'}
-                      </Button>
-                    </div>
-                  </>
-                )}
-              </form>
-            </div>
-          )}
-
-          {/* TAB 2: TUNAI DI KANTOR */}
-          {activeTab === 'TUNAI' && (
-            <div className="p-6 sm:p-8 rounded-2xl bg-amber-50/70 border border-amber-200 space-y-4">
+          {/* TUNAI DI KANTOR */}
+          <div className="p-6 sm:p-8 rounded-2xl bg-amber-50/70 border border-amber-200 space-y-4">
               {isMenungguVerifikasi && (
                 <div className="p-3.5 bg-amber-100/90 rounded-xl border border-amber-300 text-xs font-semibold text-amber-900 flex items-center gap-2">
-                  <span>⚠️</span>
+                  <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0" />
                   <span>Setoran tunai di kantor baru dapat diproses oleh kasir/bendahara setelah berkas pendaftaran diverifikasi oleh Sekretaris.</span>
                 </div>
               )}
@@ -383,8 +184,7 @@ export const DashboardTiket: React.FC<DashboardTiketProps> = ({
                   <span className="text-[#526158]">Serahkan Rp 100.000 tunai. Kasir akan mengeklik "Terima & Aktifkan" dan akun Anda langsung aktif seketika!</span>
                 </div>
               </div>
-            </div>
-          )}
+          </div>
         </div>
 
         {/* Leveling Notice Box */}

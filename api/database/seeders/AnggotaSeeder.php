@@ -51,7 +51,14 @@ class AnggotaSeeder extends BaseModularSeeder
             $nik = '321201' . sprintf('%010d', 8800000000 + $no);
             $phone = '0812' . sprintf('%08d', 20250000 + $no);
 
-            $isActiveMember = ($saldoTotal > 0 || $saldoPokok > 0 || $saldoWajib > 0);
+            $isOfficer = in_array($username, [
+                'ashen_kuraesin',
+                'wiwin_c',
+                'nurliawati',
+                'winda_meylani',
+                'laely_khiyaroh',
+            ], true);
+            $isActiveMember = $isOfficer || ($saldoTotal > 0 || $saldoPokok > 0 || $saldoWajib > 0);
             $statusKeanggotaan = $isActiveMember ? 'aktif' : 'menunggu_sp';
 
             $occupation = 'Purna PMI & Wirausaha Desa';

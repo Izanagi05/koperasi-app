@@ -1,4 +1,21 @@
 import { useEffect, useState } from "react";
+import {
+  BarChart3,
+  Building2,
+  CheckCircle2,
+  CreditCard,
+  Download,
+  Eye,
+  Landmark,
+  Lightbulb,
+  Package,
+  QrCode,
+  Settings,
+  Smartphone,
+  Upload,
+  Wallet,
+  type LucideIcon,
+} from "lucide-react";
 import { useModules } from "@/context/ModulesContext";
 import { Button } from "@/components/ui/Button";
 import PageHeader, { Card } from "@/components/common/PageHeader";
@@ -11,6 +28,7 @@ import {
 } from "@/services/api/pengaturanApi";
 import { Link } from "react-router-dom";
 import { resolveImageUrl, downloadImage } from "@/utils/imageUrl";
+import { compressImageFile, DEFAULT_MAX_IMAGE_BYTES } from "@/utils/imageCompressor";
 
 type TabKey = "umum" | "pembayaran_qris" | "simpanan" | "pinjaman" | "unit_aset" | "shu" | "navigasi";
 
@@ -82,10 +100,10 @@ export default function AdminPengaturanPage() {
     // SHU
     persentase_pajak_shu: string;
   }>({
-    nama_koperasi: "Koperasi Sejahtera Bersama",
-    alamat_koperasi: "Kabupaten Indramayu, Jawa Barat",
-    email_koperasi: "info@koperasi.test",
-    telepon_koperasi: "0234-000000",
+    nama_koperasi: "Koperasi Konsumen Desa Peduli Buruh Migran Indramayu",
+    alamat_koperasi: "Perumahan Wijaya kusuma, Jalan Melati II Blok C1 Nomor 44, Karangampel - Indramayu",
+    email_koperasi: "Indramayu@migrantcare.net",
+    telepon_koperasi: "+62 813-2385-0043",
     mode_demo: "true",
     verifikasi_transaksi_keuangan: "true",
 
@@ -128,10 +146,10 @@ export default function AdminPengaturanPage() {
       }
 
       setFormData({
-        nama_koperasi: map.get("nama_koperasi") ?? "Koperasi Sejahtera Bersama",
-        alamat_koperasi: map.get("alamat_koperasi") ?? "Kabupaten Indramayu, Jawa Barat",
-        email_koperasi: map.get("email_koperasi") ?? "info@koperasi.test",
-        telepon_koperasi: map.get("telepon_koperasi") ?? "0234-000000",
+        nama_koperasi: map.get("nama_koperasi") ?? "Koperasi Konsumen Desa Peduli Buruh Migran Indramayu",
+        alamat_koperasi: map.get("alamat_koperasi") ?? "Perumahan Wijaya kusuma, Jalan Melati II Blok C1 Nomor 44, Karangampel - Indramayu",
+        email_koperasi: map.get("email_koperasi") ?? "Indramayu@migrantcare.net",
+        telepon_koperasi: map.get("telepon_koperasi") ?? "+62 813-2385-0043",
         mode_demo: map.get("mode_demo") ?? "true",
         verifikasi_transaksi_keuangan: map.get("verifikasi_transaksi_keuangan") ?? "true",
 
@@ -241,15 +259,15 @@ export default function AdminPengaturanPage() {
       return;
     }
 
-    if (file.size > 10 * 1024 * 1024) {
-      setError("Ukuran berkas QRIS maksimal 10 MB.");
-      return;
-    }
-
     try {
       setUploadingQris(true);
       setError("");
-      const res = await pengaturanApi.uploadQris(file);
+      const compressedQris = await compressImageFile(file, {
+        maxDimension: 1200,
+        maxBytes: DEFAULT_MAX_IMAGE_BYTES,
+        quality: 0.88,
+      });
+      const res = await pengaturanApi.uploadQris(compressedQris);
       setFormData((prev) => ({
         ...prev,
         pembayaran_qris_image_url: res.relative_url,
@@ -268,14 +286,14 @@ export default function AdminPengaturanPage() {
     await downloadImage(activeUrl, "qris-koperasi-resmi.png");
   };
 
-  const tabs: { key: TabKey; label: string; icon: string }[] = [
-    { key: "umum", label: "Profil & Umum", icon: "🏛️" },
-    { key: "pembayaran_qris", label: "Akun Bank & QRIS", icon: "📱" },
-    { key: "simpanan", label: "Simpanan & Leveling", icon: "💰" },
-    { key: "pinjaman", label: "Pinjaman", icon: "💳" },
-    { key: "unit_aset", label: "Unit Usaha & Aset", icon: "📦" },
-    { key: "shu", label: "SHU & Pajak", icon: "📊" },
-    { key: "navigasi", label: "Pusat Modul Master", icon: "⚙️" },
+  const tabs: { key: TabKey; label: string; Icon: LucideIcon }[] = [
+    { key: "umum", label: "Profil & Umum", Icon: Building2 },
+    { key: "pembayaran_qris", label: "Akun Bank & QRIS", Icon: Smartphone },
+    { key: "simpanan", label: "Simpanan & Leveling", Icon: Wallet },
+    { key: "pinjaman", label: "Pinjaman", Icon: CreditCard },
+    { key: "unit_aset", label: "Unit Usaha & Aset", Icon: Package },
+    { key: "shu", label: "SHU & Pajak", Icon: BarChart3 },
+    { key: "navigasi", label: "Pusat Modul Master", Icon: Settings },
   ];
 
   return (
@@ -322,7 +340,9 @@ export default function AdminPengaturanPage() {
               : "text-[#526158] hover:bg-[#F0F3EF] hover:text-[#17211C]"
               }`}
           >
-            <span>{t.icon}</span>
+            <span>
+              <t.Icon className="w-3.5 h-3.5 shrink-0" />
+            </span>
             <span>{t.label}</span>
           </button>
         ))}
@@ -450,7 +470,7 @@ export default function AdminPengaturanPage() {
                     <div className="lg:col-span-7 space-y-4">
                       <div className="p-4 rounded-2xl bg-[#F8FAF7] border border-[#DCE3DE] space-y-3">
                         <h4 className="font-bold text-sm text-[#17211C] flex items-center gap-2">
-                          <span>🏦</span>
+                          <Landmark className="w-4 h-4 text-[#09A46E] shrink-0" />
                           <span>Rekening Bank Penampungan Koperasi</span>
                         </h4>
 
@@ -511,7 +531,7 @@ export default function AdminPengaturanPage() {
                       {/* Upload Gambar QRIS */}
                       <div className="p-4 rounded-2xl bg-[#F8FAF7] border border-[#DCE3DE] space-y-3">
                         <h4 className="font-bold text-sm text-[#17211C] flex items-center gap-2">
-                          <span>📲</span>
+                          <QrCode className="w-4 h-4 text-[#09A46E] shrink-0" />
                           <span>Upload Berkas Gambar QRIS (.png / .jpg)</span>
                         </h4>
                         <p className="text-[11px] text-[#526158] leading-relaxed">
@@ -520,7 +540,7 @@ export default function AdminPengaturanPage() {
 
                         <div className="flex flex-col sm:flex-row items-center gap-3">
                           <label className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white border border-[#09A46E] text-[#09A46E] hover:bg-emerald-50 font-bold text-xs cursor-pointer transition-all shadow-2xs">
-                            <span>📤</span>
+                            <Upload className="w-3.5 h-3.5 shrink-0" />
                             <span>{uploadingQris ? "Mengunggah..." : "Pilih File QRIS Baru (.png / .jpg)"}</span>
                             <input
                               type="file"
@@ -602,7 +622,7 @@ export default function AdminPengaturanPage() {
                           onClick={handleDownloadQrisAdmin}
                           className="mt-3.5 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs transition-all shadow-xs cursor-pointer"
                         >
-                          <span>📥</span>
+                          <Download className="w-3.5 h-3.5 shrink-0" />
                           <span>Unduh Gambar QRIS</span>
                         </button>
                       </div>
@@ -610,7 +630,7 @@ export default function AdminPengaturanPage() {
                       {/* Simulasi Card Info Transfer */}
                       <div className="p-4 rounded-2xl bg-amber-50/70 border border-amber-200 text-xs space-y-2">
                         <div className="font-bold text-amber-950 flex items-center gap-1.5">
-                          <span>👁️</span>
+                          <Eye className="w-4 h-4 text-amber-700 shrink-0" />
                           <span>Simulasi Tampilan Rekening Kasir & Anggota:</span>
                         </div>
                         <div className="bg-white p-3 rounded-xl border border-amber-200/80 space-y-1">
@@ -619,8 +639,9 @@ export default function AdminPengaturanPage() {
                           <div className="font-mono font-bold text-emerald-800 text-sm">{formData.pembayaran_nomor_rekening || "-"}</div>
                           <div className="text-[11px] text-stone-600">a.n. {formData.pembayaran_atas_nama || "-"}</div>
                         </div>
-                        <p className="text-[10px] text-amber-900 leading-relaxed">
-                          ✓ Anggota dan kasir akan melihat rekening dan QRIS ini secara otomatis saat memilih metode QRIS atau Transfer Bank.
+                        <p className="text-[10px] text-amber-900 leading-relaxed flex items-start gap-1.5">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700 shrink-0 mt-0.5" />
+                          <span>Anggota dan kasir akan melihat rekening dan QRIS ini secara otomatis saat memilih metode QRIS atau Transfer Bank.</span>
                         </p>
                       </div>
                     </div>
@@ -699,8 +720,11 @@ export default function AdminPengaturanPage() {
                     </table>
                   </div>
 
-                  <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-[11px] text-emerald-900 leading-relaxed">
-                    💡 <strong>Info Leveling:</strong> Perubahan batas nominal Simpanan Pokok di atas langsung berlaku dinamis pada model <code>Anggota::level_akses</code>, kartu KPI anggota, dan validasi form di backend tanpa perlu mengubah kode sumber.
+                  <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-[11px] text-emerald-900 leading-relaxed flex items-start gap-2">
+                    <Lightbulb className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
+                    <span>
+                      <strong>Info Leveling:</strong> Perubahan batas nominal Simpanan Pokok di atas langsung berlaku dinamis pada model <code>Anggota::level_akses</code>, kartu KPI anggota, dan validasi form di backend tanpa perlu mengubah kode sumber.
+                    </span>
                   </div>
                 </div>
               </Card>

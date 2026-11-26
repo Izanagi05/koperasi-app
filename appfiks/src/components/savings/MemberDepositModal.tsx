@@ -1,5 +1,6 @@
 
 import React, { useEffect, useMemo, useState } from 'react'
+import { Banknote, CheckCircle2, Clock, Download, MapPin, QrCode } from 'lucide-react'
 import { Modal } from '@/components/ui/Modal'
 import { Button } from '@/components/ui/Button'
 import { useAppSelector } from '@/store/hooks'
@@ -7,6 +8,11 @@ import { COOPERATIVE_RULES } from '@/config/constants/rules'
 import { usePaymentQris } from '@/hooks/usePaymentQris'
 import type { JenisSimpanan } from '@/services/api/simpananApi'
 import type { SimpananAccount } from '@/types/cooperative-modules'
+import {
+  blobToDataUrl,
+  compressImageFile,
+  DEFAULT_MAX_IMAGE_BYTES,
+} from '@/utils/imageCompressor'
 
 export interface MemberDepositModalProps {
   isOpen: boolean
@@ -159,19 +165,30 @@ export const MemberDepositModal: React.FC<MemberDepositModalProps> = ({
     }
   }, [isOpen, maxAllowedPokokDeposit, paidPokok, initialPokokSetting, minPokokSetting])
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
-    if (file) {
-      if (file.size > 5 * 1024 * 1024) {
-        alert('Ukuran berkas maksimal 5MB.')
-        return
-      }
-      setProofFile(file)
+    if (!file) return
+
+    if (!file.type.startsWith('image/') || file.type === 'image/svg+xml') {
+      alert('Format bukti pembayaran harus berupa gambar (JPG, PNG, atau WEBP).')
+      return
+    }
+
+    const compressed = await compressImageFile(file, {
+      maxDimension: 1600,
+      maxBytes: DEFAULT_MAX_IMAGE_BYTES,
+      quality: 0.82,
+    })
+    setProofFile(compressed)
+    try {
+      const dataUrl = await blobToDataUrl(compressed)
+      setProofImage(dataUrl)
+    } catch {
       const reader = new FileReader()
       reader.onloadend = () => {
         setProofImage(reader.result as string)
       }
-      reader.readAsDataURL(file)
+      reader.readAsDataURL(compressed)
     }
   }
 
@@ -372,7 +389,8 @@ export const MemberDepositModal: React.FC<MemberDepositModalProps> = ({
             {pendingPaidPokok > 0 && (
               <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 space-y-1">
                 <div className="flex items-center gap-1.5 font-bold text-amber-950">
-                  <span>⏳</span> Setoran Sedang Menunggu Verifikasi Bendahara
+                  <Clock className="w-3.5 h-3.5 text-amber-700 shrink-0" />
+                  <span>Setoran Sedang Menunggu Verifikasi Bendahara</span>
                 </div>
                 <p className="text-[11px] leading-relaxed text-amber-800">
                   Terdapat setoran sebesar <strong>Rp{pendingPaidPokok.toLocaleString('id-ID')}</strong> dalam proses verifikasi. Sisa kewajiban resmi Anda tetap <strong>Rp{remainingPokok.toLocaleString('id-ID')}</strong> hingga setoran disetujui, dan batas pengajuan tambahan saat ini adalah <strong>Rp{maxAllowedPokokDeposit.toLocaleString('id-ID')}</strong> agar tidak melampaui target.
@@ -381,12 +399,18 @@ export const MemberDepositModal: React.FC<MemberDepositModalProps> = ({
             )}
 
             {remainingPokok <= 0 ? (
-              <div className="p-3 rounded-lg bg-emerald-100 text-[#064E3B] font-bold text-xs text-center border border-emerald-300">
-                ✓ Simpanan Pokok Anda telah lunas penuh (Rp{pokokFullAmount.toLocaleString('id-ID')}). Tidak ada sisa tagihan Simpanan Pokok.
+              <div className="p-3 rounded-lg bg-emerald-100 text-[#064E3B] font-bold text-xs flex items-center justify-center gap-1.5 border border-emerald-300">
+                <CheckCircle2 className="w-4 h-4 text-[#09A46E] shrink-0" />
+                <span>
+                  Simpanan Pokok Anda telah lunas penuh (Rp{pokokFullAmount.toLocaleString('id-ID')}). Tidak ada sisa tagihan Simpanan Pokok.
+                </span>
               </div>
             ) : maxAllowedPokokDeposit <= 0 ? (
-              <div className="p-3 rounded-lg bg-amber-100 text-amber-900 font-bold text-xs text-center border border-amber-300">
-                ⏳ Seluruh sisa kewajiban Simpanan Pokok Anda (Rp{pendingPaidPokok.toLocaleString('id-ID')}) telah diajukan dan sedang menunggu verifikasi Bendahara. Anda tidak perlu menyetor lagi.
+              <div className="p-3 rounded-lg bg-amber-100 text-amber-900 font-bold text-xs flex items-center justify-center gap-1.5 border border-amber-300">
+                <Clock className="w-4 h-4 text-amber-700 shrink-0" />
+                <span>
+                  Seluruh sisa kewajiban Simpanan Pokok Anda (Rp{pendingPaidPokok.toLocaleString('id-ID')}) telah diajukan dan sedang menunggu verifikasi Bendahara. Anda tidak perlu menyetor lagi.
+                </span>
               </div>
             ) : (
               <>
@@ -448,7 +472,8 @@ export const MemberDepositModal: React.FC<MemberDepositModalProps> = ({
               }`}
             >
               <div className="text-xs font-bold flex items-center gap-1.5">
-                <span className="text-base">📲</span> QRIS Dinamis
+                <QrCode className="w-4 h-4 shrink-0" />
+                <span>QRIS Dinamis</span>
               </div>
               <div className="text-[10px] text-[#7A857F] mt-0.5 font-normal">
                 m-Banking & e-Wallet
@@ -464,7 +489,8 @@ export const MemberDepositModal: React.FC<MemberDepositModalProps> = ({
               }`}
             >
               <div className="text-xs font-bold flex items-center gap-1.5">
-                <span className="text-base">💵</span> Setor Tunai
+                <Banknote className="w-4 h-4 shrink-0" />
+                <span>Setor Tunai</span>
               </div>
               <div className="text-[10px] text-[#7A857F] mt-0.5 font-normal">
                 Sekretariat Koperasi
@@ -499,7 +525,7 @@ export const MemberDepositModal: React.FC<MemberDepositModalProps> = ({
                 onClick={() => void downloadQris(`qris-setoran-${depositType.toLowerCase()}.png`)}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs transition-all shadow-xs cursor-pointer"
               >
-                <span>📥</span>
+                <Download className="w-3.5 h-3.5 shrink-0" />
                 <span>Unduh Gambar QRIS</span>
               </button>
             </div>
@@ -509,7 +535,8 @@ export const MemberDepositModal: React.FC<MemberDepositModalProps> = ({
         {paymentMethod === 'TUNAI' && (
           <div className="p-3.5 sm:p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 text-xs space-y-1.5">
             <div className="font-bold flex items-center gap-1.5">
-              <span>📍</span> Setoran Tunai Langsung di Kantor Koperasi:
+              <MapPin className="w-4 h-4 text-amber-700 shrink-0" />
+              <span>Setoran Tunai Langsung di Kantor Koperasi:</span>
             </div>
             <p className="text-[11px] leading-relaxed text-amber-900">
               Silakan datang ke Sekretariat Koperasi. Serahkan uang tunai kepada Bendahara untuk pencetakan bukti kuitansi fisik sah.
@@ -537,8 +564,9 @@ export const MemberDepositModal: React.FC<MemberDepositModalProps> = ({
                   className="h-14 w-14 sm:h-16 sm:w-16 object-cover rounded-lg border border-[#DCE3DE]"
                 />
                 <div>
-                  <span className="text-xs font-bold text-emerald-800 block">
-                    Bukti Siap Diunggah ✓
+                  <span className="text-xs font-bold text-emerald-800 inline-flex items-center gap-1">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+                    <span>Bukti Siap Diunggah</span>
                   </span>
                   <span className="text-[10px] text-[#7A857F]">
                     Pastikan nominal dan tanggal transaksi terlihat jelas.

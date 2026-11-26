@@ -553,19 +553,23 @@ export default function AnggotaPinjamanIndexPage() {
               <IconShield size={20} />
             </div>
             <div>
-              <h4 className="font-bold text-sm text-amber-900 flex items-center gap-2">
-                Fasilitas Pengajuan Pinjaman Terkunci (Status: Level {memberLevel})
+              <h4 className="font-bold text-sm text-amber-900 flex flex-wrap items-center gap-2">
+                <span>Fasilitas Pengajuan Pinjaman Terkunci (Status: Level {memberLevel})</span>
                 {pendingSpFromSimpanan > 0 && (
-                  <span className="px-2 py-0.5 rounded-full bg-amber-200 text-amber-900 font-bold text-[10px]">
-                    ⏳ Setoran SP Menunggu ACC
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-200 text-amber-900 font-bold text-[10px]">
+                    <IconClock size={11} />
+                    <span>Setoran SP Menunggu ACC</span>
                   </span>
                 )}
               </h4>
               <p className="text-xs text-amber-800/90 mt-1 leading-relaxed max-w-3xl">
                 Sesuai aturan operasional koperasi, pengajuan pinjaman hanya dapat diakses oleh anggota dengan akumulasi Simpanan Pokok sah minimal <strong>Rp 500.000 (Level 2)</strong>. Akumulasi Simpanan Pokok sah Anda saat ini: <strong>Rp {totalSimpananPokok.toLocaleString("id-ID")}</strong>.
                 {pendingSpFromSimpanan > 0 ? (
-                  <span className="block mt-1 font-semibold text-amber-950">
-                    ⏳ Anda memiliki setoran Simpanan Pokok sebesar <strong>Rp {pendingSpFromSimpanan.toLocaleString("id-ID")}</strong> yang sedang menunggu verifikasi Bendahara. Setelah disetujui, fasilitas pinjaman akan terbuka secara otomatis.
+                  <span className="flex items-start gap-1.5 mt-1 font-semibold text-amber-950">
+                    <IconClock size={13} className="shrink-0 mt-0.5 text-amber-800" />
+                    <span>
+                      Anda memiliki setoran Simpanan Pokok sebesar <strong>Rp {pendingSpFromSimpanan.toLocaleString("id-ID")}</strong> yang sedang menunggu verifikasi Bendahara. Setelah disetujui, fasilitas pinjaman akan terbuka secara otomatis.
+                    </span>
                   </span>
                 ) : (
                   <span> Silakan lakukan setoran Simpanan Pokok untuk membuka fasilitas pinjaman ini.</span>

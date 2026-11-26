@@ -1,3 +1,4 @@
+import { Check } from "lucide-react";
 import { ScrollReveal } from "./ScrollReveal";
 
 type Page = "home" | "login" | "register";
@@ -235,8 +236,8 @@ export default function HowItWorks({ onNavigate }: HowItWorksProps) {
           <div className="mt-8 sm:mt-0 sm:absolute sm:top-[655px] sm:right-6 flex justify-center sm:justify-end">
             <ScrollReveal animation="fade-up" delay={500}>
               <div className="inline-flex items-center gap-2.5 px-5 py-2.5 rounded-full bg-white border border-stone-300 shadow-[0_8px_24px_rgba(0,0,0,0.07)] hover:shadow-lg transition-all duration-300 cursor-default select-none">
-                <span className="w-5 h-5 rounded-full bg-emerald-600 text-white flex items-center justify-center text-xs font-bold shrink-0">
-                  ✓
+                <span className="w-5 h-5 rounded-full bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                  <Check className="w-3 h-3 stroke-[3]" />
                 </span>
                 <span className="text-stone-900 italic text-sm sm:text-base font-semibold">
                   Akun resmi aktif & siap bertransaksi!
@@ -258,8 +259,8 @@ export default function HowItWorks({ onNavigate }: HowItWorksProps) {
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="p-4 rounded-2xl bg-white/5 border border-white/10 flex items-start gap-3">
-              <span className="w-5 h-5 rounded-full bg-emerald-400 text-stone-950 flex items-center justify-center font-bold text-xs shrink-0 mt-0.5">
-                ✓
+              <span className="w-5 h-5 rounded-full bg-emerald-400 text-stone-950 flex items-center justify-center shrink-0 mt-0.5">
+                <Check className="w-3 h-3 stroke-[3]" />
               </span>
               <span className="text-xs sm:text-sm font-semibold text-stone-200">
                 Pekerja migran (PMI) dan keluarganya
@@ -267,20 +268,20 @@ export default function HowItWorks({ onNavigate }: HowItWorksProps) {
             </div>
 
             <div className="p-4 rounded-2xl bg-white/5 border border-white/10 flex items-start gap-3">
-              <span className="w-5 h-5 rounded-full bg-emerald-400 text-stone-950 flex items-center justify-center font-bold text-xs shrink-0 mt-0.5">
-                ✓
+              <span className="w-5 h-5 rounded-full bg-emerald-400 text-stone-950 flex items-center justify-center shrink-0 mt-0.5">
+                <Check className="w-3 h-3 stroke-[3]" />
               </span>
               <span className="text-xs sm:text-sm font-semibold text-stone-200">
-                Purna pekerja migran (Purna PMI)
+                Purna pekerja migran
               </span>
             </div>
 
             <div className="p-4 rounded-2xl bg-white/5 border border-white/10 flex items-start gap-3">
-              <span className="w-5 h-5 rounded-full bg-emerald-400 text-stone-950 flex items-center justify-center font-bold text-xs shrink-0 mt-0.5">
-                ✓
+              <span className="w-5 h-5 rounded-full bg-emerald-400 text-stone-950 flex items-center justify-center shrink-0 mt-0.5">
+                <Check className="w-3 h-3 stroke-[3]" />
               </span>
               <span className="text-xs sm:text-sm font-semibold text-stone-200">
-                Masyarakat desa yang peduli perlindungan migran
+                Masyarakat desa yang peduli pada perlindungan buruh migran
               </span>
             </div>
           </div>
@@ -289,8 +290,8 @@ export default function HowItWorks({ onNavigate }: HowItWorksProps) {
         {/* Simpanan Pokok Notice */}
         <div className="mt-6 bg-white rounded-3xl p-6 sm:p-7 border border-stone-200/90 text-stone-900 flex flex-col sm:flex-row sm:items-center justify-between gap-5 max-w-3xl mx-auto shadow-sm">
           <div className="flex items-start gap-4">
-            <div className="w-9 h-9 rounded-2xl bg-emerald-100 text-emerald-800 flex items-center justify-center font-bold text-sm shrink-0 mt-0.5">
-              ✓
+            <div className="w-9 h-9 rounded-2xl bg-emerald-100 text-emerald-800 flex items-center justify-center shrink-0 mt-0.5">
+              <Check className="w-4 h-4 stroke-[2.75]" />
             </div>
 
             <div>

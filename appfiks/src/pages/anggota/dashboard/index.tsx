@@ -1,7 +1,7 @@
 
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowUpRight, Calendar, CreditCard, Plus } from "lucide-react";
+import { ArrowUpRight, Calendar, Check, Clock, CreditCard, Plus, X } from "lucide-react";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import {
   createSimpananTransaksi,
@@ -411,8 +411,8 @@ export default function Dashboard() {
       {simpananSummary.pendingCount > 0 && (
         <div className="bg-amber-50/90 border border-amber-200/90 rounded-2xl p-4 sm:p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 shadow-2xs">
           <div className="flex items-start gap-3.5">
-            <div className="w-10 h-10 rounded-xl bg-amber-200/80 text-amber-900 flex items-center justify-center shrink-0 text-lg">
-              ⏳
+            <div className="w-10 h-10 rounded-xl bg-amber-200/80 text-amber-900 flex items-center justify-center shrink-0">
+              <Clock size={20} />
             </div>
             <div>
               <div className="flex items-center gap-2">
@@ -515,8 +515,9 @@ export default function Dashboard() {
                 <div className="flex items-center justify-between text-[10.5px] sm:text-[11px] text-white/85 font-medium mb-1">
                   <span>Total Simpanan Sah</span>
                   {simpananSummary.pendingTotal > 0 && (
-                    <span className="px-2 py-0.5 rounded-full bg-amber-400 text-amber-950 text-[9px] font-bold shadow-2xs">
-                      ⏳ Antrean: +Rp {simpananSummary.pendingTotal.toLocaleString("id-ID")}
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-400 text-amber-950 text-[9px] font-bold shadow-2xs">
+                      <Clock size={10} />
+                      <span>Antrean: +Rp {simpananSummary.pendingTotal.toLocaleString("id-ID")}</span>
                     </span>
                   )}
                 </div>
@@ -555,8 +556,9 @@ export default function Dashboard() {
                 +Rp {simpananSummary.wajib.toLocaleString("id-ID")}
               </div>
               {simpananSummary.pendingWajib > 0 && (
-                <div className="text-[10.5px] text-amber-700 font-semibold mt-0.5 truncate">
-                  ⏳ Menunggu ACC: +Rp {simpananSummary.pendingWajib.toLocaleString("id-ID")}
+                <div className="inline-flex items-center gap-1 text-[10.5px] text-amber-700 font-semibold mt-0.5 truncate">
+                  <Clock size={11} className="shrink-0" />
+                  <span>Menunggu ACC: +Rp {simpananSummary.pendingWajib.toLocaleString("id-ID")}</span>
                 </div>
               )}
             </div>
@@ -696,7 +698,7 @@ export default function Dashboard() {
         <StatCard
           label="Total Simpanan Sah"
           value={`Rp${simpananSummary.total.toLocaleString("id-ID")}`}
-          subValue={`Pokok: Rp${simpananSummary.pokok.toLocaleString("id-ID")} • Wajib: Rp${simpananSummary.wajib.toLocaleString("id-ID")}${simpananSummary.lain > 0 ? ` • Lainnya: Rp${simpananSummary.lain.toLocaleString("id-ID")}` : ""}${simpananSummary.pendingTotal > 0 ? ` • ⏳ Rp${simpananSummary.pendingTotal.toLocaleString("id-ID")} antrean verifikasi` : ""}`}
+          subValue={`Pokok: Rp${simpananSummary.pokok.toLocaleString("id-ID")} • Wajib: Rp${simpananSummary.wajib.toLocaleString("id-ID")}${simpananSummary.lain > 0 ? ` • Lainnya: Rp${simpananSummary.lain.toLocaleString("id-ID")}` : ""}${simpananSummary.pendingTotal > 0 ? ` • Rp${simpananSummary.pendingTotal.toLocaleString("id-ID")} antrean verifikasi` : ""}`}
           trend={{
             text: simpananSummary.pendingCount > 0 ? `${simpananSummary.pendingCount} setoran dalam antrean` : "Simpanan sah terverifikasi",
             isPositive: true,
@@ -870,89 +872,86 @@ export default function Dashboard() {
           />
         ) : (
           <>
-                          {/* Desktop / Tablet Table View via Template DataTable */}
-                          <div className="hidden sm:block">
-                            <DataTable
-                              rows={anggotaSimpananHistory}
-                              columns={[
-                                {
-                                  key: "ref",
-                                  header: "No. Bukti",
-                                  render: (s) => (
-                                    <span className="font-mono text-xs text-[#09A46E] font-semibold">
-                                      {s.referenceNumber}
-                                    </span>
-                                  ),
-                                },
-                                {
-                                  key: "type",
-                                  header: "Jenis",
-                                  render: (s) => {
-                                    const isPokok = s.typeCode.includes("POKOK");
-                                    const isWajib = s.typeCode.includes("WAJIB");
-                                    const typeLabel = isPokok
-                                      ? "Simpanan Pokok"
-                                      : isWajib
-                                        ? "Simpanan Wajib"
-                                        : s.typeCode || "Simpanan";
-                                    return (
-                                      <Badge
-                                        variant={isPokok ? "emerald" : isWajib ? "info" : "neutral"}
-                                        size="sm"
-                                      >
-                                        {typeLabel}
-                                      </Badge>
-                                    );
-                                  },
-                                },
-                                {
-                                  key: "status",
-                                  header: "Status",
-                                  render: (s) => (
-                                    s.isPending ? (
-                                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
-                                        <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
-                                        Menunggu ACC
-                                      </span>
-                                    ) : s.isAccepted ? (
-                                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
-                                        ✓ Sah
-                                      </span>
-                                    ) : (
-                                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-200">
-                                        ✕ Ditolak
-                                      </span>
-                                    )
-                                  ),
-                                },
-                                {
-                                  key: "date",
-                                  header: "Tanggal",
-                                  render: (s) => <span className="text-xs text-[#526158]">{s.transactionDate}</span>,
-                                },
-                                {
-                                  key: "recordedBy",
-                                  header: "Petugas",
-                                  render: (s) => <span className="text-xs text-[#526158]">{s.recordedBy}</span>,
-                                },
-                                {
-                                  key: "amount",
-                                  header: "Nominal",
-                                  align: "right",
-                                  render: (s) => {
-                                    const isTarik = s.jenisTransaksi === "tarik";
-                                    return (
-                                      <span className={`font-bold font-mono tabular-nums ${isTarik ? "text-rose-600" : s.isPending ? "text-amber-700" : "text-[#17211C]"}`}>
-                                        {isTarik ? "-" : "+"}Rp{s.amount.toLocaleString("id-ID")}
-                        </span>
-                );
-                    },
-                  },
-                ]}
-                rowKey={(s) => s.id}
-                pageSize={5}
-                emptyTitle="Belum Ada Riwayat Simpanan"
-              />
+            {/* Desktop / Tablet Table View */}
+            <div className="hidden sm:block overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead>
+                  <tr className="border-b border-[#DCE3DE] text-xs text-[#7A857F] uppercase tracking-wider">
+                    <th className="py-2.5 font-medium">No. Bukti</th>
+                    <th className="py-2.5 font-medium">Jenis</th>
+                    <th className="py-2.5 font-medium">Status</th>
+                    <th className="py-2.5 font-medium">Tanggal</th>
+                    <th className="py-2.5 font-medium">Petugas</th>
+                    <th className="py-2.5 font-medium text-right">
+                      Nominal
+                    </th>
+                  </tr>
+                </thead>
+
+                <tbody className="divide-y divide-[#F0F3EF]">
+                  {anggotaSimpananHistory.map((s) => {
+                    const isPokok = s.typeCode.includes("POKOK");
+                    const isWajib = s.typeCode.includes("WAJIB");
+                    const typeLabel = isPokok
+                      ? "Simpanan Pokok"
+                      : isWajib
+                        ? "Simpanan Wajib"
+                        : s.typeCode || "Simpanan";
+                    const isTarik = s.jenisTransaksi === "tarik";
+
+                    return (
+                      <tr
+                        key={s.id}
+                        className="hover:bg-[#F8FAF7] transition-colors"
+                      >
+                        <td className="py-3 font-mono text-xs text-[#09A46E] font-semibold">
+                          {s.referenceNumber}
+                        </td>
+
+                        <td className="py-3">
+                          <Badge
+                            variant={isPokok ? "emerald" : isWajib ? "info" : "neutral"}
+                            size="sm"
+                          >
+                            {typeLabel}
+                          </Badge>
+                        </td>
+
+                        <td className="py-3">
+                          {s.isPending ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                              <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
+                              Menunggu ACC
+                            </span>
+                          ) : s.isAccepted ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                              <Check size={11} />
+                              <span>Sah</span>
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-200">
+                              <X size={11} />
+                              <span>Ditolak</span>
+                            </span>
+                          )}
+                        </td>
+
+                        <td className="py-3 text-xs text-[#526158]">
+                          {s.transactionDate}
+                        </td>
+
+                        <td className="py-3 text-xs text-[#526158]">
+                          {s.recordedBy}
+                        </td>
+
+                        <td className={`py-3 text-right font-bold font-mono tabular-nums ${isTarik ? "text-rose-600" : s.isPending ? "text-amber-700" : "text-[#17211C]"}`}>
+                          {isTarik ? "-" : "+"}Rp{s.amount.toLocaleString("id-ID")}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
 
             {/* Mobile Card List View */}

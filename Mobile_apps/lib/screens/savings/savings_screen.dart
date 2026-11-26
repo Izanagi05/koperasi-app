@@ -558,7 +558,7 @@ class _SavingsScreenState extends State<SavingsScreen> {
                                     : _formatRupiah(member.simpananPokok),
                             sub:
                                 member.simpananPokok >= 1000000
-                                    ? '✓ Lunas 100%'
+                                    ? 'Lunas 100%'
                                     : (member.simpananPokok > 0
                                         ? 'Tahap 1'
                                         : 'Belum Setor'),

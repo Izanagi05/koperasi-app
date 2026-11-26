@@ -1,7 +1,7 @@
 
 import { Suspense, useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate, useNavigation } from "react-router-dom";
-import { Settings } from "lucide-react";
+import { LogOut, Settings } from "lucide-react";
 import { COOPERATIVE_INFO } from "@/config/constants/rules";
 import { ROUTES } from "@/config/routes";
 import type { AnggotaStatus } from "@/types/auth";
@@ -179,13 +179,10 @@ export default function AnggotaLayout({
 
   const handleLogout = () => {
     setMobileMenuOpen(false);
-    void dispatch(logoutPengguna());
-    navigate(ROUTES.auth.login, { replace: true });
-  };
-
-  const goToPublic = () => {
-    setMobileMenuOpen(false);
-    navigate(ROUTES.home);
+    navigate(ROUTES.home, { replace: true });
+    queueMicrotask(() => {
+      void dispatch(logoutPengguna());
+    });
   };
 
   return (
@@ -361,14 +358,12 @@ export default function AnggotaLayout({
 
               <button
                 type="button"
-                onClick={goToPublic}
-                className="hidden sm:inline-flex group text-xs font-bold px-3.5 py-2 rounded-full text-stone-700 hover:text-stone-950 bg-stone-100 hover:bg-stone-200 border border-stone-200/80 transition-all active:scale-95 cursor-pointer items-center gap-1.5"
-                title="Kembali ke Halaman Publik Beranda"
+                onClick={handleLogout}
+                className="hidden sm:inline-flex group text-xs font-bold px-3.5 py-2 rounded-full text-rose-700 hover:text-white bg-rose-50 hover:bg-rose-600 border border-rose-200 hover:border-rose-600 transition-all active:scale-95 cursor-pointer items-center gap-1.5"
+                title="Keluar dari Akun Anggota"
               >
-                <span>Ke Web Utama</span>
-                <span className="text-stone-400 group-hover:text-stone-800 transition-colors">
-                  ↗
-                </span>
+                <LogOut size={13} className="shrink-0" />
+                <span>Keluar</span>
               </button>
 
               {/* Mobile Menu Toggle */}
@@ -541,18 +536,10 @@ export default function AnggotaLayout({
 
                 <button
                   type="button"
-                  onClick={goToPublic}
-                  className="w-full py-2.5 px-3 rounded-xl text-xs font-bold text-stone-700 hover:text-stone-950 bg-stone-100 hover:bg-stone-200 transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
-                >
-                  <span>Ke Halaman Web Utama</span>
-                  <span>↗</span>
-                </button>
-
-                <button
-                  type="button"
                   onClick={handleLogout}
-                  className="w-full py-2.5 px-3 rounded-xl text-xs font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="w-full py-2.5 px-3 rounded-xl text-xs font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
                 >
+                  <LogOut size={14} className="shrink-0" />
                   <span>Keluar</span>
                 </button>
               </div>

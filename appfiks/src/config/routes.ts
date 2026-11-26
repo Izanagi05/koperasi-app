@@ -1,3 +1,37 @@
+export interface LandingSectionRoute {
+  label: string;
+  href: string;
+  slug: string;
+}
+
+/**
+ * Daftar section landing page yang punya clean semantic slug di browser URL.
+ * Dipakai bersama oleh Navbar, React Router, RootLayout, dan LandingPage
+ * supaya refresh/akses langsung URL section tidak jatuh ke 404.
+ */
+export const LANDING_SECTION_ROUTES: readonly LandingSectionRoute[] = [
+  { label: "Beranda", href: "#hero", slug: "/" },
+  { label: "Tentang", href: "#tentang", slug: "/tentang-koperasi" },
+  { label: "Layanan", href: "#layanan", slug: "/layanan-simpan-pinjam" },
+  { label: "Galeri", href: "#galeri", slug: "/galeri-kegiatan" },
+  { label: "Simulasi Pinjaman", href: "#simulasi", slug: "/simulasi-pinjaman" },
+  { label: "Alur Pendaftaran", href: "#keanggotaan", slug: "/alur-keanggotaan" },
+  { label: "Lokasi & Kontak", href: "#kontak", slug: "/kantor-dan-kontak" },
+] as const;
+
+export const LANDING_SECTION_BY_PATH: Record<string, string> = Object.fromEntries(
+  LANDING_SECTION_ROUTES.map((item) => [item.slug, item.href]),
+);
+
+export function normalizeLandingPath(pathname?: string | null): string {
+  const cleaned = (pathname || "/").trim().replace(/\/+$/, "");
+  return (cleaned || "/").toLowerCase();
+}
+
+export function isLandingPath(pathname?: string | null): boolean {
+  return normalizeLandingPath(pathname) in LANDING_SECTION_BY_PATH;
+}
+
 /**
  * Satu-satunya tempat mendefinisikan URL (pola React Router).
  * - Router memakai pola ini langsung: path: ROUTES.admin.simpanan.root

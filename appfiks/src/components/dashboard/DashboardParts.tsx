@@ -14,6 +14,55 @@ import { cashBalance } from "@/services/ops/financeOps";
 import { ROUTES } from "@/config/routes";
 import { fmtDate, rp } from "@/utils/format";
 
+const SHORT_MONTHS_ID = [
+  "JAN",
+  "FEB",
+  "MAR",
+  "APR",
+  "MEI",
+  "JUN",
+  "JUL",
+  "AGU",
+  "SEP",
+  "OKT",
+  "NOV",
+  "DES",
+];
+
+function buildTrailingMonths(endYm: string, count = 6): string[] {
+  const [yStr, mStr] = endYm.split("-");
+  let year = Number(yStr) || new Date().getFullYear();
+  let month = Number(mStr) || new Date().getMonth() + 1;
+  const list: string[] = [];
+  for (let i = 0; i < count; i += 1) {
+    list.unshift(`${year}-${String(month).padStart(2, "0")}`);
+    month -= 1;
+    if (month < 1) {
+      month = 12;
+      year -= 1;
+    }
+  }
+  return list;
+}
+
+function formatMonthLabel(ym: string): string {
+  const [yStr, mStr] = ym.split("-");
+  const mIdx = (Number(mStr) || 1) - 1;
+  const mName = SHORT_MONTHS_ID[mIdx] ?? mStr;
+  return `${mName} ${yStr.slice(-2)}`;
+}
+
+function formatAxisRp(amount: number): string {
+  if (amount <= 0) return "0";
+  if (amount >= 1_000_000) {
+    const jt = amount / 1_000_000;
+    const text = Number.isInteger(jt) ? String(jt) : jt.toFixed(1).replace(".", ",");
+    return `${text}Jt`;
+  }
+  const rb = Math.round(amount / 1_000);
+  return `${rb}Rb`;
+}
+
 export type TodoItem = {
   label: string;
   count: number;
@@ -135,6 +184,7 @@ export function ExecutiveBentoDashboard({
   const transactions = useAppSelector((s) => s.keuangan.transactions);
   const members = useAppSelector((s) => s.anggota.allItems);
   const savings = useAppSelector((s) => s.simpanan.allItems);
+  const savingsFiltered = useAppSelector((s) => s.simpanan.allItemsFiltered);
   const auditLogs = useAppSelector((s) => s.logAudit.records);
 
   const [chartPeriod, setChartPeriod] = useState<"monthly" | "annually">(
@@ -167,6 +217,9 @@ export function ExecutiveBentoDashboard({
   }, [safeAccounts, safeTxs]);
 
   const totalSimpananTerkumpul = useMemo(() => {
+    if (savingsFiltered) {
+      return Number(keuanganOverview?.totalSimpanan ?? 0);
+    }
     const calculated = safeSavings.reduce((sum, s: any) => {
       const st = String(s.status ?? "diterima").toLowerCase();
       if (!["diterima", "verified", "accepted"].includes(st)) return sum;
@@ -175,10 +228,9 @@ export function ExecutiveBentoDashboard({
       const amt = Number(s.amount ?? s.nominal ?? 0);
       return sum + (isTarik ? -amt : amt);
     }, 0);
-    return calculated > 0
-      ? calculated
-      : Number(keuanganOverview?.totalSimpanan ?? 0);
-  }, [safeSavings, keuanganOverview]);
+    const overviewTotal = Number(keuanganOverview?.totalSimpanan ?? 0);
+    return overviewTotal > 0 ? overviewTotal : calculated;
+  }, [safeSavings, savingsFiltered, keuanganOverview]);
 
   const recentPaymentRows = useMemo(() => {
     if (safeTxs.length > 0) {
@@ -189,6 +241,9 @@ export function ExecutiveBentoDashboard({
           const desc = tx.description || "Transaksi Kas Koperasi";
           return {
             id: tx.id || `tx-${idx}`,
+            target: tx.id
+              ? ROUTES.admin.keuangan.transaksi.detail.replace(":id", String(tx.id))
+              : ROUTES.admin.keuangan.transaksi.root,
             title: desc,
             sub:
               tx.direction === "INCOME"
@@ -197,7 +252,14 @@ export function ExecutiveBentoDashboard({
                   ? "⇄ Mutasi Antar Kas"
                   : "- Kas Keluar",
             date: fmtDate(tx.date),
-            status: tx.status === "POSTED" ? "Dibukukan" : tx.status,
+            status:
+              tx.status === "POSTED"
+                ? "Dibukukan"
+                : tx.status === "DRAFT"
+                  ? "Draf"
+                  : tx.status === "PENDING_VERIFICATION"
+                    ? "Menunggu"
+                    : tx.status,
             amount: rp(tx.amount),
             isIncome: tx.direction !== "EXPENSE",
             badgeBg:
@@ -212,12 +274,17 @@ export function ExecutiveBentoDashboard({
     }
 
     return safeSavings.slice(0, 5).map((s: any, idx) => {
-      const name = s.memberName || s.nama_anggota || "Anggota";
+      const name =
+        s.anggota?.nama_lengkap || s.memberName || s.nama_anggota || "Anggota";
       const amt = Number(s.amount ?? s.nominal ?? 0);
       const isTarik =
         String(s.jenis_transaksi ?? "setor").toLowerCase() === "tarik";
+      const txId = s.id_transaksi_simpanan ?? s.id;
       return {
-        id: s.id ?? `sav-${idx}`,
+        id: txId ?? `sav-${idx}`,
+        target: txId
+          ? ROUTES.admin.simpanan.transaksi.detail.replace(":id", String(txId))
+          : ROUTES.admin.simpanan.transaksi.root,
         title: `${isTarik ? "Penarikan" : "Setoran"} Simpanan — ${name}`,
         sub: isTarik ? "- Keluar" : "+ Masuk",
         date: fmtDate(s.transactionDate ?? s.tanggal_pembayaran ?? ""),
@@ -231,50 +298,182 @@ export function ExecutiveBentoDashboard({
   }, [safeTxs, safeSavings]);
 
   const chartData = useMemo(() => {
-    const activeMembers = Math.max(d.activeMembers, 1);
+    const activeMembers = Math.max(d.activeMembers, 0);
+    const nowYm = new Date().toISOString().slice(0, 7);
+    const currentYear = new Date().getFullYear();
+
+    // Kumpulkan delta kas/bank riil berdasarkan tanggal transaksi
+    const openingTotal = safeAccounts.reduce(
+      (sum, acc) => sum + Number(acc.openingBalance || 0),
+      0,
+    );
+
+    const cashEvents: Array<{ date: string; ym: string; year: number; delta: number }> = [];
+    if (safeTxs.length > 0) {
+      for (const tx of safeTxs) {
+        const st = String(tx.status || "").toLowerCase();
+        if (st === "cancelled" || st === "dibatalkan") continue;
+        const dateStr = String(tx.date || "");
+        if (dateStr.length < 7) continue;
+        const dir = String(tx.direction || "").toUpperCase();
+        if (dir === "TRANSFER" || dir === "MUTASI") continue;
+        const amt = Number(tx.amount || 0);
+        const delta = dir === "INCOME" || dir === "MASUK" ? amt : dir === "EXPENSE" || dir === "KELUAR" ? -amt : 0;
+        if (delta !== 0) {
+          cashEvents.push({
+            date: dateStr.slice(0, 10),
+            ym: dateStr.slice(0, 7),
+            year: Number(dateStr.slice(0, 4)) || currentYear,
+            delta,
+          });
+        }
+      }
+    } else if (!savingsFiltered && safeSavings.length > 0) {
+      for (const s of safeSavings as any[]) {
+        const st = String(s.status ?? "diterima").toLowerCase();
+        if (!["diterima", "verified", "accepted"].includes(st)) continue;
+        const dateStr = String(s.transactionDate ?? s.tanggal_pembayaran ?? "");
+        if (dateStr.length < 7) continue;
+        const isTarik = String(s.jenis_transaksi ?? "setor").toLowerCase() === "tarik";
+        const amt = Number(s.amount ?? s.nominal ?? 0);
+        cashEvents.push({
+          date: dateStr.slice(0, 10),
+          ym: dateStr.slice(0, 7),
+          year: Number(dateStr.slice(0, 4)) || currentYear,
+          delta: isTarik ? -amt : amt,
+        });
+      }
+    }
+
     if (chartMetric === "finance") {
-      const cashMillions = Math.max(Math.round(d.cash / 1_000_000), 10);
       if (chartPeriod === "monthly") {
-        const steps = [0.68, 0.74, 0.79, 0.85, 0.91, 1.0];
-        const months = ["MEI", "JUN", "JUL", "AGU", "SEP", "OKT"];
-        const yMax = Math.max(Math.ceil((cashMillions * 1.2) / 50) * 50, 100);
+        const latestEventYm =
+          cashEvents.length > 0
+            ? cashEvents.reduce((max, e) => (e.ym > max ? e.ym : max), cashEvents[0].ym)
+            : nowYm;
+        const months = buildTrailingMonths(latestEventYm, 6);
+        const values = months.map((ym) => {
+          const sum = cashEvents
+            .filter((e) => e.ym <= ym)
+            .reduce((acc, e) => acc + e.delta, openingTotal);
+          return Math.max(0, sum);
+        });
+
+        const maxVal = Math.max(...values, 0);
+        const unit = maxVal >= 100_000_000 ? 50_000_000 : maxVal >= 15_000_000 ? 5_000_000 : 1_000_000;
+        const yMax = maxVal > 0 ? Math.max(Math.ceil((maxVal * 1.15) / unit) * unit, unit) : 5_000_000;
+
+        const lastVal = values[values.length - 1] ?? 0;
+        const prevVal = values[values.length - 2] ?? 0;
+        const growthPct =
+          prevVal > 0 ? ((lastVal - prevVal) / prevVal) * 100 : lastVal > 0 ? 100 : 0;
+        const growthLabel = `${growthPct >= 0 ? "+" : ""}${growthPct.toFixed(1)}%`;
+
         return {
           yAxis: [
-            `${yMax}Jt`,
-            `${Math.round(yMax * 0.8)}Jt`,
-            `${Math.round(yMax * 0.6)}Jt`,
-            `${Math.round(yMax * 0.4)}Jt`,
-            `${Math.round(yMax * 0.2)}Jt`,
+            formatAxisRp(yMax),
+            formatAxisRp(yMax * 0.8),
+            formatAxisRp(yMax * 0.6),
+            formatAxisRp(yMax * 0.4),
+            formatAxisRp(yMax * 0.2),
             "0",
           ],
-          bars: months.map((label, i) => ({
-            label,
-            heightPct: Math.round(steps[i] * 90),
-            value: rp(Math.round(d.cash * steps[i])),
-            isPeak: i === months.length - 1,
-            growth: "+14.8%",
-          })),
+          bars: months.map((ym, i) => {
+            const val = values[i];
+            return {
+              label: formatMonthLabel(ym),
+              heightPct: yMax > 0 && val > 0 ? Math.max(Math.round((val / yMax) * 90), 8) : 0,
+              value: rp(Math.round(val)),
+              isPeak: i === months.length - 1,
+              growth: growthLabel,
+            };
+          }),
         };
       }
-      const years = ["2023", "2024", "2025", "2026"];
-      const steps = [0.48, 0.64, 0.82, 1.0];
+
+      const eventYears = Array.from(
+        new Set([...cashEvents.map((e) => e.year), currentYear]),
+      ).sort((a, b) => a - b);
+      const years =
+        eventYears.length >= 2
+          ? eventYears.slice(-4)
+          : [currentYear - 1, currentYear];
+
+      const values = years.map((yr) => {
+        const sum = cashEvents
+          .filter((e) => e.year <= yr)
+          .reduce((acc, e) => acc + e.delta, openingTotal);
+        return Math.max(0, sum);
+      });
+
+      const maxVal = Math.max(...values, 0);
+      const unit = maxVal >= 100_000_000 ? 50_000_000 : maxVal >= 15_000_000 ? 5_000_000 : 1_000_000;
+      const yMax = maxVal > 0 ? Math.max(Math.ceil((maxVal * 1.15) / unit) * unit, unit) : 5_000_000;
+
+      const lastVal = values[values.length - 1] ?? 0;
+      const prevVal = values[values.length - 2] ?? 0;
+      const yoyPct =
+        prevVal > 0 ? ((lastVal - prevVal) / prevVal) * 100 : lastVal > 0 ? 100 : 0;
+
       return {
-        yAxis: ["300Jt", "240Jt", "180Jt", "120Jt", "60Jt", "0"],
-        bars: years.map((label, i) => ({
-          label,
-          heightPct: Math.round(steps[i] * 92),
-          value: rp(Math.round(d.cash * steps[i])),
-          isPeak: i === years.length - 1,
-          growth: "+18.2% YoY",
-        })),
+        yAxis: [
+          formatAxisRp(yMax),
+          formatAxisRp(yMax * 0.8),
+          formatAxisRp(yMax * 0.6),
+          formatAxisRp(yMax * 0.4),
+          formatAxisRp(yMax * 0.2),
+          "0",
+        ],
+        bars: years.map((yr, i) => {
+          const val = values[i];
+          return {
+            label: String(yr),
+            heightPct: yMax > 0 && val > 0 ? Math.max(Math.round((val / yMax) * 92), 8) : 0,
+            value: rp(Math.round(val)),
+            isPeak: i === years.length - 1,
+            growth: `${yoyPct >= 0 ? "+" : ""}${yoyPct.toFixed(1)}% YoY`,
+          };
+        }),
       };
     }
 
+    // Mode "members": hitung anggota aktif riil berdasarkan tanggal aktivasi / pendaftaran
+    const activeMemberDates = safeMembers
+      .filter((m: any) => {
+        const st = String(m.status_keanggotaan ?? m.status ?? "").toLowerCase();
+        return st === "active" || st === "aktif";
+      })
+      .map((m: any) => {
+        const dStr = String(
+          m.diaktifkan_pada ?? m.tanggal_daftar ?? m.joinedDate ?? m.created_at ?? "2025-01-02",
+        );
+        return {
+          ym: dStr.slice(0, 7),
+          year: Number(dStr.slice(0, 4)) || currentYear,
+        };
+      });
+
     const totalPend = d.pendingVerification + d.paymentPending;
+
     if (chartPeriod === "monthly") {
-      const months = ["MEI", "JUN", "JUL", "AGU", "SEP", "OKT"];
-      const steps = [0.62, 0.7, 0.78, 0.86, 0.94, 1.0];
-      const ceilMem = Math.max(Math.ceil((activeMembers + 10) / 10) * 10, 50);
+      const latestCashYm =
+        cashEvents.length > 0
+          ? cashEvents.reduce((max, e) => (e.ym > max ? e.ym : max), cashEvents[0].ym)
+          : "";
+      const latestMemberYm =
+        activeMemberDates.length > 0
+          ? activeMemberDates.reduce((max, m) => (m.ym > max ? m.ym : max), activeMemberDates[0].ym)
+          : nowYm;
+      const anchorYm = latestCashYm > latestMemberYm ? latestCashYm : latestMemberYm;
+      const months = buildTrailingMonths(anchorYm, 6);
+      const counts = months.map((ym) =>
+        activeMemberDates.length > 0
+          ? activeMemberDates.filter((m) => m.ym <= ym).length
+          : activeMembers,
+      );
+      const maxMem = Math.max(...counts, activeMembers, 1);
+      const ceilMem = Math.max(Math.ceil((maxMem + 5) / 10) * 10, 10);
+
       return {
         yAxis: [
           `${ceilMem}`,
@@ -284,11 +483,11 @@ export function ExecutiveBentoDashboard({
           `${Math.round(ceilMem * 0.2)}`,
           "0",
         ],
-        bars: months.map((label, i) => {
-          const val = Math.max(1, Math.round(activeMembers * steps[i]));
+        bars: months.map((ym, i) => {
+          const val = counts[i];
           return {
-            label,
-            heightPct: Math.round(steps[i] * 92),
+            label: formatMonthLabel(ym),
+            heightPct: val > 0 ? Math.max(Math.round((val / ceilMem) * 92), 8) : 0,
             value: `${val} Anggota Aktif`,
             isPeak: i === months.length - 1,
             growth: totalPend > 0 ? `+${totalPend} Calon` : `${activeMembers} Aktif`,
@@ -297,22 +496,57 @@ export function ExecutiveBentoDashboard({
       };
     }
 
-    const years = ["2023", "2024", "2025", "2026"];
-    const steps = [0.4, 0.62, 0.84, 1.0];
+    const memberYears = Array.from(
+      new Set([...activeMemberDates.map((m) => m.year), currentYear]),
+    ).sort((a, b) => a - b);
+    const years =
+      memberYears.length >= 2
+        ? memberYears.slice(-4)
+        : [currentYear - 1, currentYear];
+    const counts = years.map((yr) =>
+      activeMemberDates.length > 0
+        ? activeMemberDates.filter((m) => m.year <= yr).length
+        : activeMembers,
+    );
+    const maxMem = Math.max(...counts, activeMembers, 1);
+    const ceilMem = Math.max(Math.ceil((maxMem + 5) / 10) * 10, 10);
+    const lastMem = counts[counts.length - 1] ?? 0;
+    const prevMem = counts[counts.length - 2] ?? 0;
+    const yoyMemPct =
+      prevMem > 0 ? ((lastMem - prevMem) / prevMem) * 100 : lastMem > 0 ? 100 : 0;
+
     return {
-      yAxis: ["60", "48", "36", "24", "12", "0"],
-      bars: years.map((label, i) => {
-        const val = Math.max(1, Math.round(activeMembers * steps[i]));
+      yAxis: [
+        `${ceilMem}`,
+        `${Math.round(ceilMem * 0.8)}`,
+        `${Math.round(ceilMem * 0.6)}`,
+        `${Math.round(ceilMem * 0.4)}`,
+        `${Math.round(ceilMem * 0.2)}`,
+        "0",
+      ],
+      bars: years.map((yr, i) => {
+        const val = counts[i];
         return {
-          label,
-          heightPct: Math.round(steps[i] * 92),
+          label: String(yr),
+          heightPct: val > 0 ? Math.max(Math.round((val / ceilMem) * 92), 8) : 0,
           value: `${val} Anggota Aktif`,
           isPeak: i === years.length - 1,
-          growth: "+23.7% YoY",
+          growth: `${yoyMemPct >= 0 ? "+" : ""}${yoyMemPct.toFixed(1)}% YoY`,
         };
       }),
     };
-  }, [chartMetric, chartPeriod, d.cash, d.activeMembers, d.pendingVerification, d.paymentPending]);
+  }, [
+    chartMetric,
+    chartPeriod,
+    safeAccounts,
+    safeTxs,
+    safeSavings,
+    savingsFiltered,
+    safeMembers,
+    d.activeMembers,
+    d.pendingVerification,
+    d.paymentPending,
+  ]);
 
   const firstName = (currentUser.name || "Pengurus").split(" ")[0];
   const p = d.statements.profitAndLoss;
@@ -465,7 +699,7 @@ export function ExecutiveBentoDashboard({
                   </div>
                 </div>
                 <span className="px-2.5 py-1 rounded-full bg-[#E8F7F1] text-[#09A46E] text-[10px] sm:text-[11px] font-bold border border-[#09A46E]/20 shrink-0 whitespace-nowrap">
-                  {safeSavings.length} Mutasi
+                  {savingsFiltered ? "Semua Anggota" : `${safeSavings.length} Mutasi`}
                 </span>
               </div>
             </div>
@@ -678,9 +912,7 @@ export function ExecutiveBentoDashboard({
                     {recentPaymentRows.map((row) => (
                       <tr
                         key={row.id}
-                        onClick={() =>
-                          navigate(ROUTES.admin.keuangan.transaksi.root)
-                        }
+                        onClick={() => navigate(row.target)}
                         className="hover:bg-[#F8FBF9] transition-colors cursor-pointer group"
                       >
                         <td className="py-3 pr-3">

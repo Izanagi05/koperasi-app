@@ -9,10 +9,10 @@ class AkunKasBankSeeder extends BaseModularSeeder
     public function run(): void
     {
         $rows = [
-            [1, 'KAS-001', 'Kas Tunai Koperasi', 'kas', null, '100000000.00', '2023-01-01', true],
-            [2, 'BANK-BRI', 'Bank BRI Operasional', 'bank', '1234-01-000888-53-1', '500000000.00', '2023-01-01', true],
-            [3, 'BANK-MDR', 'Bank Mandiri Cadangan', 'bank', '123-00-9988776-5', '100000000.00', '2023-01-01', true],
-            [4, 'BANK-BJB', 'Bank BJB Simpan Pinjam', 'bank', '0089-22-334455-1', '50000000.00', '2024-01-01', true],
+            [1, 'KAS-001', 'Kas Tunai Koperasi', 'kas', null, '0.00', '2025-01-01', true],
+            [2, 'BANK-BRI', 'Bank BRI Operasional', 'bank', '1234-01-000888-53-1', '0.00', '2025-01-01', true],
+            [3, 'BANK-MDR', 'Bank Mandiri Cadangan', 'bank', '123-00-9988776-5', '0.00', '2025-01-01', true],
+            [4, 'BANK-BJB', 'Bank BJB Simpan Pinjam', 'bank', '0089-22-334455-1', '0.00', '2025-01-01', true],
         ];
 
         foreach ($rows as [$id, $kode, $nama, $jenis, $rekening, $saldo, $tanggalSaldo, $aktif]) {

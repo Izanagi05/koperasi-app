@@ -31,15 +31,16 @@ function AppDataBootstrap() {
 
     const anggotaRole =
       currentPengguna.role === "anggota" || currentPengguna.role === "calon_anggota";
-    const anggotaQuery = currentPengguna.memberId
-      ? { memberId: currentPengguna.memberId }
-      : undefined;
+    const savingsBootstrapQuery =
+      anggotaRole && currentPengguna.memberId
+        ? { memberId: currentPengguna.memberId, force: true }
+        : { force: true };
 
     if (anggotaRole && currentPengguna.memberId) {
       void dispatch(fetchAnggotaDetail(currentPengguna.memberId));
     }
 
-    void dispatch(fetchSimpanan(anggotaQuery));
+    void dispatch(fetchSimpanan(savingsBootstrapQuery));
     if (anggotaRole) {
       void dispatch(fetchPinjamanSaya());
     } else {

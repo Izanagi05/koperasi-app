@@ -1,6 +1,10 @@
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+import {
+  LANDING_SECTION_BY_PATH,
+  normalizeLandingPath,
+} from "@/config/routes";
 
 import About from "@/components/landing/About";
 import ActivityGallery from "@/components/landing/ActivityGallery";
@@ -31,9 +35,39 @@ export default function LandingPage() {
     (state) => state.cms.memuatKontenPublik,
   );
 
+  const initialScrollDoneRef = useRef(false);
   const [currentPath, setCurrentPath] = useState(
-    location.pathname || "/",
+    normalizeLandingPath(location.pathname),
   );
+
+  const scrollToSectionSelector = useCallback((selector: string, duration = 1.0) => {
+    const lenis = (window as unknown as {
+      lenis?: {
+        scrollTo: (
+          target: number | Element,
+          opts?: { offset?: number; duration?: number },
+        ) => void;
+      };
+    }).lenis;
+
+    if (!selector || selector === "#" || selector === "#hero") {
+      if (lenis?.scrollTo) {
+        lenis.scrollTo(0, { duration });
+      } else {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+      return;
+    }
+
+    const targetElement = document.querySelector(selector);
+    if (!targetElement) return;
+
+    if (lenis?.scrollTo) {
+      lenis.scrollTo(targetElement, { offset: -70, duration });
+    } else {
+      targetElement.scrollIntoView({ behavior: "smooth" });
+    }
+  }, []);
 
   // Ambil konten CMS publik terbaru setiap kali halaman landing page dibuka.
   useEffect(() => {
@@ -42,23 +76,54 @@ export default function LandingPage() {
 
   // Sinkronisasi pathname dari React Router.
   useEffect(() => {
-    setCurrentPath(location.pathname || "/");
+    setCurrentPath(normalizeLandingPath(location.pathname));
   }, [location.pathname]);
 
-  // Sinkronisasi clean URL dari Navbar.
+  // Saat halaman di-reload atau dibuka langsung lewat URL section (mis. /tentang-koperasi),
+  // arahkan scroll ke section tujuan setelah konten landing selesai dirender.
   useEffect(() => {
-    const handleUrlChange = () => {
-      setCurrentPath(window.location.pathname || "/");
+    if (initialScrollDoneRef.current) return;
+    if (memuatKontenPublik && !kontenPublik) return;
+
+    const normalizedPath = normalizeLandingPath(location.pathname);
+    const targetSelector =
+      LANDING_SECTION_BY_PATH[normalizedPath] || location.hash || "";
+
+    initialScrollDoneRef.current = true;
+
+    if (!targetSelector || targetSelector === "#hero") return;
+
+    const timer = window.setTimeout(() => {
+      scrollToSectionSelector(targetSelector, 0.9);
+    }, 80);
+
+    return () => window.clearTimeout(timer);
+  }, [memuatKontenPublik, kontenPublik, location.pathname, location.hash, scrollToSectionSelector]);
+
+  // Sinkronisasi clean URL dari Navbar dan tombol Back/Forward browser.
+  useEffect(() => {
+    const handleCleanRouteChange = () => {
+      setCurrentPath(normalizeLandingPath(window.location.pathname));
     };
 
-    window.addEventListener("cleanroutechange", handleUrlChange);
-    window.addEventListener("popstate", handleUrlChange);
+    const handlePopState = () => {
+      const nextPath = normalizeLandingPath(window.location.pathname);
+      setCurrentPath(nextPath);
+      const targetSelector =
+        LANDING_SECTION_BY_PATH[nextPath] || window.location.hash || "#hero";
+      window.setTimeout(() => {
+        scrollToSectionSelector(targetSelector, 0.85);
+      }, 40);
+    };
+
+    window.addEventListener("cleanroutechange", handleCleanRouteChange);
+    window.addEventListener("popstate", handlePopState);
 
     return () => {
-      window.removeEventListener("cleanroutechange", handleUrlChange);
-      window.removeEventListener("popstate", handleUrlChange);
+      window.removeEventListener("cleanroutechange", handleCleanRouteChange);
+      window.removeEventListener("popstate", handlePopState);
     };
-  }, []);
+  }, [scrollToSectionSelector]);
 
   const handleNavigate = (page: PublicPage) => {
     switch (page) {

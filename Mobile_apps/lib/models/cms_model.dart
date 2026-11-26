@@ -23,7 +23,7 @@ class CmsPublicData {
 
   factory CmsPublicData.fromJson(Map<String, dynamic> json) {
     return CmsPublicData(
-      siteTitle: json['siteTitle'] ?? 'Koperasi Buruh Migran',
+      siteTitle: json['siteTitle'] ?? 'Koperasi Konsumen Desa Peduli Buruh Migran Indramayu',
       tagline: json['tagline'] ?? 'Peduli Buruh Migran Indramayu',
       logoUrl: json['logoUrl'] ?? '/assets/logo.png',
       hero: CmsHero.fromJson(json['hero'] ?? {}),
@@ -72,7 +72,7 @@ class CmsHero {
       description: json['description'] ?? '',
       ctaText: json['ctaText'] ?? '',
       imageUrl: json['imageUrl'] ?? '',
-      memberCountBadge: json['memberCountBadge'] ?? '500+ Anggota',
+      memberCountBadge: json['memberCountBadge'] ?? '48 Anggota DESBUMI',
     );
   }
 }

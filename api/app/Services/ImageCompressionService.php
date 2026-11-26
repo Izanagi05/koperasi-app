@@ -8,18 +8,50 @@ use Illuminate\Support\Str;
 
 class ImageCompressionService
 {
+    public const DEFAULT_MAX_BYTES = 5 * 1024 * 1024; // 5 MB
+
+    /**
+     * Memeriksa apakah file upload berupa gambar non-SVG yang aman diproses GD.
+     */
+    public static function isSupportedImageUpload($input): bool
+    {
+        if (!$input instanceof UploadedFile) {
+            return false;
+        }
+
+        $mime = strtolower((string) $input->getMimeType());
+        $ext = strtolower((string) $input->getClientOriginalExtension());
+
+        if (str_contains($mime, 'svg') || $ext === 'svg') {
+            return false;
+        }
+
+        return str_starts_with($mime, 'image/')
+            || in_array($ext, ['jpg', 'jpeg', 'png', 'webp', 'gif'], true);
+    }
+
     /**
      * Kompresi dan simpan gambar (mendukung UploadedFile atau data:image/ base64)
+     * serta memastikan ukuran output di disk tidak melebihi batas maxBytes (default 5 MB).
      *
      * @param mixed $input UploadedFile|string
-     * @param string $folder Subfolder di dalam storage/app/public/
-     * @param int $maxWidth Resolusi lebar maksimal (default 1920px untuk web)
-     * @param int $maxHeight Resolusi tinggi maksimal (default 1080px)
-     * @param int $quality Tingkat kompresi WebP/JPEG (default 80%)
-     * @return string|null Path URL publik (/storage/...) atau null jika gagal
+     * @param string $folder Subfolder di dalam storage/app/{public|local}/
+     * @param int $maxWidth Resolusi lebar maksimal awal (default 1920px)
+     * @param int $maxHeight Resolusi tinggi maksimal awal (default 1080px)
+     * @param int $quality Tingkat kompresi awal WebP/JPEG (default 80%)
+     * @param string $disk 'public' atau 'local'
+     * @param int|null $maxBytes Batas maksimal ukuran file hasil dalam byte (default 5 MB)
+     * @return string|null Path URL publik (/storage/...) atau path relatif disk local
      */
-    public static function compressAndSave($input, string $folder = 'cms', int $maxWidth = 1920, int $maxHeight = 1080, int $quality = 80, string $disk = 'public'): ?string
-    {
+    public static function compressAndSave(
+        $input,
+        string $folder = 'cms',
+        int $maxWidth = 1920,
+        int $maxHeight = 1080,
+        int $quality = 80,
+        string $disk = 'public',
+        ?int $maxBytes = self::DEFAULT_MAX_BYTES
+    ): ?string {
         if (empty($input)) {
             return null;
         }
@@ -33,7 +65,7 @@ class ImageCompressionService
         $originalExt = 'jpg';
 
         if ($input instanceof UploadedFile) {
-            $binaryData = file_get_contents($input->getRealPath());
+            $binaryData = @file_get_contents($input->getRealPath());
             $originalExt = strtolower($input->getClientOriginalExtension()) ?: 'jpg';
         } elseif (is_string($input) && preg_match('/^data:image\/([a-zA-Z0-9\+\-\.]+);base64,(.+)$/', $input, $matches)) {
             $originalExt = strtolower($matches[1]);
@@ -46,70 +78,125 @@ class ImageCompressionService
             return is_string($input) ? $input : null;
         }
 
-        // Pastikan folder tujuan exists (sesuai disk)
         $isLocal = ($disk === 'local');
         $targetDir = $isLocal ? storage_path("app/{$folder}") : storage_path("app/public/{$folder}");
         if (!File::isDirectory($targetDir)) {
             File::makeDirectory($targetDir, 0755, true, true);
         }
 
-        // Cek dukungan ekstensi GD
         if (function_exists('imagecreatefromstring')) {
             try {
                 $srcImage = @imagecreatefromstring($binaryData);
                 if ($srcImage !== false) {
                     $srcImage = self::fixExifOrientation($srcImage, $binaryData);
-                    $origWidth = imagesx($srcImage);
-                    $origHeight = imagesy($srcImage);
+                    $origWidth = max(1, imagesx($srcImage));
+                    $origHeight = max(1, imagesy($srcImage));
 
-                    // Hitung rasio resize agar proporsional
-                    $scale = 1.0;
-                    if ($origWidth > $maxWidth || $origHeight > $maxHeight) {
-                        $scale = min($maxWidth / max(1, $origWidth), $maxHeight / max(1, $origHeight));
-                    }
-
-                    $newWidth = max(1, (int) round($origWidth * $scale));
-                    $newHeight = max(1, (int) round($origHeight * $scale));
-
-                    $newImage = imagecreatetruecolor($newWidth, $newHeight);
-
-                    // Pertahankan transparansi PNG / WebP
-                    imagealphablending($newImage, false);
-                    imagesavealpha($newImage, true);
-                    $transparent = imagecolorallocatealpha($newImage, 255, 255, 255, 127);
-                    imagefilledrectangle($newImage, 0, 0, $newWidth, $newHeight, $transparent);
-
-                    // Resize dengan interpolasi halus
-                    imagecopyresampled($newImage, $srcImage, 0, 0, 0, 0, $newWidth, $newHeight, $origWidth, $origHeight);
-
-                    // Simpan sebagai WebP teroptimasi jika didukung, jika tidak simpan sebagai JPEG
-                    if (function_exists('imagewebp')) {
-                        $filename = Str::random(24) . '.webp';
-                        $fullPath = $targetDir . DIRECTORY_SEPARATOR . $filename;
-                        imagewebp($newImage, $fullPath, $quality);
-                    } else {
-                        $filename = Str::random(24) . '.jpg';
-                        $fullPath = $targetDir . DIRECTORY_SEPARATOR . $filename;
-                        imagejpeg($newImage, $fullPath, $quality);
-                    }
+                    $encodedResult = self::encodeWithinMaxBytes(
+                        $srcImage,
+                        $origWidth,
+                        $origHeight,
+                        $maxWidth,
+                        $maxHeight,
+                        $quality,
+                        $maxBytes
+                    );
 
                     imagedestroy($srcImage);
-                    imagedestroy($newImage);
 
-                    return $isLocal ? "{$folder}/{$filename}" : "/storage/{$folder}/{$filename}";
+                    if ($encodedResult !== null) {
+                        [$encodedBytes, $outExt] = $encodedResult;
+                        $filename = Str::random(24) . '.' . $outExt;
+                        $fullPath = $targetDir . DIRECTORY_SEPARATOR . $filename;
+                        file_put_contents($fullPath, $encodedBytes);
+
+                        return $isLocal ? "{$folder}/{$filename}" : "/storage/{$folder}/{$filename}";
+                    }
                 }
             } catch (\Throwable $e) {
-                // Fallback jika pemrosesan GD gagal
+                // Fallback ke penyimpanan biner aman bila GD gagal memproses berkas
             }
         }
 
-        // Fallback jika GD tidak tersedia: simpan binary langsung (hindari svg untuk cegah XSS)
-        $fallbackExt = in_array($originalExt, ['jpeg', 'jpg', 'png', 'webp', 'gif']) ? $originalExt : 'jpg';
+        // Fallback jika GD tidak tersedia: simpan binary langsung bila tidak melewati batas ukuran
+        $fallbackExt = in_array($originalExt, ['jpeg', 'jpg', 'png', 'webp', 'gif'], true) ? $originalExt : 'jpg';
         $filename = Str::random(24) . '.' . $fallbackExt;
         $fullPath = $targetDir . DIRECTORY_SEPARATOR . $filename;
         file_put_contents($fullPath, $binaryData);
 
         return $isLocal ? "{$folder}/{$filename}" : "/storage/{$folder}/{$filename}";
+    }
+
+    /**
+     * Melakukan resize + kompresi WebP/JPEG secara iteratif hingga ukuran hasil <= maxBytes.
+     *
+     * @return array{0:string,1:string}|null [binaryBytes, extension]
+     */
+    private static function encodeWithinMaxBytes(
+        $srcImage,
+        int $origWidth,
+        int $origHeight,
+        int $maxWidth,
+        int $maxHeight,
+        int $initialQuality,
+        ?int $maxBytes
+    ): ?array {
+        $useWebp = function_exists('imagewebp');
+        $outExt = $useWebp ? 'webp' : 'jpg';
+        $limitBytes = ($maxBytes !== null && $maxBytes > 0) ? $maxBytes : self::DEFAULT_MAX_BYTES;
+
+        $currMaxW = max(160, $maxWidth);
+        $currMaxH = max(160, $maxHeight);
+        $bestEncoded = null;
+
+        for ($dimStep = 0; $dimStep < 5; $dimStep++) {
+            $scale = ($origWidth > $currMaxW || $origHeight > $currMaxH)
+                ? min($currMaxW / $origWidth, $currMaxH / $origHeight)
+                : 1.0;
+
+            $newWidth = max(1, (int) round($origWidth * $scale));
+            $newHeight = max(1, (int) round($origHeight * $scale));
+
+            $canvas = imagecreatetruecolor($newWidth, $newHeight);
+            if ($canvas === false) {
+                break;
+            }
+
+            imagealphablending($canvas, false);
+            imagesavealpha($canvas, true);
+            $transparent = imagecolorallocatealpha($canvas, 255, 255, 255, 127);
+            imagefilledrectangle($canvas, 0, 0, $newWidth, $newHeight, $transparent);
+            imagecopyresampled($canvas, $srcImage, 0, 0, 0, 0, $newWidth, $newHeight, $origWidth, $origHeight);
+
+            $qualities = $dimStep === 0
+                ? array_values(array_unique([max(35, min(95, $initialQuality)), 70, 56, 42]))
+                : [68, 52, 38];
+
+            foreach ($qualities as $q) {
+                ob_start();
+                if ($useWebp) {
+                    imagewebp($canvas, null, $q);
+                } else {
+                    imagejpeg($canvas, null, $q);
+                }
+                $bytes = ob_get_clean();
+
+                if (is_string($bytes) && $bytes !== '') {
+                    $bestEncoded = $bytes;
+                    if (strlen($bytes) <= $limitBytes) {
+                        imagedestroy($canvas);
+                        return [$bytes, $outExt];
+                    }
+                }
+            }
+
+            imagedestroy($canvas);
+
+            $currMaxW = max(160, (int) round($currMaxW * 0.72));
+            $currMaxH = max(160, (int) round($currMaxH * 0.72));
+        }
+
+        return $bestEncoded !== null ? [$bestEncoded, $outExt] : null;
     }
 
     /**

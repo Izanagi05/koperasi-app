@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { X } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { Field, FormError, MoneyInput, SelectInput, TextInput, inputCls } from "@/components/common/Field";
@@ -136,7 +137,7 @@ function JournalFormModalContent({
                   <td className="pr-2 pb-2"><MoneyInput value={l.credit} onChange={(n) => setLine(i, { credit: n, debit: n ? 0 : l.debit })} /></td>
                   <td className="pb-2">
                     {lines.length > 2 && (
-                      <button type="button" onClick={() => setLines((ls) => ls.filter((_, idx) => idx !== i))} className="text-rose-600 cursor-pointer px-1" aria-label="Hapus baris">✕</button>
+                      <button type="button" onClick={() => setLines((ls) => ls.filter((_, idx) => idx !== i))} className="text-rose-600 hover:text-rose-700 cursor-pointer p-1" aria-label="Hapus baris"><X className="w-3.5 h-3.5" /></button>
                     )}
                   </td>
                 </tr>

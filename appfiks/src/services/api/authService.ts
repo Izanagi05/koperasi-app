@@ -9,6 +9,8 @@ export interface AuthPengguna {
   name: string;
   email: string;
   role: string;
+  avatar_url?: string | null;
+  avatarUrl?: string | null;
   anggota?: {
     id_anggota: number;
     nomor_anggota: string;
@@ -17,6 +19,7 @@ export interface AuthPengguna {
     nomor_telepon?: string | null;
     email?: string | null;
     alamat?: string | null;
+    avatar_url?: string | null;
   } | null;
 }
 
@@ -55,6 +58,10 @@ export interface RegisterAnggotaDto {
   nik: string
   nomor_telepon: string
   alamat: string
+  tempat_lahir?: string
+  tanggal_lahir?: string
+  jenis_kelamin?: string
+  pekerjaan?: string
   foto_ktp: File
 }
 
@@ -66,6 +73,10 @@ export interface RegisterAnggotaResult {
   nama_lengkap: string
   email?: string | null
   nomor_telepon?: string | null
+  tempat_lahir?: string | null
+  tanggal_lahir?: string | null
+  jenis_kelamin?: string | null
+  pekerjaan?: string | null
   foto_ktp: string
   status_keanggotaan: string
 }
@@ -152,6 +163,18 @@ export const authService = {
     formData.append("nik", data.nik)
     formData.append("nomor_telepon", data.nomor_telepon)
     formData.append("alamat", data.alamat)
+    if (data.tempat_lahir && data.tempat_lahir.trim()) {
+      formData.append("tempat_lahir", data.tempat_lahir.trim())
+    }
+    if (data.tanggal_lahir && data.tanggal_lahir.trim()) {
+      formData.append("tanggal_lahir", data.tanggal_lahir.trim())
+    }
+    if (data.jenis_kelamin && data.jenis_kelamin.trim()) {
+      formData.append("jenis_kelamin", data.jenis_kelamin.trim())
+    }
+    if (data.pekerjaan && data.pekerjaan.trim()) {
+      formData.append("pekerjaan", data.pekerjaan.trim())
+    }
     formData.append("foto_ktp", data.foto_ktp)
 
     const response = await apiRequest<ApiResponse<unknown>>(

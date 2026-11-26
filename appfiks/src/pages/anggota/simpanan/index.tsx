@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react'
+import { Lightbulb } from 'lucide-react'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { submitSavingsDeposit, fetchSimpanan, fetchJenisSimpanan, fetchSimpananAccounts } from '@/store/slices/simpananSlice'
 import { StatCard } from '@/components/ui/StatCard'
@@ -263,7 +264,7 @@ export const MemberSavingsPage: React.FC = () => {
   const filterOptions = [
     { key: 'ALL', label: 'Semua' },
     ...(pendingDeposits.length > 0
-      ? [{ key: 'PENDING', label: `⏳ Antrean (${pendingDeposits.length})` }]
+      ? [{ key: 'PENDING', label: `Antrean (${pendingDeposits.length})` }]
       : []),
     ...(jenisSimpananList.length > 0
       ? jenisSimpananList.map((j) => ({
@@ -547,8 +548,11 @@ export const MemberSavingsPage: React.FC = () => {
           </div>
 
           <div className="pt-2 border-t border-amber-200/60 text-[11px] text-amber-800/90 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-1">
-            <span>
-              💡 <em>Prinsip Akuntansi:</em> Saldo aktif simpanan hanya akan bertambah/berkurang setelah Bendahara memvalidasi mutasi kas/rekening bank koperasi.
+            <span className="inline-flex items-start gap-1.5">
+              <Lightbulb size={14} className="shrink-0 text-amber-700 mt-0.5" />
+              <span>
+                <em>Prinsip Akuntansi:</em> Saldo aktif simpanan hanya akan bertambah/berkurang setelah Bendahara memvalidasi mutasi kas/rekening bank koperasi.
+              </span>
             </span>
             <span className="font-semibold text-amber-950 shrink-0">
               Uang Anda tercatat aman dalam sistem.
@@ -757,45 +761,82 @@ export const MemberSavingsPage: React.FC = () => {
           />
         ) : (
           <>
-            {/* Desktop Table View via Template DataTable */}
-            <div className="hidden sm:block">
-              <DataTable
-                rows={filteredList}
-                columns={[
-                  {
-                    key: "tgl",
-                    header: "Tanggal",
-                    render: (s) => (
-                      <span className="text-xs text-[#526158] whitespace-nowrap">
-                        {s.transactionDate || s.tanggal_pembayaran || '-'}
-                      </span>
-                    ),
-                  },
-                  {
-                    key: "ref",
-                    header: "No. Bukti",
-                    render: (s) => (
-                      <span className="font-mono font-semibold text-xs text-[#17211C]">
-                        {s.referenceNumber || s.nomor_referensi || '-'}
-                      </span>
-                    ),
-                  },
-                  {
-                    key: "jenis",
-                    header: "Jenis Simpanan",
-                    render: (s) => {
-                      const typeCode = getRowTypeCode(s);
-                      const typeName = getRowTypeName(s);
-                      const isTarik = s.jenis_transaksi === 'tarik';
-                      return (
-                        <div className="flex flex-col gap-1 items-start">
-                          <Badge variant={getTypeBadgeVariant(typeCode)} size="sm">
-                            {typeName}
-                          </Badge>
-                          {isTarik ? (
-                            <span className="inline-flex items-center text-[10px] font-semibold text-rose-700 bg-rose-50 px-1.5 py-0.5 rounded">
-                              Penarikan
-                            </span>
+            {/* Desktop Table View */}
+            <div className="hidden sm:block overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead>
+                  <tr className="border-b border-[#DCE3DE] text-xs text-[#7A857F] uppercase tracking-wider">
+                    <th className="py-2.5 font-medium">Tanggal</th>
+                    <th className="py-2.5 font-medium">No. Bukti</th>
+                    <th className="py-2.5 font-medium">Jenis Simpanan</th>
+                    <th className="py-2.5 font-medium">Metode</th>
+                    <th className="py-2.5 font-medium">Status Verifikasi</th>
+                    <th className="py-2.5 font-medium">Catatan / Bukti</th>
+                    <th className="py-2.5 font-medium text-right">Nominal</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#F0F3EF]">
+                  {filteredList.map((s) => {
+                    const isPending = s.status === 'PENDING_VERIFIKASI' || s.status === 'menunggu'
+                    const isRejected = s.status === 'DITOLAK' || s.status === 'ditolak'
+                    const isTarik = s.jenis_transaksi === 'tarik'
+                    const amount = Number(s.amount || s.nominal || 0)
+                    const ref = s.referenceNumber || s.nomor_referensi || '-'
+                    const date = s.transactionDate || s.tanggal_pembayaran || '-'
+                    const method = (s.paymentMethod || s.metode_pembayaran || 'TUNAI').replace('_', ' ')
+                    const typeCode = getRowTypeCode(s)
+                    const typeName = getRowTypeName(s)
+                    return (
+                      <tr
+                        key={s.id || s.id_transaksi_simpanan}
+                        className={`transition-colors ${isPending
+                            ? 'bg-amber-50/70 border-l-4 border-l-amber-500 font-medium'
+                            : 'hover:bg-[#F8FAF7]'
+                          }`}
+                      >
+                        <td className="py-3 text-xs text-[#526158] whitespace-nowrap">
+                          {date}
+                        </td>
+                        <td className="py-3 font-mono font-semibold text-xs text-[#17211C]">
+                          {ref}
+                        </td>
+                        <td className="py-3">
+                          <div className="flex flex-col gap-1 items-start">
+                            <Badge
+                              variant={getTypeBadgeVariant(typeCode)}
+                              size="sm"
+                            >
+                              {typeName}
+                            </Badge>
+                            {isTarik ? (
+                              <span className="inline-flex items-center text-[10px] font-semibold text-rose-700 bg-rose-50 px-1.5 py-0.5 rounded">
+                                Penarikan
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center text-[10px] font-semibold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded">
+                                Setoran
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                        <td className="py-3 text-xs text-[#526158]">
+                          {method}
+                        </td>
+                        <td className="py-3">
+                          {isPending ? (
+                            <div className="flex flex-col gap-0.5 items-start">
+                              <Badge variant="warning" size="sm" className="animate-pulse">
+                                Menunggu Verifikasi
+                              </Badge>
+                              <span className="inline-flex items-center gap-1 text-[10px] text-amber-800 font-semibold">
+                                <IconClock size={11} />
+                                <span>Antrean Bendahara</span>
+                              </span>
+                            </div>
+                          ) : isRejected ? (
+                            <Badge variant="danger" size="sm">
+                              Ditolak
+                            </Badge>
                           ) : (
                             <span className="inline-flex items-center text-[10px] font-semibold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded">
                               Setoran

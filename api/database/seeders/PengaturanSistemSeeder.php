@@ -8,29 +8,25 @@ class PengaturanSistemSeeder extends BaseModularSeeder
 {
     public function run(): void
     {
-        $users = DB::table('users')->pluck('id', 'email')->all();
-        $adminId = $users['admin@koperasi.test'] ?? 1;
-        $ketuaId = $users['ketua@koperasi.test'] ?? 2;
-        $bendaharaId = $users['bendahara@koperasi.test'] ?? 3;
-        $sekretarisId = $users['sekretaris@koperasi.test'] ?? 4;
+        $adminId = $this->resolveOfficerId('admin', 1);
+        $ketuaId = $this->resolveOfficerId('ketua', 8);
+        $bendaharaId = $this->resolveOfficerId('bendahara', 16);
+        $sekretarisId = $this->resolveOfficerId('sekretaris', 27);
 
-        // 1. Log Audit
+        // 1. Log Audit Ringkas Berbasis Data Resmi DESBUMI
         $logs = [
-            [1, 'login', 'sistem', 'users', (string) $adminId, 'Administrator masuk ke aplikasi.'],
-            [2, 'create', 'keanggotaan', 'anggota', '13', 'Pengajuan calon anggota dibuat.'],
-            [3, 'verify', 'keanggotaan', 'verifikasi_keanggotaan', '1', 'Data anggota berhasil diverifikasi.'],
-            [4, 'create', 'simpanan', 'transaksi_simpanan', '1', 'Setoran simpanan pokok dicatat.'],
-            [5, 'approve', 'pinjaman', 'pinjaman', '1', 'Pengajuan pinjaman disetujui.'],
-            [6, 'disburse', 'pinjaman', 'pencairan_pinjaman', '1', 'Pinjaman berhasil dicairkan.'],
-            [7, 'create', 'keuangan', 'transaksi_keuangan', '1', 'Transaksi keuangan dibukukan.'],
-            [8, 'create', 'unitusaha', 'penjualan_barang', '1', 'Penjualan barang dicatat.'],
-            [9, 'calculate', 'shu', 'periode_shu', '1', 'Perhitungan SHU tahun buku 2025 diselesaikan sesuai AD/ART Notaris.'],
-            [10, 'payout', 'shu', 'pembayaran_shu', '1', 'Pembayaran SHU anggota dilakukan.'],
+            [1, 'login', 'sistem', 'users', (string) $adminId, 'Administrator masuk ke sistem koperasi.'],
+            [2, 'seed', 'keanggotaan', 'anggota', '48', 'Sinkronisasi 48 data anggota & 5 pengurus resmi DESBUMI (43 aktif, 5 calon menunggu SP).'],
+            [3, 'seed', 'simpanan', 'transaksi_simpanan', '171', 'Pencatatan 171 mutasi simpanan resmi Buku DESBUMI Jan–Sep 2025 (Rp 25.185.000).'],
+            [4, 'create', 'keuangan', 'transaksi_keuangan', '171', 'Pembukuan kas tunai dari total simpanan anggota Rp 25.185.000.'],
+            [5, 'update', 'sistem', 'pengaturan_sistem', '1', 'Penyelarasan profil koperasi & aturan level simpanan pokok.'],
         ];
 
+        DB::table('log_audit')->where('id_log_audit', '>', count($logs))->delete();
+
         foreach ($logs as [$id, $action, $module, $table, $dataId, $description]) {
-            $roleId = $id === 1 ? 1 : ($id === 2 || $id === 3 ? 6 : ($id >= 5 && $id <= 6 ? 4 : 5));
-            $userId = $id === 1 ? $adminId : ($roleId === 4 ? $ketuaId : ($roleId === 6 ? $sekretarisId : $bendaharaId));
+            $roleId = $id === 1 || $id === 5 ? 1 : ($id === 2 ? 6 : 5);
+            $userId = $roleId === 1 ? $adminId : ($roleId === 6 ? $sekretarisId : $bendaharaId);
 
             $this->putById('log_audit', 'id_log_audit', [
                 'id_log_audit' => $id,
@@ -42,9 +38,9 @@ class PengaturanSistemSeeder extends BaseModularSeeder
                 'id_data' => $dataId,
                 'deskripsi' => $description,
                 'data_sebelumnya' => null,
-                'data_sesudahnya' => json_encode(['demo' => true, 'aksi' => $action], JSON_UNESCAPED_UNICODE),
+                'data_sesudahnya' => json_encode(['resmi' => true, 'aksi' => $action], JSON_UNESCAPED_UNICODE),
                 'alamat_ip' => '127.0.0.1',
-                'agen_pengguna' => 'Laravel Seeder / Local Development',
+                'agen_pengguna' => 'KoperasiDESBUMISeeder/2.0',
                 'created_at' => self::CREATED_AT,
                 'updated_at' => self::UPDATED_AT,
             ]);
@@ -79,10 +75,10 @@ class PengaturanSistemSeeder extends BaseModularSeeder
         ], JSON_UNESCAPED_UNICODE);
 
         $settings = [
-            [1, 'nama_koperasi', 'Koperasi Sejahtera Bersama', 'teks', 'Nama resmi koperasi yang tampil pada aplikasi.'],
-            [2, 'alamat_koperasi', 'Kabupaten Indramayu, Jawa Barat', 'teks', 'Alamat kantor koperasi.'],
-            [3, 'email_koperasi', 'info@koperasi.test', 'teks', 'Email kontak koperasi untuk data demo.'],
-            [4, 'telepon_koperasi', '0234-000000', 'teks', 'Nomor telepon kantor demo.'],
+            [1, 'nama_koperasi', 'Koperasi Konsumen Desa Peduli Buruh Migran Indramayu', 'teks', 'Nama resmi koperasi yang tampil pada aplikasi.'],
+            [2, 'alamat_koperasi', 'Perumahan Wijaya kusuma, Jalan Melati II Blok C1 Nomor 44, Karangampel - Indramayu', 'teks', 'Alamat kantor koperasi.'],
+            [3, 'email_koperasi', 'Indramayu@migrantcare.net', 'teks', 'Email kontak resmi koperasi.'],
+            [4, 'telepon_koperasi', '+62 813-2385-0043', 'teks', 'Nomor telepon/WhatsApp resmi kantor koperasi.'],
             [5, 'periode_simpanan_wajib', 'bulanan', 'teks', 'Frekuensi pembayaran simpanan wajib.'],
             [6, 'batas_pengajuan_pinjaman', '20000000', 'angka', 'Batas umum pengajuan pinjaman dalam rupiah.'],
             [7, 'verifikasi_transaksi_keuangan', 'true', 'boolean', 'Transaksi tertentu perlu verifikasi sebelum dibukukan.'],

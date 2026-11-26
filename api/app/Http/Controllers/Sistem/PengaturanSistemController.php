@@ -245,7 +245,7 @@ class PengaturanSistemController extends Controller
     {
         try {
             $request->validate([
-                'image' => ['required', 'file', 'image', 'mimes:jpeg,png,jpg,webp', 'max:10240'],
+                'image' => ['required', 'file', 'image', 'mimes:jpeg,png,jpg,webp', 'max:51200'],
             ]);
 
             $file = $request->file('image');

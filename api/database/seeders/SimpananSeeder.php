@@ -8,8 +8,7 @@ class SimpananSeeder extends BaseModularSeeder
 {
     public function run(): void
     {
-        $users = DB::table('users')->pluck('id', 'email')->all();
-        $bendaharaId = $users['bendahara@koperasi.id'] ?? $users['bendahara@koperasi.test'] ?? 3;
+        $bendaharaId = $this->resolveOfficerId('bendahara', 16);
 
         // Bersihkan transaksi_simpanan & rekening simpanan lama agar ID terurut bersih
         DB::table('transaksi_simpanan')->delete();
@@ -41,7 +40,7 @@ class SimpananSeeder extends BaseModularSeeder
         // Hapus jenis simpanan ekstra bila ada dari seed sebelumnya yang tidak terpakai
         DB::table('jenis_simpanan')->whereNotIn('id_jenis_simpanan', [1, 2, 3])->delete();
 
-        // 2. Muat data 47 Anggota Resmi DESBUMI dari JSON Buku Keuangan Juli 2025
+        // 2. Muat data 48 Anggota Resmi DESBUMI dari JSON Buku Keuangan Jan-Sep 2025
         $jsonPath = file_exists(database_path('seeders/data/excel_members_juli.json'))
             ? database_path('seeders/data/excel_members_juli.json')
             : storage_path('app/excel_members_juli.json');
@@ -126,7 +125,7 @@ class SimpananSeeder extends BaseModularSeeder
                     'id_anggota' => $no,
                     'nominal' => number_format($awalSp, 2, '.', ''),
                     'tanggal_pembayaran' => '2025-01-01',
-                    'metode_pembayaran' => 'transfer',
+                    'metode_pembayaran' => 'tunai',
                     'periode' => '2025-01',
                     'catatan' => 'Saldo Awal Simpanan Pokok 2025 (Buku Koperasi DESBUMI)',
                 ]);
@@ -139,14 +138,14 @@ class SimpananSeeder extends BaseModularSeeder
                     'id_anggota' => $no,
                     'nominal' => number_format($awalSw, 2, '.', ''),
                     'tanggal_pembayaran' => '2025-01-01',
-                    'metode_pembayaran' => 'transfer',
+                    'metode_pembayaran' => 'tunai',
                     'periode' => '2025-01',
                     'catatan' => 'Saldo Awal Simpanan Wajib 2025 (Buku Koperasi DESBUMI)',
                 ]);
                 $recordedSw += $awalSw;
             }
 
-            // B. Transaksi Setoran Bulanan (Sheet JANUARY s/d JULI)
+            // B. Transaksi Setoran Bulanan (Sheet JANUARY s/d SEPTMEBER)
             if (!empty($item['history']) && is_array($item['history'])) {
                 foreach ($item['history'] as $h) {
                     $monthName = (string) ($h['month'] ?? '');
@@ -155,16 +154,12 @@ class SimpananSeeder extends BaseModularSeeder
                     $sw = (float) ($h['sw'] ?? 0);
 
                     if ($sp > 0 && isset($accountMap[$no][1])) {
-                        // Khusus No 28 (Susilawati): Pada sheet Juni tercatat setoran SP 50.000 namun pada saldo final Juli disesuaikan menjadi 10.000
-                        if ($no === 28 && $monthName === 'JUNI') {
-                            continue;
-                        }
                         $addTx([
                             'id_simpanan' => $accountMap[$no][1],
                             'id_anggota' => $no,
                             'nominal' => number_format($sp, 2, '.', ''),
                             'tanggal_pembayaran' => $txDate,
-                            'metode_pembayaran' => 'transfer',
+                            'metode_pembayaran' => 'tunai',
                             'periode' => substr($txDate, 0, 7),
                             'catatan' => "Setoran Simpanan Pokok Bulan {$monthName} 2025",
                         ]);
@@ -177,7 +172,7 @@ class SimpananSeeder extends BaseModularSeeder
                             'id_anggota' => $no,
                             'nominal' => number_format($sw, 2, '.', ''),
                             'tanggal_pembayaran' => $txDate,
-                            'metode_pembayaran' => 'transfer',
+                            'metode_pembayaran' => 'tunai',
                             'periode' => substr($txDate, 0, 7),
                             'catatan' => "Setoran Simpanan Wajib Bulan {$monthName} 2025",
                         ]);

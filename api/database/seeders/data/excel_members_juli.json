@@ -6,8 +6,8 @@
     "awal_sp": 300000,
     "awal_sw": 170000,
     "saldo_pokok": 400000,
-    "saldo_wajib": 190000,
-    "saldo_total": 590000,
+    "saldo_wajib": 205000,
+    "saldo_total": 605000,
     "keterangan": "",
     "history": [
       {
@@ -15,6 +15,12 @@
         "date": "2025-02-25",
         "sp": 100000,
         "sw": 20000
+      },
+      {
+        "month": "SEPTEMBER",
+        "date": "2025-09-25",
+        "sp": 0,
+        "sw": 15000
       }
     ]
   },
@@ -27,7 +33,7 @@
     "saldo_pokok": 1000000,
     "saldo_wajib": 225000,
     "saldo_total": 1225000,
-    "keterangan": "",
+    "keterangan": "Ketua Koperasi",
     "history": [
       {
         "month": "FEBRUARI",
@@ -67,9 +73,9 @@
     "desbumi": "Juntiweden",
     "awal_sp": 400000,
     "awal_sw": 175000,
-    "saldo_pokok": 500000,
-    "saldo_wajib": 185000,
-    "saldo_total": 685000,
+    "saldo_pokok": 550000,
+    "saldo_wajib": 235000,
+    "saldo_total": 785000,
     "keterangan": "",
     "history": [
       {
@@ -83,6 +89,12 @@
         "date": "2025-02-25",
         "sp": 100000,
         "sw": 5000
+      },
+      {
+        "month": "SEPTEMBER",
+        "date": "2025-09-25",
+        "sp": 50000,
+        "sw": 50000
       }
     ]
   },
@@ -93,8 +105,8 @@
     "awal_sp": 500000,
     "awal_sw": 175000,
     "saldo_pokok": 500000,
-    "saldo_wajib": 200000,
-    "saldo_total": 700000,
+    "saldo_wajib": 220000,
+    "saldo_total": 720000,
     "keterangan": "",
     "history": [
       {
@@ -114,6 +126,12 @@
         "date": "2025-03-25",
         "sp": 0,
         "sw": 15000
+      },
+      {
+        "month": "SEPTEMBER",
+        "date": "2025-09-25",
+        "sp": 0,
+        "sw": 20000
       }
     ]
   },
@@ -143,8 +161,8 @@
     "awal_sp": 700000,
     "awal_sw": 125000,
     "saldo_pokok": 800000,
-    "saldo_wajib": 135000,
-    "saldo_total": 935000,
+    "saldo_wajib": 145000,
+    "saldo_total": 945000,
     "keterangan": "",
     "history": [
       {
@@ -164,6 +182,12 @@
         "date": "2025-04-25",
         "sp": 0,
         "sw": 5000
+      },
+      {
+        "month": "SEPTEMBER",
+        "date": "2025-09-25",
+        "sp": 0,
+        "sw": 10000
       }
     ]
   },
@@ -195,7 +219,7 @@
     "saldo_pokok": 1000000,
     "saldo_wajib": 225000,
     "saldo_total": 1225000,
-    "keterangan": "masuk bulan Februari 2025",
+    "keterangan": "Bendahara Koperasi (Masuk Feb 2025)",
     "history": [
       {
         "month": "FEBRUARI",
@@ -223,10 +247,10 @@
     "desbumi": "Juntiweden",
     "awal_sp": 100000,
     "awal_sw": 20000,
-    "saldo_pokok": 500000,
-    "saldo_wajib": 40000,
-    "saldo_total": 540000,
-    "keterangan": "masuk bulan Desember 2025",
+    "saldo_pokok": 550000,
+    "saldo_wajib": 50000,
+    "saldo_total": 600000,
+    "keterangan": "Masuk Desember 2025",
     "history": [
       {
         "month": "JANUARY",
@@ -239,6 +263,12 @@
         "date": "2025-05-25",
         "sp": 350000,
         "sw": 20000
+      },
+      {
+        "month": "SEPTEMBER",
+        "date": "2025-09-25",
+        "sp": 50000,
+        "sw": 10000
       }
     ]
   },
@@ -248,9 +278,9 @@
     "desbumi": "Juntiweden",
     "awal_sp": 0,
     "awal_sw": 0,
-    "saldo_pokok": 200000,
-    "saldo_wajib": 25000,
-    "saldo_total": 225000,
+    "saldo_pokok": 300000,
+    "saldo_wajib": 45000,
+    "saldo_total": 345000,
     "keterangan": "Masuk tahun 2026",
     "history": [
       {
@@ -264,6 +294,12 @@
         "date": "2025-05-25",
         "sp": 50000,
         "sw": 10000
+      },
+      {
+        "month": "SEPTEMBER",
+        "date": "2025-09-25",
+        "sp": 100000,
+        "sw": 20000
       }
     ]
   },
@@ -273,11 +309,18 @@
     "desbumi": "Juntinyuat",
     "awal_sp": 1000000,
     "awal_sw": 175000,
-    "saldo_pokok": 1000000,
+    "saldo_pokok": 1040000,
     "saldo_wajib": 175000,
-    "saldo_total": 1175000,
+    "saldo_total": 1215000,
     "keterangan": "",
-    "history": []
+    "history": [
+      {
+        "month": "AGUSTUS",
+        "date": "2025-08-25",
+        "sp": 40000,
+        "sw": 0
+      }
+    ]
   },
   {
     "no": 14,
@@ -403,9 +446,9 @@
     "awal_sp": 1000000,
     "awal_sw": 175000,
     "saldo_pokok": 1000000,
-    "saldo_wajib": 215000,
-    "saldo_total": 1215000,
-    "keterangan": "",
+    "saldo_wajib": 235000,
+    "saldo_total": 1235000,
+    "keterangan": "Sekretaris Koperasi",
     "history": [
       {
         "month": "JANUARY",
@@ -424,6 +467,12 @@
         "date": "2025-06-25",
         "sp": 0,
         "sw": 30000
+      },
+      {
+        "month": "SEPTEMBER",
+        "date": "2025-09-25",
+        "sp": 0,
+        "sw": 20000
       }
     ]
   },
@@ -501,10 +550,10 @@
     "desbumi": "Majasih",
     "awal_sp": 0,
     "awal_sw": 0,
-    "saldo_pokok": 200000,
+    "saldo_pokok": 250000,
     "saldo_wajib": 10000,
-    "saldo_total": 210000,
-    "keterangan": "Anggota Baru",
+    "saldo_total": 260000,
+    "keterangan": "Anggota Baru 2026",
     "history": [
       {
         "month": "JANUARY",
@@ -523,6 +572,12 @@
         "date": "2025-06-25",
         "sp": 50000,
         "sw": 0
+      },
+      {
+        "month": "AGUSTUS",
+        "date": "2025-08-25",
+        "sp": 50000,
+        "sw": 0
       }
     ]
   },
@@ -535,7 +590,7 @@
     "saldo_pokok": 10000,
     "saldo_wajib": 5000,
     "saldo_total": 15000,
-    "keterangan": "Anggota Baru",
+    "keterangan": "Anggota Baru 2026",
     "history": [
       {
         "month": "JANUARY",
@@ -551,10 +606,10 @@
     "desbumi": "Majasih",
     "awal_sp": 0,
     "awal_sw": 0,
-    "saldo_pokok": 10000,
+    "saldo_pokok": 60000,
     "saldo_wajib": 25000,
-    "saldo_total": 35000,
-    "keterangan": "Anggota Baru",
+    "saldo_total": 85000,
+    "keterangan": "Anggota Baru 2026",
     "history": [
       {
         "month": "JANUARY",
@@ -569,8 +624,8 @@
         "sw": 20000
       },
       {
-        "month": "JUNI",
-        "date": "2025-06-25",
+        "month": "AGUSTUS",
+        "date": "2025-08-25",
         "sp": 50000,
         "sw": 0
       }
@@ -585,7 +640,7 @@
     "saldo_pokok": 0,
     "saldo_wajib": 0,
     "saldo_total": 0,
-    "keterangan": "Anggota Baru",
+    "keterangan": "Anggota Baru 2026",
     "history": []
   },
   {
@@ -597,7 +652,7 @@
     "saldo_pokok": 0,
     "saldo_wajib": 0,
     "saldo_total": 0,
-    "keterangan": "Anggota Baru",
+    "keterangan": "Anggota Baru 2026",
     "history": []
   },
   {
@@ -609,7 +664,7 @@
     "saldo_pokok": 10000,
     "saldo_wajib": 5000,
     "saldo_total": 15000,
-    "keterangan": "Anggota Baru",
+    "keterangan": "Anggota Baru 2026",
     "history": [
       {
         "month": "JANUARY",
@@ -628,7 +683,7 @@
     "saldo_pokok": 500000,
     "saldo_wajib": 35000,
     "saldo_total": 535000,
-    "keterangan": "Anggota Baru",
+    "keterangan": "Anggota Baru 2026",
     "history": [
       {
         "month": "JANUARY",
@@ -659,7 +714,7 @@
     "saldo_pokok": 130000,
     "saldo_wajib": 25000,
     "saldo_total": 155000,
-    "keterangan": "Anggota Baru",
+    "keterangan": "Pengawas Koperasi",
     "history": [
       {
         "month": "APRIL",
@@ -684,7 +739,7 @@
     "saldo_pokok": 130000,
     "saldo_wajib": 20000,
     "saldo_total": 150000,
-    "keterangan": "Anggota Baru",
+    "keterangan": "Pengawas Koperasi",
     "history": [
       {
         "month": "APRIL",
@@ -703,7 +758,7 @@
     "saldo_pokok": 180000,
     "saldo_wajib": 40000,
     "saldo_total": 220000,
-    "keterangan": "Anggota Baru",
+    "keterangan": "Anggota Baru 2026",
     "history": [
       {
         "month": "APRIL",
@@ -734,7 +789,7 @@
     "saldo_pokok": 100000,
     "saldo_wajib": 5000,
     "saldo_total": 105000,
-    "keterangan": "Anggota Baru",
+    "keterangan": "Anggota Baru 2026",
     "history": [
       {
         "month": "MEI",
@@ -762,14 +817,26 @@
     "desbumi": "Jatisawit",
     "awal_sp": 0,
     "awal_sw": 0,
-    "saldo_pokok": 20000,
-    "saldo_wajib": 5000,
-    "saldo_total": 25000,
-    "keterangan": "Anggota Baru",
+    "saldo_pokok": 60000,
+    "saldo_wajib": 15000,
+    "saldo_total": 75000,
+    "keterangan": "Anggota Baru 2026",
     "history": [
       {
         "month": "JULI",
         "date": "2025-07-25",
+        "sp": 20000,
+        "sw": 5000
+      },
+      {
+        "month": "AGUSTUS",
+        "date": "2025-08-25",
+        "sp": 20000,
+        "sw": 5000
+      },
+      {
+        "month": "SEPTEMBER",
+        "date": "2025-09-25",
         "sp": 20000,
         "sw": 5000
       }
@@ -781,15 +848,21 @@
     "desbumi": "Jatisawit",
     "awal_sp": 0,
     "awal_sw": 0,
-    "saldo_pokok": 0,
-    "saldo_wajib": 5000,
-    "saldo_total": 5000,
-    "keterangan": "Anggota Baru",
+    "saldo_pokok": 50000,
+    "saldo_wajib": 10000,
+    "saldo_total": 60000,
+    "keterangan": "Anggota Baru 2026",
     "history": [
       {
         "month": "JULI",
         "date": "2025-07-25",
         "sp": 0,
+        "sw": 5000
+      },
+      {
+        "month": "AGUSTUS",
+        "date": "2025-08-25",
+        "sp": 50000,
         "sw": 5000
       }
     ]
@@ -800,14 +873,26 @@
     "desbumi": "Jatisawit",
     "awal_sp": 0,
     "awal_sw": 0,
-    "saldo_pokok": 50000,
-    "saldo_wajib": 5000,
-    "saldo_total": 55000,
-    "keterangan": "Anggota Baru",
+    "saldo_pokok": 150000,
+    "saldo_wajib": 15000,
+    "saldo_total": 165000,
+    "keterangan": "Anggota Baru 2026",
     "history": [
       {
         "month": "JULI",
         "date": "2025-07-25",
+        "sp": 50000,
+        "sw": 5000
+      },
+      {
+        "month": "AGUSTUS",
+        "date": "2025-08-25",
+        "sp": 50000,
+        "sw": 5000
+      },
+      {
+        "month": "SEPTEMBER",
+        "date": "2025-09-25",
         "sp": 50000,
         "sw": 5000
       }
@@ -819,14 +904,20 @@
     "desbumi": "Jatisawit",
     "awal_sp": 0,
     "awal_sw": 0,
-    "saldo_pokok": 50000,
-    "saldo_wajib": 5000,
-    "saldo_total": 55000,
-    "keterangan": "Anggota Baru",
+    "saldo_pokok": 100000,
+    "saldo_wajib": 10000,
+    "saldo_total": 110000,
+    "keterangan": "Anggota Baru 2026",
     "history": [
       {
         "month": "JULI",
         "date": "2025-07-25",
+        "sp": 50000,
+        "sw": 5000
+      },
+      {
+        "month": "AGUSTUS",
+        "date": "2025-08-25",
         "sp": 50000,
         "sw": 5000
       }
@@ -838,14 +929,20 @@
     "desbumi": "Jatisawit",
     "awal_sp": 0,
     "awal_sw": 0,
-    "saldo_pokok": 50000,
-    "saldo_wajib": 5000,
-    "saldo_total": 55000,
-    "keterangan": "Anggota Baru",
+    "saldo_pokok": 100000,
+    "saldo_wajib": 10000,
+    "saldo_total": 110000,
+    "keterangan": "Anggota Baru 2026",
     "history": [
       {
         "month": "JULI",
         "date": "2025-07-25",
+        "sp": 50000,
+        "sw": 5000
+      },
+      {
+        "month": "AGUSTUS",
+        "date": "2025-08-25",
         "sp": 50000,
         "sw": 5000
       }
@@ -857,14 +954,26 @@
     "desbumi": "Jatisawit",
     "awal_sp": 0,
     "awal_sw": 0,
-    "saldo_pokok": 50000,
-    "saldo_wajib": 5000,
-    "saldo_total": 55000,
-    "keterangan": "Anggota Baru",
+    "saldo_pokok": 150000,
+    "saldo_wajib": 15000,
+    "saldo_total": 165000,
+    "keterangan": "Anggota Baru 2026",
     "history": [
       {
         "month": "JULI",
         "date": "2025-07-25",
+        "sp": 50000,
+        "sw": 5000
+      },
+      {
+        "month": "AGUSTUS",
+        "date": "2025-08-25",
+        "sp": 50000,
+        "sw": 5000
+      },
+      {
+        "month": "SEPTEMBER",
+        "date": "2025-09-25",
         "sp": 50000,
         "sw": 5000
       }
@@ -879,7 +988,7 @@
     "saldo_pokok": 50000,
     "saldo_wajib": 5000,
     "saldo_total": 55000,
-    "keterangan": "Anggota Baru",
+    "keterangan": "Anggota Baru 2026",
     "history": [
       {
         "month": "JULI",
@@ -895,15 +1004,27 @@
     "desbumi": "Jatisawit",
     "awal_sp": 0,
     "awal_sw": 0,
-    "saldo_pokok": 25000,
-    "saldo_wajib": 5000,
-    "saldo_total": 30000,
-    "keterangan": "Anggota Baru",
+    "saldo_pokok": 60000,
+    "saldo_wajib": 15000,
+    "saldo_total": 75000,
+    "keterangan": "Anggota Baru 2026",
     "history": [
       {
         "month": "JULI",
         "date": "2025-07-25",
         "sp": 25000,
+        "sw": 5000
+      },
+      {
+        "month": "AGUSTUS",
+        "date": "2025-08-25",
+        "sp": 20000,
+        "sw": 5000
+      },
+      {
+        "month": "SEPTEMBER",
+        "date": "2025-09-25",
+        "sp": 15000,
         "sw": 5000
       }
     ]
@@ -914,14 +1035,26 @@
     "desbumi": "Jatisawit",
     "awal_sp": 0,
     "awal_sw": 0,
-    "saldo_pokok": 20000,
-    "saldo_wajib": 5000,
-    "saldo_total": 25000,
-    "keterangan": "Anggota Baru",
+    "saldo_pokok": 60000,
+    "saldo_wajib": 15000,
+    "saldo_total": 75000,
+    "keterangan": "Anggota Baru 2026",
     "history": [
       {
         "month": "JULI",
         "date": "2025-07-25",
+        "sp": 20000,
+        "sw": 5000
+      },
+      {
+        "month": "AGUSTUS",
+        "date": "2025-08-25",
+        "sp": 20000,
+        "sw": 5000
+      },
+      {
+        "month": "SEPTEMBER",
+        "date": "2025-09-25",
         "sp": 20000,
         "sw": 5000
       }
@@ -929,40 +1062,38 @@
   },
   {
     "no": 46,
-    "nama": "Marinih",
+    "nama": "Warinih",
     "desbumi": "Weden",
     "awal_sp": 0,
     "awal_sw": 0,
-    "saldo_pokok": 50000,
-    "saldo_wajib": 20000,
-    "saldo_total": 70000,
-    "keterangan": "Anggota Baru",
-    "history": [
-      {
-        "month": "JULI",
-        "date": "2025-07-25",
-        "sp": 50000,
-        "sw": 20000
-      }
-    ]
+    "saldo_pokok": 0,
+    "saldo_wajib": 0,
+    "saldo_total": 0,
+    "keterangan": "PMI Aktif",
+    "history": []
   },
   {
     "no": 47,
-    "nama": "solihah",
-    "desbumi": "Jatisawit",
+    "nama": "Nuryati",
+    "desbumi": "Majasih",
     "awal_sp": 0,
     "awal_sw": 0,
-    "saldo_pokok": 50000,
-    "saldo_wajib": 5000,
-    "saldo_total": 55000,
-    "keterangan": "Anggota Baru",
-    "history": [
-      {
-        "month": "JULI",
-        "date": "2025-07-25",
-        "sp": 50000,
-        "sw": 5000
-      }
-    ]
+    "saldo_pokok": 0,
+    "saldo_wajib": 0,
+    "saldo_total": 0,
+    "keterangan": "Anggota Baru 2026",
+    "history": []
+  },
+  {
+    "no": 48,
+    "nama": "Yeni Silviyani",
+    "desbumi": "Majasih",
+    "awal_sp": 0,
+    "awal_sw": 0,
+    "saldo_pokok": 0,
+    "saldo_wajib": 0,
+    "saldo_total": 0,
+    "keterangan": "Anggota Baru 2026",
+    "history": []
   }
 ]

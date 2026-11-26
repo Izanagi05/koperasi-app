@@ -685,7 +685,7 @@ class CmsAdminController extends Controller
     public function uploadImage(Request $request)
     {
         $validated = $request->validate([
-            'image' => 'required|file|image|mimes:jpeg,png,jpg,webp,gif|max:15360',
+            'image' => 'required|file|image|mimes:jpeg,png,jpg,webp,gif|max:51200',
             'folder' => 'nullable|string|in:cms,branding,hero,about,gallery,officers',
             'max_width' => 'nullable|integer|min:100|max:3840',
             'quality' => 'nullable|integer|min:30|max:100',
@@ -957,10 +957,11 @@ class CmsAdminController extends Controller
             'title' => 'required|string|max:200',
             'description' => 'required|string',
             'points' => 'nullable|array',
-            'footer_note' => 'required|string',
+            'footer_note' => 'nullable|string',
             'order_index' => 'nullable|integer|min:0',
             'is_active' => 'sometimes|boolean',
         ]);
+        $validated['footer_note'] = $validated['footer_note'] ?? '';
 
         $services = $this->normalizeItems(
             'services',
@@ -1044,10 +1045,11 @@ class CmsAdminController extends Controller
             'title' => 'required|string|max:200',
             'description' => 'required|string',
             'points' => 'nullable|array',
-            'footer_note' => 'required|string',
+            'footer_note' => 'nullable|string',
             'order_index' => 'nullable|integer|min:0',
             'is_active' => 'sometimes|boolean',
         ]);
+        $validated['footer_note'] = $validated['footer_note'] ?? '';
 
         $services = $this->normalizeItems(
             'services',

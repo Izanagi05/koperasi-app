@@ -208,12 +208,19 @@ class TransaksiSimpananController extends Controller
                 : 'diterima';
         }
 
-        // Tangani upload file bukti_pembayaran jika ada
+        // Tangani upload file bukti_pembayaran dengan auto-kompresi <= 5MB
         $buktiPembayaran = null;
         if ($request->hasFile('bukti_pembayaran')) {
             $file = $request->file('bukti_pembayaran');
-            $path = $file->store('bukti_simpanan', 'public');
-            $buktiPembayaran = Storage::disk('public')->url($path);
+            $compressed = \App\Services\ImageCompressionService::compressAndSave(
+                $file,
+                'bukti_simpanan',
+                1600,
+                1600,
+                82,
+                'public'
+            );
+            $buktiPembayaran = $compressed ?: null;
         } else {
             $rawBukti = $request->input('bukti_pembayaran') ?? $request->input('proofImage');
             if (is_string($rawBukti) && !empty($rawBukti)) {
@@ -618,8 +625,14 @@ class TransaksiSimpananController extends Controller
             ]);
 
             if ($request->hasFile('bukti_pembayaran')) {
-                $path = $request->file('bukti_pembayaran')->store('bukti_simpanan', 'public');
-                $validated['bukti_pembayaran'] = Storage::disk('public')->url($path);
+                $validated['bukti_pembayaran'] = \App\Services\ImageCompressionService::compressAndSave(
+                    $request->file('bukti_pembayaran'),
+                    'bukti_simpanan',
+                    1600,
+                    1600,
+                    82,
+                    'public'
+                );
             } elseif ($request->filled('bukti_pembayaran') || $request->filled('proofImage')) {
                 $rawBukti = $request->input('bukti_pembayaran') ?? $request->input('proofImage');
                 if (is_string($rawBukti) && !empty($rawBukti)) {

@@ -26,6 +26,17 @@ abstract class BaseModularSeeder extends Seeder
         $this->put($table, [$primaryKey], $row);
     }
 
+    protected function resolveOfficerId(string $roleName, int $fallback = 1): int
+    {
+        $id = DB::table('users')
+            ->join('peran', 'users.id_peran', '=', 'peran.id_peran')
+            ->where('peran.nama', $roleName)
+            ->orderBy('users.id')
+            ->value('users.id');
+
+        return $id ? (int) $id : $fallback;
+    }
+
     public static function syncAllSequences(): void
     {
         if (DB::getDriverName() !== 'pgsql') {

@@ -66,8 +66,24 @@ class AuthController extends Controller
             $fallbackPhoneEmail = $digitsOnly !== '' ? ('hp_' . $digitsOnly . '@koperasi.local') : null;
 
             $loginPrefix = preg_replace('/@(koperasi\.(test|id|local))$/i', '', strtolower($login));
-            if (in_array($loginPrefix, ['anggota', 'anggota01', 'budi', 'siti'], true)) {
-                $loginPrefix = 'ashen_kuraesin';
+            $loginPrefixMap = [
+                'anggota'     => 'anisa',
+                'anggota01'   => 'anisa',
+                'budi'        => 'anisa',
+                'siti'        => 'anisa',
+                'ketua'       => 'ashen_kuraesin',
+                'ashen'       => 'ashen_kuraesin',
+                'bendahara'   => 'wiwin_c',
+                'wiwin'       => 'wiwin_c',
+                'sekretaris'  => 'nurliawati',
+                'nuriliawati' => 'nurliawati',
+                'pengawas'    => 'laely_khiyaroh',
+                'laely'       => 'laely_khiyaroh',
+                'pengawas2'   => 'winda_meylani',
+                'winda'       => 'winda_meylani',
+            ];
+            if (isset($loginPrefixMap[$loginPrefix])) {
+                $loginPrefix = $loginPrefixMap[$loginPrefix];
             }
 
             // 1. Cari berdasarkan email atau username/prefix email koperasi.
@@ -485,9 +501,6 @@ class AuthController extends Controller
                         if (str_starts_with($value, 'data:image')) {
                             if (str_contains(strtolower($value), 'image/svg')) {
                                 $fail('Format SVG tidak diperbolehkan untuk foto profil.');
-                            }
-                            if (strlen($value) > 8 * 1024 * 1024) {
-                                $fail('Ukuran foto profil terlalu besar (maksimal 5MB).');
                             }
                             return;
                         }
@@ -1017,17 +1030,37 @@ public function registerAnggota(Request $request): JsonResponse
                 'string',
                 'max:1000',
             ],
+            'tempat_lahir' => [
+                'nullable',
+                'string',
+                'max:150',
+            ],
+            'tanggal_lahir' => [
+                'nullable',
+                'date',
+                'before:today',
+            ],
+            'jenis_kelamin' => [
+                'nullable',
+                'string',
+                'in:Laki-laki,Perempuan',
+            ],
+            'pekerjaan' => [
+                'nullable',
+                'string',
+                'max:150',
+            ],
             'foto_ktp' => [
                 'required',
                 function ($attribute, $value, $fail) use ($request) {
                     if ($request->hasFile('foto_ktp')) {
                         $file = $request->file('foto_ktp');
                         $ext = strtolower($file->getClientOriginalExtension());
-                        if (!in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true)) {
+                        if (!in_array($ext, ['jpg', 'jpeg', 'png', 'webp', 'gif'], true)) {
                             $fail('Format foto KTP harus berupa JPG, JPEG, PNG, atau WebP.');
                         }
-                        if ($file->getSize() > 5 * 1024 * 1024) {
-                            $fail('Ukuran berkas foto KTP maksimal adalah 5MB.');
+                        if ($file->getSize() > 50 * 1024 * 1024) {
+                            $fail('Ukuran berkas foto KTP mentah melebihi batas unggahan 50MB.');
                         }
                     } elseif (is_string($value) && str_starts_with($value, 'data:image')) {
                         if (str_contains($value, 'image/svg')) {
@@ -1048,11 +1081,18 @@ public function registerAnggota(Request $request): JsonResponse
 
         $ktpPath = null;
         if ($request->hasFile('foto_ktp')) {
-            $ktpPath = $request->file('foto_ktp')->store('ktp', 'local');
+            $ktpPath = \App\Services\ImageCompressionService::compressAndSave(
+                $request->file('foto_ktp'),
+                'ktp',
+                1600,
+                1600,
+                82,
+                'local'
+            );
         } elseif ($request->filled('foto_ktp') && is_string($request->input('foto_ktp'))) {
             $rawKtp = $request->input('foto_ktp');
             if (str_starts_with($rawKtp, 'data:image')) {
-                $ktpPath = \App\Services\ImageCompressionService::compressAndSave($rawKtp, 'ktp', 1200, 1200, 80, 'local');
+                $ktpPath = \App\Services\ImageCompressionService::compressAndSave($rawKtp, 'ktp', 1600, 1600, 82, 'local');
             } else {
                 $ktpPath = substr($rawKtp, 0, 255);
             }
@@ -1090,6 +1130,10 @@ public function registerAnggota(Request $request): JsonResponse
             $anggota->email = $validated['email'] ?? null;
             $anggota->nomor_telepon = $validated['nomor_telepon'];
             $anggota->alamat = $validated['alamat'];
+            $anggota->tempat_lahir = !empty($validated['tempat_lahir']) ? trim($validated['tempat_lahir']) : null;
+            $anggota->tanggal_lahir = $validated['tanggal_lahir'] ?? null;
+            $anggota->jenis_kelamin = $validated['jenis_kelamin'] ?? null;
+            $anggota->pekerjaan = !empty($validated['pekerjaan']) ? trim($validated['pekerjaan']) : null;
             $anggota->foto_ktp = $ktpPath;
             $anggota->status_keanggotaan = 'menunggu_verifikasi';
             $anggota->save();
@@ -1127,6 +1171,10 @@ public function registerAnggota(Request $request): JsonResponse
                 'nomor_rekening_simpanan' => $nomorRekening,
                 'nama_lengkap' => $anggota->nama_lengkap,
                 'email' => $anggota->email,
+                'tempat_lahir' => $anggota->tempat_lahir,
+                'tanggal_lahir' => $anggota->tanggal_lahir?->toDateString(),
+                'jenis_kelamin' => $anggota->jenis_kelamin,
+                'pekerjaan' => $anggota->pekerjaan,
                 'foto_ktp' => $ktpPath,
                 'status_keanggotaan' => $anggota->status_keanggotaan,
                 'level_akses' => 0,

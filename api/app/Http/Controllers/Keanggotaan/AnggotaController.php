@@ -140,11 +140,18 @@ class AnggotaController extends Controller
             $idAkunKasBank = isset($validated['id_akun_kas_bank']) ? (int) $validated['id_akun_kas_bank'] : null;
             $adminId = $currentUser ? $currentUser->getKey() : ($anggota->id_pengguna ?? 1);
 
-            // Tangani bukti pembayaran secara aman (multipart atau base64)
+            // Tangani bukti pembayaran secara aman (multipart atau base64) dengan auto-kompres <= 5MB
             $buktiPembayaran = null;
             if ($request->hasFile('bukti_pembayaran')) {
-                $path = $request->file('bukti_pembayaran')->store('bukti_simpanan', 'public');
-                $buktiPembayaran = Storage::disk('public')->url($path);
+                $compressed = ImageCompressionService::compressAndSave(
+                    $request->file('bukti_pembayaran'),
+                    'bukti_simpanan',
+                    1600,
+                    1600,
+                    82,
+                    'public'
+                );
+                $buktiPembayaran = $compressed ?: null;
             } else {
                 $rawBukti = $request->input('bukti_pembayaran') ?? $request->input('proofImage');
                 if (is_string($rawBukti) && !empty($rawBukti)) {
@@ -1059,13 +1066,20 @@ public function tambahAnggotaLama(Request $request): JsonResponse
     private function resolveFotoKtpPath(Request $request, ?string $currentPath = null): ?string
     {
         if ($request->hasFile('foto_ktp')) {
-            return $request->file('foto_ktp')->store('ktp', 'local');
+            return ImageCompressionService::compressAndSave(
+                $request->file('foto_ktp'),
+                'ktp',
+                1600,
+                1600,
+                82,
+                'local'
+            ) ?? $currentPath;
         }
 
         $rawKtp = $request->input('foto_ktp');
         if (is_string($rawKtp) && !empty($rawKtp)) {
             if (str_starts_with($rawKtp, 'data:image')) {
-                return ImageCompressionService::compressAndSave($rawKtp, 'ktp', 1200, 1200, 80, 'local');
+                return ImageCompressionService::compressAndSave($rawKtp, 'ktp', 1600, 1600, 82, 'local');
             }
             return substr($rawKtp, 0, 255);
         }
@@ -1348,7 +1362,20 @@ public function tambahAnggotaLama(Request $request): JsonResponse
         }
 
         if ($request->hasFile('file')) {
-            $path = $request->file('file')->store('ktp', 'local');
+            $request->validate([
+                'file' => ['required', 'file', 'mimes:jpeg,png,jpg,webp,gif,pdf', 'max:51200'],
+            ]);
+            $uploaded = $request->file('file');
+            $isImage = ImageCompressionService::isSupportedImageUpload($uploaded);
+            if (!$isImage && $uploaded->getSize() > 5 * 1024 * 1024) {
+                return $this->failure('Berkas PDF maksimal berukuran 5MB.', null, 422);
+            }
+            $path = $isImage
+                ? ImageCompressionService::compressAndSave($uploaded, 'ktp', 1600, 1600, 82, 'local')
+                : $uploaded->store('ktp', 'local');
+            if (!$path) {
+                return $this->failure('Gagal memproses berkas dokumen anggota.', null, 422);
+            }
             $anggota->foto_ktp = $path;
             if ($anggota->status_keanggotaan === 'menunggu_revisi') {
                 $anggota->status_keanggotaan = 'menunggu_verifikasi';

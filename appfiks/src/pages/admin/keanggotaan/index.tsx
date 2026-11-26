@@ -32,8 +32,11 @@ import { MemberManagementSkeleton } from "@/components/ui/Skeleton";
 import AnggotaVerificationModal, {
   type SpPaymentPayload,
 } from "@/components/members/MemberVerificationModal";
-import MemberManagementTables from "@/components/members/MemberManagementTables";
+import MemberManagementTables, {
+  type KeanggotaanMainTab,
+} from "@/components/members/MemberManagementTables";
 import MemberManagementActionModal from "@/components/members/MemberManagementActionModal";
+import MemberAccountModal from "@/components/members/MemberAccountModal";
 
 import type { Anggota } from "@/types";
 
@@ -208,10 +211,11 @@ export default function AdminKeanggotaanIndexPage() {
   /* =====================================================
      LOCAL STATE
   ===================================================== */
-  const [activeTab, setActiveTab] = useState<"calon" | "aktif">("calon");
+  const [activeTab, setActiveTab] = useState<KeanggotaanMainTab>("calon");
   const [selectedAnggotaId, setSelectedAnggotaId] = useState<
     string | null
   >(null);
+  const [accountTargetAnggota, setAccountTargetAnggota] = useState<Anggota | null>(null);
   const [anggotaStatusOverrides, setAnggotaStatusOverrides] = useState<
     Record<string, string>
   >({});
@@ -672,7 +676,7 @@ export default function AdminKeanggotaanIndexPage() {
           setDeleteTargetAnggota(null);
           notify(
             res.message ||
-              `Anggota ${memberName} berhasil dikeluarkan dan dana simpanan telah dikembalikan.`,
+            `Anggota ${memberName} berhasil dikeluarkan dan dana simpanan telah dikembalikan.`,
           );
           return true;
         },
@@ -755,10 +759,19 @@ export default function AdminKeanggotaanIndexPage() {
         getSavingsSummary={getSavingsSummary}
         canManageMembers={canManageMembers}
         onOpenAnggota={openAnggotaModal}
+        onManageAccount={(target) => setAccountTargetAnggota(target)}
         onDeleteAnggota={(target) => setDeleteTargetAnggota(target)}
         onOpenActionModal={openActionModal}
         onRefresh={handleRefresh}
         loading={anggotaLoading}
+      />
+
+      <MemberAccountModal
+        isOpen={!!accountTargetAnggota}
+        anggota={accountTargetAnggota}
+        onClose={() => setAccountTargetAnggota(null)}
+        onSuccess={(msg) => notify(msg)}
+        onError={(err) => notify(err, "error")}
       />
 
       {/* Modal Konfirmasi Keluarkan / Hapus Anggota & Pengembalian Simpanan */}

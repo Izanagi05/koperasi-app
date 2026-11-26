@@ -14,6 +14,7 @@ import JournalFormModal from "@/components/accounting/JournalFormModal";
 import { SelectInput } from "@/components/common/Field";
 import { useNotice } from "@/hooks/useNotice";
 import { fmtDate, rp } from "@/utils/format";
+import { toPublicId } from "@/utils/identifier";
 import type { GeneralJournal } from "@/types/cooperative-modules";
 
 const TYPE_LABEL: Record<GeneralJournal["type"], string> = {
@@ -71,7 +72,7 @@ export default function AdminAkuntansiJurnalIndexPage() {
             ]);
           }}
           loading={akuntansi.loadingJournals}
-          onRowClick={(j) => navigate(ROUTES.admin.akuntansi.jurnal.detail.replace(":id", j.id))}
+          onRowClick={(j) => navigate(ROUTES.admin.akuntansi.jurnal.detail.replace(":id", toPublicId(j.id, j.number)))}
           emptyTitle="Belum Ada Jurnal"
         />
       </Card>

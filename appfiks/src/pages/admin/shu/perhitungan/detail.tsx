@@ -10,6 +10,7 @@ import StatusBadge from "@/components/common/StatusBadge";
 import ConfirmModal from "@/components/common/ConfirmModal";
 import { useNotice } from "@/hooks/useNotice";
 import { rp } from "@/utils/format";
+import { matchesPublicId } from "@/utils/identifier";
 import { useAppDispatch } from "@/store/hooks";
 import {
   approveShuCalculation,
@@ -27,7 +28,7 @@ export default function AdminShuPerhitunganDetailPage() {
   const dispatch = useAppDispatch();
   const [notice, notify] = useNotice();
   const [dialog, setDialog] = useState<"review" | "approve" | "cancel" | null>(null);
-  const calc = shu.calculations.find((c) => c.id === id);
+  const calc = shu.calculations.find((c) => matchesPublicId(id, c.id, `shu-v${c.version}`));
 
   useEffect(() => {
     if (!calc) return;

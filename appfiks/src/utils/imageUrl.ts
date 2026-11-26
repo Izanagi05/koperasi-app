@@ -95,67 +95,40 @@ export function resolveImageUrl(url?: string | null, fallback = DEFAULT_IMAGE_FA
     return cleanPath;
   }
 
-  // Jika diawali /api/...
-  if (cleanPath.startsWith("/api/")) {
+  // 5. Jika diawali /api/anggota/.../foto-ktp
+  if (cleanPath.startsWith("/api/anggota/") && cleanPath.includes("/foto-ktp")) {
     if (backendOrigin) {
       return `${backendOrigin}${cleanPath}`;
     }
     return cleanPath;
   }
 
-  // Jika diawali /assets/ atau static frontend path
-  if (cleanPath.startsWith("/assets/") || cleanPath.startsWith("/favicon")) {
-    return cleanPath;
+  // 6. Path aset frontend lainnya (misal /assets/...)
+  if (backendOrigin && !cleanPath.startsWith("/assets/")) {
+    return `${backendOrigin}${cleanPath}`;
   }
 
-  // Path relatif Laravel storage lainnya (misal: "ktp/...", "bukti_pembayaran/...", "cms/...")
-  if (backendOrigin) {
-    return `${backendOrigin}/storage${cleanPath}`;
-  }
-
-  return `/storage${cleanPath}`;
+  return cleanPath;
 }
 
 /**
- * Mengunduh gambar secara andal ke perangkat pengguna.
- * Mendukung Data URL, Blob URL, dan URL publik (melalui fetch blob atau fallback link anchor).
+ * Helper untuk mengunduh gambar secara langsung (misal QRIS koperasi).
  */
-export async function downloadImage(imageUrl: string, filename = "qris-koperasi.png"): Promise<void> {
+export async function downloadImage(url: string, filename = "qris-koperasi.png"): Promise<void> {
   try {
-    const resolvedUrl = resolveImageUrl(imageUrl);
-
-    // Jika berupa endpoint download langsung backend
-    if (resolvedUrl.includes("/download-qris")) {
-      const a = document.createElement("a");
-      a.href = resolvedUrl;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      return;
-    }
-
-    // Coba unduh via fetch Blob agar tidak membuka tab baru
-    const response = await fetch(resolvedUrl, { mode: "cors" });
-    if (!response.ok) throw new Error("Gagal mengambil gambar");
+    const resolved = resolveImageUrl(url);
+    const response = await fetch(resolved);
     const blob = await response.blob();
-    const blobUrl = URL.createObjectURL(blob);
-
-    const a = document.createElement("a");
-    a.href = blobUrl;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+    const objectUrl = window.URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = objectUrl;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    window.URL.revokeObjectURL(objectUrl);
   } catch {
-    // Fallback: download atau buka langsung
-    const a = document.createElement("a");
-    a.href = resolveImageUrl(imageUrl);
-    a.download = filename;
-    a.target = "_blank";
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
+    window.open(url, "_blank");
   }
 }
+

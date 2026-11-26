@@ -1,5 +1,5 @@
-
 import type { Anggota } from "@/types";
+import { KeyRound } from "lucide-react";
 
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -15,6 +15,7 @@ import {
   IconAnggota,
   IconShield,
 } from "@/components/ui/Icons";
+import PenggunaView from "@/components/users/UsersView";
 
 /* =========================================================
    TYPES
@@ -26,9 +27,11 @@ interface SavingsSummary {
   total: number;
 }
 
+export type KeanggotaanMainTab = "calon" | "aktif" | "akun";
+
 interface MemberManagementTablesProps {
-  activeTab: "calon" | "aktif";
-  onActiveTabChange: (tab: "calon" | "aktif") => void;
+  activeTab: KeanggotaanMainTab;
+  onActiveTabChange: (tab: KeanggotaanMainTab) => void;
 
   calonList: Anggota[];
   activeList: Anggota[];
@@ -48,6 +51,7 @@ interface MemberManagementTablesProps {
   canManageMembers: boolean;
 
   onOpenAnggota: (anggotaId: string) => void;
+  onManageAccount?: (anggota: Anggota) => void;
   onDeleteAnggota?: (anggota: Anggota) => void;
   onOpenActionModal: () => void;
   onRefresh?: () => void | Promise<void>;
@@ -58,7 +62,7 @@ interface MemberManagementTablesProps {
    CONSTANTS
 ========================================================= */
 
-const CALON_STATUS_FILTERS = [ 
+const CALON_STATUS_FILTERS = [
   {
     value: "menunggu_verifikasi",
     label: "Verifikasi",
@@ -77,15 +81,9 @@ const CALON_STATUS_FILTERS = [
    HELPERS
 ========================================================= */
 
-/**
- * Format nominal rupiah.
- */
 const formatRupiah = (value: number) =>
   `Rp${Number(value || 0).toLocaleString("id-ID")}`;
 
-/**
- * Format tanggal.
- */
 const formatDate = (value?: string | null) => {
   if (!value) return "-";
 
@@ -101,6 +99,23 @@ const formatDate = (value?: string | null) => {
     year: "numeric",
   });
 };
+
+function getLinkedUser(anggota: Anggota): {
+  id?: number | string;
+  email?: string;
+  status?: string;
+  roleName?: string;
+} | null {
+  const raw = anggota as any;
+  const user = raw.pengguna || raw.user;
+  if (!user && !raw.email) return null;
+  return {
+    id: user?.id ?? raw.id_pengguna ?? raw.userId,
+    email: user?.email ?? raw.email,
+    status: user?.status ?? "aktif",
+    roleName: user?.peran?.nama ?? user?.role ?? (raw.status_keanggotaan === "aktif" ? "anggota" : "calon_anggota"),
+  };
+}
 
 /* =========================================================
    COMPONENT
@@ -122,6 +137,7 @@ export default function MemberManagementTables({
   canManageMembers,
 
   onOpenAnggota,
+  onManageAccount,
   onDeleteAnggota,
   onOpenActionModal,
   onRefresh,
@@ -156,10 +172,8 @@ export default function MemberManagementTables({
     {
       key: "nomor_anggota",
       header: "No. Registrasi",
-
       className:
         "font-mono text-xs text-[#075D20] font-bold whitespace-nowrap",
-
       render: (anggota) =>
         anggota.nomor_anggota || "-",
     },
@@ -167,9 +181,7 @@ export default function MemberManagementTables({
     {
       key: "nama_lengkap",
       header: "Nama Calon",
-
       className: "min-w-[180px]",
-
       render: (anggota) => (
         <div>
           <div className="font-bold text-[#17211C] whitespace-nowrap">
@@ -178,7 +190,6 @@ export default function MemberManagementTables({
 
           <div className="text-xs text-[#7A857F] mt-0.5">
             {anggota.pekerjaan || "-"}
-
             {anggota.jenis_kelamin
               ? ` • ${anggota.jenis_kelamin}`
               : ""}
@@ -190,10 +201,8 @@ export default function MemberManagementTables({
     {
       key: "nik",
       header: "NIK & KTP",
-
       className:
         "font-mono text-xs text-[#526158] whitespace-nowrap",
-
       render: (anggota) => (
         <div>
           <div>{anggota.nik || "-"}</div>
@@ -212,31 +221,34 @@ export default function MemberManagementTables({
     },
 
     {
-      key: "kontak",
-      header: "Kontak & Alamat",
-
-      className:
-        "text-xs text-[#526158] min-w-[190px]",
-
-      render: (anggota) => (
-        <div>
-          <div className="font-semibold text-[#17211C] whitespace-nowrap">
-            {anggota.nomor_telepon || "-"}
+      key: "akun",
+      header: "Akun Login",
+      className: "min-w-[170px]",
+      render: (anggota) => {
+        const acc = getLinkedUser(anggota);
+        if (!acc?.email) {
+          return <span className="text-xs text-[#7A857F]">Belum ada akun</span>;
+        }
+        const isAktif = String(acc.status || "aktif").toLowerCase() === "aktif";
+        return (
+          <div>
+            <div className="text-xs font-medium text-[#17211C] truncate max-w-[180px]">
+              {acc.email}
+            </div>
+            <div className="flex items-center gap-1.5 mt-0.5">
+              <Badge variant={isAktif ? "success" : "neutral"} size="sm">
+                {isAktif ? "Akun Aktif" : "Nonaktif"}
+              </Badge>
+            </div>
           </div>
-
-          <div className="text-[#7A857F] text-[11px] mt-0.5 max-w-[220px] truncate">
-            {anggota.alamat || "-"}
-          </div>
-        </div>
-      ),
+        );
+      },
     },
 
     {
       key: "status",
       header: "Status Berkas",
-
-      className: "min-w-[180px]",
-
+      className: "min-w-[160px]",
       render: (anggota) => {
         const status = getCurrentStatus(anggota);
 
@@ -253,31 +265,42 @@ export default function MemberManagementTables({
 
     {
       key: "aksi",
-      header: "Aksi Verifikasi",
-
+      header: "Aksi Verifikasi & Akun",
       align: "right",
-      className: "min-w-[190px]",
-
+      className: "min-w-[230px]",
       render: (anggota) => {
         const status = getCurrentStatus(anggota);
 
         return (
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() =>
-              onOpenAnggota(
-                String(anggota.id_anggota),
-              )
-            }
-            className="flex items-center gap-1.5 ml-auto text-xs font-bold whitespace-nowrap"
-          >
-            <IconShield size={14} />
-
-            {status === "menunggu_sp"
-              ? "Proses Simpanan"
-              : "Proses Verifikasi"}
-          </Button>
+          <div className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
+            {canManageMembers && onManageAccount && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => onManageAccount(anggota)}
+                className="text-xs font-semibold whitespace-nowrap text-[#526158] hover:text-[#17211C]"
+                title="Reset Password / Kelola Akun Login"
+              >
+                <KeyRound size={13} className="mr-1" />
+                Akun
+              </Button>
+            )}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() =>
+                onOpenAnggota(
+                  String(anggota.id_anggota),
+                )
+              }
+              className="flex items-center gap-1.5 text-xs font-bold whitespace-nowrap"
+            >
+              <IconShield size={14} />
+              {status === "menunggu_sp"
+                ? "Proses Simpanan"
+                : "Proses Verifikasi"}
+            </Button>
+          </div>
         );
       },
     },
@@ -291,10 +314,8 @@ export default function MemberManagementTables({
     {
       key: "nomor_anggota",
       header: "No. Anggota",
-
       className:
         "font-mono text-xs text-[#075D20] font-bold whitespace-nowrap",
-
       render: (anggota) =>
         anggota.nomor_anggota || "-",
     },
@@ -302,9 +323,7 @@ export default function MemberManagementTables({
     {
       key: "nama_lengkap",
       header: "Nama Lengkap",
-
       className: "min-w-[180px]",
-
       render: (anggota) => (
         <div>
           <div className="font-bold text-[#17211C] whitespace-nowrap">
@@ -321,53 +340,49 @@ export default function MemberManagementTables({
     {
       key: "nik",
       header: "NIK",
-
       className:
         "font-mono text-xs text-[#526158] whitespace-nowrap",
-
       render: (anggota) =>
         anggota.nik || "-",
     },
 
-    // {
-    //   key: "simpanan_pokok",
-    //   header: "Status Simpanan Pokok",
-
-    //   className: "min-w-[190px]",
-
-    //   render: (anggota) => {
-    //     const summary = getSavingsSummary(
-    //       String(anggota.id_anggota),
-    //     );
-
-    //     return summary.pokok > 0 ? (
-    //       <div>
-    //         <Badge variant="success" size="sm">
-    //           Tercatat
-    //         </Badge>
-
-    //         <div className="text-[10px] text-[#526158] mt-1 tabular-nums">
-    //           {formatRupiah(summary.pokok)}
-    //         </div>
-    //       </div>
-    //     ) : (
-    //       <Badge variant="warning" size="sm">
-    //         Belum tercatat
-    //       </Badge>
-    //     );
-    //   },
-    // },
+    {
+      key: "akun_login",
+      header: "Akun & Status Login",
+      className: "min-w-[180px]",
+      render: (anggota) => {
+        const acc = getLinkedUser(anggota);
+        if (!acc?.email) {
+          return <span className="text-xs text-[#7A857F]">Tanpa Akun Login</span>;
+        }
+        const isAktif = String(acc.status || "aktif").toLowerCase() === "aktif";
+        return (
+          <div>
+            <div className="text-xs font-medium text-[#17211C] truncate max-w-[190px]">
+              {acc.email}
+            </div>
+            <div className="flex items-center gap-1.5 mt-0.5">
+              <Badge variant={isAktif ? "success" : "neutral"} size="sm">
+                {isAktif ? "Login Aktif" : "Login Nonaktif"}
+              </Badge>
+              {acc.roleName && (
+                <span className="text-[10px] font-mono text-[#7A857F] uppercase">
+                  {acc.roleName}
+                </span>
+              )}
+            </div>
+          </div>
+        );
+      },
+    },
 
     {
       key: "grand_total_simpanan",
       header: "Total Simpanan",
-
       align: "right",
-
       className:
-        "font-bold text-[#1721C] tabular-nums whitespace-nowrap",
-
-      render: (anggota) => { 
+        "font-bold text-[#17211C] tabular-nums whitespace-nowrap",
+      render: (anggota) => {
         return formatRupiah(anggota.grand_total_simpanan);
       },
     },
@@ -375,10 +390,8 @@ export default function MemberManagementTables({
     {
       key: "tanggal_aktif",
       header: "Tgl Aktif",
-
       className:
         "text-xs text-[#526158] whitespace-nowrap",
-
       render: (anggota) => {
         const data = anggota as Anggota & {
           diaktifkan_pada?: string | null;
@@ -393,14 +406,11 @@ export default function MemberManagementTables({
 
     {
       key: "aksi",
-      header: "Aksi",
-
+      header: "Aksi Anggota & Akun",
       align: "right",
-
-      className: "min-w-[200px]",
-
+      className: "min-w-[260px]",
       render: (anggota) => (
-        <div className="flex items-center justify-end gap-1.5">
+        <div className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
           <Button
             variant="ghost"
             size="sm"
@@ -411,8 +421,20 @@ export default function MemberManagementTables({
             }
             className="text-xs font-bold whitespace-nowrap"
           >
-            Lihat Profil
+            Profil
           </Button>
+          {canManageMembers && onManageAccount && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => onManageAccount(anggota)}
+              className="text-xs font-bold whitespace-nowrap flex items-center gap-1"
+              title="Reset Password, Ubah Peran, atau Nonaktifkan Akun Login"
+            >
+              <KeyRound size={13} />
+              Kelola Akun
+            </Button>
+          )}
           {canManageMembers && onDeleteAnggota && (
             <Button
               variant="danger"
@@ -420,7 +442,7 @@ export default function MemberManagementTables({
               onClick={() => onDeleteAnggota(anggota)}
               className="text-xs font-bold whitespace-nowrap"
             >
-              Keluarkan / Hapus
+              Keluarkan
             </Button>
           )}
         </div>
@@ -441,6 +463,7 @@ export default function MemberManagementTables({
       anggota.nik,
       anggota.nomor_telepon,
       anggota.email,
+      (anggota as any).pengguna?.email,
       anggota.alamat,
       anggota.pekerjaan,
       getStatusLabel(getCurrentStatus(anggota)),
@@ -459,6 +482,7 @@ export default function MemberManagementTables({
       anggota.nik,
       anggota.nomor_telepon,
       anggota.email,
+      (anggota as any).pengguna?.email,
       anggota.alamat,
       formatRupiah(summary.pokok),
       formatRupiah(summary.total),
@@ -476,17 +500,16 @@ export default function MemberManagementTables({
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-5 bg-white p-6 sm:p-7 rounded-3xl border border-[#DCE3DE] shadow-xs">
         <div>
           <h1 className="text-2xl font-black text-[#17211C] tracking-tight">
-            Manajemen Anggota
+            Manajemen Anggota & Akun Koperasi
           </h1>
 
           <p className="text-xs sm:text-sm text-[#526158] mt-1">
-            Verifikasi fisik calon pendaftar, pencatatan Simpanan
-            Pokok awal, dan pengelolaan data anggota aktif.
+            Verifikasi calon pendaftar, aktivasi Simpanan Pokok, pengelolaan anggota aktif, serta pengaturan akun login (reset password & status akun) terpadu.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          {canManageMembers && (
+          {canManageMembers && activeTab !== "akun" && (
             <Button
               variant="outline"
               size="sm"
@@ -501,7 +524,7 @@ export default function MemberManagementTables({
             </Button>
           )}
 
-          <div className="flex items-center gap-1.5 bg-[#F8FAF7] p-1 rounded-xl border border-[#DCE3DE] text-xs font-bold">
+          <div className="flex items-center gap-1.5 bg-[#F8FAF7] p-1 rounded-xl border border-[#DCE3DE] text-xs font-bold overflow-x-auto">
             <button
               type="button"
               onClick={() =>
@@ -529,6 +552,21 @@ export default function MemberManagementTables({
             >
               Anggota Aktif ({activeList.length})
             </button>
+
+            <button
+              type="button"
+              onClick={() =>
+                onActiveTabChange("akun")
+              }
+              className={`px-3.5 py-1.5 rounded-lg font-bold cursor-pointer transition-all whitespace-nowrap flex items-center gap-1.5 ${
+                activeTab === "akun"
+                  ? "bg-white text-[#075D20] shadow-xs"
+                  : "text-[#526158] hover:text-[#17211C]"
+              }`}
+            >
+              <KeyRound size={13} />
+              <span>Akun & Pengurus</span>
+            </button>
           </div>
         </div>
       </div>
@@ -546,7 +584,7 @@ export default function MemberManagementTables({
           }
 
           searchableText={searchableCalonText}
-          searchPlaceholder="Cari nama, NIK, atau nomor registrasi..."
+          searchPlaceholder="Cari nama, NIK, email akun, atau nomor registrasi..."
 
           filters={calonFilters}
           getFilterValue={(anggota) =>
@@ -576,8 +614,8 @@ export default function MemberManagementTables({
 
       {activeTab === "aktif" && (
         <BaseTable<Anggota>
-          title="Daftar Anggota Aktif Koperasi"
-          description="Daftar anggota yang telah menyelesaikan proses keanggotaan dan Simpanan Pokok."
+          title="Daftar Anggota Aktif & Status Akun"
+          description="Daftar anggota resmi beserta status akun login. Klik 'Kelola Akun' untuk reset password, ubah peran, atau nonaktifkan akun."
           data={activeList}
           columns={activeColumns}
           rowKey={(anggota) =>
@@ -585,7 +623,7 @@ export default function MemberManagementTables({
           }
 
           searchableText={searchableActiveText}
-          searchPlaceholder="Cari nama, NIK, atau nomor anggota..."
+          searchPlaceholder="Cari nama, NIK, email akun, atau nomor anggota..."
 
           toolbarLayout="inline"
           showTotalCount={true}
@@ -603,6 +641,9 @@ export default function MemberManagementTables({
           className="rounded-3xl"
         />
       )}
+
+      {/* TAB AKUN & PENGURUS */}
+      {activeTab === "akun" && <PenggunaView />}
     </div>
   );
 }

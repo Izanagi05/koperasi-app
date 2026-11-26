@@ -3,6 +3,7 @@ import type {
   SimpananAccount,
   SimpananRule,
 } from "../../types/cooperative-modules";
+import { toPublicId } from "../../utils/identifier";
 import { apiRequest } from "./client";
 
 export interface SimpananListQuery {
@@ -22,7 +23,27 @@ interface ApiPaginatedData<T> {
 
 export interface SimpananAccountListQuery {
   memberId?: string;
-  status?: SimpananAccount["status"];
+  status?: string;
+  search?: string;
+  jenis?: string;
+  id_jenis_simpanan?: number | string;
+  all?: boolean;
+}
+
+export interface CreateSimpananAccountDto {
+  id_anggota: number;
+  id_jenis_simpanan: number;
+  nomor_rekening_simpanan?: string;
+  target_simpanan?: number | null;
+  tanggal_dibuka?: string;
+  status?: "aktif" | "ditutup" | "dibekukan" | string;
+}
+
+export interface UpdateSimpananAccountDto {
+  target_simpanan?: number | null;
+  status?: "aktif" | "ditutup" | "dibekukan" | string;
+  tanggal_dibuka?: string;
+  nomor_rekening_simpanan?: string;
 }
 
 export interface SimpananRuleListQuery {
@@ -161,85 +182,85 @@ export const simpananApi = {
     }
   },
 
-submitDeposit: async (data: {
-  memberId: string;
-  type: SimpananType | string;
-  amount: number;
-  paymentMethod: "QRIS" | "TRANSFER" | "TUNAI" | string;
-  id_jenis_simpanan?: number | string;
-  id_simpanan?: number | string;
-  proofImage?: File | string;
-  notes?: string;
-  isPending?: boolean;
-  jenis_transaksi?: "setor" | "tarik";
-}): Promise<{ success: boolean; message: string; data: any }> => {
-  try {
-    if (!data.memberId) {
-      throw new Error("ID anggota tidak ditemukan.");
-    }
+  submitDeposit: async (data: {
+    memberId: string;
+    type: SimpananType | string;
+    amount: number;
+    paymentMethod: "QRIS" | "TRANSFER" | "TUNAI" | string;
+    id_jenis_simpanan?: number | string;
+    id_simpanan?: number | string;
+    proofImage?: File | string;
+    notes?: string;
+    isPending?: boolean;
+    jenis_transaksi?: "setor" | "tarik";
+  }): Promise<{ success: boolean; message: string; data: any }> => {
+    try {
+      if (!data.memberId) {
+        throw new Error("ID anggota tidak ditemukan.");
+      }
 
-    const formData = new FormData();
+      const formData = new FormData();
 
-    formData.append("id_anggota", String(data.memberId));
-    if (data.id_simpanan) {
-      formData.append("id_simpanan", String(data.id_simpanan));
-    }
-    if (data.id_jenis_simpanan) {
-      formData.append("id_jenis_simpanan", String(data.id_jenis_simpanan));
-    }
-    formData.append("tipe", String(data.type));
-    formData.append("nominal", String(data.amount));
-    formData.append("tanggal_pembayaran", new Date().toLocaleDateString("en-CA"));
-    formData.append("metode_pembayaran", data.paymentMethod);
-    formData.append("status", "menunggu");
-    formData.append("jenis_transaksi", data.jenis_transaksi || "setor");
-    if (data.proofImage instanceof File) {
-      formData.append("bukti_pembayaran", data.proofImage);
-    } else if (typeof data.proofImage === "string" && data.proofImage) {
-      formData.append("bukti_pembayaran", data.proofImage);
-    }
+      formData.append("id_anggota", String(data.memberId));
+      if (data.id_simpanan) {
+        formData.append("id_simpanan", String(data.id_simpanan));
+      }
+      if (data.id_jenis_simpanan) {
+        formData.append("id_jenis_simpanan", String(data.id_jenis_simpanan));
+      }
+      formData.append("tipe", String(data.type));
+      formData.append("nominal", String(data.amount));
+      formData.append("tanggal_pembayaran", new Date().toLocaleDateString("en-CA"));
+      formData.append("metode_pembayaran", data.paymentMethod);
+      formData.append("status", "menunggu");
+      formData.append("jenis_transaksi", data.jenis_transaksi || "setor");
+      if (data.proofImage instanceof File) {
+        formData.append("bukti_pembayaran", data.proofImage);
+      } else if (typeof data.proofImage === "string" && data.proofImage) {
+        formData.append("bukti_pembayaran", data.proofImage);
+      }
 
-    if (data.notes?.trim()) {
-      formData.append("catatan", data.notes.trim());
-    }
+      if (data.notes?.trim()) {
+        formData.append("catatan", data.notes.trim());
+      }
 
-    const response = data.isPending ? await apiRequest<any>("/transaksi-simpanan-pending", {
-      method: "POST",
-      body: formData,
-    }):  await apiRequest<any>("/transaksi-simpanan", {
-      method: "POST",
-      body: formData,
-    });
+      const response = data.isPending ? await apiRequest<any>("/transaksi-simpanan-pending", {
+        method: "POST",
+        body: formData,
+      }) : await apiRequest<any>("/transaksi-simpanan", {
+        method: "POST",
+        body: formData,
+      });
 
-    const transaction =
-      response?.data?.data ??
-      response?.data ??
-      response;
+      const transaction =
+        response?.data?.data ??
+        response?.data ??
+        response;
 
-    if (
-      !transaction ||
-      typeof transaction !== "object" ||
-      Array.isArray(transaction)
-    ) {
-      throw new Error(
-        "Respons transaksi simpanan dari server tidak valid.",
+      if (
+        !transaction ||
+        typeof transaction !== "object" ||
+        Array.isArray(transaction)
+      ) {
+        throw new Error(
+          "Respons transaksi simpanan dari server tidak valid.",
+        );
+      }
+
+      return {
+        success: true,
+        message:
+          response?.message ??
+          "Bukti pembayaran berhasil dikirim dan menunggu verifikasi bendahara.",
+        data: transaction,
+      };
+    } catch (error) {
+      handleServiceError(
+        error,
+        "Gagal mengirim bukti pembayaran simpanan.",
       );
     }
-
-    return {
-      success: true,
-      message:
-        response?.message ??
-        "Bukti pembayaran berhasil dikirim dan menunggu verifikasi bendahara.",
-      data: transaction,
-    };
-  } catch (error) {
-    handleServiceError(
-      error,
-      "Gagal mengirim bukti pembayaran simpanan.",
-    );
-  }
-},
+  },
 
   // submitDeposit: async (data: {
   //   memberId?: string;
@@ -308,41 +329,42 @@ submitDeposit: async (data: {
   // },
 
   verifyDeposit: async (
-  id: string | number,
-  isApproved: boolean,
-  rejectionReason?: string,
-): Promise<any> => {
-  try {
-    const response = await apiRequest<any>(
-      `/transaksi-simpanan/${encodeURIComponent(id)}`,
-      {
-        method: "PUT",
-        body: {
-          status: isApproved ? "diterima" : "ditolak",
-          catatan: rejectionReason,
+    id: string | number,
+    isApproved: boolean,
+    rejectionReason?: string,
+  ): Promise<any> => {
+    try {
+      const publicId = toPublicId(id, "trx");
+      const response = await apiRequest<any>(
+        `/transaksi-simpanan/${encodeURIComponent(publicId)}`,
+        {
+          method: "PUT",
+          body: {
+            status: isApproved ? "diterima" : "ditolak",
+            catatan: rejectionReason,
+          },
         },
-      },
-    );
+      );
 
-    const transaction =
-      response?.data?.data ??
-      response?.data ??
-      response;
+      const transaction =
+        response?.data?.data ??
+        response?.data ??
+        response;
 
-    if (!transaction || typeof transaction !== "object") {
-      throw new Error(
-        "Respons verifikasi transaksi dari server tidak valid.",
+      if (!transaction || typeof transaction !== "object") {
+        throw new Error(
+          "Respons verifikasi transaksi dari server tidak valid.",
+        );
+      }
+
+      return transaction;
+    } catch (error) {
+      handleServiceError(
+        error,
+        "Gagal memverifikasi transaksi simpanan.",
       );
     }
-
-    return transaction;
-  } catch (error) {
-    handleServiceError(
-      error,
-      "Gagal memverifikasi transaksi simpanan.",
-    );
-  }
-},
+  },
 
   update: async (
     id: string | number,
@@ -356,8 +378,9 @@ submitDeposit: async (data: {
     },
   ): Promise<SimpananTransaksi> => {
     try {
+      const publicId = toPublicId(id, "trx");
       const response = await apiRequest<any>(
-        `/transaksi-simpanan/${encodeURIComponent(id)}`,
+        `/transaksi-simpanan/${encodeURIComponent(publicId)}`,
         {
           method: "PUT",
           body: data,
@@ -384,11 +407,17 @@ submitDeposit: async (data: {
   ): Promise<AnggotaSimpananSummary> => {
     try {
       const response = await apiRequest<
-        ApiResponse<ApiPaginatedData<AnggotaSimpananSummary>>
+        ApiResponse<AnggotaSimpananSummary>
       >(
-        `/simpanan?id_anggota=${encodeURIComponent(anggotaId)}`,
+        "/simpanan/ringkasan-anggota",
+        {
+          method: "POST",
+          body: {
+            id_anggota: toPublicId(anggotaId, "mbr"),
+          },
+        },
       );
-      const ringkasan = response.data?.data;
+      const ringkasan = (response.data as any)?.data ?? response.data;
 
       if (ringkasan === undefined) {
         throw new Error("Respons ringkasan simpanan dari server tidak valid.");
@@ -404,25 +433,90 @@ submitDeposit: async (data: {
     query?: SimpananAccountListQuery,
   ): Promise<SimpananAccount[]> => {
     try {
-      const params = new URLSearchParams();
-
-      if (query?.memberId) params.set("memberId", query.memberId);
-      if (query?.status) params.set("status", query.status);
-
-      const response = await apiRequest<
-        ApiResponse<ApiPaginatedData<SimpananAccount[]>>
-      >(
-        `/simpanan${params.toString() ? `?${params.toString()}` : ""}`,
+      const response = await apiRequest<unknown>(
+        "/simpanan/query",
+        {
+          method: "POST",
+          body: {
+            id_anggota: query?.memberId ? toPublicId(query.memberId, "mbr") : undefined,
+            status: query?.status,
+            search: query?.search,
+            jenis: query?.jenis,
+            id_jenis_simpanan: query?.id_jenis_simpanan,
+            all: query?.all !== false,
+            per_page: 200,
+          },
+        },
       );
-      const rekening = response.data?.data;
-
-      if (rekening === undefined) {
-        throw new Error("Respons data rekening simpanan dari server tidak valid.");
-      }
-
-      return rekening;
+      return getResponseList<SimpananAccount>(response);
     } catch (error) {
       handleServiceError(error, "Gagal mengambil data rekening simpanan.");
+    }
+  },
+
+  getAccountDetail: async (
+    id: number | string,
+  ): Promise<SimpananAccount> => {
+    try {
+      const publicId = toPublicId(id, "simp");
+      const response = await apiRequest<unknown>(
+        `/simpanan/${encodeURIComponent(publicId)}`,
+      );
+      return getResponseData<SimpananAccount>(response);
+    } catch (error) {
+      handleServiceError(error, "Gagal mengambil detail rekening simpanan.");
+    }
+  },
+
+  createAccount: async (
+    data: CreateSimpananAccountDto,
+  ): Promise<SimpananAccount> => {
+    try {
+      const response = await apiRequest<unknown>(
+        "/simpanan",
+        {
+          method: "POST",
+          body: data,
+        },
+      );
+      return getResponseData<SimpananAccount>(response);
+    } catch (error) {
+      handleServiceError(error, "Gagal membuka rekening simpanan.");
+    }
+  },
+
+  updateAccount: async (
+    id: number | string,
+    data: UpdateSimpananAccountDto,
+  ): Promise<SimpananAccount> => {
+    try {
+      const publicId = toPublicId(id, "simp");
+      const response = await apiRequest<unknown>(
+        `/simpanan/${encodeURIComponent(publicId)}`,
+        {
+          method: "PUT",
+          body: data,
+        },
+      );
+      return getResponseData<SimpananAccount>(response);
+    } catch (error) {
+      handleServiceError(error, "Gagal memperbarui rekening simpanan.");
+    }
+  },
+
+  deleteAccount: async (
+    id: number | string,
+  ): Promise<void> => {
+    try {
+      const publicId = toPublicId(id, "simp");
+      await apiRequest<unknown>(
+        `/simpanan/${encodeURIComponent(publicId)}`,
+        {
+          method: "DELETE",
+        },
+      );
+    } catch (error) {
+      handleServiceError(error, "Gagal menutup/menghapus rekening simpanan.");
     }
   },
 
@@ -467,11 +561,11 @@ submitDeposit: async (data: {
       handleServiceError(error, "Gagal menyimpan aturan simpanan.");
     }
   },
-    /**
-   * ============================================================
-   * CRUD JENIS SIMPANAN
-   * ============================================================
-   */
+  /**
+ * ============================================================
+ * CRUD JENIS SIMPANAN
+ * ============================================================
+ */
 
   listJenisSimpanan: async (): Promise<JenisSimpanan[]> => {
     try {

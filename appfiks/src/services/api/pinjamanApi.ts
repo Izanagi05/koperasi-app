@@ -1,5 +1,6 @@
 
 import type { Pinjaman } from "../../types";
+import { toPublicId } from "../../utils/identifier";
 import { apiRequest } from "./client";
 import type {
   PinjamanApprovalRecord,
@@ -185,9 +186,10 @@ export const pinjamanApi = {
 
   listAll: async (): Promise<Pinjaman[]> => {
     try {
-      const response = await apiRequest<unknown>(
-        "/pinjaman?per_page=100",
-      );
+      const response = await apiRequest<unknown>("/pinjaman/query", {
+        method: "POST",
+        body: { all: true },
+      });
 
       return getResponseList<Pinjaman>(response);
     } catch (error) {
@@ -197,9 +199,10 @@ export const pinjamanApi = {
 
   listForCurrentUser: async (): Promise<Pinjaman[]> => {
     try {
-      const response = await apiRequest<unknown>(
-        "/pinjaman?per_page=100",
-      );
+      const response = await apiRequest<unknown>("/pinjaman/query", {
+        method: "POST",
+        body: { all: true },
+      });
 
       return getResponseList<Pinjaman>(response);
     } catch (error) {
@@ -209,8 +212,9 @@ export const pinjamanApi = {
 
   get: async (pinjamanId: string): Promise<Pinjaman> => {
     try {
+      const publicId = toPublicId(pinjamanId, "pjm");
       const response = await apiRequest<unknown>(
-        `/pinjaman/${encodeURIComponent(pinjamanId)}`,
+        `/pinjaman/${encodeURIComponent(publicId)}`,
       );
 
       return getResponseData<Pinjaman>(response);
@@ -294,8 +298,9 @@ export const pinjamanApi = {
     data: UpdatePinjamanApplicationDto,
   ): Promise<Pinjaman> => {
     try {
+      const publicId = toPublicId(pinjamanId, "pjm");
       const response = await apiRequest<unknown>(
-        `/pinjaman/${encodeURIComponent(pinjamanId)}`,
+        `/pinjaman/${encodeURIComponent(publicId)}`,
         {
           method: "PUT",
           body: data,
@@ -315,8 +320,9 @@ export const pinjamanApi = {
    */
   remove: async (pinjamanId: string): Promise<void> => {
     try {
+      const publicId = toPublicId(pinjamanId, "pjm");
       await apiRequest<unknown>(
-        `/pinjaman/${encodeURIComponent(pinjamanId)}`,
+        `/pinjaman/${encodeURIComponent(publicId)}`,
         {
           method: "DELETE",
         },
@@ -345,8 +351,9 @@ export const pinjamanApi = {
     data: ApprovePinjamanDto = {},
   ): Promise<Pinjaman> => {
     try {
+      const publicId = toPublicId(pinjamanId, "pjm");
       const response = await apiRequest<unknown>(
-        `/pinjaman/${encodeURIComponent(pinjamanId)}/setujui`,
+        `/pinjaman/${encodeURIComponent(publicId)}/setujui`,
         {
           method: "PATCH",
           body: data,
@@ -366,8 +373,9 @@ export const pinjamanApi = {
    */
   reject: async (pinjamanId: string): Promise<Pinjaman> => {
     try {
+      const publicId = toPublicId(pinjamanId, "pjm");
       const response = await apiRequest<unknown>(
-        `/pinjaman/${encodeURIComponent(pinjamanId)}/tolak`,
+        `/pinjaman/${encodeURIComponent(publicId)}/tolak`,
         {
           method: "PATCH",
           body: {},
@@ -387,8 +395,9 @@ export const pinjamanApi = {
    */
   cancel: async (pinjamanId: string): Promise<Pinjaman> => {
     try {
+      const publicId = toPublicId(pinjamanId, "pjm");
       const response = await apiRequest<unknown>(
-        `/pinjaman/${encodeURIComponent(pinjamanId)}/batal`,
+        `/pinjaman/${encodeURIComponent(publicId)}/batal`,
         {
           method: "PATCH",
           body: {},
@@ -450,6 +459,7 @@ export const pinjamanApi = {
       amount?: number;
       date: string;
       method?: string;
+      notes?: string;
     },
   ): Promise<Pinjaman> => {
     try {
@@ -496,87 +506,87 @@ export const pinjamanApi = {
    * JENIS PINJAMAN / PRODUK
    * ============================================================
    */
-/**
- * ============================================================
- * CRUD JENIS PINJAMAN
- * ============================================================
- */
+  /**
+   * ============================================================
+   * CRUD JENIS PINJAMAN
+   * ============================================================
+   */
 
-listJenisPinjaman: async (): Promise<JenisPinjaman[]> => {
-  try {
-    const response = await apiRequest<unknown>(
-      "/jenis-pinjaman",
-    );
+  listJenisPinjaman: async (): Promise<JenisPinjaman[]> => {
+    try {
+      const response = await apiRequest<unknown>(
+        "/jenis-pinjaman",
+      );
 
-    return getResponseList<JenisPinjaman>(response);
-  } catch (error) {
-    handleServiceError(
-      error,
-      "Gagal mengambil data jenis pinjaman.",
-    );
-  }
-},
+      return getResponseList<JenisPinjaman>(response);
+    } catch (error) {
+      handleServiceError(
+        error,
+        "Gagal mengambil data jenis pinjaman.",
+      );
+    }
+  },
 
-createJenisPinjaman: async (
-  data: SaveJenisPinjamanDto,
-): Promise<JenisPinjaman> => {
-  try {
-    const response = await apiRequest<unknown>(
-      "/jenis-pinjaman",
-      {
-        method: "POST",
-        body: data,
-      },
-    );
+  createJenisPinjaman: async (
+    data: SaveJenisPinjamanDto,
+  ): Promise<JenisPinjaman> => {
+    try {
+      const response = await apiRequest<unknown>(
+        "/jenis-pinjaman",
+        {
+          method: "POST",
+          body: data,
+        },
+      );
 
-    return getResponseData<JenisPinjaman>(response);
-  } catch (error) {
-    handleServiceError(
-      error,
-      "Gagal menambahkan jenis pinjaman.",
-    );
-  }
-},
+      return getResponseData<JenisPinjaman>(response);
+    } catch (error) {
+      handleServiceError(
+        error,
+        "Gagal menambahkan jenis pinjaman.",
+      );
+    }
+  },
 
-updateJenisPinjaman: async (
-  id: number,
-  data: SaveJenisPinjamanDto,
-): Promise<JenisPinjaman> => {
-  try {
-    const response = await apiRequest<unknown>(
-      `/jenis-pinjaman/${encodeURIComponent(id)}`,
-      {
-        method: "PUT",
-        body: data,
-      },
-    );
+  updateJenisPinjaman: async (
+    id: number,
+    data: SaveJenisPinjamanDto,
+  ): Promise<JenisPinjaman> => {
+    try {
+      const response = await apiRequest<unknown>(
+        `/jenis-pinjaman/${encodeURIComponent(id)}`,
+        {
+          method: "PUT",
+          body: data,
+        },
+      );
 
-    return getResponseData<JenisPinjaman>(response);
-  } catch (error) {
-    handleServiceError(
-      error,
-      "Gagal memperbarui jenis pinjaman.",
-    );
-  }
-},
+      return getResponseData<JenisPinjaman>(response);
+    } catch (error) {
+      handleServiceError(
+        error,
+        "Gagal memperbarui jenis pinjaman.",
+      );
+    }
+  },
 
-deleteJenisPinjaman: async (
-  id: number,
-): Promise<void> => {
-  try {
-    await apiRequest<unknown>(
-      `/jenis-pinjaman/${encodeURIComponent(id)}`,
-      {
-        method: "DELETE",
-      },
-    );
-  } catch (error) {
-    handleServiceError(
-      error,
-      "Gagal menghapus jenis pinjaman.",
-    );
-  }
-},
+  deleteJenisPinjaman: async (
+    id: number,
+  ): Promise<void> => {
+    try {
+      await apiRequest<unknown>(
+        `/jenis-pinjaman/${encodeURIComponent(id)}`,
+        {
+          method: "DELETE",
+        },
+      );
+    } catch (error) {
+      handleServiceError(
+        error,
+        "Gagal menghapus jenis pinjaman.",
+      );
+    }
+  },
   listProducts: async (
     activeOnly = true,
   ): Promise<PinjamanProduct[]> => {

@@ -36,7 +36,7 @@ export const CmsTabBranding: React.FC<CmsTabBrandingProps> = ({
               alt="Preview Logo"
               className="w-full h-full object-contain"
               onError={(e) => {
-                (e.target as HTMLImageElement).src = DEFAULT_IMAGE_FALLBACK;
+                (e.target as HTMLImageElement).src = "/assets/logo.png";
               }}
             />
           </div>
@@ -49,7 +49,7 @@ export const CmsTabBranding: React.FC<CmsTabBrandingProps> = ({
 
           <button
             type="button"
-            onClick={() => onChange({ ...branding, logo_url: DEFAULT_IMAGE_FALLBACK })}
+            onClick={() => onChange({ ...branding, logo_url: "/assets/logo.png" })}
             className="mt-4 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-stone-300 text-[11px] font-bold text-stone-700 hover:bg-stone-100 transition-colors cursor-pointer"
           >
             <RotateCcw className="w-3 h-3" />

@@ -30,7 +30,7 @@ class PencairanPinjamanController extends Controller
 
             $role = $this->getRole($user);
 
-            $perPage = min(max((int) $request->query('per_page', 15), 1), 100);
+            $perPage = $this->resolvePerPage($request, 200, 1000);
 
             $query = PencairanPinjaman::query();
 

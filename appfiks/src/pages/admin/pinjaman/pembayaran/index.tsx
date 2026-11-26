@@ -1,5 +1,5 @@
-import PaymentsView from "@/components/loans/PaymentsView";
+import AdminPinjamanAngsuranPage from "@/pages/admin/pinjaman/angsuran";
 
 export default function AdminPinjamanPembayaranIndexPage() {
-  return <PaymentsView />;
+  return <AdminPinjamanAngsuranPage defaultMainTab="PAYMENTS" />;
 }

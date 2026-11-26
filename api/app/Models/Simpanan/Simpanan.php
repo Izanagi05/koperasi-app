@@ -30,6 +30,21 @@ class Simpanan extends Model
         'tanggal_dibuka' => 'date',
     ];
 
+    protected $appends = ['saldo'];
+
+    public function getSaldoAttribute(): float
+    {
+        if ($this->relationLoaded('transaksi')) {
+            $setor = (float) $this->transaksi->where('jenis_transaksi', 'setor')->whereIn('status', ['diterima', 'confirmed', 'terverifikasi'])->sum('nominal');
+            $tarik = (float) $this->transaksi->where('jenis_transaksi', 'tarik')->whereIn('status', ['diterima', 'confirmed', 'terverifikasi'])->sum('nominal');
+            return max(0.0, round($setor - $tarik, 2));
+        }
+        return (float) $this->transaksi()
+            ->whereIn('status', ['diterima', 'confirmed', 'terverifikasi'])
+            ->selectRaw("COALESCE(SUM(CASE WHEN jenis_transaksi = 'setor' THEN nominal ELSE -nominal END), 0) as total")
+            ->value('total');
+    }
+
     // Relationships
 
     public function anggota(): BelongsTo

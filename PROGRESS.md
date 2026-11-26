@@ -12,8 +12,8 @@
 | Fase 1 — Fondasi PostgreSQL, Otorisasi Server & Keamanan CORS (P0) | 10 | 0 |
 | Fase 2 — Keanggotaan Estafet Dua Pintu (P0/P1) | 9 | 0 |
 | Fase 3 — Simpanan Pokok 100k–1jt, Anti-Overpay & Leveling (P0/P1) | 10 | 0 |
-| Fase 4 — Wiring Frontend Keanggotaan & Simpanan (P0/P1) | 19 | 0 |
-| Fase 5 — Hardening Pinjaman (P1) | 6 | 0 |
+| Fase 4 — Wiring Frontend Keanggotaan & Simpanan (P0/P1) | 21 | 0 |
+| Fase 5 — Hardening Pinjaman (P1) | 7 | 0 |
 | Fase 6 — Unit Usaha, Aset, Keuangan/Jurnal & SHU (P1/P2) | 9 | 1 |
 | Fase 7 — CMS & Sinkronisasi Kontrak FE–BE (P2) | 6 | 1 |
 | Penyelarasan UI/UX Koperasi Premium & Centralized Loading System | 3 | 0 |
@@ -72,6 +72,8 @@
     - Master Unit Usaha & Inventaris Aset (`kategori-barang`, `barang`, `inventaris-aset`, `penyusutan-aset`): CUD dibuka untuk `role:admin,ketua,bendahara`.
     - CMS Admin (`/api/cms/admin/*`): dibuka untuk `role:admin,ketua,sekretaris`.
     - RBAC & Manajemen Peran/Hak Akses (`/api/peran`, `/api/hak-akses`, `/api/peran-hak-akses`): dibuka untuk `role:admin,ketua`.
+    - Manajemen Pengguna (`/api/admin/users`): Full CRUD (index, store, show, update, destroy, updateStatus) dibuka untuk `role:admin,ketua`.
+    - Penanganan kebal error `TypeError: pengguna.filter` pada modul Users dan Peran melalui unwrapping array aman di `usersApi.ts`, `penggunaSlice.ts`, serta guard array di `UsersView.tsx` dan `peran.tsx`.
   - Penyelarasan dokumentasi Matriks Kewenangan Target di `PRD.md` (§4.3 dan §10.5).
   - Lulus uji automated test `KetuaMasterDataTest.php` (3 passed, 14 assertions).
 - [x] **Iterasi 1.6 — Audit Trail Service (`log_audit`)** (PRD §10.5/§14, `GEMINI.md` §2.7)
@@ -222,6 +224,20 @@
   - Memasang `onError` fallback pada seluruh 40 kemunculan tag `<img>` di modal dialog, lightbox preview bukti bayar simpanan, struk, QRIS, foto KTP, avatar profil, logo navigasi, modul CMS admin, dan landing page.
   - Lulus verifikasi terminal `npm --prefix appfiks run build` (exit code 0, 0 error).
 
+  - [x] **Iterasi 4.20 — Perbaikan Bug Tampilan & Full CRUD Modul Rekening Simpanan Admin** (REQ-SIM-01, REQ-SIM-04, `SimpananController.php`, `Simpanan.php`, `simpananApi.ts`, `simpananSlice.ts`, `appfiks/src/pages/admin/simpanan/rekening/index.tsx`, `appfiks/src/pages/admin/simpanan/rekening/detail.tsx`)
+    - **Penyelesaian Bug Data Kosong:** Menghubungkan `useEffect` pemuatan data otomatis (`fetchSimpananAccounts({ all: true })`, `fetchSimpanan()`, `fetchAnggota()`, `fetchJenisSimpanan()`) pada halaman index dan detail, mengganti filter statis `status === 'ACTIVE'` menjadi penanganan status dinamis backend (`aktif` / `ACTIVE`).
+    - **Tab Ganda Interaktif:** Menyediakan Tab Buku Rekening Simpanan (menampilkan 123 data riil tabel `simpanan` database, nomor rekening unik `SP-xxx`/`SW-xxx`, nama & nomor anggota, saldo terverifikasi, target, tgl buka, status rekening, dan aksi) serta Tab Rekapitulasi per Anggota Aktif (pokok, wajib, sukarela, total, setoran terakhir).
+    - **Full CRUD Rekening:**
+      - *Create:* Modal Buka Rekening Baru (pilih anggota, pilih jenis simpanan dinamis, target simpanan opsional, generate nomor rekening unik otomatis dari `NomorUnikService`, sync sequence PG, audit log).
+      - *Read:* Daftar rekening riil dan halaman detail mutasi (`detail.tsx`) yang tahan refresh/direct access, menampilkan daftar rekening fisik anggota, mutasi transaksi dengan running balance, dan kartu antrean setoran pending.
+      - *Update:* Modal Edit Rekening (ubah target simpanan, ubah status rekening menjadi aktif/dibekukan/ditutup, audit log).
+      - *Delete / Close:* Modal Konfirmasi Tutup Rekening dengan proteksi akuntansi keuangan (jika ada mutasi, rekening diubah status menjadi `ditutup` bukan di-hard delete, audit log).
+    - **Lulus Verifikasi Terminal:** `php -l SimpananController.php` (0 errors), `php -l Simpanan.php` (0 errors), `php artisan route:list --path=simpanan` (21 rute valid), `npm --prefix appfiks run build` (lulus 100% dalam 4.15s, 0 error).
+  - [x] **Iterasi 4.21 — Penyelarasan Seluruh Modul Tabel ke Template BaseTable & DataTable Terpadu** (`BaseTable.tsx`, `DataTable.tsx`, `audit-log.tsx`, `AkunKasBankTable.tsx`, `riwayat-transaksi.tsx`, `pages/anggota/simpanan/index.tsx`, `pages/anggota/pinjaman/index.tsx`, `pages/anggota/dashboard/index.tsx`, `saldo-awal.tsx`, `neraca-saldo.tsx`)
+    - Menyeragamkan seluruh tabel data pada aplikasi ke template terpadu berstandar institucional koperasi (container `rounded-2xl`, border `#DCE3DE`, thead `#F8FAF7` uppercase tracking-wider, baris hoverable `#F8FAF7`, pagination controls rows-per-page 10/15/25/50, nomor halaman, dan tombol refresh data anti-spam 3 detik).
+    - Mengonversi modul-modul yang sebelumnya masih menggunakan tag `<table>` manual (Audit Log Admin, Master Kas & Bank, Riwayat Transaksi Anggota, Mutasi Simpanan Anggota, Angsuran & Pinjaman Anggota, Ringkasan Simpanan Dashboard, Saldo Awal Akuntansi, dan Neraca Saldo Akuntansi) menjadi implementasi BaseTable/DataTable yang bersih, konsisten, dan bebas broken layout.
+    - Lulus verifikasi terminal `npm --prefix appfiks run build` (lulus 100% dalam 4.71s, 0 errors).
+
 ### Fase 5 — Hardening Modul Pinjaman (P1)
 
 - [x] **Iterasi 5.1 — Aturan Dua Penyetuju Berbeda & Penghapusan Try/Catch Kosong** (`docs/alur-bisnis.md` §3.2, BUG-006)
@@ -243,6 +259,12 @@
   - Menerapkan helper `mergePinjamanItem` di Redux store `pinjamanSlice.ts` yang mempertahankan objek relasi (`anggota`, `jenis_pinjaman`, `periode`, `pencairan`, `pembayaran`) agar tidak tertimpa menjadi `undefined` saat status persetujuan 1 atau 2 berubah.
   - Memperbarui type definition `Pinjaman` di `appfiks/src/types/pinjaman.ts` dan menambahkan invalidasi cache `{ force: true }` pada mutasi pinjaman.
   - Nama anggota dan nama jenis pinjaman tampil konsisten tanpa berubah menjadi fallback `Anggota #id` atau `-` saat eksekusi mutasi tanpa perlu me-refresh browser.
+- [x] **Iterasi 5.7 — Pemantauan Status Pengajuan Pinjaman, Kelengkapan Riwayat Transaksi Anggota, & Interaktifitas Pembayaran Angsuran** (`PinjamanController.php`, `PembayaranPinjamanController.php`, `appfiks/src/pages/anggota/pinjaman/index.tsx`, `appfiks/src/pages/anggota/riwayat-transaksi.tsx`, `pinjamanApi.ts`, `pinjamanSlice.ts`)
+  - **Monitoring Status Pengajuan Pinjaman (`pendingPinjaman`):** Menampilkan pinjaman yang sedang diajukan/diproses (`diajukan`, `disetujui`) pada halaman anggota dengan visual Stepper Progress 4 Tahap (1. Pengajuan Dikirim -> 2. Peninjauan Bendahara -> 3. Persetujuan Ketua -> 4. Pencairan Dana Kas), kartu detail pengajuan, estimasi cicilan per bulan, dan tombol pembatalan.
+  - **Monitoring & Pembayaran Angsuran Pinjaman Interaktif:** Menormalisasi siklus periode 3 bulanan dan jadwal angsuran bulanan (`normalizedInstallments`), menyediakan filter angsuran (`Semua`, `Belum Lunas`, `Lunas`), serta modal interaktif pembayaran angsuran dengan opsi bayar tunai di kasir, transfer bank penampungan, atau scan QRIS dinamis koperasi (lengkap dengan tautan unduh QRIS) dan input nominal fleksibel (lunas atau cicil sebagian).
+  - **Guard Backend Pembayaran Angsuran:** Normalisasi nominal dari sisa tagihan angsuran jika dikosongkan, default tanggal pembayaran & metode TUNAI, serta guard otorisasi kepemilikan pinjaman (anggota hanya boleh membayar pinjamannya sendiri, HTTP 422/403).
+  - **Kelengkapan Seluruh Riwayat Transaksi Anggota (`riwayat-transaksi.tsx`):** Menghilangkan ketergantungan pada tabel kas internal pengurus yang tidak dapat diakses anggota; mengagregasikan 3 sumber transaksi riil anggota (transaksi simpanan setor/tarik, pencairan modal pinjaman masuk, dan pembayaran angsuran pinjaman keluar) dengan pencocokan anggota yang tangguh, Stat Cards ringkasan mutasi (Total Transaksi, Total Dana Masuk Inflow, Total Dana Keluar Outflow), dan tab filter kategori.
+  - Lulus verifikasi terminal `php -l PembayaranPinjamanController.php` (exit code 0) dan kompilasi frontend `npm --prefix appfiks run build` (built in 6.36s, 0 error).
 
 ### Fase 6 — Unit Usaha, Aset, Keuangan/Jurnal & SHU (P1/P2)
 
@@ -328,17 +350,29 @@
 
 ## B. Fitur Baseline yang Sudah Selesai (`[x]`)
 
+- [x] **Penyatuan Menu Sistem (Peran, Hak Akses, Pengaturan, Audit Log) ke dalam 1 Menu Utama & Sub-Menu Sidebar/Dock (`navigation.ts`, `routes.ts`, `access.ts`, `admin.routes.ts`, `AuthNavbar.tsx`, `SectionNav.tsx`, `AdminSidebar.tsx`):**
+  - Menggabungkan 4 menu terpisah (*Peran*, *Hak Akses*, *Audit Log*, *Pengaturan*) pada navbar utama pengurus (`ADMIN_MENU`) menjadi 1 menu terpadu bernama **"Sistem"** (`ROUTES.admin.sistem` -> `/admin/pengaturan`).
+  - Menghadirkan sub-menu kontekstual di sidebar / vertical icon dock (`SectionNav.tsx` dan `AdminSidebar.tsx`) dengan 4 sub-fitur: **Pengaturan** (Master Settings), **Peran** (Role Management), **Hak Akses** (Permission Matrix), dan **Audit Log** (Activity Tracking & Accountability).
+  - Melindungi hak akses berbasis peran secara dinamis (`canAccess`): Pengawas otomatis diarahkan ke Audit Log, sedangkan Ketua dan Admin memiliki akses ke seluruh 4 sub-fitur.
+  - Verifikasi mandiri: `npm --prefix appfiks run build` lulus 100% (`tsc -b && vite build` sukses dalam 4.14s, 0 errors).
+
+- [x] **Konsolidasi Menu Modul Admin (Anggota & Akun, Simpanan, Pinjaman, Sistem), Kartu Jenis Simpanan Dinamis Collapsible, & Hardening Identifier Slug + POST Query Body FE–BE (`Controller.php`, `routes/api.php`, `AnggotaController.php`, `SimpananController.php`, `TransaksiSimpananController.php`, `PinjamanController.php`, `PembayaranPinjamanController.php`, `PencairanPinjamanController.php`, `PenggunaController.php`, `identifier.ts`, `anggotaApi.ts`, `simpananApi.ts`, `pinjamanApi.ts`, `usersApi.ts`, `navigation.ts`, `SectionNav.tsx`, `admin.routes.ts`, `SavingsTransactionsView.tsx`, `pages/admin/simpanan/index.tsx`, `pages/anggota/simpanan/index.tsx`, `pages/admin/pinjaman/angsuran.tsx`, `pages/admin/pinjaman/detail.tsx`, `MemberAccountModal.tsx`, `MemberManagementTables.tsx`, `pages/admin/keanggotaan/index.tsx`, `anggota-aktif.tsx`, `detail.tsx`):**
+  - **Konsolidasi Modul Keanggotaan & Pengguna menjadi "Anggota & Akun":** Menggabungkan manajemen akun login (Reset Password, Ubah Email, Ubah Peran, Aktifkan/Nonaktifkan Akun Login, dan Buat Akun Baru via `MemberAccountModal.tsx` serta tab *Akun & Pengurus* `PenggunaView`) langsung ke dalam modul **Anggota & Akun** (`keanggotaan/index.tsx`, `anggota-aktif.tsx`, `detail.tsx`). Menghapus submenu redundan `verifikasi.tsx` (karena verifikasi sudah menyatu di halaman Ringkasan & Verifikasi) dan menyederhanakan menu Sistem/Pengguna hanya menjadi **Peran**, **Hak Akses**, **Audit Log**, dan **Pengaturan**.
+  - **Konsolidasi Modul Simpanan & Pembatasan Kartu Jenis Simpanan ("Lihat Semua Jenis"):** Menyatukan halaman transaksi simpanan (`SavingsTransactionsView`) langsung ke halaman utama Ringkasan Simpanan (`pages/admin/simpanan/index.tsx`) dan menghapus submenu redundan *Transaksi*. Pada portal anggota (`pages/anggota/simpanan/index.tsx`) dan admin simpanan, kartu saldo per jenis simpanan dibatasi tampil awal 2 kartu dengan tombol toggle **"Lihat Semua Jenis (N) ↓"** / **"Sembunyikan Sebagian ↑"**.
+  - **Konsolidasi Modul Pinjaman:** Menghapus submenu redundan `pengajuan.tsx`, `persetujuan.tsx`, dan `aturan.tsx` (karena pengajuan & persetujuan 2 tahap dilakukan langsung di Ringkasan Pinjaman, serta aturan pinjaman sudah berada di Pengaturan Utama & Jenis Pinjaman). Menggabungkan menu **Angsuran** dan **Pembayaran** menjadi satu halaman terpadu **Angsuran & Pembayaran** (`pages/admin/pinjaman/angsuran.tsx`) dengan 2 tab (*Jadwal & Tagihan Angsuran* dan *Riwayat Pembayaran & Kwitansi*).
+  - **Hardening Identifier Non-Guessable Public Slug, Sinkronisasi `per_page`, & POST Body Query:** Menerapkan sistem public slug deterministik (`toPublicId`/`encodePublicId` + `decodePublicId`/`resolveEntityId` dengan XOR + 16-bit checksum + kode unik bisnis) di FE & BE sehingga URL dan parameter API tidak mengekspos ID sekuensial mentah (`1`, `2`, `3`). Menambahkan endpoint `POST /api/.../query` dan `POST /api/simpanan/ringkasan-anggota` berbasis JSON request body (menghindari query string `?variabel=blabla` pada pengambilan data spesifik), serta menyelaraskan paginasi backend via `resolvePerPage($request, 200, 1000)` agar data tabel FE tidak terpotong di 15 baris.
+  - **Verifikasi Terminal:** Seluruh 41 controller PHP lulus `php -l` (0 syntax errors), 9 rute `POST .../query` & `ringkasan-anggota` terdaftar di `php api/artisan route:list`, uji hit endpoint langsung mengembalikan HTTP 200 OK dengan resolusi public slug akurat, dan `npm --prefix appfiks run build` sukses 0 error.
+
 - [x] **Penerapan Skeleton Loading di Setiap Halaman & Interaksi Transisi Antar Halaman (`PageRouteSkeleton.tsx`, `RootLayout.tsx`, `router/index.tsx`, `router/guards.tsx`, `AdminLayout.tsx`, `MemberLayout.tsx`, `AuthLayout.tsx`, `landing-page.tsx`, `Navbar.tsx`, `index.css`):**
   - Membungkus seluruh rute dengan `RootLayout` (*Global Top Emerald Progress Bar*, `HydrateFallback`, transisi *micro-skeleton* lintas area, dan animasi `.page-transition-enter`).
   - Memetakan setiap halaman publik, autentikasi, portal anggota, dan 10 modul panel pengurus ke wireframe skeleton 1:1 masing-masing, termasuk mengganti spinner polos di `router/guards.tsx` dan menambahkan interaksi taktil tombol **"Masuk"** di `Navbar.tsx`.
   - Verifikasi mandiri: `npm --prefix appfiks run build` lulus (`built in 2.24s`).
+
 - [x] **Perbaikan Fitur Kelola Pengguna (`/admin/pengguna`) & Manajemen Peran (`/admin/peran`) (`usersApi.ts`, `rbac.ts`, `penggunaSlice.ts`, `UsersView.tsx`, `peran.tsx`, `PenggunaController.php`, `api/routes/api.php`) [REQ-AUTH-01]:**
   - Memperbaiki crash `TypeError: pengguna.filter is not a function` akibat `usersApi.ts` belum mengekstrak `.data` dari envelope `{ message, status, data }`.
   - Memperbaiki crash `TypeError: Cannot read properties of undefined (reading 'label')` pada `getRoleBadgeLabel(role)` di `rbac.ts` untuk akun dengan peran `admin`.
   - Menambahkan endpoint `PATCH /api/admin/users/{id}/role` (`PenggunaController::updateRole`) dengan `Peran::idByName()` & `AuditLogService::record()`, dropdown ubah peran di modal `UsersView.tsx`, serta modal daftar akun per peran di `peran.tsx`.
   - Verifikasi mandiri: `php -l` lulus, `php api/artisan route:list --path=api/admin/users` lulus, dan `npm --prefix appfiks run build` lulus (`built in 1.69s`).
-- [x] **Penyesuaian Navbar Atas & Sidebar Kiri Panel Pengurus — Eliminasi Duplikasi Menu (`config/navigation.ts`, `AuthNavbar.tsx`, `SectionNav.tsx`, `AdminSidebar.tsx`):**
-  - Mengkonsolidasikan 5 menu Sistem yang sebelumnya muncul ganda di Navbar dan Sidebar (`Pengguna`, `Peran`, `Hak Akses`, `Audit Log`, `Pengaturan`) menjadi 1 menu induk `"Sistem"` di Navbar atas dengan sub-menu penuh di Sidebar kiri (`SectionNav`) dan mobile drawer (`AdminSidebar`), memfilter sub-menu `SectionNav` dengan `canAccess`, serta melengkapi ikon `Laporan` dan `Perhitungan`.
 - [x] **Penyelarasan Desain & Palet Warna Footer Pengurus & Landing Page Minimalis Tanpa Link (`AdminLayout.tsx`, `Footer.tsx`):**
   - Merombak footer dashboard pengurus menjadi Floating Bento Footer Card minimalis berisi logo resmi koperasi dari CMS, nama koperasi, badge `UU No. 25/1992`, dan hak cipta tanpa tautan navigasi berlebih, serta menyederhanakan footer Landing Page (`Footer.tsx`) menjadi logo, legalitas terverifikasi, info sekretariat, dan hak cipta tanpa daftar link.
   - Verifikasi mandiri: `npm --prefix appfiks run build` sukses 0 galat.

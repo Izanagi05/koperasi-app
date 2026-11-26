@@ -3,6 +3,7 @@ import { useModules } from "@/context/ModulesContext";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import PageHeader, { Card } from "@/components/common/PageHeader";
+import DataTable from "@/components/common/DataTable";
 import StatusBadge from "@/components/common/StatusBadge";
 import { FormError, MoneyInput, SelectInput } from "@/components/common/Field";
 import { useNotice } from "@/hooks/useNotice";
@@ -67,17 +68,50 @@ export default function AdminAkuntansiSaldoAwalPage() {
         </>} />
       {notice}
       <Card title={period?.name ?? "Periode"} description={opening ? `Jurnal ${opening.number} • diposting ${opening.postedAt ?? ""}` : "Belum ada saldo awal."} actions={opening && <StatusBadge status={opening.status} />}>
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs">
-            <thead><tr className="border-b border-[#DCE3DE] text-[#7A857F] uppercase tracking-wider text-[10px]"><th className="py-2 text-left font-medium">Kode</th><th className="text-left font-medium">Akun</th><th className="text-right font-medium">Debit</th><th className="text-right font-medium">Kredit</th></tr></thead>
-            <tbody className="divide-y divide-[#F0F3EF]">
-              {rows.map(({ a, line }) => (
-                <tr key={a.id}><td className="py-2.5 font-mono text-[#09A46E] font-semibold">{a.code}</td><td className="font-medium">{a.name}</td><td className="text-right tabular-nums">{line?.debit ? rp(line.debit) : "-"}</td><td className="text-right tabular-nums">{line?.credit ? rp(line.credit) : "-"}</td></tr>
-              ))}
-            </tbody>
-            {opening && <tfoot><tr className="font-bold border-t border-[#DCE3DE]"><td colSpan={2} className="pt-3">Total</td><td className="pt-3 text-right tabular-nums">{rp(opening.totalDebit)}</td><td className="pt-3 text-right tabular-nums">{rp(opening.totalCredit)}</td></tr></tfoot>}
-          </table>
-        </div>
+        <DataTable
+          rows={rows}
+          columns={[
+            {
+              key: "code",
+              header: "Kode Akun",
+              render: ({ a }) => <span className="font-mono text-[#09A46E] font-semibold">{a.code}</span>,
+            },
+            {
+              key: "name",
+              header: "Nama Akun",
+              render: ({ a }) => <span className="font-medium text-[#17211C]">{a.name}</span>,
+            },
+            {
+              key: "debit",
+              header: "Debit",
+              align: "right",
+              render: ({ line }) => <span className="tabular-nums font-semibold">{line?.debit ? rp(line.debit) : "-"}</span>,
+            },
+            {
+              key: "credit",
+              header: "Kredit",
+              align: "right",
+              render: ({ line }) => <span className="tabular-nums font-semibold">{line?.credit ? rp(line.credit) : "-"}</span>,
+            },
+          ]}
+          rowKey={({ a }) => a.id}
+          searchText={({ a }) => `${a.code} ${a.name}`}
+          searchPlaceholder="Cari kode atau nama akun..."
+          pageSize={20}
+          emptyTitle="Belum Ada Saldo Awal"
+          emptyDescription="Belum ada pencatatan saldo awal akun neraca untuk periode ini."
+          footer={
+            opening ? (
+              <tfoot>
+                <tr className="font-bold border-t border-[#DCE3DE] bg-[#F8FAF7]">
+                  <td colSpan={2} className="py-3.5 px-4 text-xs font-bold text-[#17211C]">Total Saldo Awal</td>
+                  <td className="py-3.5 px-4 text-right tabular-nums text-emerald-800 text-xs font-bold">{rp(opening.totalDebit)}</td>
+                  <td className="py-3.5 px-4 text-right tabular-nums text-emerald-800 text-xs font-bold">{rp(opening.totalCredit)}</td>
+                </tr>
+              </tfoot>
+            ) : undefined
+          }
+        />
       </Card>
 
       <Modal isOpen={!!editing} onClose={() => setEditing(null)} maxWidth="lg" title="Atur Saldo Awal" subtitle="Isi debit atau kredit per akun neraca.">

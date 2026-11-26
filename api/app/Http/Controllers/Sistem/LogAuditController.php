@@ -15,7 +15,7 @@ class LogAuditController extends Controller
     public function index(Request $request): JsonResponse
     {
         try {
-            $perPage = min(max((int) $request->query('per_page', 30), 1), 200);
+            $perPage = $this->resolvePerPage($request, 200, 1000);
             $query = LogAudit::query()->with(['pengguna:id,name,email', 'peran:id_peran,nama'])->orderBy('id_log_audit', 'desc');
 
             if ($request->filled('modul')) {

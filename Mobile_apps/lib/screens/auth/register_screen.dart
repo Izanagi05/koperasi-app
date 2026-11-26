@@ -208,7 +208,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('📸 Foto e-KTP berhasil dipilih dan siap diunggah!'),
+          content: Text('Foto e-KTP berhasil dipilih dan siap diunggah!'),
           backgroundColor: AppColors.primary,
         ),
       );
@@ -900,9 +900,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(color: AppColors.primaryBorder),
                 ),
-                child: const Text(
-                  '✓ Terunggah',
-                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: AppColors.primary),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.check_circle_rounded, size: 12, color: AppColors.primary),
+                    SizedBox(width: 4),
+                    Text(
+                      'Terunggah',
+                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: AppColors.primary),
+                    ),
+                  ],
                 ),
               ),
           ],

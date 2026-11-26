@@ -2372,7 +2372,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                             ),
                                             SizedBox(height: 18),
                                             Text(
-                                              'Hj. Nurul Hidayati, S.E.',
+                                              'Wiwin C',
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
                                               style: TextStyle(
@@ -2416,7 +2416,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                             ),
                                             SizedBox(height: 18),
                                             Text(
-                                              'Drs. H. Bambang S., M.M.',
+                                              'Ashen Kuraesin',
                                               textAlign: TextAlign.right,
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
@@ -2579,19 +2579,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final contactsList = [
       {
         'name': 'Sekretariat & Verifikasi Anggota',
-        'person': 'Ahmad Fauzi, S.Kom. (Sekretaris Umum)',
+        'person': 'Nurliawati (Sekretaris)',
         'phone': '+62 813-2385-0043',
         'wa': officeWa,
         'msg':
-            'Sampurasun Pak Ahmad Fauzi, saya ${widget.member.fullName} (${widget.member.memberNumber}) ingin berkonsultasi terkait administrasi keanggotaan koperasi.',
+            'Sampurasun Ibu Nurliawati, saya ${widget.member.fullName} (${widget.member.memberNumber}) ingin berkonsultasi terkait administrasi keanggotaan koperasi.',
       },
       {
         'name': 'Layanan Simpanan & Angsuran Pinjaman',
-        'person': 'Hj. Nurul Hidayati, S.E. (Bendahara)',
+        'person': 'Wiwin C (Bendahara)',
         'phone': '+62 812-3456-7892',
         'wa': '6281234567892',
         'msg':
-            'Sampurasun Ibu Bendahara, saya ${widget.member.fullName} (${widget.member.memberNumber}) ingin konfirmasi transaksi simpan pinjam koperasi.',
+            'Sampurasun Ibu Wiwin, saya ${widget.member.fullName} (${widget.member.memberNumber}) ingin konfirmasi transaksi simpan pinjam koperasi.',
       },
       {
         'name': 'Pendamping Lapangan UMKM Desa Indramayu',
@@ -2649,7 +2649,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
               Text(
                 contact?.address ??
-                    'Kantor: Perumahan Wijaya Kusuma, Jl. Melati II Blok C1 No. 44, Karangampel - Indramayu',
+                    'Kantor: Perumahan Wijaya kusuma, Jalan Melati II Blok C1 Nomor 44, Karangampel - Indramayu',
                 style: const TextStyle(
                   fontSize: 11.5,
                   color: AppColors.mutedText,
@@ -3500,8 +3500,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     subtitle:
                         isPinActive
                             ? (widget.appState.isBiometricEnabled
-                                ? '✓ Aktif (PIN 6-Digit & ${widget.appState.biometricLabel})'
-                                : '✓ Aktif (Wajib 6-Digit PIN saat masuk)')
+                                ? 'Aktif (PIN 6-Digit & ${widget.appState.biometricLabel})'
+                                : 'Aktif (Wajib 6-Digit PIN saat masuk)')
                             : 'Atur 6-Digit PIN & Face ID untuk membuka aplikasi',
                     onTap: _showPinSecuritySheet,
                   ),

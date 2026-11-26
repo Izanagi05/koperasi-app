@@ -281,7 +281,7 @@ class AppState extends ChangeNotifier {
       id: 'msg-1',
       sender: ChatSender.ai,
       text:
-          'Sampurasun Bu Siti! 🙏 Saya Sahabat AI Usaha Koperasi PMI Indramayu. Mau konsultasi rencana modal usaha baru, cek sisa angsuran, atau catat omset warung hari ini?',
+          'Sampurasun Bu Siti! Saya Sahabat AI Usaha Koperasi PMI Indramayu. Mau konsultasi rencana modal usaha baru, cek sisa angsuran, atau catat omset warung hari ini?',
       timestamp: 'Baru saja',
       quickReplies: [
         'Berapa sisa angsuran pinjaman saya?',

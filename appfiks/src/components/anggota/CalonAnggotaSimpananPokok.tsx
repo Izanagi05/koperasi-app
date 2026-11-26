@@ -1,16 +1,15 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo } from "react";
+import { Banknote, CheckCircle2, MapPin } from "lucide-react";
 
+import { COOPERATIVE_INFO } from "@/config/constants/rules";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import {
   fetchJenisSimpanan,
   fetchSimpanan,
   fetchSimpananAccounts,
-  submitSavingsDeposit,
 } from "@/store/slices/simpananSlice";
 
-import type { SimpananTransaksi } from "@/types";
 import { rp, fmtDate } from "@/utils/format";
-import { usePaymentQris } from "@/hooks/usePaymentQris";
 
 // Shape setoran_awal_sp dari auth state
 interface SetoranAwal {
@@ -34,8 +33,6 @@ interface Props {
   fallbackAmount: number;
   setoranAwal: SetoranAwal | null;
 }
-
-type PaymentMethod = "TRANSFER" | "QRIS" | "TUNAI";
 
 function normalizeStatus(value: unknown): string {
   return String(value ?? "").trim().toLowerCase();
@@ -109,17 +106,7 @@ export default function CalonAnggotaSimpananPokok({
     jenisSimpananError,
   } = useAppSelector((state) => state.simpanan);
 
-  const [paymentMethod, setPaymentMethod] =
-    useState<PaymentMethod>("TRANSFER");
-
-  const [proofFile, setProofFile] = useState<File | null>(null);
-  const [notes, setNotes] = useState("");
-  const [submitting, setSubmitting] = useState(false);
-  const [formError, setFormError] = useState("");
-  const [successMessage, setSuccessMessage] = useState("");
-  const { paymentInfo, downloadQris } = usePaymentQris();
-
-  // ✅ Cek dari setoran_awal_sp di auth state dulu (tanpa perlu tunggu fetch)
+  // Cek dari setoran_awal_sp di auth state dulu (tanpa perlu tunggu fetch)
   const setoranAwalStatus = setoranAwal
     ? normalizeStatus(setoranAwal.status)
     : null;
@@ -247,100 +234,6 @@ export default function CalonAnggotaSimpananPokok({
     setoranAwalDitolak ||
     (!hasSetoranAwal && Boolean(rejectedTransaction) && !pendingTransaction);
 
-  function handleFileChange(event: React.ChangeEvent<HTMLInputElement>) {
-    setFormError("");
-    setSuccessMessage("");
-
-    const file = event.target.files?.[0] ?? null;
-
-    if (!file) {
-      setProofFile(null);
-      return;
-    }
-
-    const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
-
-    if (!allowedTypes.includes(file.type)) {
-      setProofFile(null);
-      setFormError("Bukti pembayaran harus berupa JPG, PNG, atau WEBP.");
-      event.target.value = "";
-      return;
-    }
-
-    if (file.size > 5 * 1024 * 1024) {
-      setProofFile(null);
-      setFormError("Ukuran bukti pembayaran maksimal 5 MB.");
-      event.target.value = "";
-      return;
-    }
-
-    setProofFile(file);
-  }
-
-  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-
-    setFormError("");
-    setSuccessMessage("");
-
-    if (!canSubmit) {
-      setFormError(
-        "Pembayaran belum dapat dilakukan karena pendaftaran belum terverifikasi.",
-      );
-      return;
-    }
-
-    if (!memberId) {
-      setFormError("ID anggota tidak ditemukan. Silakan login ulang.");
-      return;
-    }
-
-    if (!proofFile) {
-      setFormError("Silakan pilih bukti pembayaran terlebih dahulu.");
-      return;
-    }
-
-    if (paymentMethod === "TUNAI") {
-      setFormError(
-        "Pembayaran tunai dilakukan langsung kepada kasir koperasi.",
-      );
-      return;
-    }
-
-    try {
-      setSubmitting(true);
-
-      const result = await dispatch(
-        submitSavingsDeposit({
-          memberId,
-          memberName,
-          type: "POKOK" as SimpananTransaksi["type"],
-          amount,
-          paymentMethod,
-          id_jenis_simpanan: savingsTypeId,
-          id_simpanan: savingsAccountId,
-          proofImage: proofFile,
-          notes,
-          isPending: true,
-        }),
-      ).unwrap();
-
-      setSuccessMessage(result.message);
-      setProofFile(null);
-      setNotes("");
-
-      void dispatch(fetchSimpanan({ memberId }));
-    } catch (submitError) {
-      setFormError(
-        typeof submitError === "string"
-          ? submitError
-          : "Gagal mengirim bukti pembayaran. Silakan coba kembali.",
-      );
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
   if (!memberId) {
     return (
       <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
@@ -389,12 +282,12 @@ export default function CalonAnggotaSimpananPokok({
         </div>
       )}
 
-      {/* ✅ Status: sudah diterima */}
+      {/* Status: sudah diterima */}
       {isPaid && (
         <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4">
-          <p className="font-semibold text-emerald-800">
-            <span className="mr-2">✓</span>
-            Simpanan Pokok sudah diterima
+          <p className="font-semibold text-emerald-800 flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
+            <span>Simpanan Pokok sudah diterima</span>
           </p>
 
           <p className="mt-1 text-sm text-emerald-700">
@@ -403,7 +296,7 @@ export default function CalonAnggotaSimpananPokok({
         </div>
       )}
 
-      {/* ✅ Status: pengajuan sedang menunggu verifikasi
+      {/* Status: pengajuan sedang menunggu verifikasi
            — ditampilkan sebagai pengganti form upload */}
       {!isPaid && hasPendingSubmission && (
         <div className="rounded-xl border border-blue-200 bg-blue-50 p-4">
@@ -504,9 +397,9 @@ export default function CalonAnggotaSimpananPokok({
           <div className="p-4 rounded-xl bg-white/90 border border-amber-200 text-xs text-amber-900 space-y-2">
             <div className="font-semibold text-amber-950">Alur Pembukaan Formulir Pembayaran:</div>
             <ol className="list-decimal list-inside space-y-1 text-[#526158]">
-              <li>Sekretaris atau Ketua memeriksa dan mencocokkan kelengkapan data pendaftaran & berkas e-KTP.</li>
-              <li>Formulis pembayaran Simpanan Pokok akan terbuka jika data pendaftaran sudah diverifikasi oleh admin </li>
-              <li>Formulir pembayaran Simpanan Pokok awal <strong>Rp 100.000</strong> (Transfer Bank, QRIS, atau Setor Tunai di Kantor) akan otomatis terbuka dan aktif.</li>
+              <li>Sekretaris atau Ketua memeriksa dan mencocokkan kelengkapan data pendaftaran &amp; berkas e-KTP.</li>
+              <li>Panduan pembayaran Simpanan Pokok akan aktif setelah data pendaftaran diverifikasi oleh pengurus.</li>
+              <li>Pembayaran Simpanan Pokok awal sebesar <strong>Rp 100.000</strong> dilakukan secara <strong>tunai langsung di kantor koperasi</strong> kepada Bendahara/Kasir.</li>
             </ol>
           </div>
 
@@ -517,248 +410,69 @@ export default function CalonAnggotaSimpananPokok({
         </div>
       )}
 
-      {/* ✅ Form upload — hanya aktif & terbuka jika belum ada pengajuan pending/diterima DAN sudah diverifikasi sekretaris (canSubmit = true) */}
+      {/* Instruksi setoran tunai di kantor — aktif jika belum lunas & sudah diverifikasi sekretaris (canSubmit = true) */}
       {!isPaid && !hasPendingSubmission && canSubmit && (
         <>
           <div className="rounded-xl border border-emerald-200 bg-emerald-50/80 p-4">
             <p className="font-semibold text-xs sm:text-sm text-emerald-900 flex items-center gap-2">
               <span className="text-emerald-700 font-bold">✓</span>
-              Berkas Terverifikasi — Form Pembayaran Simpanan Pokok Telah Terbuka
+              Berkas Terverifikasi — Siap Pembayaran Tunai Simpanan Pokok
             </p>
             <p className="mt-1 text-xs text-emerald-800">
-              Data pendaftaran Anda telah disetujui. Silakan selesaikan setoran awal Simpanan Pokok Rp 100.000 untuk mengaktifkan akun keanggotaan Anda.
+              Data pendaftaran Anda telah disetujui. Silakan lakukan pembayaran setoran awal Simpanan Pokok Rp 100.000 secara tunai di kantor koperasi untuk mengaktifkan akun keanggotaan Anda.
             </p>
           </div>
 
-          <div>
-            <h4 className="text-sm font-bold text-[#17211C]">
-              Pilih metode pembayaran
-            </h4>
-
-            <p className="mt-1 text-xs text-gray-500">
-              Pilih transfer online untuk mengirim bukti pembayaran, atau
-              tunai untuk membayar langsung di kantor koperasi.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            {(["TRANSFER", "QRIS", "TUNAI"] as PaymentMethod[]).map(
-              (method) => (
-                <button
-                  key={method}
-                  type="button"
-                  onClick={() => {
-                    setPaymentMethod(method);
-                    setFormError("");
-                    setSuccessMessage("");
-                  }}
-                  className={`rounded-xl border p-3 text-left transition ${paymentMethod === method
-                      ? "border-emerald-600 bg-emerald-50"
-                      : "border-[#DCE3DE] bg-white hover:bg-gray-50"
-                    }`}
-                >
-                  <span className="block text-sm font-bold text-[#17211C]">
-                    {method === "TRANSFER"
-                      ? "Transfer Bank"
-                      : method === "QRIS"
-                        ? "QRIS"
-                        : "Tunai di Kantor"}
-                  </span>
-                  <span className="mt-1 block text-xs text-gray-500">
-                    {method === "TRANSFER"
-                      ? "Unggah bukti transfer"
-                      : method === "QRIS"
-                        ? "Unggah bukti pembayaran QRIS"
-                        : "Bayar langsung kepada kasir"}
-                  </span>
-                </button>
-              ),
-            )}
-          </div>
-
-          {paymentMethod === "TUNAI" ? (
-            <div className="space-y-3 rounded-xl border border-blue-200 bg-blue-50 p-4">
+          <div className="space-y-4 rounded-xl border border-emerald-200 bg-emerald-50/40 p-5">
+            <div className="flex items-start gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-700 text-white">
+                <Banknote className="h-5 w-5" />
+              </div>
               <div>
-                <p className="text-sm font-bold text-blue-900">
-                  Tunjukkan nomor registrasi kepada kasir
-                </p>
-
-                <p className="mt-1 text-sm text-blue-800">
-                  Datang ke kantor koperasi dan sampaikan bahwa Anda akan
-                  membayar Simpanan Pokok. Petugas kasir akan mencari data
-                  pendaftaran berdasarkan nomor berikut.
+                <h4 className="text-sm font-bold text-[#17211C]">
+                  Pembayaran Tunai Langsung di Kantor Koperasi
+                </h4>
+                <p className="mt-1 text-xs text-[#526158] leading-relaxed">
+                  Datang ke kantor koperasi dan sampaikan bahwa Anda akan membayar Simpanan Pokok awal. Petugas kasir akan memverifikasi data pendaftaran berdasarkan nomor registrasi berikut.
                 </p>
               </div>
+            </div>
 
-              <div className="rounded-xl border border-blue-200 bg-white p-4 text-center">
-                <p className="text-xs font-medium text-gray-500">
-                  NOMOR REGISTRASI
-                </p>
+            <div className="rounded-xl border border-emerald-200 bg-white p-4 text-center">
+              <p className="text-xs font-medium text-gray-500">
+                NOMOR REGISTRASI
+              </p>
 
-                <p className="mt-2 break-all font-mono text-2xl font-bold tracking-wide text-blue-900">
-                  {registrationNumber || "-"}
-                </p>
+              <p className="mt-2 break-all font-mono text-2xl font-bold tracking-wide text-emerald-800">
+                {registrationNumber || "-"}
+              </p>
 
-                <p className="mt-2 text-xs text-gray-500">
-                  Nama: {memberName}
-                </p>
-              </div>
-
-              <div className="text-sm text-blue-800">
-                Nominal yang harus dibayarkan:{" "}
-                <strong>{rp(amount)}</strong>.
-              </div>
-
-              <p className="text-xs text-blue-700">
-                Tidak perlu mengunggah bukti pembayaran tunai melalui halaman
-                ini. Petugas akan mencatat dan memverifikasi pembayaran dari
-                sistem kasir.
+              <p className="mt-2 text-xs text-gray-500">
+                Nama: {memberName}
               </p>
             </div>
-          ) : (
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="rounded-xl border border-[#DCE3DE] p-4 space-y-3">
-                <p className="text-sm font-bold text-[#17211C]">
-                  Pembayaran melalui{" "}
-                  {paymentMethod === "QRIS" ? "QRIS" : "Transfer Bank"}
-                </p>
 
-                {paymentMethod === "QRIS" ? (
-                  <div className="p-3 bg-stone-50 rounded-xl border border-stone-200 text-center space-y-2">
-                    <div className="w-40 h-40 mx-auto bg-white p-2 rounded-xl border border-stone-200 shadow-2xs flex items-center justify-center">
-                      <img
-                        src={paymentInfo.qris_image_url}
-                        alt="QRIS Koperasi Resmi"
-                        className="w-full h-full object-contain"
-                        onError={(e) => {
-                          (e.target as HTMLImageElement).src =
-                            "https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=KOPERASI-SETORAN-QRIS";
-                        }}
-                      />
-                    </div>
-                    <div className="text-xs font-bold text-emerald-800">
-                      {paymentInfo.atas_nama}
-                    </div>
-                    <p className="text-[11px] text-stone-500">
-                      Pindai QRIS di atas melalui m-Banking atau e-Wallet favorit Anda.
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => void downloadQris(`qris-${registrationNumber || "koperasi"}.png`)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs transition-all shadow-xs cursor-pointer"
-                    >
-                      <span>📥</span>
-                      <span>Unduh Gambar QRIS</span>
-                    </button>
-                  </div>
-                ) : (
-                  <div className="p-3 bg-stone-50 rounded-xl border border-stone-200 space-y-1 text-xs">
-                    <div className="text-stone-500 text-[11px]">Bank Penampungan Koperasi:</div>
-                    <div className="font-bold text-stone-900">{paymentInfo.nama_bank || "Bank Mandiri / BCA"}</div>
-                    <div className="font-mono font-bold text-emerald-800 text-sm">{paymentInfo.nomor_rekening || "123-00-9876543-1"}</div>
-                    <div className="text-stone-600">a.n. {paymentInfo.atas_nama || "KOPERASI JASA SIMPAN PINJAM"}</div>
-                  </div>
-                )}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl border border-[#DCE3DE] bg-white px-4 py-3 text-xs">
+              <span className="text-[#526158]">
+                Nominal tunai yang harus dibayarkan:
+              </span>
+              <strong className="text-base font-extrabold text-[#17211C]">
+                {rp(amount)}
+              </strong>
+            </div>
 
-                <div className="mt-3 flex items-center justify-between rounded-lg bg-gray-50 p-3">
-                  <span className="text-sm text-gray-600">
-                    Total pembayaran
-                  </span>
-                  <strong className="text-base text-[#17211C]">
-                    {rp(amount)}
-                  </strong>
-                </div>
-              </div>
-
+            <div className="flex items-start gap-2 rounded-xl border border-stone-200 bg-white p-3 text-xs text-[#526158]">
+              <MapPin className="h-4 w-4 text-emerald-700 shrink-0 mt-0.5" />
               <div>
-                <label
-                  htmlFor="bukti-pembayaran-pokok"
-                  className="mb-2 block text-sm font-semibold text-[#17211C]"
-                >
-                  Bukti pembayaran
-                </label>
-
-                <input
-                  id="bukti-pembayaran-pokok"
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  onChange={handleFileChange}
-                  className="block w-full rounded-xl border border-[#DCE3DE] bg-white p-3 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-emerald-50 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-emerald-800"
-                />
-
-                <p className="mt-1 text-xs text-gray-500">
-                  Format JPG, PNG, atau WEBP. Ukuran maksimal 5 MB.
-                </p>
-
-                {proofFile && (
-                  <p className="mt-2 text-xs font-medium text-emerald-700">
-                    File dipilih: {proofFile.name}
-                  </p>
-                )}
+                <span className="font-semibold text-[#17211C]">Lokasi &amp; Jam Layanan: </span>
+                <span>{COOPERATIVE_INFO.ADDRESS} ({COOPERATIVE_INFO.OFFICE_HOURS})</span>
               </div>
+            </div>
 
-              <div>
-                <label
-                  htmlFor="catatan-pembayaran-pokok"
-                  className="mb-2 block text-sm font-semibold text-[#17211C]"
-                >
-                  Catatan (opsional)
-                </label>
-
-                <textarea
-                  id="catatan-pembayaran-pokok"
-                  value={notes}
-                  onChange={(event) => setNotes(event.target.value)}
-                  rows={3}
-                  maxLength={1000}
-                  placeholder="Contoh: Transfer dari rekening atas nama..."
-                  className="w-full rounded-xl border border-[#DCE3DE] p-3 text-sm outline-none focus:border-emerald-500"
-                />
-              </div>
-
-              {formError && (
-                <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-                  {formError}
-                </div>
-              )}
-
-              {successMessage && (
-                <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
-                  {successMessage}
-                </div>
-              )}
-
-              {!savingsAccountId && !loadingAccounts && (
-                <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
-                  Rekening Simpanan Pokok belum ditemukan. Pengurus perlu
-                  memastikan rekening Simpanan Pokok sudah dibuat untuk
-                  anggota ini.
-                </div>
-              )}
-
-              <button
-                type="submit"
-                disabled={
-                  submitting ||
-                  !canSubmit ||
-                  !proofFile ||
-                  !savingsAccountId ||
-                  Boolean(pendingTransaction)
-                }
-                className="w-full rounded-xl bg-emerald-700 px-4 py-3 text-sm font-bold text-white transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {submitting
-                  ? "Mengirim bukti pembayaran..."
-                  : "Kirim Bukti Pembayaran"}
-              </button>
-
-              <p className="text-xs text-gray-500">
-                Setelah dikirim, status pembayaran menjadi menunggu verifikasi
-                bendahara. Simpanan Pokok belum dianggap lunas sebelum
-                bendahara menerima pembayaran.
-              </p>
-            </form>
-          )}
+            <p className="text-xs text-[#526158]">
+              Pembayaran pendaftaran hanya dilayani secara tunai langsung di kantor koperasi (tanpa transfer bank). Kasir/Bendahara akan mencatat pembayaran dan mengaktifkan akun Anda langsung di tempat.
+            </p>
+          </div>
         </>
       )}
 
@@ -813,10 +527,10 @@ export default function CalonAnggotaSimpananPokok({
 
                   <span
                     className={`w-fit rounded-full px-3 py-1 text-xs font-semibold ${isAccepted
-                        ? "bg-emerald-100 text-emerald-800"
-                        : isRejected
-                          ? "bg-red-100 text-red-800"
-                          : "bg-amber-100 text-amber-800"
+                      ? "bg-emerald-100 text-emerald-800"
+                      : isRejected
+                        ? "bg-red-100 text-red-800"
+                        : "bg-amber-100 text-amber-800"
                       }`}
                   >
                     {getStatusLabel(status)}

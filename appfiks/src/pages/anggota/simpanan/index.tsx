@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react'
+import { Lightbulb } from 'lucide-react'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { submitSavingsDeposit, fetchSimpanan, fetchJenisSimpanan, fetchSimpananAccounts } from '@/store/slices/simpananSlice'
 import { StatCard } from '@/components/ui/StatCard'
@@ -222,7 +223,7 @@ export const MemberSavingsPage: React.FC = () => {
   const filterOptions = [
     { key: 'ALL', label: 'Semua' },
     ...(pendingDeposits.length > 0
-      ? [{ key: 'PENDING', label: `⏳ Antrean (${pendingDeposits.length})` }]
+      ? [{ key: 'PENDING', label: `Antrean (${pendingDeposits.length})` }]
       : []),
     ...(jenisSimpananList.length > 0
       ? jenisSimpananList.map((j) => ({
@@ -506,8 +507,11 @@ export const MemberSavingsPage: React.FC = () => {
           </div>
 
           <div className="pt-2 border-t border-amber-200/60 text-[11px] text-amber-800/90 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-1">
-            <span>
-              💡 <em>Prinsip Akuntansi:</em> Saldo aktif simpanan hanya akan bertambah/berkurang setelah Bendahara memvalidasi mutasi kas/rekening bank koperasi.
+            <span className="inline-flex items-start gap-1.5">
+              <Lightbulb size={14} className="shrink-0 text-amber-700 mt-0.5" />
+              <span>
+                <em>Prinsip Akuntansi:</em> Saldo aktif simpanan hanya akan bertambah/berkurang setelah Bendahara memvalidasi mutasi kas/rekening bank koperasi.
+              </span>
             </span>
             <span className="font-semibold text-amber-950 shrink-0">
               Uang Anda tercatat aman dalam sistem.
@@ -721,8 +725,9 @@ export const MemberSavingsPage: React.FC = () => {
                               <Badge variant="warning" size="sm" className="animate-pulse">
                                 Menunggu Verifikasi
                               </Badge>
-                              <span className="text-[10px] text-amber-800 font-semibold">
-                                ⏳ Antrean Bendahara
+                              <span className="inline-flex items-center gap-1 text-[10px] text-amber-800 font-semibold">
+                                <IconClock size={11} />
+                                <span>Antrean Bendahara</span>
                               </span>
                             </div>
                           ) : isRejected ? (

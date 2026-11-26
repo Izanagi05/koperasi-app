@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Check } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
@@ -650,7 +651,7 @@ export function PinjamanDetailModal({
               {/* Pengajuan */}
               <div className="flex gap-3">
                 <div className="w-8 h-8 shrink-0 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center">
-                  ✓
+                  <Check className="w-4 h-4 stroke-[2.5]" />
                 </div>
 
                 <div>

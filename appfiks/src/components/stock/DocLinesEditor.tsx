@@ -1,3 +1,4 @@
+import { X } from "lucide-react";
 import type { MerchandiseItem } from "@/types/cooperative-modules";
 import { MoneyInput, SelectInput, TextInput } from "@/components/common/Field";
 import { rp } from "@/utils/format";
@@ -38,7 +39,7 @@ export default function DocLinesEditor({
                   <td className="pr-2 pb-2"><TextInput type="number" min={0} step="any" className="text-right" value={l.quantity || ""} onChange={(e) => set(i, { quantity: Number(e.target.value) })} />{it && <div className="text-[10px] text-[#7A857F] text-right mt-0.5">{it.unit}</div>}</td>
                   <td className="pr-2 pb-2"><MoneyInput value={l.unitPrice} onChange={(n) => set(i, { unitPrice: n })} /></td>
                   <td className="pr-2 pb-2 text-right tabular-nums font-semibold pt-2">{rp(Math.round(l.quantity * l.unitPrice))}</td>
-                  <td className="pb-2 pt-1.5">{lines.length > 1 && <button type="button" className="text-rose-600 cursor-pointer" onClick={() => onChange(lines.filter((_, idx) => idx !== i))} aria-label="Hapus baris">✕</button>}</td>
+                  <td className="pb-2 pt-1.5">{lines.length > 1 && <button type="button" className="text-rose-600 hover:text-rose-700 cursor-pointer p-1" onClick={() => onChange(lines.filter((_, idx) => idx !== i))} aria-label="Hapus baris"><X className="w-3.5 h-3.5" /></button>}</td>
                 </tr>
               );
             })}

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Lightbulb } from "lucide-react";
 import { ScrollReveal } from "./ScrollReveal";
 import { COOPERATIVE_RULES } from "@/config/constants/rules";
 
@@ -213,7 +214,8 @@ export default function LoanCalculatorSection({
               {/* Notice */}
               <div className="mt-6 p-4 rounded-2xl bg-stone-900 border border-stone-800 text-[11px] leading-relaxed text-stone-300">
                 <div className="font-bold text-emerald-400 mb-0.5 flex items-center gap-1.5">
-                  <span>💡</span> Aturan Admin Rollover 3 Bulan &amp; SHU:
+                  <Lightbulb className="w-4 h-4 shrink-0" />
+                  <span>Aturan Admin Rollover 3 Bulan &amp; SHU:</span>
                 </div>
 
                 Tidak dikenakan denda harian atau bunga bergulung. Saat pencairan

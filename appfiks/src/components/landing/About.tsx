@@ -8,11 +8,11 @@ export default function About() {
   const aboutCms = cmsContent?.about;
 
   const aboutData = {
-    badge: aboutCms?.badge || "( Profil Koperasi & Legalitas )",
+    badge: aboutCms?.badge || "( Tentang Kami )",
     title: aboutCms?.title || COOPERATIVE_INFO.NAME,
     headline:
       aboutCms?.headline ||
-      "Wadah Gotong Royong & Kemandirian Ekonomi Bersama",
+      "Wadah Ekonomi Bersama Komunitas Peduli Buruh Migran",
     description:
       aboutCms?.description ||
       `Koperasi Konsumen Desa Peduli Buruh Migran Indramayu hadir sebagai wadah ekonomi bersama yang didirikan berdasarkan Akta Pendirian Nomor 29 tanggal 17 Mei 2023 dan berlokasi di Desa Juntinyuat, Kecamatan Juntinyuat, Kabupaten Indramayu. Berlandaskan Pancasila, UUD 1945, dan asas kekeluargaan, koperasi ini berkomitmen untuk meningkatkan kesejahteraan anggota serta masyarakat melalui pelayanan dan pengembangan usaha koperasi yang berkelanjutan. Dengan mengedepankan prinsip keterbukaan, demokrasi, kemandirian, dan partisipasi aktif anggota, koperasi menjadi ruang kolaborasi dalam memperkuat ekonomi masyarakat serta mendukung pemberdayaan komunitas peduli buruh migran di Kabupaten Indramayu.`,
@@ -20,14 +20,15 @@ export default function About() {
       aboutCms?.imageUrl ||
       "https://images.unsplash.com/photo-1522071820081-009f0129c71c?w=900&auto=format&fit=crop&q=80",
     imageCaption:
-      aboutCms?.imageCaption || "Legalitas Resmi Berbadan Hukum",
+      aboutCms?.imageCaption || "Akta Pendirian No. 29 Tanggal 17 Mei 2023",
     legalNumber: aboutCms?.legalNumber || "Akta Pendirian Nomor 29",
     legalDate: aboutCms?.legalDate || "17 Mei 2023",
     jurisdiction:
-      aboutCms?.jurisdiction || "Desa Juntinyuat, Kab. Indramayu",
+      aboutCms?.jurisdiction ||
+      "Desa Juntinyuat, Kec. Juntinyuat, Kab. Indramayu",
     foundationPrinciple:
       aboutCms?.foundationPrinciple ||
-      "Pancasila & UUD 1945, Asas Kekeluargaan",
+      "Pancasila, UUD 1945 & Asas Kekeluargaan",
     foundedYear: aboutCms?.foundedYear || "2023",
     vision: aboutCms?.vision || COOPERATIVE_INFO.VISION,
   };
@@ -36,25 +37,25 @@ export default function About() {
     {
       num: "01",
       title: "Profesionalisme Pengelola",
-      desc: "Meningkatkan profesionalisme pengelola koperasi yang terdiri dari pengurus, pengawas, dan karyawan dalam tata kelola modern dan berintegritas.",
+      desc: "Meningkatkan profesionalisme pengelola koperasi (pengurus, pengawas dan karyawan).",
       tag: "Tata Kelola Amanah",
     },
     {
       num: "02",
       title: "Partisipasi Aktif Anggota",
-      desc: "Meningkatkan partisipasi aktif seluruh anggota sebagai pemilik sekaligus pengguna utama jasa dan layanan koperasi.",
+      desc: "Meningkatkan partisipasi aktif anggota sebagai pengguna jasa koperasi.",
       tag: "Demokrasi Ekonomi",
     },
     {
       num: "03",
-      title: "Pelayanan & Usaha Produktif",
-      desc: "Meningkatkan pelayanan pembiayaan simpan pinjam dan pengembangan unit usaha produktif koperasi secara berkelanjutan.",
+      title: "Pelayanan & Usaha Koperasi",
+      desc: "Meningkatkan pelayanan dan usaha koperasi.",
       tag: "Kemandirian Finansial",
     },
     {
       num: "04",
       title: "Kerjasama Usaha Strategis",
-      desc: "Melakukan kerjasama usaha yang saling menguntungkan dengan mitra kerja dan pemangku kepentingan demi ekspansi ekonomi komunitas.",
+      desc: "Melakukan kerjasama usaha yang saling menguntungkan dalam rangka pengembangan koperasi.",
       tag: "Kolaborasi Luas",
     },
   ];
@@ -113,58 +114,72 @@ export default function About() {
       : [
           {
             id: "OFF-001",
-            fullName: "Drs. H. Bambang Soedirman, M.M.",
+            fullName: "Ashen Kuraesin",
             positionTitle: "Ketua Pengurus",
             skNumber: "SK-01/KOP-PMI/V/2023",
             termStartYear: 2023,
             termEndYear: 2028,
             role: "ketua",
-            roleTag: "Pimpinan Eksekutif Tertinggi",
+            roleTag: "Ketua Koperasi",
             avatarUrl:
-              "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=200&h=200&fit=crop&crop=face",
+              "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=200&h=200&fit=crop&crop=face",
             duty: "Penanggung jawab umum arah kebijakan strategis, legalitas operasional, dan representasi resmi koperasi.",
             badgeColor: "bg-emerald-50 text-emerald-800 border-emerald-300",
           },
           {
             id: "OFF-004",
-            fullName: "Prof. Ir. Suyanto, Ph.D.",
-            positionTitle: "Ketua Badan Pengawas",
+            fullName: "Laely Khiyaroh",
+            positionTitle: "Pengawas Koperasi",
             skNumber: "SK-04/KOP-PMI/V/2023",
             termStartYear: 2023,
             termEndYear: 2028,
             role: "pengawas",
             roleTag: "Pengawas Independen",
             avatarUrl:
-              "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=200&h=200&fit=crop&crop=face",
+              "https://images.unsplash.com/photo-1580489944761-15a19d654956?w=200&h=200&fit=crop&crop=face",
             duty: "Pengawasan independen kepatuhan anggaran dasar, transparansi tata kelola keuangan, dan persiapan audit RAT.",
             badgeColor: "bg-purple-50 text-purple-800 border-purple-300",
           },
           {
-            id: "OFF-003",
-            fullName: "Ahmad Fauzi, S.Kom.",
-            positionTitle: "Sekretaris Umum",
-            skNumber: "SK-03/KOP-PMI/V/2023",
+            id: "OFF-005",
+            fullName: "Winda Meylani",
+            positionTitle: "Pengawas Koperasi",
+            skNumber: "SK-05/KOP-PMI/V/2023",
+            termStartYear: 2023,
+            termEndYear: 2028,
+            role: "pengawas",
+            roleTag: "Pengawas Independen",
+            avatarUrl:
+              "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&h=200&fit=crop&crop=face",
+            duty: "Pemantauan operasional unit usaha, pemeriksaan berkala simpan pinjam, dan audit kepatuhan koperasi.",
+            badgeColor: "bg-purple-50 text-purple-800 border-purple-300",
+          },
+          {
+            id: "OFF-002",
+            fullName: "Nurliawati",
+            positionTitle: "Sekretaris",
+            skNumber: "SK-02/KOP-PMI/V/2023",
             termStartYear: 2023,
             termEndYear: 2028,
             role: "sekretaris",
             roleTag: "Administrasi & Keanggotaan",
             avatarUrl:
-              "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&h=200&fit=crop&crop=face",
+              "https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=200&h=200&fit=crop&crop=face",
             duty: "Pengelolaan tata usaha organisasi, verifikasi dokumen fisik pendaftaran anggota, dan inventaris aset kantor.",
             badgeColor: "bg-blue-50 text-blue-800 border-blue-300",
           },
           {
-            id: "OFF-002",
-            fullName: "Hj. Nurul Hidayati, S.E.",
-            positionTitle: "Bendahara Kas & Perbankan",
-            skNumber: "SK-02/KOP-PMI/V/2023",
+            id: "OFF-003",
+            fullName: "Wiwin C",
+            positionTitle: "Bendahara",
+            skNumber: "SK-03/KOP-PMI/V/2023",
             termStartYear: 2023,
             termEndYear: 2028,
             role: "bendahara",
-            roleTag: "Pengelola Arus Kas & Bank",
+            roleTag: "Pengelola Keuangan & Simpan Pinjam",
             avatarUrl:
-              "https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=200&h=200&fit=crop&crop=face",
-            duty: "Pengelolaan buku kas dan bank, pencatatan simpanan pokok/wajib anggota, dan verifikasi pencairan pinjaman.",
+              "https://images.unsplash.com/photo-1567532939604-b6b5b0db2604?w=200&h=200&fit=crop&crop=face",
+            duty: "Pengelolaan buku kas, pencatatan simpanan pokok/wajib anggota, dan verifikasi pencairan pinjaman.",
             badgeColor: "bg-amber-50 text-amber-800 border-amber-300",
           },
         ];

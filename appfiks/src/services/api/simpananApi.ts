@@ -94,24 +94,45 @@ export const simpananApi = {
     query?: SimpananListQuery,
   ): Promise<SimpananTransaksi[]> => {
     try {
-      const params = new URLSearchParams();
+      const baseParams = new URLSearchParams();
 
-      if (query?.memberId) params.set("memberId", query.memberId);
-      if (query?.type) params.set("type", query.type);
-      if (query?.from) params.set("from", query.from);
-      if (query?.to) params.set("to", query.to);
-      const response = await apiRequest<
-        ApiResponse<ApiPaginatedData<SimpananTransaksi[]>>
-      >(
-        `/transaksi-simpanan${params.toString() ? `?${params.toString()}` : ""}`,
-      );
-      const transaksi = (response.data as any)?.data ?? response.data;
+      if (query?.memberId) baseParams.set("memberId", query.memberId);
+      if (query?.type) baseParams.set("type", query.type);
+      if (query?.from) baseParams.set("from", query.from);
+      if (query?.to) baseParams.set("to", query.to);
+      baseParams.set("per_page", "500");
 
-      if (transaksi === undefined) {
-        throw new Error("Respons data transaksi simpanan dari server tidak valid.");
+      const firstResponse = await apiRequest<
+        ApiResponse<ApiPaginatedData<SimpananTransaksi[]> & { last_page?: number }>
+      >(`/transaksi-simpanan?${baseParams.toString()}`);
+
+      const firstPage = (firstResponse.data as any)?.data ?? firstResponse.data;
+      if (!Array.isArray(firstPage)) {
+        if (firstPage === undefined) {
+          throw new Error("Respons data transaksi simpanan dari server tidak valid.");
+        }
+        return firstPage;
       }
 
-      return transaksi;
+      const lastPage = Number((firstResponse.data as any)?.last_page ?? 1);
+      if (!Number.isFinite(lastPage) || lastPage <= 1) {
+        return firstPage;
+      }
+
+      const merged = [...firstPage];
+      for (let page = 2; page <= lastPage; page += 1) {
+        const pageParams = new URLSearchParams(baseParams);
+        pageParams.set("page", String(page));
+        const nextResponse = await apiRequest<
+          ApiResponse<ApiPaginatedData<SimpananTransaksi[]>>
+        >(`/transaksi-simpanan?${pageParams.toString()}`);
+        const nextRows = (nextResponse.data as any)?.data ?? nextResponse.data;
+        if (Array.isArray(nextRows)) {
+          merged.push(...nextRows);
+        }
+      }
+
+      return merged;
     } catch (error) {
       handleServiceError(error, "Gagal mengambil data transaksi simpanan.");
     }

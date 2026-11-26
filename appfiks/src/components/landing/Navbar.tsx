@@ -5,6 +5,12 @@ import { useNavigate } from "react-router-dom";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { logoutPengguna } from "@/store/slices/autentikasiSlice";
 import { resolveImageUrl, DEFAULT_IMAGE_FALLBACK } from "@/utils/imageUrl";
+import {
+  LANDING_SECTION_BY_PATH,
+  LANDING_SECTION_ROUTES,
+  normalizeLandingPath,
+  type LandingSectionRoute,
+} from "@/config/routes";
 
 type Page = "home" | "login" | "register";
 
@@ -13,45 +19,9 @@ interface NavbarProps {
   activePage?: Page;
 }
 
-export interface NavLinkItem {
-  label: string;
-  href: string;
-  slug: string;
-}
+export type NavLinkItem = LandingSectionRoute;
 
-const navLinks: NavLinkItem[] = [
-  { label: "Beranda", href: "#hero", slug: "/" },
-  {
-    label: "Tentang",
-    href: "#tentang",
-    slug: "/tentang-koperasi",
-  },
-  {
-    label: "Layanan",
-    href: "#layanan",
-    slug: "/layanan-simpan-pinjam",
-  },
-  {
-    label: "Galeri",
-    href: "#galeri",
-    slug: "/galeri-kegiatan",
-  },
-  {
-    label: "Simulasi Pinjaman",
-    href: "#simulasi",
-    slug: "/simulasi-pinjaman",
-  },
-  {
-    label: "Alur Pendaftaran",
-    href: "#keanggotaan",
-    slug: "/alur-keanggotaan",
-  },
-  {
-    label: "Lokasi & Kontak",
-    href: "#kontak",
-    slug: "/kantor-dan-kontak",
-  },
-];
+const navLinks = LANDING_SECTION_ROUTES;
 
 export default function Navbar({ onNavigate }: NavbarProps) {
   const dispatch = useAppDispatch();
@@ -78,8 +48,10 @@ const isAuthenticated = useAppSelector(
   // Local UI State
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [activeSection, setActiveSection] =
-    useState<string>("#hero");
+  const [activeSection, setActiveSection] = useState<string>(() => {
+    if (typeof window === "undefined") return "#hero";
+    return LANDING_SECTION_BY_PATH[normalizeLandingPath(window.location.pathname)] || "#hero";
+  });
 
   const logo = resolveImageUrl(logoUrl, DEFAULT_IMAGE_FALLBACK);
 
@@ -204,6 +176,10 @@ const isAuthenticated = useAppSelector(
           {/* Left: Brand Logo */}
           <button
             onClick={() => {
+              if (window.location.pathname !== "/") {
+                window.history.pushState({}, "", "/");
+                window.dispatchEvent(new Event("cleanroutechange"));
+              }
               onNavigate("home");
               setActiveSection("#hero");
 

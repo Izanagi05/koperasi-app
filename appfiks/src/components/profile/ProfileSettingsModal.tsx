@@ -11,6 +11,7 @@ import { authService } from "@/services/api/authService";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { resolveImageUrl } from "@/utils/imageUrl";
+import { compressImageToDataUrl } from "@/utils/imageCompressor";
 import {
   User,
   KeyRound,
@@ -93,11 +94,11 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
     }
   }, [isOpen, currentUser, memberProfile]);
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (!file.type.startsWith("image/")) {
+    if (!file.type.startsWith("image/") || file.type === "image/svg+xml") {
       setProfileMessage({
         type: "error",
         text: "Format file harus berupa gambar (JPG, PNG, atau WEBP).",
@@ -105,22 +106,20 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
       return;
     }
 
-    if (file.size > 2 * 1024 * 1024) {
+    try {
+      const compressedDataUrl = await compressImageToDataUrl(file, {
+        maxDimension: 600,
+        maxBytes: 1024 * 1024, // Avatar kompak <= 1 MB (jauh di bawah batas 5 MB)
+        quality: 0.82,
+      });
+      setAvatarUrl(compressedDataUrl);
+      setProfileMessage(null);
+    } catch {
       setProfileMessage({
         type: "error",
-        text: "Ukuran foto maksimal adalah 2MB.",
+        text: "Gagal memproses file foto profil.",
       });
-      return;
     }
-
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") {
-        setAvatarUrl(reader.result);
-        setProfileMessage(null);
-      }
-    };
-    reader.readAsDataURL(file);
   };
 
   const handleProfileSubmit = async (e: React.FormEvent) => {
@@ -138,7 +137,8 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
 
     try {
       const safeServerAvatar =
-        avatarUrl && !avatarUrl.startsWith("data:") && avatarUrl.length <= 2048
+        avatarUrl &&
+        (avatarUrl.startsWith("data:image/") || avatarUrl.length <= 2048)
           ? avatarUrl
           : undefined;
 
@@ -150,6 +150,16 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
         ...(safeServerAvatar ? { avatar_url: safeServerAvatar } : {}),
       });
 
+      const serverAvatar =
+        res.data?.avatar_url ||
+        res.data?.avatarUrl ||
+        res.data?.anggota?.avatar_url ||
+        null;
+      const returnedAvatar = serverAvatar || avatarUrl || currentUser.avatarUrl;
+      if (serverAvatar) {
+        setAvatarUrl(serverAvatar);
+      }
+
       // Sinkronkan state lokal secara optimis & muat ulang profil dari backend
       dispatch(
         autentikasiActions.setCurrentUser({
@@ -159,7 +169,7 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
             name: name.trim(),
             email: email.trim(),
             phone: phone.trim(),
-            avatarUrl: avatarUrl || currentUser.avatarUrl,
+            avatarUrl: returnedAvatar,
             anggota: memberProfile
               ? {
                   ...memberProfile,
@@ -468,7 +478,7 @@ export const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
                   )}
 
                   <p className="text-[11px] text-[#7A857F]">
-                    Format disarankan: JPG, PNG, atau WEBP. Ukuran maks 2MB.
+                    Format disarankan: JPG, PNG, atau WEBP. Bebas ukuran (auto-kompres maks. 5 MB).
                   </p>
                 </div>
               </div>

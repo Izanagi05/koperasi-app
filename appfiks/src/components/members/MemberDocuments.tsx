@@ -10,6 +10,7 @@ import {
   verifyAnggotaDocument,
 } from "@/store/slices/anggotaSlice";
 import { fmtDate } from "@/utils/format";
+import { compressImageFile, DEFAULT_MAX_IMAGE_BYTES } from "@/utils/imageCompressor";
 import type { AnggotaDocument } from "@/types/cooperative-modules";
 
 const TYPES = [["KTP", "KTP"], ["FORMULIR", "Formulir Pendaftaran"], ["KK", "Kartu Keluarga"], ["FOTO", "Pas Foto"], ["LAINNYA", "Lainnya"]];
@@ -54,10 +55,20 @@ export default function AnggotaDocuments({ anggotaId, canVerify, canUpload, onNo
 
   const doUpload = async () => {
     if (!file) return setError("Pilih berkas.");
-    if (file.size > 2 * 1024 * 1024) return setError("Ukuran maksimal 2 MB.");
+    const isImage = file.type.startsWith("image/") && file.type !== "image/svg+xml";
+    if (!isImage && file.size > 5 * 1024 * 1024) {
+      return setError("Ukuran berkas PDF maksimal 5 MB.");
+    }
+    const prepared = isImage
+      ? await compressImageFile(file, {
+          maxDimension: 1600,
+          maxBytes: DEFAULT_MAX_IMAGE_BYTES,
+          quality: 0.82,
+        })
+      : file;
     const data = new FormData();
     data.append("type", type);
-    data.append("file", file);
+    data.append("file", prepared);
     try {
       await dispatch(uploadAnggotaDocument({ memberId: anggotaId, data })).unwrap();
       onNotify?.(`Dokumen ${file.name} berhasil diunggah.`);
@@ -84,7 +95,7 @@ export default function AnggotaDocuments({ anggotaId, canVerify, canUpload, onNo
       {canUpload && <Button size="sm" variant="secondary" onClick={() => { setError(""); setUp(true); }}>+ Unggah Dokumen</Button>}
 
       <Modal isOpen={!!reject} onClose={() => setReject(null)} title="Tolak Dokumen" maxWidth="sm"><div className="space-y-3 text-xs"><Field label="Alasan Penolakan"><TextArea value={reason} onChange={(e) => setReason(e.target.value)} /></Field><FormError message={error} /><div className="flex justify-end gap-2"><Button variant="secondary" size="sm" onClick={() => setReject(null)}>Batal</Button><Button variant="danger" size="sm" onClick={() => reject && void verify(reject, "REJECTED", reason)}>Tolak</Button></div></div></Modal>
-      <Modal isOpen={up} onClose={() => setUp(false)} title="Unggah Dokumen" maxWidth="sm"><div className="space-y-3 text-xs"><Field label="Jenis"><SelectInput value={type} onChange={(e) => setType(e.target.value)}>{TYPES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</SelectInput></Field><Field label="Berkas (maks 2 MB)"><input type="file" accept="image/*,application/pdf" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="text-xs" /></Field><FormError message={error} /><div className="flex justify-end gap-2"><Button variant="secondary" size="sm" onClick={() => setUp(false)}>Batal</Button><Button size="sm" onClick={() => void doUpload()}>Unggah</Button></div></div></Modal>
+      <Modal isOpen={up} onClose={() => setUp(false)} title="Unggah Dokumen" maxWidth="sm"><div className="space-y-3 text-xs"><Field label="Jenis"><SelectInput value={type} onChange={(e) => setType(e.target.value)}>{TYPES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</SelectInput></Field><Field label="Berkas (Gambar bebas ukuran → auto maks. 5 MB, PDF maks. 5 MB)"><input type="file" accept="image/*,application/pdf" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="text-xs" /></Field><FormError message={error} /><div className="flex justify-end gap-2"><Button variant="secondary" size="sm" onClick={() => setUp(false)}>Batal</Button><Button size="sm" onClick={() => void doUpload()}>Unggah</Button></div></div></Modal>
     </div>
   );
 }

@@ -37,67 +37,64 @@ export const CMS_DRAFT_STORAGE_KEY = "simk_cms_draft_v1";
 export const DEFAULT_CMS_STATE: UnifiedCmsState = {
   branding: {
     logo_url: "/assets/logo.png",
-    site_title: "Koperasi Peduli Buruh Migran",
-    tagline: "Indramayu",
-    favicon_url: null,
+    site_title: "Koperasi Konsumen Desa Peduli Buruh Migran Indramayu",
+    tagline: "Perkumpulan Indonesia untuk Buruh Migran Berdaulat • Indramayu",
+    favicon_url: "/assets/logo.png",
   },
   hero: {
-    badge: "Koperasi Konsumen Berizin Akta No. 29/2023",
+    badge: "Koperasi Konsumen Berizin Akta No. 29 tanggal 17 Mei 2023",
     title_line1: "Koperasi Peduli",
     title_highlight: "BURUH MIGRAN",
     title_line2: "INDRAMAYU.",
     description:
-      "Membangun kemandirian ekonomi purna Pekerja Migran Indonesia (PMI) beserta keluarganya melalui ekosistem koperasi yang transparan, profesional, dan berbasis asas kekeluargaan.",
+      "Wadah ekonomi bersama berlandaskan Pancasila, UUD 1945, dan asas kekeluargaan untuk meningkatkan kesejahteraan anggota serta pemberdayaan komunitas peduli buruh migran di Kabupaten Indramayu.",
     cta_text: "Daftar Calon Anggota",
     image_url:
       "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=800&h=1060&fit=crop",
-    member_count_badge: "500+ Anggota Aktif",
+    member_count_badge: "48 Anggota DESBUMI",
     tagline_badge: "Pemberdayaan Purna PMI & Desa",
   },
   about: {
-    badge: "( Profil Koperasi & Legalitas )",
-    headline: "Wadah Gotong Royong & Kemandirian Ekonomi Bersama",
+    badge: "( Tentang Kami )",
+    headline: "Wadah Ekonomi Bersama Komunitas Peduli Buruh Migran",
     description:
-      "Koperasi Konsumen Peduli Buruh Migran Indonesia didirikan berlandaskan kepedulian mendalam terhadap masa depan ekonomi para pahlawan devisa setelah purna tugas.",
+      "Koperasi Konsumen Desa Peduli Buruh Migran Indramayu hadir sebagai wadah ekonomi bersama yang didirikan berdasarkan Akta Pendirian Nomor 29 tanggal 17 Mei 2023 dan berlokasi di Desa Juntinyuat, Kecamatan Juntinyuat, Kabupaten Indramayu. Berlandaskan Pancasila, UUD 1945, dan asas kekeluargaan, koperasi ini berkomitmen untuk meningkatkan kesejahteraan anggota serta masyarakat melalui pelayanan dan pengembangan usaha koperasi yang berkelanjutan. Dengan mengedepankan prinsip keterbukaan, demokrasi, kemandirian, dan partisipasi aktif anggota, koperasi menjadi ruang kolaborasi dalam memperkuat ekonomi masyarakat serta mendukung pemberdayaan komunitas peduli buruh migran di Kabupaten Indramayu.",
     image_url:
       "https://images.unsplash.com/photo-1522071820081-009f0129c71c?w=1200&auto=format&fit=crop&q=80",
-    image_caption:
-      "Musyawarah mufakat pembentukan struktur pengurus dan pengawas koperasi.",
-    legal_number: "Akta Pendirian Nomor 29 Tanggal 24 Mei 2023",
-    legal_date: "24 Mei 2023",
-    jurisdiction:
-      "Kementerian Koperasi dan Usaha Kecil dan Menengah Republik Indonesia",
-    foundation_principle: "Pancasila & UUD 1945",
+    image_caption: "Akta Pendirian No. 29 Tanggal 17 Mei 2023",
+    legal_number: "Akta Pendirian Nomor 29",
+    legal_date: "17 Mei 2023",
+    jurisdiction: "Desa Juntinyuat, Kec. Juntinyuat, Kab. Indramayu",
+    foundation_principle: "Pancasila, UUD 1945 & Asas Kekeluargaan",
     vision:
-      "Menjadi koperasi konsumsi dan pemberdayaan ekonomi terdepan yang mensejahterakan seluruh purna buruh migran dan masyarakat Indramayu secara mandiri, berkeadilan, dan bermartabat.",
+      "Menjadi Koperasi yang dapat mewujudkan pelayanan yang optimal untuk peningkatan kesejahteraan Anggota Koperasi.",
     missions: [
       {
         num_label: "01",
-        title: "Perlindungan & Edukasi Finansial Purna Tugas",
+        title: "Profesionalisme Pengelola",
         description:
-          "Mengedukasi pengelolaan keuangan remitansi agar produktif dan berkelanjutan bagi keluarga purna PMI.",
-        tag: "Inklusi Finansial",
+          "Meningkatkan profesionalisme pengelola koperasi (pengurus, pengawas dan karyawan).",
+        tag: "Tata Kelola Amanah",
       },
       {
         num_label: "02",
-        title: "Penyediaan Unit Usaha & Sembako Terjangkau",
+        title: "Partisipasi Aktif Anggota",
         description:
-          "Mengembangkan toko ritel kebutuhan primer berkualitas dengan harga bersahabat bagi seluruh anggota koperasi.",
-        tag: "Sembako Murah",
+          "Meningkatkan partisipasi aktif anggota sebagai pengguna jasa koperasi.",
+        tag: "Demokrasi Ekonomi",
       },
       {
         num_label: "03",
-        title: "Simpan Pinjam Mandiri Tanpa Jerat Rente",
-        description:
-          "Membuka akses pinjaman permodalan usaha kecil dan simpanan dengan skema bagi hasil yang adil dan transparan.",
-        tag: "Bebas Rente",
+        title: "Pelayanan & Usaha Koperasi",
+        description: "Meningkatkan pelayanan dan usaha koperasi.",
+        tag: "Kemandirian Finansial",
       },
       {
         num_label: "04",
-        title: "Pelatihan Wirausaha & Pemberdayaan Desa",
+        title: "Kerjasama Usaha Strategis",
         description:
-          "Membekali keterampilan wirausaha lokal (UMKM, agribisnis, dan olahan hasil laut) di pelosok desa Indramayu.",
-        tag: "Kemandirian UMKM",
+          "Melakukan kerjasama usaha yang saling menguntungkan dalam rangka pengembangan koperasi.",
+        tag: "Kolaborasi Luas",
       },
     ],
   },
@@ -106,15 +103,15 @@ export const DEFAULT_CMS_STATE: UnifiedCmsState = {
   gallery: [],
   contact: {
     address:
-      "Perumahan Wijaya Kusuma, Jalan Melati II Blok C1 No. 44, Karangampel - Indramayu",
-    phone: "0812-3456-7890",
-    whatsapp: "0812-3456-7890",
-    email: "sekretariat@koperasipmi.id",
-    operating_hours: "Senin – Jumat: 08:30 – 16:00 WIB",
+      "Perumahan Wijaya kusuma, Jalan Melati II Blok C1 Nomor 44, Karangampel - Indramayu",
+    phone: "+62 813-2385-0043",
+    whatsapp: "+62 813-2385-0043",
+    email: "Indramayu@migrantcare.net",
+    operating_hours: "Senin – Jumat: 08:30 – 16:00 WIB | Sabtu: 08:30 – 12:00 WIB",
     google_maps_url: "https://maps.google.com/?q=-6.4633,108.4527",
     map_title: "Kantor Koperasi Peduli Buruh Migran",
     map_address:
-      "Perumahan Wijaya Kusuma Blok C1 No. 44 (Sebelah Balai Warga)",
+      "Perumahan Wijaya kusuma, Jalan Melati II Blok C1 Nomor 44, Karangampel - Indramayu",
     latitude: -6.4633,
     longitude: 108.4527,
     zoom: 16,

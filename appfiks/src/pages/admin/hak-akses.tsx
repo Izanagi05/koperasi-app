@@ -1,3 +1,4 @@
+import { Check } from "lucide-react";
 import { ROLE_PERMISSIONS, getRoleBadgeLabel } from "@/services/rbac";
 import PageHeader, { Card } from "@/components/common/PageHeader";
 import type { Permission, PenggunaRole } from "@/types";
@@ -17,7 +18,7 @@ export default function AdminHakAksesPage() {
           <Card key={prefix} title={label}>
             <div className="overflow-x-auto"><table className="w-full text-xs">
               <thead><tr className="border-b border-[#DCE3DE] text-[10px] uppercase tracking-wider text-[#7A857F]"><th className="py-2 text-left font-medium">Izin</th>{ROLES.map((r) => <th key={r} className="text-center font-medium px-2">{getRoleBadgeLabel(r).label}</th>)}</tr></thead>
-              <tbody className="divide-y divide-[#F0F3EF]">{perms.map((p) => (<tr key={p}><td className="py-2 font-mono text-[#17211C]">{p}</td>{ROLES.map((r) => <td key={r} className="text-center">{ROLE_PERMISSIONS[r].includes(p) ? <span className="text-emerald-700 font-bold">✓</span> : <span className="text-stone-300">–</span>}</td>)}</tr>))}</tbody>
+              <tbody className="divide-y divide-[#F0F3EF]">{perms.map((p) => (<tr key={p}><td className="py-2 font-mono text-[#17211C]">{p}</td>{ROLES.map((r) => <td key={r} className="text-center">{ROLE_PERMISSIONS[r].includes(p) ? <span className="inline-flex items-center justify-center text-emerald-700"><Check className="w-3.5 h-3.5 stroke-[2.5]" /></span> : <span className="text-stone-300">–</span>}</td>)}</tr>))}</tbody>
             </table></div>
           </Card>
         );

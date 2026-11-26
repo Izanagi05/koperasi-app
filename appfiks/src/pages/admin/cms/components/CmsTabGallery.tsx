@@ -198,8 +198,15 @@ export const CmsTabGallery: React.FC<CmsTabGalleryProps> = ({
                 </div>
 
                 <div className="mt-3 pt-2.5 border-t border-stone-100 flex items-center justify-between text-xs">
-                  <span className="text-[10px] font-medium text-emerald-800">
-                    {item.is_featured ? "★ Dokumentasi Unggulan" : "Dokumentasi"}
+                  <span className="inline-flex items-center gap-1 text-[10px] font-medium text-emerald-800">
+                    {item.is_featured ? (
+                      <>
+                        <Star className="w-3 h-3 fill-amber-400 text-amber-500" />
+                        <span>Dokumentasi Unggulan</span>
+                      </>
+                    ) : (
+                      "Dokumentasi"
+                    )}
                   </span>
                   <div className="flex items-center gap-1">
                     <button
@@ -325,8 +332,9 @@ export const CmsTabGallery: React.FC<CmsTabGalleryProps> = ({
                 }
                 className="w-4 h-4 rounded accent-emerald-700 cursor-pointer"
               />
-              <span className="text-xs font-bold text-emerald-950">
-                Tandai sebagai Foto Dokumentasi Unggulan (★ Featured)
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-950">
+                <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-500" />
+                <span>Tandai sebagai Foto Dokumentasi Unggulan (Featured)</span>
               </span>
             </label>
 

@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from "react";
+import { CheckCircle2, Download, Landmark, QrCode } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
@@ -559,10 +560,13 @@ export const AdminDepositModal: React.FC<AdminDepositModalProps> = ({
             )}
 
             {maxAllowedPokok <= 0 ? (
-              <div className="p-2.5 rounded-lg bg-emerald-100 text-[#064E3B] font-bold text-center border border-emerald-300">
-                {remainingPokok <= 0
-                  ? `✓ Simpanan Pokok anggota ini sudah lunas penuh (Rp${formatCurrency(targetSp)}).`
-                  : `✓ Simpanan Pokok sebesar Rp${formatCurrency(targetSp)} sudah terpenuhi termasuk antrean verifikasi.`}
+              <div className="p-2.5 rounded-lg bg-emerald-100 text-[#064E3B] font-bold flex items-center justify-center gap-1.5 border border-emerald-300">
+                <CheckCircle2 className="w-4 h-4 text-[#09A46E] shrink-0" />
+                <span>
+                  {remainingPokok <= 0
+                    ? `Simpanan Pokok anggota ini sudah lunas penuh (Rp${formatCurrency(targetSp)}).`
+                    : `Simpanan Pokok sebesar Rp${formatCurrency(targetSp)} sudah terpenuhi termasuk antrean verifikasi.`}
+                </span>
               </div>
             ) : (
               <div>
@@ -744,16 +748,16 @@ export const AdminDepositModal: React.FC<AdminDepositModalProps> = ({
           <div className="p-3.5 rounded-2xl bg-emerald-50/80 border border-emerald-200 text-xs space-y-3">
             <div className="flex items-center justify-between">
               <span className="font-bold text-emerald-950 flex items-center gap-1.5">
-                <span>📱</span>
+                <QrCode className="w-4 h-4 text-emerald-700 shrink-0" />
                 <span>QRIS Universal Kasir Koperasi:</span>
               </span>
               <button
                 type="button"
                 onClick={() => void downloadQris("qris-koperasi-kasir.png")}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-[11px] transition-all shadow-xs cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-[11px] transition-all shadow-xs cursor-pointer"
                 title="Unduh QRIS untuk dicetak atau ditampilkan"
               >
-                <span>📥</span>
+                <Download className="w-3.5 h-3.5 shrink-0" />
                 <span>Unduh QRIS</span>
               </button>
             </div>
@@ -789,7 +793,7 @@ export const AdminDepositModal: React.FC<AdminDepositModalProps> = ({
         {depositMethod === "TRANSFER" && (
           <div className="p-3.5 rounded-2xl bg-amber-50/80 border border-amber-200 text-xs space-y-2">
             <span className="font-bold text-amber-950 flex items-center gap-1.5">
-              <span>🏦</span>
+              <Landmark className="w-4 h-4 text-amber-700 shrink-0" />
               <span>Rekening Bank Penampungan Koperasi:</span>
             </span>
             <div className="bg-white p-2.5 rounded-xl border border-amber-200/80 flex items-center justify-between">

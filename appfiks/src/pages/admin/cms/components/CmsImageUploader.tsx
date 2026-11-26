@@ -2,70 +2,11 @@ import React, { useRef, useState } from "react";
 import { Link as LinkIcon, Loader2, Trash2, Upload } from "lucide-react";
 import { cmsApi } from "@/services/api/cmsApi";
 import { resolveImageUrl } from "@/utils/imageUrl";
-
-const compressImageClient = (
-  file: File,
-  maxDimension = 1600,
-  quality = 0.82
-): Promise<string> => {
-  return new Promise((resolve, reject) => {
-    if (file.type === "image/svg+xml" || file.type === "image/gif") {
-      const reader = new FileReader();
-      reader.onload = (e) => resolve(e.target?.result as string);
-      reader.onerror = reject;
-      reader.readAsDataURL(file);
-      return;
-    }
-
-    const reader = new FileReader();
-    reader.onerror = reject;
-    reader.onload = (e) => {
-      const img = new window.Image();
-      img.onerror = () => resolve(e.target?.result as string);
-      img.onload = () => {
-        let { width, height } = img;
-        if (width > maxDimension || height > maxDimension) {
-          if (width > height) {
-            height = Math.round((height * maxDimension) / width);
-            width = maxDimension;
-          } else {
-            width = Math.round((width * maxDimension) / height);
-            height = maxDimension;
-          }
-        }
-
-        const canvas = document.createElement("canvas");
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext("2d");
-        if (!ctx) {
-          resolve(e.target?.result as string);
-          return;
-        }
-
-        ctx.imageSmoothingEnabled = true;
-        ctx.imageSmoothingQuality = "high";
-        ctx.drawImage(img, 0, 0, width, height);
-
-        try {
-          const testWebp = canvas.toDataURL("image/webp", quality);
-          if (testWebp && testWebp.startsWith("data:image/webp")) {
-            resolve(testWebp);
-            return;
-          }
-        } catch {
-          // ignore
-        }
-
-        const outputType =
-          file.type === "image/png" ? "image/png" : "image/jpeg";
-        resolve(canvas.toDataURL(outputType, quality));
-      };
-      img.src = e.target?.result as string;
-    };
-    reader.readAsDataURL(file);
-  });
-};
+import {
+  compressImageFile,
+  compressImageToDataUrl,
+  DEFAULT_MAX_IMAGE_BYTES,
+} from "@/utils/imageCompressor";
 
 export interface CmsImageUploaderProps {
   label: string;
@@ -101,18 +42,19 @@ export const CmsImageUploader: React.FC<CmsImageUploaderProps> = ({
       alert("Mohon pilih file gambar yang valid (JPG, PNG, WebP, SVG)");
       return;
     }
-    if (file.size > 15 * 1024 * 1024) {
-      alert("Ukuran gambar maksimal 15MB");
-      return;
-    }
 
     try {
       setIsCompressing(true);
       const maxDim = previewAspect === "square" ? 800 : 1600;
+      const preparedFile = await compressImageFile(file, {
+        maxDimension: maxDim,
+        maxBytes: DEFAULT_MAX_IMAGE_BYTES,
+        quality: 0.82,
+      });
 
       try {
         const uploadRes = await cmsApi.uploadImage({
-          image: file,
+          image: preparedFile,
           folder: "cms",
           max_width: maxDim,
           quality: 80,
@@ -125,7 +67,11 @@ export const CmsImageUploader: React.FC<CmsImageUploaderProps> = ({
         console.warn("Server image upload fallback to local canvas:", uploadErr);
       }
 
-      const compressedDataUrl = await compressImageClient(file, maxDim, 0.82);
+      const compressedDataUrl = await compressImageToDataUrl(preparedFile, {
+        maxDimension: maxDim,
+        maxBytes: DEFAULT_MAX_IMAGE_BYTES,
+        quality: 0.82,
+      });
       onChange(compressedDataUrl);
     } catch (err) {
       console.error("Kompresi gambar gagal, fallback:", err);
@@ -248,7 +194,7 @@ export const CmsImageUploader: React.FC<CmsImageUploaderProps> = ({
                   <span className="text-stone-400 font-normal">atau seret ke sini</span>
                 </p>
                 <p className="text-[11px] text-stone-500 mt-0.5">
-                  Mendukung PNG, JPG, JPEG, WebP, SVG (Maks. 15MB • Auto-kompresi cepat)
+                  Mendukung PNG, JPG, JPEG, WebP, SVG (Bebas ukuran • Auto-kompres maks. 5 MB)
                 </p>
               </div>
             </div>

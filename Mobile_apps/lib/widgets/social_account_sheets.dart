@@ -354,14 +354,14 @@ class SocialAccountsSettingsCard extends StatelessWidget {
               ),
               Container(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 8,
+                  horizontal: 9,
                   vertical: 4,
                 ),
                 decoration: BoxDecoration(
                   color: linkedCount > 0
                       ? AppColors.primaryLight
                       : AppColors.background,
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(20),
                   border: Border.all(
                     color: linkedCount > 0
                         ? AppColors.primaryBorder
@@ -374,8 +374,8 @@ class SocialAccountsSettingsCard extends StatelessWidget {
                     fontSize: 10,
                     fontWeight: FontWeight.w700,
                     color: linkedCount > 0
-                        ? const Color(0xFF0B6B4F)
-                        : const Color(0xFF526158),
+                        ? AppColors.primaryDark
+                        : AppColors.mutedText,
                   ),
                 ),
               ),
@@ -396,7 +396,7 @@ class SocialAccountsSettingsCard extends StatelessWidget {
                 if (index > 0)
                   const Divider(
                     height: 14,
-                    color: Color(0xFFEDF1EE),
+                    color: AppColors.cardBorder,
                   ),
                 InkWell(
                   onTap: () {
@@ -410,7 +410,7 @@ class SocialAccountsSettingsCard extends StatelessWidget {
                       );
                     }
                   },
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(14),
                   child: Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 10,
@@ -418,11 +418,11 @@ class SocialAccountsSettingsCard extends StatelessWidget {
                     ),
                     decoration: BoxDecoration(
                       color: isLinked
-                          ? const Color(0xFFF7FAF8)
+                          ? AppColors.primaryLight.withValues(alpha: 0.55)
                           : Colors.transparent,
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(14),
                       border: isLinked
-                          ? Border.all(color: const Color(0xFFDCE3DE))
+                          ? Border.all(color: AppColors.primaryBorder)
                           : null,
                     ),
                     child: Row(
@@ -439,23 +439,26 @@ class SocialAccountsSettingsCard extends StatelessWidget {
                                     child: Text(
                                       meta.name,
                                       style: const TextStyle(
-                                        fontSize: 13,
+                                        fontSize: 12.5,
                                         fontWeight: FontWeight.w700,
-                                        color: Color(0xFF17211C),
+                                        color: AppColors.dark,
                                       ),
                                     ),
                                   ),
                                   const SizedBox(width: 6),
                                   Container(
                                     padding: const EdgeInsets.symmetric(
-                                      horizontal: 6,
-                                      vertical: 1.5,
+                                      horizontal: 7,
+                                      vertical: 2,
                                     ),
                                     decoration: BoxDecoration(
                                       color: isLinked
-                                          ? const Color(0xFF168A5B)
-                                          : const Color(0xFFF0F3EF),
-                                      borderRadius: BorderRadius.circular(5),
+                                          ? AppColors.primary
+                                          : AppColors.background,
+                                      borderRadius: BorderRadius.circular(20),
+                                      border: isLinked
+                                          ? null
+                                          : Border.all(color: AppColors.cardBorder),
                                     ),
                                     child: Text(
                                       isLinked ? 'TERHUBUNG' : 'BELUM TAUT',
@@ -464,7 +467,7 @@ class SocialAccountsSettingsCard extends StatelessWidget {
                                         fontWeight: FontWeight.w700,
                                         color: isLinked
                                             ? Colors.white
-                                            : const Color(0xFF526158),
+                                            : AppColors.mutedText,
                                       ),
                                     ),
                                   ),
@@ -474,13 +477,13 @@ class SocialAccountsSettingsCard extends StatelessWidget {
                               Text(
                                 isLinked ? linkedEmail : meta.subtitleHint,
                                 style: TextStyle(
-                                  fontSize: 11.5,
+                                  fontSize: 11,
                                   fontWeight: isLinked
                                       ? FontWeight.w600
                                       : FontWeight.w400,
                                   color: isLinked
-                                      ? const Color(0xFF0B6B4F)
-                                      : const Color(0xFF7A857F),
+                                      ? AppColors.primaryDark
+                                      : AppColors.mutedText,
                                 ),
                               ),
                             ],
@@ -492,16 +495,16 @@ class SocialAccountsSettingsCard extends StatelessWidget {
                             onPressed: () =>
                                 _confirmUnlink(context, meta, linkedEmail),
                             style: OutlinedButton.styleFrom(
-                              foregroundColor: const Color(0xFFC84C4C),
-                              side: const BorderSide(color: Color(0xFFF3D6D6)),
-                              backgroundColor: const Color(0xFFFDF3F3),
+                              foregroundColor: AppColors.alertRed,
+                              side: const BorderSide(color: Color(0xFFFECDD3)),
+                              backgroundColor: const Color(0xFFFFF1F2),
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 11,
                                 vertical: 6,
                               ),
                               minimumSize: const Size(0, 32),
                               shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(8),
+                                borderRadius: BorderRadius.circular(12),
                               ),
                             ),
                             child: const Text(
@@ -520,7 +523,7 @@ class SocialAccountsSettingsCard extends StatelessWidget {
                               providerMeta: meta,
                             ),
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF0B6B4F),
+                              backgroundColor: AppColors.primary,
                               foregroundColor: Colors.white,
                               elevation: 0,
                               padding: const EdgeInsets.symmetric(
@@ -529,7 +532,7 @@ class SocialAccountsSettingsCard extends StatelessWidget {
                               ),
                               minimumSize: const Size(0, 32),
                               shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(8),
+                                borderRadius: BorderRadius.circular(12),
                               ),
                             ),
                             child: const Text(

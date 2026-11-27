@@ -32,7 +32,7 @@ private function getItemId(string $section, array $item, int $index = 0): string
 
     $identity = match ($section) {
         'missions' => $item['title'] ?? $item['mission_order'] ?? $index,
-        'gallery' => $item['title'] ?? $index,
+        'gallery', 'mobile_news' => $item['title'] ?? $index,
         'faqs' => $item['question'] ?? $index,
         'officers' => $item['user_id'] ?? $item['full_name'] ?? $index,
         default => $index,
@@ -109,6 +109,7 @@ private function getItemId(string $section, array $item, int $index = 0): string
     'officers',
     'services',
     'gallery',
+    'mobile_news',
     'contact',
     'faqs',
 ])->get()->keyBy('section_key');
@@ -306,6 +307,37 @@ $officers = collect($officersData)
 
                 /*
                 |--------------------------------------------------------------------------
+                | 7b. Mobile News (Kabar & Info Desa Khusus Mobile Apps)
+                |--------------------------------------------------------------------------
+                */
+
+                $mobileNewsData = $getPayload('mobile_news', []);
+
+                $mobileNews = collect($mobileNewsData)
+                    ->filter(function ($item) {
+                        return is_array($item) && $this->isActive($item);
+                    })
+                    ->sortBy('order_index')
+                    ->values()
+                    ->map(function ($item, $index) {
+                        return [
+                            'id' => $this->getItemId(
+                                'mobile_news',
+                                $item,
+                                $index
+                            ),
+                            'title' => $item['title'] ?? '',
+                            'category' => $item['category'] ?? 'KABAR KOPERASI',
+                            'date' => $item['date'] ?? '',
+                            'location' => $item['location'] ?? null,
+                            'imageUrl' => $item['image_url'] ?? '',
+                            'description' => $item['description'] ?? null,
+                            'isFeatured' => (bool) ($item['is_featured'] ?? false),
+                        ];
+                    });
+
+                /*
+                |--------------------------------------------------------------------------
                 | 8. Contact
                 |--------------------------------------------------------------------------
                 */
@@ -385,6 +417,8 @@ $officers = collect($officersData)
                     'services' => $services,
 
                     'gallery' => $gallery,
+
+                    'mobileNews' => $mobileNews,
 
                     'contact' => !empty($contact) ? [
                         'address' => $contact['address'] ?? '',

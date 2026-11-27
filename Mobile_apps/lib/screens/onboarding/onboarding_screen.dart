@@ -371,7 +371,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 bottom: false,
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(24, 62, 24, 16),
-                  child: Center(child: heroVisual),
+                  child: Center(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: heroVisual,
+                    ),
+                  ),
                 ),
               ),
             ],

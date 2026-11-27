@@ -6,6 +6,7 @@ import '../../models/member_model.dart';
 import '../../models/savings_model.dart';
 import '../../providers/app_state.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/top_notification.dart';
 import 'deposit_screen.dart';
 
 class SavingsScreen extends StatefulWidget {
@@ -43,13 +44,7 @@ class _SavingsScreenState extends State<SavingsScreen> {
 
   void _copyToClipboard(String text, String message) {
     Clipboard.setData(ClipboardData(text: text));
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: AppColors.primary,
-        duration: const Duration(seconds: 2),
-      ),
-    );
+    TopNotification.info(context, message);
   }
 
   void _openDepositWithType(SavingsType type) {
@@ -86,11 +81,11 @@ class _SavingsScreenState extends State<SavingsScreen> {
               // Drag handle
               Center(
                 child: Container(
-                  width: 44,
+                  width: 42,
                   height: 4,
                   margin: const EdgeInsets.only(bottom: 16),
                   decoration: BoxDecoration(
-                    color: Colors.grey.shade300,
+                    color: AppColors.cardBorder,
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -353,36 +348,100 @@ class _SavingsScreenState extends State<SavingsScreen> {
         }).toList();
 
     return Scaffold(
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text('Simpanan Anggota'),
+        backgroundColor: Colors.white,
+        elevation: 0,
+        scrolledUnderElevation: 0.5,
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Migrant Care • Rekening Anggota',
+              style: iOSTypography.caption2(
+                color: AppColors.mutedText,
+                weight: FontWeight.w600,
+              ),
+              overflow: TextOverflow.ellipsis,
+            ),
+            Text(
+              'Simpanan Anggota',
+              style: iOSTypography.headline(
+                color: AppColors.dark,
+                weight: FontWeight.w700,
+              ),
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
+        ),
         automaticallyImplyLeading: false,
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1, color: AppColors.cardBorder),
+        ),
         actions: [
           if (widget.onRefresh != null)
-            IconButton(
-              icon: const Icon(Icons.sync_rounded),
-              onPressed: () async {
-                await widget.onRefresh!();
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text(
-                        'Data simpanan disinkronkan dengan website.',
-                      ),
-                      duration: Duration(seconds: 1),
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: Tooltip(
+                message: 'Sinkronisasi Data',
+                child: InkWell(
+                  onTap: () async {
+                    await widget.onRefresh!();
+                    if (context.mounted) {
+                      TopNotification.success(
+                        context,
+                        'Data simpanan berhasil disinkronkan!',
+                      );
+                    }
+                  },
+                  borderRadius: BorderRadius.circular(12),
+                  child: Container(
+                    width: 38,
+                    height: 38,
+                    decoration: BoxDecoration(
+                      color: AppColors.background,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: AppColors.cardBorder),
                     ),
-                  );
-                }
-              },
-              tooltip: 'Sinkronisasi Realtime',
+                    child: const Icon(
+                      Icons.sync_rounded,
+                      color: AppColors.textMain,
+                      size: 19,
+                    ),
+                  ),
+                ),
+              ),
             ),
-          IconButton(
-            icon: const Icon(
-              Icons.info_outline_rounded,
-              color: AppColors.primary,
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: Tooltip(
+              message: 'Estimasi SHU & Bunga',
+              child: InkWell(
+                onTap: () => setState(() => _showShuDialog = !_showShuDialog),
+                borderRadius: BorderRadius.circular(12),
+                child: Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: _showShuDialog
+                        ? AppColors.primaryLight
+                        : AppColors.background,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: _showShuDialog
+                          ? AppColors.primaryBorder
+                          : AppColors.cardBorder,
+                    ),
+                  ),
+                  child: const Icon(
+                    Icons.info_outline_rounded,
+                    color: AppColors.primary,
+                    size: 19,
+                  ),
+                ),
+              ),
             ),
-            onPressed: () => setState(() => _showShuDialog = !_showShuDialog),
-            tooltip: 'Estimasi SHU & Bunga',
           ),
         ],
       ),
@@ -393,7 +452,7 @@ class _SavingsScreenState extends State<SavingsScreen> {
           physics: const AlwaysScrollableScrollPhysics(
             parent: BouncingScrollPhysics(),
           ),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -678,8 +737,15 @@ class _SavingsScreenState extends State<SavingsScreen> {
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
                   color: Colors.white,
-                  borderRadius: BorderRadius.circular(22),
+                  borderRadius: BorderRadius.circular(20),
                   border: Border.all(color: AppColors.cardBorder),
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppColors.dark.withValues(alpha: 0.03),
+                      blurRadius: 12,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -691,19 +757,32 @@ class _SavingsScreenState extends State<SavingsScreen> {
                           child: Text(
                             'Riwayat Mutasi Simpanan',
                             style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w900,
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.w800,
                               color: AppColors.dark,
+                              letterSpacing: -0.2,
                             ),
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
                         const SizedBox(width: 8),
-                        Text(
-                          '${filtered.length} Transaksi',
-                          style: const TextStyle(
-                            fontSize: 10,
-                            color: AppColors.lightText,
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.background,
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(color: AppColors.cardBorder),
+                          ),
+                          child: Text(
+                            '${filtered.length} Transaksi',
+                            style: const TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.mutedText,
+                            ),
                           ),
                         ),
                       ],
@@ -858,16 +937,20 @@ class _SavingsScreenState extends State<SavingsScreen> {
       onTap: () => setState(() => _filterType = type),
       borderRadius: BorderRadius.circular(20),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
         decoration: BoxDecoration(
-          color: isSelected ? AppColors.primary : const Color(0xFFF4F7F5),
+          color: isSelected ? AppColors.primary : AppColors.background,
           borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: isSelected ? AppColors.primary : AppColors.cardBorder,
+            width: 0.9,
+          ),
         ),
         child: Text(
           label,
           style: TextStyle(
-            fontSize: 10,
-            fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+            fontSize: 11.5,
+            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
             color: isSelected ? Colors.white : AppColors.mutedText,
           ),
         ),
@@ -877,18 +960,18 @@ class _SavingsScreenState extends State<SavingsScreen> {
 
   Widget _buildTransactionTile(SavingsTransaction tx) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 8),
+      margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppColors.cardBorder),
       ),
       child: Material(
         color: Colors.transparent,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(16),
         child: InkWell(
           onTap: () => _showTransactionDetailSheet(tx),
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(16),
           child: Padding(
             padding: const EdgeInsets.all(12),
             child: Row(
@@ -898,18 +981,18 @@ class _SavingsScreenState extends State<SavingsScreen> {
                   child: Row(
                     children: [
                       Container(
-                        padding: const EdgeInsets.all(8),
+                        padding: const EdgeInsets.all(9),
                         decoration: BoxDecoration(
                           color: AppColors.primaryLight,
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: BorderRadius.circular(12),
                         ),
                         child: const Icon(
                           Icons.arrow_downward_rounded,
-                          size: 16,
+                          size: 18,
                           color: AppColors.primary,
                         ),
                       ),
-                      const SizedBox(width: 10),
+                      const SizedBox(width: 12),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -917,17 +1000,18 @@ class _SavingsScreenState extends State<SavingsScreen> {
                             Text(
                               'Simpanan ${tx.typeLabel}',
                               style: const TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w800,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
                                 color: AppColors.dark,
                               ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
+                            const SizedBox(height: 2),
                             Text(
                               '${tx.date} • ${tx.methodLabel}',
                               style: const TextStyle(
-                                fontSize: 9,
+                                fontSize: 11,
                                 color: AppColors.lightText,
                               ),
                               maxLines: 1,
@@ -945,15 +1029,15 @@ class _SavingsScreenState extends State<SavingsScreen> {
                     Text(
                       '+${_formatRupiah(tx.amount)}',
                       style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w900,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
                         color: AppColors.primary,
                       ),
                     ),
                     const SizedBox(width: 4),
                     const Icon(
                       Icons.chevron_right_rounded,
-                      size: 16,
+                      size: 17,
                       color: AppColors.mutedText,
                     ),
                   ],

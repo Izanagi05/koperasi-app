@@ -59,10 +59,13 @@ void main() {
 
   testWidgets('KoperasiApp smoke test', (WidgetTester tester) async {
     await tester.pumpWidget(const KoperasiApp());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
     expect(find.byType(KoperasiApp), findsOneWidget);
-    // Initially should show SplashScreen
+    // Initially should show SplashScreen after session check completes
     expect(find.byType(SplashScreen), findsOneWidget);
     expect(find.text('Migrant Care'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 2600));
   });
 
   testWidgets('SplashScreen auto transition test', (WidgetTester tester) async {
@@ -82,6 +85,10 @@ void main() {
   });
 
   testWidgets('OnboardingScreen navigation and flow test', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
+
     bool finished = false;
     await tester.pumpWidget(
       MaterialApp(
@@ -89,18 +96,24 @@ void main() {
         home: OnboardingScreen(onFinish: () => finished = true),
       ),
     );
+    await tester.pumpAndSettle();
 
     expect(find.text('Migrant Care'), findsOneWidget);
     expect(find.text('Lewati'), findsOneWidget);
     expect(find.text('Lanjut'), findsOneWidget);
-    expect(find.text('KOPERASI RESMI DESA'), findsOneWidget);
+    expect(find.text('SIMPANAN DIGITAL'), findsOneWidget);
 
-    // Tap next
+    // Slide 2
     await tester.tap(find.text('Lanjut'));
     await tester.pumpAndSettle();
-    expect(find.text('PINJAMAN MODAL USAHA'), findsOneWidget);
+    expect(find.text('PEMBIAYAAN UMKM'), findsOneWidget);
 
-    // Tap next again
+    // Slide 3
+    await tester.tap(find.text('Lanjut'));
+    await tester.pumpAndSettle();
+    expect(find.text('SAHABAT AI KOPERASI'), findsOneWidget);
+
+    // Slide 4
     await tester.tap(find.text('Lanjut'));
     await tester.pumpAndSettle();
     expect(find.text('Mulai Sekarang'), findsOneWidget);
@@ -133,7 +146,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Verify installment schedule is present without any overflow errors
-    expect(find.text('Jadwal Angsuran & Pelunasan'), findsOneWidget);
+    expect(find.text('Jadwal Angsuran'), findsOneWidget);
     expect(find.text('Bulan ke-1'), findsOneWidget);
     expect(find.text('Bulan ke-2'), findsOneWidget);
     expect(find.text('Bulan ke-3'), findsOneWidget);
@@ -241,8 +254,8 @@ void main() {
     await tester.tap(find.text('DEMO LOGIN ANGGOTA AKTIF'));
     await tester.pumpAndSettle();
 
-    expect(passedUser, equals('anggota@koperasi.id'));
-    expect(passedPass, equals('password123'));
+    expect(passedUser, equals('eha@koperasi.id'));
+    expect(passedPass, equals('default123'));
     expect(loginSuccessCalled, isTrue);
   });
 
@@ -259,7 +272,7 @@ void main() {
     expect(find.text('Daftar Anggota Baru'), findsOneWidget);
     expect(find.text('Buat Akun Anggota Koperasi'), findsOneWidget);
     expect(find.text('Alamat Email (Opsional — boleh kosong jika pakai No. HP)'), findsOneWidget);
-    expect(find.text('Kata Sandi (Minimal 6 Karakter) *'), findsOneWidget);
+    expect(find.text('Kata Sandi (Minimal 8 Karakter) *'), findsOneWidget);
     expect(find.text('Lanjut ke Data KTP & Profil'), findsOneWidget);
   });
 
@@ -368,8 +381,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Setor Simpanan Sukarela'), findsWidgets);
-    expect(find.text('Transfer Bank Mandiri'), findsOneWidget);
-    expect(find.text('Bukti Setor / Transfer'), findsOneWidget);
+    expect(find.text('DOKU QRIS'), findsOneWidget);
+    expect(find.text('Bukti Setor / Struk (AI OCR)'), findsOneWidget);
 
     // Switch tab to Wajib
     await tester.tap(find.text('Wajib'));
@@ -409,10 +422,10 @@ void main() {
     expect(find.textContaining('AI dilatih'), findsNothing);
 
     // Verify Suggestions chips exist
-    expect(find.text('📊 Hitung Modal Usaha'), findsOneWidget);
+    expect(find.text('Hitung Modal Usaha'), findsOneWidget);
 
     // Test sending chat via suggestion chip
-    await tester.tap(find.text('📊 Hitung Modal Usaha'));
+    await tester.tap(find.text('Hitung Modal Usaha'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pumpAndSettle();

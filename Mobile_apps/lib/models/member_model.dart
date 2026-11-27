@@ -174,7 +174,7 @@ class MemberProfile {
       countryOrigin: (m['negara_penempatan'] ?? m['country_of_placement'] ?? occupationStr).toString(),
       phone: (m['nomor_telepon'] ?? m['phone'] ?? user['phone'] ?? '-').toString(),
       email: (m['email'] ?? user['email'] ?? '-').toString(),
-      address: (m['alamat'] ?? m['address'] ?? 'Indramayu').toString(),
+      address: (m['alamat'] ?? m['address'] ?? user['address'] ?? 'Indramayu').toString(),
       subdistrict: (m['kecamatan'] ?? m['subdistrict'] ?? 'Kabupaten Indramayu').toString(),
       avatarUrl: resolvedAvatar,
       simpananPokok: pokok,

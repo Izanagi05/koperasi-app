@@ -318,6 +318,12 @@ class AppState extends ChangeNotifier {
       (_member != null && _member!.isCalon);
 
   String get userRole => _userRole;
+
+  @visibleForTesting
+  void setUserRoleForTest(String role) {
+    _userRole = role.toLowerCase();
+    notifyListeners();
+  }
   int? get currentUserId =>
       int.tryParse(_currentUserRawData?['id']?.toString() ?? '');
   String get userAccountKey => _userAccountKey.isNotEmpty
@@ -1806,7 +1812,7 @@ class AppState extends ChangeNotifier {
     String? description,
     bool isFeatured = false,
   }) async {
-    final res = await _api.postCmsGallery(
+    final res = await _api.postCmsMobileNews(
       title: title,
       category: category,
       date: date,
@@ -1822,7 +1828,7 @@ class AppState extends ChangeNotifier {
   }
 
   Future<Map<String, dynamic>> deleteNews(String id) async {
-    final res = await _api.deleteCmsGallery(id);
+    final res = await _api.deleteCmsMobileNews(id);
     if (res['success'] == true) {
       await fetchCmsContent();
     }

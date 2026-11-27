@@ -388,10 +388,18 @@ class _MainNavigationScaffoldState extends State<MainNavigationScaffold> {
       appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 0,
+        scrolledUnderElevation: 0.5,
         centerTitle: true,
         title: Text(
           title,
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.dark),
+          style: iOSTypography.headline(
+            color: AppColors.dark,
+            weight: FontWeight.w700,
+          ),
+        ),
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1, color: AppColors.cardBorder),
         ),
       ),
       body: SafeArea(
@@ -405,30 +413,30 @@ class _MainNavigationScaffoldState extends State<MainNavigationScaffold> {
                   width: 80,
                   height: 80,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFFEF3C7),
+                    color: AppColors.accentLight,
                     shape: BoxShape.circle,
-                    border: Border.all(color: const Color(0xFFFDE68A), width: 2),
+                    border: Border.all(color: AppColors.accentBorder, width: 2),
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.04),
+                        color: AppColors.dark.withValues(alpha: 0.04),
                         blurRadius: 16,
                         offset: const Offset(0, 4),
                       ),
                     ],
                   ),
-                  child: Icon(icon, color: const Color(0xFFB45309), size: 40),
+                  child: Icon(icon, color: AppColors.accentDark, size: 40),
                 ),
                 const SizedBox(height: 20),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFFEF3C7),
+                    color: AppColors.accentLight,
                     borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: const Color(0xFFFDE68A)),
+                    border: Border.all(color: AppColors.accentBorder),
                   ),
                   child: const Text(
                     'STATUS: MENUNGGU VERIFIKASI PENGURUS',
-                    style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Color(0xFF92400E)),
+                    style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: AppColors.accentDark),
                   ),
                 ),
                 const SizedBox(height: 14),
@@ -451,14 +459,14 @@ class _MainNavigationScaffoldState extends State<MainNavigationScaffold> {
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: const Color(0xFFE5E7EB)),
+                    border: Border.all(color: AppColors.cardBorder),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const Text(
                         'Syarat Membuka Akses Fitur Penuh:',
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.dark),
+                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.dark),
                       ),
                       const SizedBox(height: 10),
                       _buildRequirementStep('1', 'Verifikasi Berkas Fisik', 'Tunjukkan e-KTP asli kepada Sekretariat di kantor Koperasi.'),
@@ -480,7 +488,7 @@ class _MainNavigationScaffoldState extends State<MainNavigationScaffold> {
                       backgroundColor: AppColors.primary,
                       foregroundColor: Colors.white,
                       elevation: 0,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(25)),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
                     ),
                     child: const Text('Cek Progres di Beranda', style: TextStyle(fontWeight: FontWeight.w800)),
                   ),

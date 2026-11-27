@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -7,6 +8,7 @@ import '../../providers/app_state.dart';
 import '../../services/api_service.dart';
 import '../../utils/file_downloader.dart';
 import '../../widgets/logout_dialog.dart';
+import '../../widgets/officer_profile_settings_sheet.dart';
 import '../../widgets/social_account_sheets.dart';
 import '../../widgets/top_notification.dart';
 import 'admin_management_screen.dart';
@@ -30,25 +32,48 @@ class _OfficerMainScaffoldState extends State<OfficerMainScaffold> {
   List<Map<String, dynamic>> _loans = [];
   List<Map<String, dynamic>> _payments = [];
   List<Map<String, dynamic>> _cashList = [];
+  List<Map<String, dynamic>> _cashBankAccounts = [];
   List<Map<String, dynamic>> _inventoryList = [];
   List<Map<String, dynamic>> _officersList = [];
   List<Map<String, dynamic>> _auditLogs = [];
   List<Map<String, dynamic>> _financeCategories = [];
   Map<String, dynamic> _shuReport = {};
 
-  // Sub-tab selectors inside each main tab
+  // Sub-tab selectors inside each module page
+  final ValueNotifier<int> _stateTick = ValueNotifier<int>(0);
   int _memberSavingSubTab = 0; // 0 = Manajemen Anggota, 1 = Verifikasi Simpanan
   int _loanCashSubTab = 0; // 0 = Pinjaman & Angsuran, 1 = Buku Kas, 2 = Inventaris
-  int _accountAuditSubTab = 0; // 0 = Akun & SK, 1 = Struktur Pengurus, 2 = Audit Trail
   String _memberFilter = 'ALL'; // ALL, PENDING, ACTIVE
   String _loanFilter = 'ALL'; // ALL, PENDING, ACTIVE
   String _memberSearch = '';
   String _dashboardChartMetric = 'finance'; // 'finance' | 'members'
+  String _dashboardChartPeriod = 'monthly'; // 'monthly' | 'annually'
+  int? _selectedChartBarIndex;
 
   @override
   void initState() {
     super.initState();
     _loadAllOfficerData();
+  }
+
+  @override
+  void didUpdateWidget(covariant OfficerMainScaffold oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _stateTick.value++;
+    });
+  }
+
+  @override
+  void dispose() {
+    _stateTick.dispose();
+    super.dispose();
+  }
+
+  @override
+  void setState(VoidCallback fn) {
+    super.setState(fn);
+    _stateTick.value++;
   }
 
   Future<void> _loadAllOfficerData() async {
@@ -72,6 +97,7 @@ class _OfficerMainScaffoldState extends State<OfficerMainScaffold> {
         _api.getShuReport(),
         canListUsers ? _api.getAdminOfficers() : Future.value(<Map<String, dynamic>>[]),
         canFinance ? _api.getFinanceCategories() : Future.value(<Map<String, dynamic>>[]),
+        canFinance ? _api.getCashBankAccounts() : Future.value(<Map<String, dynamic>>[]),
       ]);
 
       if (!mounted) return;
@@ -87,6 +113,7 @@ class _OfficerMainScaffoldState extends State<OfficerMainScaffold> {
         _shuReport = (results[8] as Map<String, dynamic>?) ?? {};
         _officersList = results[9] as List<Map<String, dynamic>>;
         _financeCategories = results[10] as List<Map<String, dynamic>>;
+        _cashBankAccounts = results[11] as List<Map<String, dynamic>>;
         _isLoading = false;
       });
     } catch (e) {
@@ -139,43 +166,70 @@ class _OfficerMainScaffoldState extends State<OfficerMainScaffold> {
       .where((p) => (p['status']?.toString().toUpperCase() ?? '') == 'PENDING')
       .toList();
 
+  void _pushReactiveOfficerPage(Widget Function(BuildContext routeCtx) builder) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (routeCtx) => ValueListenableBuilder<int>(
+          valueListenable: _stateTick,
+          builder: (ctx, _, __) => builder(ctx),
+        ),
+      ),
+    );
+  }
+
   void _navigateToModule({required int tab, int? subTab, String? filter}) {
     setState(() {
       if (tab == 1 && subTab != null) _memberSavingSubTab = subTab;
       if (tab == 2 && subTab != null) _loanCashSubTab = subTab;
-      if (tab == 4 && subTab != null) _accountAuditSubTab = subTab;
       if (tab == 1 && filter != null) _memberFilter = filter;
       if (tab == 2 && filter != null) _loanFilter = filter;
     });
-    widget.appState.setTab(tab);
+
+    if (tab == 1) {
+      _pushReactiveOfficerPage(
+        (ctx) => _buildMembersAndSavingsTab(showBack: true, routeContext: ctx),
+      );
+      return;
+    }
+    if (tab == 2) {
+      _pushReactiveOfficerPage(
+        (ctx) => _buildLoansAndCashTab(showBack: true, routeContext: ctx),
+      );
+      return;
+    }
+    if (tab == 3) {
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => AdminManagementScreen(
+            appState: widget.appState,
+            isEmbedded: false,
+          ),
+        ),
+      );
+      return;
+    }
+    if (tab == 4 && subTab == 1) {
+      _pushReactiveOfficerPage(
+        (ctx) => _buildOfficersStructurePage(routeContext: ctx),
+      );
+      return;
+    }
+    if (tab == 4 && subTab == 2) {
+      _pushReactiveOfficerPage(
+        (ctx) => _buildAuditAndRatPage(routeContext: ctx),
+      );
+      return;
+    }
+
+    widget.appState.setTab(tab.clamp(0, 1));
   }
 
   @override
   Widget build(BuildContext context) {
-    final tab = widget.appState.currentTab.clamp(0, 4);
+    final tab = widget.appState.currentTab.clamp(0, 1);
 
-    Widget body;
-    switch (tab) {
-      case 0:
-        body = _buildExecutiveDashboardTab();
-        break;
-      case 1:
-        body = _buildMembersAndSavingsTab();
-        break;
-      case 2:
-        body = _buildLoansAndCashTab();
-        break;
-      case 3:
-        body = AdminManagementScreen(
-          appState: widget.appState,
-          isEmbedded: true,
-        );
-        break;
-      case 4:
-      default:
-        body = _buildOfficerAccountAndAuditTab();
-        break;
-    }
+    final Widget body =
+        tab == 0 ? _buildExecutiveDashboardTab() : _buildOfficerProfileTab();
 
     return Scaffold(
       backgroundColor: const Color(0xFFF2F6F4),
@@ -185,25 +239,20 @@ class _OfficerMainScaffoldState extends State<OfficerMainScaffold> {
   }
 
   // ==========================================
-  // BOTTOM NAVIGATION KHUSUS PENGURUS
+  // BOTTOM NAVIGATION KHUSUS PENGURUS (BEBAS DUPLIKASI MENU HOME)
   // ==========================================
   Widget _buildOfficerBottomNav(int currentIndex) {
     final items = [
-      {'icon': Icons.analytics_outlined, 'activeIcon': Icons.analytics_rounded, 'label': 'Dashboard'},
       {
-        'icon': Icons.people_outline_rounded,
-        'activeIcon': Icons.people_alt_rounded,
-        'label': 'Anggota',
-        'badge': _pendingMembers.length + _pendingSavings.length,
+        'icon': Icons.home_outlined,
+        'activeIcon': Icons.home_rounded,
+        'label': 'Beranda',
       },
       {
-        'icon': Icons.account_balance_wallet_outlined,
-        'activeIcon': Icons.account_balance_wallet_rounded,
-        'label': 'Pinjaman & Kas',
-        'badge': _pendingLoans.length + _pendingPayments.length,
+        'icon': Icons.person_outline_rounded,
+        'activeIcon': Icons.person_rounded,
+        'label': 'Profil',
       },
-      {'icon': Icons.campaign_outlined, 'activeIcon': Icons.campaign_rounded, 'label': 'CMS & Notif'},
-      {'icon': Icons.verified_user_outlined, 'activeIcon': Icons.verified_user_rounded, 'label': 'Eksekutif'},
     ];
 
     return Container(
@@ -223,12 +272,11 @@ class _OfficerMainScaffoldState extends State<OfficerMainScaffold> {
       child: SafeArea(
         top: false,
         child: SizedBox(
-          height: 64,
+          height: 62,
           child: Row(
             children: List.generate(items.length, (i) {
               final item = items[i];
               final isSelected = currentIndex == i;
-              final badgeCount = (item['badge'] as int?) ?? 0;
 
               return Expanded(
                 child: InkWell(
@@ -236,50 +284,27 @@ class _OfficerMainScaffoldState extends State<OfficerMainScaffold> {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Stack(
-                        clipBehavior: Clip.none,
-                        children: [
-                          AnimatedContainer(
-                            duration: const Duration(milliseconds: 200),
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: isSelected
-                                  ? const Color(0xFF09A46E).withValues(alpha: 0.12)
-                                  : Colors.transparent,
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Icon(
-                              isSelected
-                                  ? item['activeIcon'] as IconData
-                                  : item['icon'] as IconData,
-                              size: 21,
-                              color: isSelected
-                                  ? const Color(0xFF09A46E)
-                                  : const Color(0xFF64748B),
-                            ),
-                          ),
-                          if (badgeCount > 0)
-                            Positioned(
-                              right: 2,
-                              top: -2,
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 4.5, vertical: 1),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFD97706),
-                                  borderRadius: BorderRadius.circular(8),
-                                  border: Border.all(color: Colors.white, width: 1.2),
-                                ),
-                                child: Text(
-                                  badgeCount > 9 ? '9+' : '$badgeCount',
-                                  style: const TextStyle(
-                                    fontSize: 8.5,
-                                    fontWeight: FontWeight.w800,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                              ),
-                            ),
-                        ],
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 18,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: isSelected
+                              ? const Color(0xFF09A46E).withValues(alpha: 0.12)
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Icon(
+                          isSelected
+                              ? item['activeIcon'] as IconData
+                              : item['icon'] as IconData,
+                          size: 22,
+                          color: isSelected
+                              ? const Color(0xFF09A46E)
+                              : const Color(0xFF64748B),
+                        ),
                       ),
                       const SizedBox(height: 3),
                       Text(
@@ -287,7 +312,7 @@ class _OfficerMainScaffoldState extends State<OfficerMainScaffold> {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: 10,
+                          fontSize: 11,
                           fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
                           color: isSelected
                               ? const Color(0xFF09A46E)
@@ -327,8 +352,15 @@ class _OfficerMainScaffoldState extends State<OfficerMainScaffold> {
           shuSummary['totalBiayaAdminMasukShu'] ??
           _overview['pendapatanAdmin'],
     );
-    final activeMembersCount = _toInt(_overview['activeMembersCount'] ?? _members.length);
+    final activeMembersCount = _overview['activeMembersCount'] != null
+        ? _toInt(_overview['activeMembersCount'])
+        : _members
+            .where((m) => (m['status']?.toString().toUpperCase() ?? '') == 'ACTIVE')
+            .length;
     final activeLoansCount = _toInt(_overview['activeLoansCount']);
+    final displayYear = _overview['tahun_buku'] != null
+        ? _toInt(_overview['tahun_buku'])
+        : DateTime.now().year;
 
     return RefreshIndicator(
       color: const Color(0xFF09A46E),
@@ -346,20 +378,31 @@ class _OfficerMainScaffoldState extends State<OfficerMainScaffold> {
             toolbarHeight: 68,
             title: Row(
               children: [
-                Container(
-                  width: 42,
-                  height: 42,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF09A46E),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: const Center(
-                    child: Icon(
-                      Icons.workspace_premium_rounded,
-                      color: Color(0xFFE5C158),
-                      size: 22,
-                    ),
-                  ),
+                InkWell(
+                  onTap: () => widget.appState.setTab(1),
+                  borderRadius: BorderRadius.circular(12),
+                  child: (widget.appState.member?.avatarUrl ?? '').isNotEmpty
+                      ? buildOfficerAvatarPreview(
+                          avatarUrl: widget.appState.member?.avatarUrl ?? '',
+                          fullName: officerName,
+                          size: 42,
+                          borderRadius: 12,
+                        )
+                      : Container(
+                          width: 42,
+                          height: 42,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF09A46E),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: const Center(
+                            child: Icon(
+                              Icons.workspace_premium_rounded,
+                              color: Color(0xFFE5C158),
+                              size: 22,
+                            ),
+                          ),
+                        ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -466,15 +509,20 @@ class _OfficerMainScaffoldState extends State<OfficerMainScaffold> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            const Text(
-                              'TOTAL ASET LIKUID & PIUTANG KOPERASI',
-                              style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w700,
-                                color: Color(0xFFA7F3D0),
-                                letterSpacing: 0.6,
+                            const Expanded(
+                              child: Text(
+                                'TOTAL ASET LIKUID & PIUTANG KOPERASI',
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                  color: Color(0xFFA7F3D0),
+                                  letterSpacing: 0.6,
+                                ),
                               ),
                             ),
+                            const SizedBox(width: 8),
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                               decoration: BoxDecoration(
@@ -616,11 +664,14 @@ class _OfficerMainScaffoldState extends State<OfficerMainScaffold> {
 
                   const SizedBox(height: 12),
 
-                  // Sub-kartu Total Simpanan Pokok & Wajib (Persis Card 1B Website)
+                  // Sub-kartu Total Simpanan Anggota Sah (Persis Card 1B Website)
                   _buildCompactSimpananCard(totalSimpanan),
 
-                  // Interactive Pill Bar Chart (Pertumbuhan Aset / Anggota Persis Website)
-                  _buildDashboardPillChart(),
+                  // Interactive Pill Bar Chart (Pertumbuhan Kas & Aset / Anggota Persis Website)
+                  _buildDashboardPillChart(
+                    activeMembersCount: activeMembersCount,
+                    displayYear: displayYear,
+                  ),
 
                   // Kartu Portofolio Pinjaman & Kolektibilitas NPL
                   _buildLoanPortfolioCard(totalPiutang, activeLoansCount),
@@ -771,7 +822,7 @@ class _OfficerMainScaffoldState extends State<OfficerMainScaffold> {
                         icon: Icons.campaign_rounded,
                         label: 'Siaran & CMS',
                         color: const Color(0xFFE11D48),
-                        onTap: () => widget.appState.setTab(3),
+                        onTap: () => _navigateToModule(tab: 3),
                       ),
                       _buildModuleIcon(
                         icon: Icons.admin_panel_settings_rounded,
@@ -794,12 +845,16 @@ class _OfficerMainScaffoldState extends State<OfficerMainScaffold> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text(
-                        'Pengajuan Pinjaman Terbaru',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w800,
-                          color: Color(0xFF0F172A),
+                      const Expanded(
+                        child: Text(
+                          'Pengajuan Pinjaman Terbaru',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFF0F172A),
+                          ),
                         ),
                       ),
                       TextButton(
@@ -855,29 +910,38 @@ class _OfficerMainScaffoldState extends State<OfficerMainScaffold> {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Total Simpanan Pokok & Wajib',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: Color(0xFF6B7280),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Total Simpanan Anggota Sah',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF6B7280),
+                    ),
                   ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  _formatRp(totalSimpanan),
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w900,
-                    color: Color(0xFF111827),
-                    letterSpacing: -0.3,
+                  const SizedBox(height: 3),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      _formatRp(totalSimpanan),
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w900,
+                        color: Color(0xFF111827),
+                        letterSpacing: -0.3,
+                      ),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
+            const SizedBox(width: 8),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
@@ -885,9 +949,9 @@ class _OfficerMainScaffoldState extends State<OfficerMainScaffold> {
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(color: const Color(0xFF09A46E).withValues(alpha: 0.2)),
               ),
-              child: const Text(
-                '+10.7% SHU',
-                style: TextStyle(
+              child: Text(
+                '${_savings.length} Mutasi',
+                style: const TextStyle(
                   fontSize: 10.5,
                   fontWeight: FontWeight.w800,
                   color: Color(0xFF09A46E),
@@ -900,25 +964,387 @@ class _OfficerMainScaffoldState extends State<OfficerMainScaffold> {
     );
   }
 
-  Widget _buildDashboardPillChart() {
+  static const List<String> _shortMonthsId = [
+    'JAN',
+    'FEB',
+    'MAR',
+    'APR',
+    'MEI',
+    'JUN',
+    'JUL',
+    'AGU',
+    'SEP',
+    'OKT',
+    'NOV',
+    'DES',
+  ];
+
+  List<String> _buildTrailingMonths(String endYm, [int count = 6]) {
+    final parts = endYm.split('-');
+    int year = int.tryParse(parts.isNotEmpty ? parts[0] : '') ?? DateTime.now().year;
+    int month = int.tryParse(parts.length > 1 ? parts[1] : '') ?? DateTime.now().month;
+    final list = <String>[];
+    for (var i = 0; i < count; i++) {
+      list.insert(0, '$year-${month.toString().padLeft(2, '0')}');
+      month -= 1;
+      if (month < 1) {
+        month = 12;
+        year -= 1;
+      }
+    }
+    return list;
+  }
+
+  String _formatChartMonthLabel(String ym) {
+    final parts = ym.split('-');
+    final yStr = parts.isNotEmpty ? parts[0] : '';
+    final mStr = parts.length > 1 ? parts[1] : '01';
+    final mIdx = (int.tryParse(mStr) ?? 1) - 1;
+    final mName = (mIdx >= 0 && mIdx < _shortMonthsId.length)
+        ? _shortMonthsId[mIdx]
+        : mStr;
+    final yrShort = yStr.length >= 2 ? yStr.substring(yStr.length - 2) : yStr;
+    return '$mName $yrShort';
+  }
+
+  String _formatAxisRp(double amount) {
+    if (amount <= 0) return '0';
+    if (amount >= 1000000) {
+      final jt = amount / 1000000;
+      final isWhole = (jt - jt.roundToDouble()).abs() < 0.0001;
+      final text = isWhole
+          ? jt.round().toString()
+          : jt.toStringAsFixed(1).replaceAll('.', ',');
+      return '${text}Jt';
+    }
+    return '${(amount / 1000).round()}Rb';
+  }
+
+  ({
+    List<String> yAxis,
+    List<({String label, double heightPct, String value, bool isPeak, String growth})> bars,
+  }) _computeWebsiteSyncedChartData({required int activeMembersCount}) {
+    final now = DateTime.now();
+    final nowYm = '${now.year}-${now.month.toString().padLeft(2, '0')}';
+    final currentYear = now.year;
+
+    // 1. Saldo awal seluruh rekening kas & bank (identik dengan DashboardParts.tsx)
+    double openingTotal = 0;
+    if (_cashBankAccounts.isNotEmpty) {
+      for (final acc in _cashBankAccounts) {
+        openingTotal += _toInt(acc['openingBalance'] ?? acc['saldo_awal']).toDouble();
+      }
+    } else if (_overview['detailKasBank'] is List) {
+      for (final raw in _overview['detailKasBank'] as List) {
+        if (raw is Map) {
+          openingTotal += _toInt(raw['saldo_awal'] ?? raw['openingBalance']).toDouble();
+        }
+      }
+    }
+
+    // 2. Kumpulkan event arus kas riil berdasarkan tanggal transaksi
+    final cashEvents = <({String ym, int year, double delta})>[];
+    if (_cashList.isNotEmpty) {
+      for (final tx in _cashList) {
+        final st = (tx['status'] ?? '').toString().toLowerCase();
+        if (st == 'cancelled' || st == 'dibatalkan') continue;
+        final dateStr = (tx['transactionDate'] ??
+                tx['transaction_date'] ??
+                tx['tanggal_transaksi'] ??
+                '')
+            .toString();
+        if (dateStr.length < 7) continue;
+        final dir = (tx['type'] ?? tx['direction'] ?? tx['arah_transaksi'] ?? '')
+            .toString()
+            .toUpperCase();
+        if (dir == 'TRANSFER' || dir == 'MUTASI') continue;
+        final amt = _toInt(tx['amount'] ?? tx['nominal']).toDouble();
+        final delta = (dir == 'INCOME' || dir == 'IN' || dir == 'MASUK')
+            ? amt
+            : ((dir == 'OUT' || dir == 'EXPENSE' || dir == 'KELUAR') ? -amt : 0.0);
+        if (delta != 0) {
+          cashEvents.add((
+            ym: dateStr.substring(0, 7),
+            year: int.tryParse(dateStr.substring(0, 4)) ?? currentYear,
+            delta: delta,
+          ));
+        }
+      }
+    } else if (_savings.isNotEmpty) {
+      for (final s in _savings) {
+        final st = (s['status'] ?? 'diterima').toString().toLowerCase();
+        if (!['confirmed', 'diterima', 'verified', 'accepted'].contains(st)) continue;
+        final dateStr = (s['transactionDate'] ??
+                s['tanggal_pembayaran'] ??
+                s['created_at'] ??
+                '')
+            .toString();
+        if (dateStr.length < 7) continue;
+        final isTarik =
+            (s['transactionKind'] ?? s['jenis_transaksi'] ?? 'setor')
+                    .toString()
+                    .toLowerCase() ==
+                'tarik';
+        final amt = _toInt(s['amount'] ?? s['nominal']).toDouble();
+        if (amt != 0) {
+          cashEvents.add((
+            ym: dateStr.substring(0, 7),
+            year: int.tryParse(dateStr.substring(0, 4)) ?? currentYear,
+            delta: isTarik ? -amt : amt,
+          ));
+        }
+      }
+    }
+
+    if (_dashboardChartMetric == 'finance') {
+      if (_dashboardChartPeriod == 'monthly') {
+        final latestEventYm = cashEvents.isNotEmpty
+            ? cashEvents
+                .map((e) => e.ym)
+                .reduce((a, b) => a.compareTo(b) > 0 ? a : b)
+            : nowYm;
+        final months = _buildTrailingMonths(latestEventYm, 6);
+        final values = months.map((ym) {
+          var sum = openingTotal;
+          for (final e in cashEvents) {
+            if (e.ym.compareTo(ym) <= 0) sum += e.delta;
+          }
+          return math.max(0.0, sum);
+        }).toList();
+
+        final maxVal = values.fold(0.0, math.max);
+        final unit = maxVal >= 100000000
+            ? 50000000.0
+            : (maxVal >= 15000000 ? 5000000.0 : 1000000.0);
+        final yMax = maxVal > 0
+            ? math.max(((maxVal * 1.15) / unit).ceil() * unit, unit)
+            : 5000000.0;
+
+        final lastVal = values.isNotEmpty ? values.last : 0.0;
+        final prevVal = values.length >= 2 ? values[values.length - 2] : 0.0;
+        final growthPct = prevVal > 0
+            ? ((lastVal - prevVal) / prevVal) * 100
+            : (lastVal > 0 ? 100.0 : 0.0);
+        final growthLabel =
+            '${growthPct >= 0 ? '+' : ''}${growthPct.toStringAsFixed(1)}%';
+
+        return (
+          yAxis: [
+            _formatAxisRp(yMax),
+            _formatAxisRp(yMax * 0.8),
+            _formatAxisRp(yMax * 0.6),
+            _formatAxisRp(yMax * 0.4),
+            _formatAxisRp(yMax * 0.2),
+            '0',
+          ],
+          bars: List.generate(months.length, (i) {
+            final val = values[i];
+            return (
+              label: _formatChartMonthLabel(months[i]),
+              heightPct: (yMax > 0 && val > 0)
+                  ? (math.max(((val / yMax) * 90).round(), 8) / 100.0)
+                  : 0.0,
+              value: _formatRp(val.round()),
+              isPeak: i == months.length - 1,
+              growth: growthLabel,
+            );
+          }),
+        );
+      }
+
+      // Finance Tahunan
+      final yearSet = <int>{...cashEvents.map((e) => e.year), currentYear};
+      final sortedYears = yearSet.toList()..sort();
+      final years = sortedYears.length >= 2
+          ? sortedYears.sublist(math.max(0, sortedYears.length - 4))
+          : [currentYear - 1, currentYear];
+
+      final values = years.map((yr) {
+        var sum = openingTotal;
+        for (final e in cashEvents) {
+          if (e.year <= yr) sum += e.delta;
+        }
+        return math.max(0.0, sum);
+      }).toList();
+
+      final maxVal = values.fold(0.0, math.max);
+      final unit = maxVal >= 100000000
+          ? 50000000.0
+          : (maxVal >= 15000000 ? 5000000.0 : 1000000.0);
+      final yMax = maxVal > 0
+          ? math.max(((maxVal * 1.15) / unit).ceil() * unit, unit)
+          : 5000000.0;
+
+      final lastVal = values.isNotEmpty ? values.last : 0.0;
+      final prevVal = values.length >= 2 ? values[values.length - 2] : 0.0;
+      final yoyPct = prevVal > 0
+          ? ((lastVal - prevVal) / prevVal) * 100
+          : (lastVal > 0 ? 100.0 : 0.0);
+      final yoyLabel = '${yoyPct >= 0 ? '+' : ''}${yoyPct.toStringAsFixed(1)}% YoY';
+
+      return (
+        yAxis: [
+          _formatAxisRp(yMax),
+          _formatAxisRp(yMax * 0.8),
+          _formatAxisRp(yMax * 0.6),
+          _formatAxisRp(yMax * 0.4),
+          _formatAxisRp(yMax * 0.2),
+          '0',
+        ],
+        bars: List.generate(years.length, (i) {
+          final val = values[i];
+          return (
+            label: '${years[i]}',
+            heightPct: (yMax > 0 && val > 0)
+                ? (math.max(((val / yMax) * 92).round(), 8) / 100.0)
+                : 0.0,
+            value: _formatRp(val.round()),
+            isPeak: i == years.length - 1,
+            growth: yoyLabel,
+          );
+        }),
+      );
+    }
+
+    // Mode "members": hitung anggota aktif riil berdasarkan tanggal aktivasi / pendaftaran
+    final activeMemberDates = <({String ym, int year})>[];
+    var totalPending = 0;
+    for (final m in _members) {
+      final st = (m['status_keanggotaan'] ?? m['status'] ?? '')
+          .toString()
+          .toLowerCase()
+          .trim();
+      if (st == 'active' || st == 'aktif') {
+        final dStr = (m['diaktifkan_pada'] ??
+                m['tanggal_daftar'] ??
+                m['joinedDate'] ??
+                m['created_at'] ??
+                '2025-01-02')
+            .toString();
+        if (dStr.length >= 7) {
+          activeMemberDates.add((
+            ym: dStr.substring(0, 7),
+            year: int.tryParse(dStr.substring(0, 4)) ?? currentYear,
+          ));
+        }
+      } else if (st == 'pending_verification' ||
+          st == 'menunggu_verifikasi' ||
+          st == 'payment_pending' ||
+          st == 'menunggu_sp') {
+        totalPending++;
+      }
+    }
+
+    if (_dashboardChartPeriod == 'monthly') {
+      final latestCashYm = cashEvents.isNotEmpty
+          ? cashEvents.map((e) => e.ym).reduce((a, b) => a.compareTo(b) > 0 ? a : b)
+          : '';
+      final latestMemberYm = activeMemberDates.isNotEmpty
+          ? activeMemberDates
+              .map((m) => m.ym)
+              .reduce((a, b) => a.compareTo(b) > 0 ? a : b)
+          : nowYm;
+      final anchorYm = latestCashYm.compareTo(latestMemberYm) > 0
+          ? latestCashYm
+          : latestMemberYm;
+      final months = _buildTrailingMonths(anchorYm, 6);
+      final counts = months.map((ym) {
+        if (activeMemberDates.isEmpty) return activeMembersCount;
+        return activeMemberDates.where((m) => m.ym.compareTo(ym) <= 0).length;
+      }).toList();
+
+      final maxMem = [...counts, activeMembersCount, 1].reduce(math.max);
+      final ceilMem = math.max(((maxMem + 5) / 10).ceil() * 10, 10);
+      final growthBadge = totalPending > 0
+          ? '+$totalPending Calon'
+          : '$activeMembersCount Aktif';
+
+      return (
+        yAxis: [
+          '$ceilMem',
+          '${(ceilMem * 0.8).round()}',
+          '${(ceilMem * 0.6).round()}',
+          '${(ceilMem * 0.4).round()}',
+          '${(ceilMem * 0.2).round()}',
+          '0',
+        ],
+        bars: List.generate(months.length, (i) {
+          final val = counts[i];
+          return (
+            label: _formatChartMonthLabel(months[i]),
+            heightPct: val > 0
+                ? (math.max(((val / ceilMem) * 92).round(), 8) / 100.0)
+                : 0.0,
+            value: '$val Anggota Aktif',
+            isPeak: i == months.length - 1,
+            growth: growthBadge,
+          );
+        }),
+      );
+    }
+
+    // Members Tahunan
+    final yearSet = <int>{...activeMemberDates.map((m) => m.year), currentYear};
+    final sortedYears = yearSet.toList()..sort();
+    final years = sortedYears.length >= 2
+        ? sortedYears.sublist(math.max(0, sortedYears.length - 4))
+        : [currentYear - 1, currentYear];
+    final counts = years.map((yr) {
+      if (activeMemberDates.isEmpty) return activeMembersCount;
+      return activeMemberDates.where((m) => m.year <= yr).length;
+    }).toList();
+
+    final maxMem = [...counts, activeMembersCount, 1].reduce(math.max);
+    final ceilMem = math.max(((maxMem + 5) / 10).ceil() * 10, 10);
+    final lastMem = counts.isNotEmpty ? counts.last : 0;
+    final prevMem = counts.length >= 2 ? counts[counts.length - 2] : 0;
+    final yoyMemPct = prevMem > 0
+        ? ((lastMem - prevMem) / prevMem) * 100
+        : (lastMem > 0 ? 100.0 : 0.0);
+    final yoyMemLabel =
+        '${yoyMemPct >= 0 ? '+' : ''}${yoyMemPct.toStringAsFixed(1)}% YoY';
+
+    return (
+      yAxis: [
+        '$ceilMem',
+        '${(ceilMem * 0.8).round()}',
+        '${(ceilMem * 0.6).round()}',
+        '${(ceilMem * 0.4).round()}',
+        '${(ceilMem * 0.2).round()}',
+        '0',
+      ],
+      bars: List.generate(years.length, (i) {
+        final val = counts[i];
+        return (
+          label: '${years[i]}',
+          heightPct: val > 0
+              ? (math.max(((val / ceilMem) * 92).round(), 8) / 100.0)
+              : 0.0,
+          value: '$val Anggota Aktif',
+          isPeak: i == years.length - 1,
+          growth: yoyMemLabel,
+        );
+      }),
+    );
+  }
+
+  Widget _buildDashboardPillChart({
+    required int activeMembersCount,
+    required int displayYear,
+  }) {
     final isFinance = _dashboardChartMetric == 'finance';
-    final bars = isFinance
-        ? [
-            {'label': 'JAN', 'height': 0.42, 'isPeak': false, 'growth': ''},
-            {'label': 'FEB', 'height': 0.72, 'isPeak': false, 'growth': ''},
-            {'label': 'MAR', 'height': 0.58, 'isPeak': false, 'growth': ''},
-            {'label': 'APR', 'height': 0.90, 'isPeak': true, 'growth': '+17.8%'},
-            {'label': 'MEI', 'height': 0.65, 'isPeak': false, 'growth': ''},
-            {'label': 'JUN', 'height': 0.80, 'isPeak': false, 'growth': ''},
-          ]
-        : [
-            {'label': 'JAN', 'height': 0.35, 'isPeak': false, 'growth': ''},
-            {'label': 'FEB', 'height': 0.50, 'isPeak': false, 'growth': ''},
-            {'label': 'MAR', 'height': 0.65, 'isPeak': false, 'growth': ''},
-            {'label': 'APR', 'height': 0.78, 'isPeak': false, 'growth': ''},
-            {'label': 'MEI', 'height': 0.92, 'isPeak': true, 'growth': '+24 Agt'},
-            {'label': 'JUN', 'height': 0.85, 'isPeak': false, 'growth': ''},
-          ];
+    final isMonthly = _dashboardChartPeriod == 'monthly';
+    final chart = _computeWebsiteSyncedChartData(
+      activeMembersCount: activeMembersCount,
+    );
+    final bars = chart.bars;
+    final yAxis = chart.yAxis;
+    final selectedIdx = (_selectedChartBarIndex != null &&
+            _selectedChartBarIndex! >= 0 &&
+            _selectedChartBarIndex! < bars.length)
+        ? _selectedChartBarIndex!
+        : (bars.isNotEmpty ? bars.length - 1 : 0);
+    final selectedBar = bars.isNotEmpty ? bars[selectedIdx] : null;
 
     return Container(
       margin: const EdgeInsets.only(top: 14),
@@ -939,86 +1365,48 @@ class _OfficerMainScaffoldState extends State<OfficerMainScaffold> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: [
-                  Container(
-                    width: 32,
-                    height: 32,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFE8F7F1),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: const Icon(
-                      Icons.bar_chart_rounded,
-                      size: 18,
-                      color: Color(0xFF09A46E),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        isFinance ? 'Pertumbuhan Aset Likuid' : 'Pertumbuhan Anggota',
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w800,
-                          color: Color(0xFF111827),
-                        ),
-                      ),
-                      Text(
-                        isFinance ? 'Tren akumulasi kas & modal' : 'Pertambahan anggota aktif 2026',
-                        style: const TextStyle(fontSize: 10, color: Color(0xFF6B7280)),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-              // Segmented Toggle Button
               Container(
-                padding: const EdgeInsets.all(2.5),
+                width: 34,
+                height: 34,
                 decoration: BoxDecoration(
                   color: const Color(0xFFF2F6F4),
-                  borderRadius: BorderRadius.circular(20),
+                  borderRadius: BorderRadius.circular(10),
                 ),
-                child: Row(
+                child: Icon(
+                  isFinance ? Icons.credit_card_rounded : Icons.groups_rounded,
+                  size: 17,
+                  color: isFinance ? const Color(0xFF111827) : const Color(0xFF09A46E),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    GestureDetector(
-                      onTap: () => setState(() => _dashboardChartMetric = 'finance'),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3.5),
-                        decoration: BoxDecoration(
-                          color: isFinance ? const Color(0xFF09A46E) : Colors.transparent,
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        child: Text(
-                          'Keuangan',
-                          style: TextStyle(
-                            fontSize: 9.5,
-                            fontWeight: FontWeight.w700,
-                            color: isFinance ? Colors.white : const Color(0xFF6B7280),
-                          ),
-                        ),
+                    Text(
+                      isFinance
+                          ? 'Pertumbuhan Kas & Aset'
+                          : 'Pertumbuhan Anggota Koperasi',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF111827),
+                        height: 1.2,
                       ),
                     ),
-                    GestureDetector(
-                      onTap: () => setState(() => _dashboardChartMetric = 'members'),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3.5),
-                        decoration: BoxDecoration(
-                          color: !isFinance ? const Color(0xFF09A46E) : Colors.transparent,
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        child: Text(
-                          'Anggota',
-                          style: TextStyle(
-                            fontSize: 9.5,
-                            fontWeight: FontWeight.w700,
-                            color: !isFinance ? Colors.white : const Color(0xFF6B7280),
-                          ),
-                        ),
+                    const SizedBox(height: 1),
+                    Text(
+                      isFinance
+                          ? 'Komparasi likuiditas tahun buku $displayYear'
+                          : 'Akumulasi $activeMembersCount anggota aktif',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 10.5,
+                        color: Color(0xFF6B7280),
                       ),
                     ),
                   ],
@@ -1026,69 +1414,322 @@ class _OfficerMainScaffoldState extends State<OfficerMainScaffold> {
               ),
             ],
           ),
-          const SizedBox(height: 20),
-          // Chart Graphic Bars
-          SizedBox(
-            height: 120,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
-              children: bars.map((b) {
-                final heightPct = b['height'] as double;
-                final isPeak = b['isPeak'] as bool;
-                final growth = b['growth'] as String;
-                final label = b['label'] as String;
+          const SizedBox(height: 12),
 
-                return Column(
-                  mainAxisAlignment: MainAxisAlignment.end,
+          // Dual Toggle Switches matching Website (Keuangan|Anggota & Bulanan|Tahunan)
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(2.5),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF2F6F4),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    if (isPeak)
-                      Container(
-                        margin: const EdgeInsets.only(bottom: 4),
-                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF09A46E),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          growth,
-                          style: const TextStyle(
-                            fontSize: 8,
-                            fontWeight: FontWeight.w800,
-                            color: Colors.white,
+                    _buildChartToggleChip(
+                      label: 'Keuangan',
+                      selected: isFinance,
+                      onTap: () => setState(() {
+                        _dashboardChartMetric = 'finance';
+                        _selectedChartBarIndex = null;
+                      }),
+                    ),
+                    _buildChartToggleChip(
+                      label: 'Anggota',
+                      selected: !isFinance,
+                      onTap: () => setState(() {
+                        _dashboardChartMetric = 'members';
+                        _selectedChartBarIndex = null;
+                      }),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.all(2.5),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF2F6F4),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _buildChartToggleChip(
+                      label: 'Bulanan',
+                      selected: isMonthly,
+                      onTap: () => setState(() {
+                        _dashboardChartPeriod = 'monthly';
+                        _selectedChartBarIndex = null;
+                      }),
+                    ),
+                    _buildChartToggleChip(
+                      label: 'Tahunan',
+                      selected: !isMonthly,
+                      onTap: () => setState(() {
+                        _dashboardChartPeriod = 'annually';
+                        _selectedChartBarIndex = null;
+                      }),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+
+          if (selectedBar != null) ...[
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF8FBF9),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: const Color(0xFFE4EDE8)),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 7,
+                    height: 7,
+                    decoration: const BoxDecoration(
+                      color: Color(0xFF09A46E),
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: 7),
+                  Expanded(
+                    child: Text(
+                      '${selectedBar.label}: ${selectedBar.value}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF111827),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    selectedBar.growth,
+                    style: const TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF09A46E),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+
+          const SizedBox(height: 14),
+
+          // Y-Axis + Pill Bars matching Website DashboardParts.tsx
+          SizedBox(
+            height: 156,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Y-Axis Scale Labels
+                SizedBox(
+                  width: 38,
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 24, bottom: 22),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: yAxis
+                          .map(
+                            (yLabel) => Text(
+                              yLabel,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFF9CA3AF),
+                              ),
+                            ),
+                          )
+                          .toList(),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 4),
+                // Bars Area + Subtle Grid Lines
+                Expanded(
+                  child: Stack(
+                    children: [
+                      Positioned.fill(
+                        top: 24,
+                        bottom: 22,
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: List.generate(
+                            6,
+                            (_) => Divider(
+                              height: 1,
+                              thickness: 1,
+                              color: const Color(0xFFE4EDE8).withValues(alpha: 0.7),
+                            ),
                           ),
                         ),
                       ),
-                    Container(
-                      width: 26,
-                      height: 70 * heightPct,
-                      decoration: BoxDecoration(
-                        color: isPeak ? const Color(0xFF09A46E) : const Color(0xFF86BFA7),
-                        borderRadius: BorderRadius.circular(12),
-                        gradient: isPeak
-                            ? const LinearGradient(
-                                begin: Alignment.topCenter,
-                                end: Alignment.bottomCenter,
-                                colors: [Color(0xFF31B285), Color(0xFF09A46E)],
-                              )
-                            : null,
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: List.generate(bars.length, (i) {
+                          final b = bars[i];
+                          final isSelected = i == selectedIdx;
+                          final barHeight = 110.0 * b.heightPct;
+
+                          return Expanded(
+                            child: GestureDetector(
+                              onTap: () => setState(() => _selectedChartBarIndex = i),
+                              behavior: HitTestBehavior.opaque,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 2),
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.end,
+                                  children: [
+                                    SizedBox(
+                                      height: 20,
+                                      child: b.isPeak
+                                          ? Align(
+                                              alignment: Alignment.bottomCenter,
+                                              child: Container(
+                                                margin: const EdgeInsets.only(bottom: 3),
+                                                padding: const EdgeInsets.symmetric(
+                                                  horizontal: 5,
+                                                  vertical: 1.5,
+                                                ),
+                                                decoration: BoxDecoration(
+                                                  color: const Color(0xFF09A46E),
+                                                  borderRadius: BorderRadius.circular(8),
+                                                ),
+                                                child: FittedBox(
+                                                  fit: BoxFit.scaleDown,
+                                                  child: Text(
+                                                    b.growth,
+                                                    maxLines: 1,
+                                                    style: const TextStyle(
+                                                      fontSize: 8,
+                                                      fontWeight: FontWeight.w800,
+                                                      color: Colors.white,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                            )
+                                          : const SizedBox.shrink(),
+                                    ),
+                                    SizedBox(
+                                      height: 110,
+                                      child: Align(
+                                        alignment: Alignment.bottomCenter,
+                                        child: AnimatedContainer(
+                                          duration: const Duration(milliseconds: 300),
+                                          width: 26,
+                                          height: barHeight,
+                                          decoration: BoxDecoration(
+                                            color: (b.isPeak || isSelected)
+                                                ? const Color(0xFF09A46E)
+                                                : const Color(0xFF86BFA7).withValues(alpha: 0.85),
+                                            borderRadius: BorderRadius.circular(13),
+                                            gradient: b.isPeak
+                                                ? const LinearGradient(
+                                                    begin: Alignment.topCenter,
+                                                    end: Alignment.bottomCenter,
+                                                    colors: [
+                                                      Color(0xFF31B285),
+                                                      Color(0xFF09A46E),
+                                                    ],
+                                                  )
+                                                : null,
+                                          ),
+                                          child: (b.isPeak && barHeight >= 16)
+                                              ? Align(
+                                                  alignment: Alignment.topCenter,
+                                                  child: Container(
+                                                    width: 8,
+                                                    height: 8,
+                                                    margin: const EdgeInsets.only(top: 5),
+                                                    decoration: BoxDecoration(
+                                                      color: const Color(0xFF09A46E),
+                                                      shape: BoxShape.circle,
+                                                      border: Border.all(
+                                                        color: Colors.white,
+                                                        width: 1.5,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                )
+                                              : null,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 6),
+                                    SizedBox(
+                                      height: 16,
+                                      child: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: Text(
+                                          b.label,
+                                          maxLines: 1,
+                                          style: TextStyle(
+                                            fontSize: 9.5,
+                                            fontWeight: (b.isPeak || isSelected)
+                                                ? FontWeight.w800
+                                                : FontWeight.w600,
+                                            color: (b.isPeak || isSelected)
+                                                ? const Color(0xFF09A46E)
+                                                : const Color(0xFF6B7280),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          );
+                        }),
                       ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      label,
-                      style: TextStyle(
-                        fontSize: 9.5,
-                        fontWeight: isPeak ? FontWeight.w800 : FontWeight.w600,
-                        color: isPeak ? const Color(0xFF09A46E) : const Color(0xFF6B7280),
-                      ),
-                    ),
-                  ],
-                );
-              }).toList(),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildChartToggleChip({
+    required String label,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4.5),
+        decoration: BoxDecoration(
+          color: selected ? const Color(0xFF09A46E) : Colors.transparent,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 10,
+            fontWeight: FontWeight.w700,
+            color: selected ? Colors.white : const Color(0xFF6B7280),
+          ),
+        ),
       ),
     );
   }
@@ -1106,72 +1747,97 @@ class _OfficerMainScaffoldState extends State<OfficerMainScaffold> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              const Text(
-                'Portofolio Pinjaman & Kolektibilitas',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w800,
-                  color: Color(0xFF111827),
+              const Expanded(
+                child: Text(
+                  'Portofolio Pinjaman & Kolektibilitas',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF111827),
+                    height: 1.25,
+                  ),
                 ),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFE8F7F1),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Text(
-                  'Kolektibilitas 1 (Lancar)',
-                  style: TextStyle(
-                    fontSize: 9.5,
-                    fontWeight: FontWeight.w800,
-                    color: Color(0xFF09A46E),
+              const SizedBox(width: 8),
+              Flexible(
+                fit: FlexFit.loose,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE8F7F1),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Text(
+                    'Kolektibilitas 1 (Lancar)',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF09A46E),
+                    ),
                   ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Sisa Piutang Berjalan',
-                    style: TextStyle(fontSize: 10.5, color: Color(0xFF6B7280)),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    _formatRp(totalPiutang),
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w900,
-                      color: Color(0xFF111827),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Sisa Piutang Berjalan',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 10.5, color: Color(0xFF6B7280)),
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 2),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        _formatRp(totalPiutang),
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w900,
+                          color: Color(0xFF111827),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  const Text(
-                    'Tingkat NPL / Macet',
-                    style: TextStyle(fontSize: 10.5, color: Color(0xFF6B7280)),
-                  ),
-                  const SizedBox(height: 2),
-                  const Text(
-                    '0.0% (Aman RAT)',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w800,
-                      color: Color(0xFF09A46E),
+              const SizedBox(width: 12),
+              Flexible(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    const Text(
+                      'Tingkat NPL / Macet',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 10.5, color: Color(0xFF6B7280)),
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 2),
+                    const Text(
+                      '0.0% (Aman RAT)',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF09A46E),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
@@ -1188,12 +1854,16 @@ class _OfficerMainScaffoldState extends State<OfficerMainScaffold> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            const Text(
-              'Mutasi Kas & Transaksi Terakhir',
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w800,
-                color: Color(0xFF111827),
+            const Expanded(
+              child: Text(
+                'Mutasi Kas & Transaksi Terakhir',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFF111827),
+                ),
               ),
             ),
             TextButton(
@@ -1214,6 +1884,7 @@ class _OfficerMainScaffoldState extends State<OfficerMainScaffold> {
         else
           ..._cashList.take(3).map((c) {
             final type = c['type']?.toString().toUpperCase() ?? 'INCOME';
+            final isTransfer = type == 'TRANSFER' || type == 'MUTASI';
             final isIncome = type == 'INCOME' || type == 'IN';
             final ref = c['referenceNumber']?.toString() ?? c['reference_number']?.toString() ?? '-';
             final desc = c['description']?.toString() ?? 'Transaksi Kas';
@@ -1235,13 +1906,19 @@ class _OfficerMainScaffoldState extends State<OfficerMainScaffold> {
                     width: 34,
                     height: 34,
                     decoration: BoxDecoration(
-                      color: isIncome ? const Color(0xFFE8F7F1) : const Color(0xFFFFEBEB),
+                      color: isTransfer
+                          ? const Color(0xFFFEF3C7)
+                          : (isIncome ? const Color(0xFFE8F7F1) : const Color(0xFFFFEBEB)),
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: Icon(
-                      isIncome ? Icons.arrow_downward_rounded : Icons.arrow_upward_rounded,
+                      isTransfer
+                          ? Icons.swap_horiz_rounded
+                          : (isIncome ? Icons.arrow_downward_rounded : Icons.arrow_upward_rounded),
                       size: 17,
-                      color: isIncome ? const Color(0xFF09A46E) : const Color(0xFFE11D48),
+                      color: isTransfer
+                          ? const Color(0xFFD97706)
+                          : (isIncome ? const Color(0xFF09A46E) : const Color(0xFFE11D48)),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -1268,11 +1945,13 @@ class _OfficerMainScaffoldState extends State<OfficerMainScaffold> {
                     ),
                   ),
                   Text(
-                    '${isIncome ? '+' : '-'}${_formatRp(amount)}',
+                    '${isTransfer ? '⇄ ' : (isIncome ? '+' : '-')}${_formatRp(amount)}',
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w800,
-                      color: isIncome ? const Color(0xFF09A46E) : const Color(0xFFE11D48),
+                      color: isTransfer
+                          ? const Color(0xFFD97706)
+                          : (isIncome ? const Color(0xFF09A46E) : const Color(0xFFE11D48)),
                     ),
                   ),
                 ],
@@ -1478,7 +2157,10 @@ class _OfficerMainScaffoldState extends State<OfficerMainScaffold> {
   // ==========================================
   // TAB 2: MANAJEMEN ANGGOTA & VERIFIKASI SIMPANAN
   // ==========================================
-  Widget _buildMembersAndSavingsTab() {
+  Widget _buildMembersAndSavingsTab({
+    bool showBack = false,
+    BuildContext? routeContext,
+  }) {
     return Scaffold(
       backgroundColor: const Color(0xFFF2F6F4),
       appBar: AppBar(
@@ -1486,8 +2168,20 @@ class _OfficerMainScaffoldState extends State<OfficerMainScaffold> {
         surfaceTintColor: Colors.white,
         elevation: 0,
         automaticallyImplyLeading: false,
+        leading: showBack
+            ? IconButton(
+                icon: const Icon(
+                  Icons.arrow_back_ios_new_rounded,
+                  size: 18,
+                  color: Color(0xFF0F172A),
+                ),
+                onPressed: () => Navigator.of(routeContext ?? context).pop(),
+              )
+            : null,
         title: const Text(
           'Manajemen Anggota & Simpanan',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w800,
@@ -1581,26 +2275,29 @@ class _OfficerMainScaffoldState extends State<OfficerMainScaffold> {
           ),
         ),
         const SizedBox(height: 10),
-        Row(
-          children: [
-            _buildFilterChip(
-              label: 'Semua',
-              selected: _memberFilter == 'ALL',
-              onTap: () => setState(() => _memberFilter = 'ALL'),
-            ),
-            const SizedBox(width: 8),
-            _buildFilterChip(
-              label: 'Perlu Tindakan (${_pendingMembers.length})',
-              selected: _memberFilter == 'PENDING',
-              onTap: () => setState(() => _memberFilter = 'PENDING'),
-            ),
-            const SizedBox(width: 8),
-            _buildFilterChip(
-              label: 'Aktif Resmi',
-              selected: _memberFilter == 'ACTIVE',
-              onTap: () => setState(() => _memberFilter = 'ACTIVE'),
-            ),
-          ],
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              _buildFilterChip(
+                label: 'Semua',
+                selected: _memberFilter == 'ALL',
+                onTap: () => setState(() => _memberFilter = 'ALL'),
+              ),
+              const SizedBox(width: 8),
+              _buildFilterChip(
+                label: 'Perlu Tindakan (${_pendingMembers.length})',
+                selected: _memberFilter == 'PENDING',
+                onTap: () => setState(() => _memberFilter = 'PENDING'),
+              ),
+              const SizedBox(width: 8),
+              _buildFilterChip(
+                label: 'Aktif Resmi',
+                selected: _memberFilter == 'ACTIVE',
+                onTap: () => setState(() => _memberFilter = 'ACTIVE'),
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: 12),
 
@@ -2262,7 +2959,10 @@ class _OfficerMainScaffoldState extends State<OfficerMainScaffold> {
   // ==========================================
   // TAB 3: PINJAMAN, BUKU KAS & INVENTARIS
   // ==========================================
-  Widget _buildLoansAndCashTab() {
+  Widget _buildLoansAndCashTab({
+    bool showBack = false,
+    BuildContext? routeContext,
+  }) {
     return Scaffold(
       backgroundColor: const Color(0xFFF2F6F4),
       appBar: AppBar(
@@ -2270,8 +2970,20 @@ class _OfficerMainScaffoldState extends State<OfficerMainScaffold> {
         surfaceTintColor: Colors.white,
         elevation: 0,
         automaticallyImplyLeading: false,
+        leading: showBack
+            ? IconButton(
+                icon: const Icon(
+                  Icons.arrow_back_ios_new_rounded,
+                  size: 18,
+                  color: Color(0xFF0F172A),
+                ),
+                onPressed: () => Navigator.of(routeContext ?? context).pop(),
+              )
+            : null,
         title: const Text(
           'Pinjaman, Buku Kas & Inventaris',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w800,
@@ -2365,26 +3077,29 @@ class _OfficerMainScaffoldState extends State<OfficerMainScaffold> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        Row(
-          children: [
-            _buildFilterChip(
-              label: 'Semua Pinjaman',
-              selected: _loanFilter == 'ALL',
-              onTap: () => setState(() => _loanFilter = 'ALL'),
-            ),
-            const SizedBox(width: 8),
-            _buildFilterChip(
-              label: 'Butuh Keputusan (${_pendingLoans.length})',
-              selected: _loanFilter == 'PENDING',
-              onTap: () => setState(() => _loanFilter = 'PENDING'),
-            ),
-            const SizedBox(width: 8),
-            _buildFilterChip(
-              label: 'Berjalan',
-              selected: _loanFilter == 'ACTIVE',
-              onTap: () => setState(() => _loanFilter = 'ACTIVE'),
-            ),
-          ],
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              _buildFilterChip(
+                label: 'Semua Pinjaman',
+                selected: _loanFilter == 'ALL',
+                onTap: () => setState(() => _loanFilter = 'ALL'),
+              ),
+              const SizedBox(width: 8),
+              _buildFilterChip(
+                label: 'Butuh Keputusan (${_pendingLoans.length})',
+                selected: _loanFilter == 'PENDING',
+                onTap: () => setState(() => _loanFilter = 'PENDING'),
+              ),
+              const SizedBox(width: 8),
+              _buildFilterChip(
+                label: 'Berjalan',
+                selected: _loanFilter == 'ACTIVE',
+                onTap: () => setState(() => _loanFilter = 'ACTIVE'),
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: 12),
 
@@ -2909,13 +3624,21 @@ class _OfficerMainScaffoldState extends State<OfficerMainScaffold> {
   }
 
   // ==========================================
-  // TAB 5: EKSEKUTIF (AKUN PENGURUS, STRUKTUR PENGURUS, AUDIT TRAIL & KEAMANAN)
+  // TAB 2 (NAVBAR): PROFIL, PENGATURAN AKUN & KELUAR SESI
   // ==========================================
-  Widget _buildOfficerAccountAndAuditTab() {
+  Widget _buildOfficerProfileTab() {
     final officerName = widget.appState.member?.fullName ?? 'Pengurus Koperasi';
     final officerTitle = widget.appState.officerTitle;
-    final email = widget.appState.member?.email ?? '-';
-    final phone = widget.appState.member?.phone ?? '-';
+    final avatarUrl = widget.appState.member?.avatarUrl ?? '';
+    final email = (widget.appState.member?.email ?? '').isNotEmpty
+        ? widget.appState.member!.email
+        : '-';
+    final phone = (widget.appState.member?.phone ?? '').isNotEmpty
+        ? widget.appState.member!.phone
+        : '-';
+    final address = (widget.appState.member?.address ?? '').isNotEmpty
+        ? widget.appState.member!.address
+        : '-';
     final skNumber = widget.appState.officerData?['skNumber']?.toString() ??
         'SK-KOP-PMI/2024/001';
 
@@ -2927,391 +3650,711 @@ class _OfficerMainScaffoldState extends State<OfficerMainScaffold> {
         elevation: 0,
         automaticallyImplyLeading: false,
         title: const Text(
-          'Portal Eksekutif & Tata Kelola',
+          'Profil & Pengaturan Akun',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w800,
             color: Color(0xFF0F172A),
           ),
         ),
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(50),
-          child: Container(
-            color: Colors.white,
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-            child: Row(
+        actions: [
+          IconButton(
+            tooltip: 'Pengaturan Akun',
+            icon: const Icon(
+              Icons.manage_accounts_outlined,
+              color: Color(0xFF09A46E),
+            ),
+            onPressed: () => showOfficerProfileSettingsSheet(
+              context,
+              appState: widget.appState,
+              initialTab: 0,
+            ),
+          ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          // Kartu Profil & Mandat Jabatan Pengurus Resmi
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFF09A46E), Color(0xFF089664), Color(0xFF31B285)],
+              ),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  child: _buildSegmentBtn(
-                    label: 'Identitas & Akun',
-                    selected: _accountAuditSubTab == 0,
-                    onTap: () => setState(() => _accountAuditSubTab = 0),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Flexible(
+                      child: Text(
+                        'MANDAT EKSEKUTIF PENGURUS',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFFE5C158),
+                          letterSpacing: 0.8,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: const Text(
+                        'AKTIF RESMI',
+                        style: TextStyle(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Container(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.65),
+                          width: 1.5,
+                        ),
+                      ),
+                      child: buildOfficerAvatarPreview(
+                        avatarUrl: avatarUrl,
+                        fullName: officerName,
+                        size: 54,
+                        borderRadius: 14,
+                        backgroundColor: Colors.white.withValues(alpha: 0.2),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            officerName,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w900,
+                              color: Colors.white,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            officerTitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFFA7F3D0),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Column(
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'NOMOR SK PENGANGKATAN',
+                                  style: TextStyle(
+                                    fontSize: 9,
+                                    color: Color(0xFFA7F3D0),
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  skNumber,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                const Text(
+                                  'NO. WHATSAPP / HP',
+                                  style: TextStyle(
+                                    fontSize: 9,
+                                    color: Color(0xFFA7F3D0),
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  phone,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'EMAIL RESMI',
+                                  style: TextStyle(
+                                    fontSize: 9,
+                                    color: Color(0xFFA7F3D0),
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  email,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                const Text(
+                                  'DOMISILI',
+                                  style: TextStyle(
+                                    fontSize: 9,
+                                    color: Color(0xFFA7F3D0),
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  address,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  textAlign: TextAlign.end,
+                                  style: const TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: _buildSegmentBtn(
-                    label: 'Pengurus',
-                    selected: _accountAuditSubTab == 1,
-                    onTap: () => setState(() => _accountAuditSubTab = 1),
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: _buildSegmentBtn(
-                    label: 'Audit Trail',
-                    selected: _accountAuditSubTab == 2,
-                    onTap: () => setState(() => _accountAuditSubTab = 2),
-                  ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: ElevatedButton.icon(
+                        onPressed: () => showOfficerProfileSettingsSheet(
+                          context,
+                          appState: widget.appState,
+                          initialTab: 0,
+                        ),
+                        icon: const Icon(Icons.edit_outlined, size: 15),
+                        label: const Text(
+                          'Edit Profil',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.white,
+                          foregroundColor: const Color(0xFF09A46E),
+                          elevation: 0,
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(11),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () => showOfficerProfileSettingsSheet(
+                          context,
+                          appState: widget.appState,
+                          initialTab: 1,
+                        ),
+                        icon: const Icon(Icons.key_rounded, size: 15),
+                        label: const Text(
+                          'Ubah Sandi',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: Colors.white,
+                          side: BorderSide(
+                            color: Colors.white.withValues(alpha: 0.5),
+                          ),
+                          backgroundColor: Colors.white.withValues(alpha: 0.12),
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(11),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
           ),
-        ),
-      ),
-      body: _accountAuditSubTab == 0
-          ? _buildOfficerIdentityAndSettings(
-              officerName: officerName,
-              officerTitle: officerTitle,
-              skNumber: skNumber,
-              email: email,
-              phone: phone,
-            )
-          : (_accountAuditSubTab == 1
-              ? _buildOfficersStructureList()
-              : _buildAuditTrailList()),
-    );
-  }
 
-  Widget _buildOfficerIdentityAndSettings({
-    required String officerName,
-    required String officerTitle,
-    required String skNumber,
-    required String email,
-    required String phone,
-  }) {
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        // Kartu Mandat Jabatan Pengurus Resmi (Clean Executive Pass)
-        Container(
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [Color(0xFF09A46E), Color(0xFF089664), Color(0xFF31B285)],
+          const SizedBox(height: 18),
+
+          // Pengaturan Profil & Keamanan (Selaras Website Pengurus)
+          const Text(
+            'Pengaturan Akun Pengurus',
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w800,
+              color: Color(0xFF0F172A),
             ),
-            borderRadius: BorderRadius.circular(20),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          const SizedBox(height: 8),
+          Container(
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: const Color(0xFFE2E8F0)),
+            ),
+            child: Material(
+              type: MaterialType.transparency,
+              child: Column(
                 children: [
-                  const Text(
-                    'MANDAT EKSEKUTIF PENGURUS',
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w800,
-                      color: Color(0xFFE5C158),
-                      letterSpacing: 0.8,
+                  ListTile(
+                    onTap: () => showOfficerProfileSettingsSheet(
+                      context,
+                      appState: widget.appState,
+                      initialTab: 0,
+                    ),
+                    leading: Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFE8F7F1),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: const Icon(
+                        Icons.person_outline_rounded,
+                        color: Color(0xFF09A46E),
+                        size: 20,
+                      ),
+                    ),
+                    title: const Text(
+                      'Profil & Kontak',
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    subtitle: const Text(
+                      'Ubah foto profil, nama, email, telepon, & domisili',
+                      style: TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                    ),
+                    trailing: const Icon(
+                      Icons.chevron_right_rounded,
+                      color: Color(0xFF94A3B8),
                     ),
                   ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(8),
+                  const Divider(height: 1, indent: 16, endIndent: 16),
+                  ListTile(
+                    onTap: () => showOfficerProfileSettingsSheet(
+                      context,
+                      appState: widget.appState,
+                      initialTab: 1,
                     ),
-                    child: const Text(
-                      'AKTIF RESMI',
-                      style: TextStyle(
-                        fontSize: 9.5,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.white,
+                    leading: Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFEF3C7),
+                        borderRadius: BorderRadius.circular(10),
                       ),
+                      child: const Icon(
+                        Icons.key_rounded,
+                        color: Color(0xFFD97706),
+                        size: 20,
+                      ),
+                    ),
+                    title: const Text(
+                      'Keamanan & Kata Sandi',
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    subtitle: const Text(
+                      'Ganti kata sandi akun & cek tingkat kekuatan sandi',
+                      style: TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                    ),
+                    trailing: const Icon(
+                      Icons.chevron_right_rounded,
+                      color: Color(0xFF94A3B8),
+                    ),
+                  ),
+                  const Divider(height: 1, indent: 16, endIndent: 16),
+                  ListTile(
+                    onTap: _showRatReportSheet,
+                    leading: Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFE0F2FE),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: const Icon(
+                        Icons.assessment_rounded,
+                        color: Color(0xFF0284C7),
+                        size: 20,
+                      ),
+                    ),
+                    title: const Text(
+                      'Laporan Keuangan & RAT Tahunan',
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    subtitle: const Text(
+                      'Ikhtisar neraca, SHU, & unduh dokumen PNG resmi',
+                      style: TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                    ),
+                    trailing: const Icon(
+                      Icons.chevron_right_rounded,
+                      color: Color(0xFF94A3B8),
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 14),
-              Text(
-                officerName,
-                style: const TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w900,
-                  color: Colors.white,
-                ),
-              ),
-              const SizedBox(height: 3),
-              Text(
-                officerTitle,
-                style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: Color(0xFFA7F3D0),
-                ),
-              ),
-              const SizedBox(height: 14),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'NOMOR SK PENGANGKATAN',
-                          style: TextStyle(fontSize: 9, color: Color(0xFFA7F3D0)),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          skNumber,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w800,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ],
+            ),
+          ),
+
+          const SizedBox(height: 18),
+
+          // Penautan Akun Sosial (Google, Apple ID, Facebook)
+          SocialAccountsSettingsCard(appState: widget.appState),
+
+          const SizedBox(height: 18),
+
+          // Keamanan Akun Spesifik Per-User (PIN & Biometrik Opsional)
+          const Text(
+            'Keamanan Perangkat (Opsional Per-Akun)',
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w800,
+              color: Color(0xFF0F172A),
+            ),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'PIN & Sidik Jari/Face ID disimpan khusus untuk akun ini saja. Jika tidak diaktifkan, Anda langsung masuk tanpa diminta PIN.',
+            style: TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
+          ),
+          const SizedBox(height: 8),
+          Container(
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: const Color(0xFFE2E8F0)),
+            ),
+            child: Material(
+              type: MaterialType.transparency,
+              child: Column(
+                children: [
+                  SwitchListTile(
+                    value: widget.appState.isPinEnabled && widget.appState.hasPinSet,
+                    activeThumbColor: const Color(0xFF09A46E),
+                    onChanged: (val) {
+                      if (val && !widget.appState.hasPinSet) {
+                        _showSetupPinDialog();
+                      } else {
+                        widget.appState.togglePinSecurity(val);
+                      }
+                    },
+                    secondary: Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFE8F7F1),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: const Icon(
+                        Icons.dialpad_rounded,
+                        color: Color(0xFF09A46E),
+                        size: 20,
+                      ),
                     ),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        const Text(
-                          'KONTAK RESMI',
-                          style: TextStyle(fontSize: 9, color: Color(0xFFA7F3D0)),
+                    title: const Text(
+                      'Kunci PIN 6-Digit Saat Buka Aplikasi',
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                    ),
+                    subtitle: Text(
+                      widget.appState.hasPinSet
+                          ? (widget.appState.isPinEnabled
+                              ? 'Aktif untuk akun ini'
+                              : 'Tersimpan (Nonaktif)')
+                          : 'Belum diatur (Tidak wajib)',
+                      style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                    ),
+                  ),
+                  if (widget.appState.isBiometricSupported) ...[
+                    const Divider(height: 1, indent: 16, endIndent: 16),
+                    SwitchListTile(
+                      value: widget.appState.isBiometricEnabled &&
+                          widget.appState.hasPinSet,
+                      activeThumbColor: const Color(0xFF09A46E),
+                      onChanged: (val) {
+                        if (val && !widget.appState.hasPinSet) {
+                          TopNotification.info(
+                            context,
+                            'Buat PIN 6-Digit terlebih dahulu sebelum mengaktifkan biometrik.',
+                          );
+                          _showSetupPinDialog();
+                        } else {
+                          widget.appState.toggleBiometricSecurity(val);
+                        }
+                      },
+                      secondary: Container(
+                        width: 38,
+                        height: 38,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFE8F7F1),
+                          borderRadius: BorderRadius.circular(10),
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          email,
-                          style: const TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w700,
-                            color: Colors.white,
-                          ),
+                        child: const Icon(
+                          Icons.fingerprint_rounded,
+                          color: Color(0xFF09A46E),
+                          size: 20,
                         ),
-                      ],
+                      ),
+                      title: Text(
+                        widget.appState.biometricLabel,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      subtitle: Text(
+                        widget.appState.isBiometricEnabled
+                            ? 'Aktif untuk akun ini'
+                            : 'Nonaktif untuk akun ini',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: Color(0xFF64748B),
+                        ),
+                      ),
                     ),
                   ],
-                ),
+                ],
               ),
-            ],
+            ),
           ),
-        ),
 
-        const SizedBox(height: 18),
+          const SizedBox(height: 22),
 
-        // Dokumen & Laporan RAT Koperasi
-        const Text(
-          'Laporan & Tata Kelola Koperasi',
-          style: TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w800,
-            color: Color(0xFF0F172A),
-          ),
-        ),
-        const SizedBox(height: 8),
-        Container(
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0xFFE2E8F0)),
-          ),
-          child: Column(
-            children: [
-              ListTile(
-                onTap: _showRatReportSheet,
-                leading: Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFE8F7F1),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Icon(Icons.assessment_rounded, color: Color(0xFF09A46E), size: 20),
-                ),
-                title: const Text(
-                  'Laporan Keuangan & RAT Tahunan',
-                  style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
-                ),
-                subtitle: const Text(
-                  'Ikhtisar neraca, SHU, dan transparansi keuangan koperasi',
-                  style: TextStyle(fontSize: 11, color: Color(0xFF64748B)),
-                ),
-                trailing: const Icon(Icons.chevron_right_rounded, color: Color(0xFF94A3B8)),
-              ),
-              const Divider(height: 1, indent: 16, endIndent: 16),
-              ListTile(
-                onTap: () => setState(() => _accountAuditSubTab = 2),
-                leading: Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFE0F2FE),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Icon(Icons.history_edu_rounded, color: Color(0xFF0284C7), size: 20),
-                ),
-                title: const Text(
-                  'Jejak Rekam Audit Trail',
-                  style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
-                ),
-                subtitle: Text(
-                  '${_auditLogs.length} aktivitas verifikasi & transaksi tercatat',
-                  style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
-                ),
-                trailing: const Icon(Icons.chevron_right_rounded, color: Color(0xFF94A3B8)),
-              ),
-            ],
-          ),
-        ),
-
-        const SizedBox(height: 18),
-
-        // Penautan Akun Sosial (Google, Apple ID, Facebook)
-        SocialAccountsSettingsCard(appState: widget.appState),
-
-        const SizedBox(height: 18),
-
-        // Keamanan Akun Spesifik Per-User (Opsional)
-        const Text(
-          'Keamanan Akun Pengurus (Opsional Per-Akun)',
-          style: TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w800,
-            color: Color(0xFF0F172A),
-          ),
-        ),
-        const SizedBox(height: 4),
-        const Text(
-          'PIN & Sidik Jari/Face ID disimpan khusus untuk akun ini saja. Jika tidak diaktifkan, Anda langsung masuk tanpa diminta PIN.',
-          style: TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
-        ),
-        const SizedBox(height: 8),
-        Container(
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0xFFE2E8F0)),
-          ),
-          child: Column(
-            children: [
-              SwitchListTile(
-                value: widget.appState.isPinEnabled && widget.appState.hasPinSet,
-                activeColor: const Color(0xFF09A46E),
-                onChanged: (val) {
-                  if (val && !widget.appState.hasPinSet) {
-                    _showSetupPinDialog();
-                  } else {
-                    widget.appState.togglePinSecurity(val);
-                  }
-                },
-                secondary: Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFE8F7F1),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Icon(Icons.dialpad_rounded, color: Color(0xFF09A46E), size: 20),
-                ),
-                title: const Text(
-                  'Kunci PIN 6-Digit Saat Buka Aplikasi',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
-                ),
-                subtitle: Text(
-                  widget.appState.hasPinSet
-                      ? (widget.appState.isPinEnabled ? 'Aktif untuk akun ini' : 'Tersimpan (Nonaktif)')
-                      : 'Belum diatur (Tidak wajib)',
-                  style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
-                ),
-              ),
-              if (widget.appState.isBiometricSupported) ...[
-                const Divider(height: 1, indent: 16, endIndent: 16),
-                SwitchListTile(
-                  value: widget.appState.isBiometricEnabled && widget.appState.hasPinSet,
-                  activeColor: const Color(0xFF09A46E),
-                  onChanged: (val) {
-                    if (val && !widget.appState.hasPinSet) {
-                      TopNotification.info(context, 'Buat PIN 6-Digit terlebih dahulu sebelum mengaktifkan biometrik.');
-                      _showSetupPinDialog();
-                    } else {
-                      widget.appState.toggleBiometricSecurity(val);
-                    }
-                  },
-                  secondary: Container(
-                    width: 38,
-                    height: 38,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFE8F7F1),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: const Icon(Icons.fingerprint_rounded, color: Color(0xFF09A46E), size: 20),
-                  ),
-                  title: Text(
-                    widget.appState.biometricLabel,
-                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
-                  ),
-                  subtitle: Text(
-                    widget.appState.isBiometricEnabled
-                        ? 'Aktif untuk akun ini'
-                        : 'Nonaktif untuk akun ini',
-                    style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-
-        const SizedBox(height: 22),
-
-        // Tombol Keluar / Logout
-        SizedBox(
-          width: double.infinity,
-          height: 48,
-          child: OutlinedButton.icon(
-            onPressed: () {
-              LogoutConfirmationDialog.show(
-                context,
-                subtitle:
-                    'Sesi kerja kepengurusan Anda akan ditutup. Anda perlu login kembali dengan kredensial pengurus untuk mengakses panel ini.',
-                onConfirm: () async {
-                  await widget.appState.logout();
-                  if (context.mounted) {
+          // Tombol Keluar Sesi / Logout
+          SizedBox(
+            width: double.infinity,
+            height: 48,
+            child: OutlinedButton.icon(
+              onPressed: () {
+                LogoutConfirmationDialog.show(
+                  context,
+                  subtitle:
+                      'Sesi kerja kepengurusan Anda akan ditutup. Anda perlu login kembali dengan kredensial pengurus untuk mengakses panel ini.',
+                  onConfirm: () async {
+                    await widget.appState.logout();
+                    if (!mounted) return;
                     TopNotification.info(
                       context,
                       'Berhasil keluar dari sesi pengurus.',
                     );
-                  }
-                },
-              );
-            },
-            icon: const Icon(Icons.logout_rounded, size: 18),
-            label: const Text(
-              'Keluar dari Sesi Pengurus',
-              style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800),
-            ),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: const Color(0xFFE11D48),
-              side: const BorderSide(color: Color(0xFFFECDD3)),
-              backgroundColor: const Color(0xFFFFF1F2),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
+                  },
+                );
+              },
+              icon: const Icon(Icons.logout_rounded, size: 18),
+              label: const Text(
+                'Keluar Sesi (Logout)',
+                style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800),
+              ),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: const Color(0xFFE11D48),
+                side: const BorderSide(color: Color(0xFFFECDD3)),
+                backgroundColor: const Color(0xFFFFF1F2),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
               ),
             ),
           ),
+          const SizedBox(height: 20),
+        ],
+      ),
+    );
+  }
+
+  // ==========================================
+  // HALAMAN SUB-MODUL DARI HOME: STRUKTUR PENGURUS & AUDIT RAT
+  // ==========================================
+  Widget _buildOfficersStructurePage({BuildContext? routeContext}) {
+    return Scaffold(
+      backgroundColor: const Color(0xFFF2F6F4),
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.white,
+        elevation: 0,
+        automaticallyImplyLeading: false,
+        leading: IconButton(
+          icon: const Icon(
+            Icons.arrow_back_ios_new_rounded,
+            size: 18,
+            color: Color(0xFF0F172A),
+          ),
+          onPressed: () => Navigator.of(routeContext ?? context).pop(),
         ),
-        const SizedBox(height: 20),
-      ],
+        title: const Text(
+          'Struktur Pengurus & Pengawas',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w800,
+            color: Color(0xFF0F172A),
+          ),
+        ),
+        actions: [
+          IconButton(
+            onPressed: _loadAllOfficerData,
+            icon: const Icon(Icons.refresh_rounded, color: Color(0xFF09A46E)),
+          ),
+        ],
+      ),
+      body: RefreshIndicator(
+        color: const Color(0xFF09A46E),
+        onRefresh: _loadAllOfficerData,
+        child: _buildOfficersStructureList(),
+      ),
+    );
+  }
+
+  Widget _buildAuditAndRatPage({BuildContext? routeContext}) {
+    return Scaffold(
+      backgroundColor: const Color(0xFFF2F6F4),
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.white,
+        elevation: 0,
+        automaticallyImplyLeading: false,
+        leading: IconButton(
+          icon: const Icon(
+            Icons.arrow_back_ios_new_rounded,
+            size: 18,
+            color: Color(0xFF0F172A),
+          ),
+          onPressed: () => Navigator.of(routeContext ?? context).pop(),
+        ),
+        title: const Text(
+          'RAT & Jejak Rekam Audit',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w800,
+            color: Color(0xFF0F172A),
+          ),
+        ),
+        actions: [
+          TextButton.icon(
+            onPressed: _showRatReportSheet,
+            icon: const Icon(
+              Icons.assessment_rounded,
+              size: 17,
+              color: Color(0xFF09A46E),
+            ),
+            label: const Text(
+              'Laporan RAT',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+                color: Color(0xFF09A46E),
+              ),
+            ),
+          ),
+        ],
+      ),
+      body: RefreshIndicator(
+        color: const Color(0xFF09A46E),
+        onRefresh: _loadAllOfficerData,
+        child: _buildAuditTrailList(),
+      ),
     );
   }
 
@@ -3792,7 +4835,11 @@ class _OfficerMainScaffoldState extends State<OfficerMainScaffold> {
           shuSummary['totalBiayaAdminMasukShu'] ??
           _overview['pendapatanAdmin'],
     );
-    final activeMembersCount = _toInt(_overview['activeMembersCount'] ?? _members.length);
+    final activeMembersCount = _overview['activeMembersCount'] != null
+        ? _toInt(_overview['activeMembersCount'])
+        : _members
+            .where((m) => (m['status']?.toString().toUpperCase() ?? '') == 'ACTIVE')
+            .length;
     final activeLoansCount = _toInt(_overview['activeLoansCount']);
     final ratBoundaryKey = GlobalKey();
     bool isDownloading = false;

@@ -155,7 +155,12 @@ class _LoansScreenState extends State<LoansScreen> {
                                       mainAxisAlignment:
                                           MainAxisAlignment.spaceBetween,
                                       children: [
-                                        _buildSectionTitle('Jadwal Angsuran'),
+                                        Expanded(
+                                          child: _buildSectionTitle(
+                                            'Jadwal Angsuran',
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
                                         Container(
                                           padding: const EdgeInsets.symmetric(
                                             horizontal: 9,
@@ -531,12 +536,16 @@ class _LoansScreenState extends State<LoansScreen> {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Text(
-                label,
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -0.1,
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.1,
+                  ),
                 ),
               ),
               const SizedBox(width: 6),
@@ -748,13 +757,18 @@ class _LoansScreenState extends State<LoansScreen> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              'Progres Pelunasan ($paidCount dari $safeTotal Cicilan)',
-              style: iOSTypography.caption2(
-                color: AppColors.mutedText,
-                weight: FontWeight.w600,
+            Expanded(
+              child: Text(
+                'Progres Pelunasan ($paidCount dari $safeTotal Cicilan)',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: iOSTypography.caption2(
+                  color: AppColors.mutedText,
+                  weight: FontWeight.w600,
+                ),
               ),
             ),
+            const SizedBox(width: 8),
             Text(
               '${((paidCount / safeTotal) * 100).round()}%',
               style: iOSTypography.caption2(
@@ -1175,11 +1189,15 @@ class _LoansScreenState extends State<LoansScreen> {
           ),
         ),
         const SizedBox(width: 8),
-        Text(
-          title,
-          style: iOSTypography.subhead(
-            color: AppColors.dark,
-            weight: FontWeight.w700,
+        Flexible(
+          child: Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: iOSTypography.subhead(
+              color: AppColors.dark,
+              weight: FontWeight.w700,
+            ),
           ),
         ),
       ],
@@ -1374,7 +1392,7 @@ class _LoansScreenState extends State<LoansScreen> {
       context: context,
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       builder: (ctx) => Padding(
         padding: const EdgeInsets.fromLTRB(24, 14, 24, 28),
@@ -1384,10 +1402,10 @@ class _LoansScreenState extends State<LoansScreen> {
           children: [
             Center(
               child: Container(
-                width: 40,
+                width: 42,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFE5E7EB),
+                  color: AppColors.cardBorder,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -1479,11 +1497,11 @@ class _LoansScreenState extends State<LoansScreen> {
               child: ElevatedButton(
                 onPressed: () => Navigator.pop(ctx),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF111827),
+                  backgroundColor: AppColors.dark,
                   foregroundColor: Colors.white,
                   elevation: 0,
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(24),
                   ),
                 ),
                 child: const Text(
@@ -1504,7 +1522,7 @@ class _LoansScreenState extends State<LoansScreen> {
       isScrollControlled: true,
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       builder: (ctx) => Padding(
         padding: const EdgeInsets.fromLTRB(24, 14, 24, 28),
@@ -1514,10 +1532,10 @@ class _LoansScreenState extends State<LoansScreen> {
           children: [
             Center(
               child: Container(
-                width: 40,
+                width: 42,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFE5E7EB),
+                  color: AppColors.cardBorder,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -1647,11 +1665,11 @@ class _LoansScreenState extends State<LoansScreen> {
               child: ElevatedButton(
                 onPressed: () => Navigator.pop(ctx),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF111827),
+                  backgroundColor: AppColors.dark,
                   foregroundColor: Colors.white,
                   elevation: 0,
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(24),
                   ),
                 ),
                 child: const Text(

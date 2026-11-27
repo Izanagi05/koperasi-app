@@ -135,6 +135,8 @@ Route::prefix('ai')->middleware('api-auth')->group(function () {
     Route::post('/chat', [AiConsultantController::class, 'chat']);
     Route::post('/analyze-business', [AiConsultantController::class, 'analyzeBusiness']);
     Route::post('/scan-receipt', [AiConsultantController::class, 'scanReceipt']);
+    Route::post('/cms-assistant', [AiConsultantController::class, 'cmsAssistant'])
+        ->middleware('role:admin,ketua,sekretaris,bendahara');
 });
 
 // Payment Gateway DOKU Sandbox (JWT Protected)
@@ -484,6 +486,10 @@ Route::prefix('cms/admin')->middleware('role:admin,ketua,sekretaris')->group(fun
     Route::post('/gallery', [CmsAdminController::class, 'storeGallery'])->name('cms.admin.gallery.store');
     Route::put('/gallery/{id}', [CmsAdminController::class, 'updateGallery'])->name('cms.admin.gallery.update');
     Route::delete('/gallery/{id}', [CmsAdminController::class, 'deleteGallery'])->name('cms.admin.gallery.delete');
+
+    Route::post('/mobile-news', [CmsAdminController::class, 'storeMobileNews'])->name('cms.admin.mobile-news.store');
+    Route::put('/mobile-news/{id}', [CmsAdminController::class, 'updateMobileNews'])->name('cms.admin.mobile-news.update');
+    Route::delete('/mobile-news/{id}', [CmsAdminController::class, 'deleteMobileNews'])->name('cms.admin.mobile-news.delete');
 
     Route::post('/faqs', [CmsAdminController::class, 'storeFaq'])->name('cms.admin.faqs.store');
     Route::put('/faqs/sync', [CmsAdminController::class, 'syncFaqs'])->name('cms.admin.faqs.sync');

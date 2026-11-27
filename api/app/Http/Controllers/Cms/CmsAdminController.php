@@ -24,6 +24,7 @@ class CmsAdminController extends Controller
             'officers',
             'services',
             'gallery',
+            'mobile_news',
             'contact',
             'faqs',
         ])->get()->keyBy('section_key');
@@ -58,6 +59,11 @@ class CmsAdminController extends Controller
             $getPayload('gallery')
         );
 
+        $mobileNews = $this->normalizeItems(
+            'mobile_news',
+            $getPayload('mobile_news')
+        );
+
         $faqs = $this->normalizeItems(
             'faqs',
             $getPayload('faqs')
@@ -73,6 +79,7 @@ class CmsAdminController extends Controller
             ),
             'services' => $services,
             'gallery' => $gallery,
+            'mobile_news' => $mobileNews,
             'contact' => $getPayload('contact'),
             'faqs' => $faqs,
         ];
@@ -152,7 +159,7 @@ class CmsAdminController extends Controller
 
         $identity = match ($section) {
             'missions' => $item['title'] ?? $item['mission_order'] ?? $index,
-            'gallery' => $item['title'] ?? $index,
+            'gallery', 'mobile_news' => $item['title'] ?? $index,
             'faqs' => $item['question'] ?? $index,
             'officers' => $item['user_id'] ?? $item['full_name'] ?? $index,
             default => $index,
@@ -319,6 +326,7 @@ class CmsAdminController extends Controller
             'hero' => 'hero',
             'about' => 'about',
             'gallery' => 'gallery',
+            'mobile_news' => 'mobile_news',
             'officers' => 'officers',
             default => 'cms',
         };
@@ -341,6 +349,8 @@ class CmsAdminController extends Controller
                         $itemFolder = 'about';
                     } elseif ($sectionKey === 'gallery') {
                         $itemFolder = 'gallery';
+                    } elseif ($sectionKey === 'mobile_news') {
+                        $itemFolder = 'mobile_news';
                     }
 
                     $savedUrl = ImageCompressionService::compressAndSave($value, $itemFolder, $maxWidth, 1080, 80);
@@ -686,7 +696,7 @@ class CmsAdminController extends Controller
     {
         $validated = $request->validate([
             'image' => 'required|file|image|mimes:jpeg,png,jpg,webp,gif|max:51200',
-            'folder' => 'nullable|string|in:cms,branding,hero,about,gallery,officers',
+            'folder' => 'nullable|string|in:cms,branding,hero,about,gallery,mobile_news,officers',
             'max_width' => 'nullable|integer|min:100|max:3840',
             'quality' => 'nullable|integer|min:30|max:100',
         ]);
@@ -1182,6 +1192,76 @@ class CmsAdminController extends Controller
 
     public function storeGallery(Request $request)
     {
+        return $this->storeMediaCollectionItem(
+            $request,
+            sectionKey: 'gallery',
+            successMessage: 'Galeri berhasil ditambahkan.',
+            auditVerb: 'Menambahkan foto galeri kegiatan'
+        );
+    }
+
+    public function updateGallery(Request $request, $id)
+    {
+        return $this->updateMediaCollectionItem(
+            $request,
+            $id,
+            sectionKey: 'gallery',
+            notFoundMessage: 'Data galeri tidak ditemukan.',
+            successMessage: 'Galeri berhasil diperbarui.',
+            auditVerb: 'Memperbarui foto galeri kegiatan'
+        );
+    }
+
+    public function deleteGallery(Request $request, $id)
+    {
+        return $this->deleteMediaCollectionItem(
+            $request,
+            $id,
+            sectionKey: 'gallery',
+            successMessage: 'Galeri berhasil dihapus.',
+            auditVerb: 'Menghapus foto galeri'
+        );
+    }
+
+    public function storeMobileNews(Request $request)
+    {
+        return $this->storeMediaCollectionItem(
+            $request,
+            sectionKey: 'mobile_news',
+            successMessage: 'Kabar & Info Desa berhasil dipublikasikan ke Aplikasi Mobile.',
+            auditVerb: 'Menambahkan kabar & info desa mobile'
+        );
+    }
+
+    public function updateMobileNews(Request $request, $id)
+    {
+        return $this->updateMediaCollectionItem(
+            $request,
+            $id,
+            sectionKey: 'mobile_news',
+            notFoundMessage: 'Data kabar & info desa tidak ditemukan.',
+            successMessage: 'Kabar & Info Desa mobile berhasil diperbarui.',
+            auditVerb: 'Memperbarui kabar & info desa mobile'
+        );
+    }
+
+    public function deleteMobileNews(Request $request, $id)
+    {
+        return $this->deleteMediaCollectionItem(
+            $request,
+            $id,
+            sectionKey: 'mobile_news',
+            successMessage: 'Kabar & Info Desa mobile berhasil dihapus.',
+            auditVerb: 'Menghapus kabar & info desa mobile'
+        );
+    }
+
+    private function storeMediaCollectionItem(
+        Request $request,
+        string $sectionKey,
+        string $successMessage,
+        string $auditVerb
+    ) {
         $validated = $request->validate([
             'title' => 'required|string|max:200',
             'category' => 'nullable|string|max:100',
@@ -1194,12 +1274,12 @@ class CmsAdminController extends Controller
             'is_active' => 'sometimes|boolean',
         ]);
 
-        $gallery = $this->normalizeItems(
-            'gallery',
-            $this->getSectionPayload('gallery')
+        $items = $this->normalizeItems(
+            $sectionKey,
+            $this->getSectionPayload($sectionKey)
         );
 
-        $maxOrder = (int) collect($gallery)->max('order_index');
+        $maxOrder = (int) collect($items)->max('order_index');
 
         $item = array_merge($validated, [
             'id' => (string) Str::uuid(),
@@ -1208,12 +1288,12 @@ class CmsAdminController extends Controller
             'is_active' => $validated['is_active'] ?? true,
         ]);
 
-        $gallery[] = $item;
-        $newIndex = count($gallery) - 1;
+        $items[] = $item;
+        $newIndex = count($items) - 1;
 
         $content = $this->saveSectionPayload(
-            'gallery',
-            $gallery
+            $sectionKey,
+            $items
         );
 
         $savedItem = $content->content_payload[$newIndex] ?? $item;
@@ -1222,20 +1302,26 @@ class CmsAdminController extends Controller
             $request,
             'CREATE',
             $item['id'],
-            "Menambahkan foto galeri kegiatan: {$item['title']}"
+            "{$auditVerb}: {$item['title']}"
         );
 
         $this->refreshPublicCache();
 
         return response()->json([
             'success' => true,
-            'message' => 'Galeri berhasil ditambahkan.',
+            'message' => $successMessage,
             'data' => $this->formatImageUrls($savedItem),
         ]);
     }
 
-    public function updateGallery(Request $request, $id)
-    {
+    private function updateMediaCollectionItem(
+        Request $request,
+        $id,
+        string $sectionKey,
+        string $notFoundMessage,
+        string $successMessage,
+        string $auditVerb
+    ) {
         $validated = $request->validate([
             'title' => 'required|string|max:200',
             'category' => 'nullable|string|max:100',
@@ -1248,27 +1334,27 @@ class CmsAdminController extends Controller
             'is_active' => 'sometimes|boolean',
         ]);
 
-        $oldPayload = $this->getSectionPayload('gallery');
+        $oldPayload = $this->getSectionPayload($sectionKey);
 
-        $gallery = $this->normalizeItems(
-            'gallery',
+        $items = $this->normalizeItems(
+            $sectionKey,
             $oldPayload
         );
 
         $index = $this->findItemIndex(
-            'gallery',
-            $gallery,
+            $sectionKey,
+            $items,
             (string) $id
         );
 
         if ($index === null) {
             return response()->json([
                 'success' => false,
-                'message' => 'Data galeri tidak ditemukan.',
+                'message' => $notFoundMessage,
             ], 404);
         }
 
-        $oldItem = $gallery[$index];
+        $oldItem = $items[$index];
 
         $item = array_merge(
             $oldItem,
@@ -1286,12 +1372,12 @@ class CmsAdminController extends Controller
         $item['is_active'] = $validated['is_active']
             ?? ($oldItem['is_active'] ?? true);
 
-        $gallery[$index] = $item;
-        $gallery = array_values($gallery);
+        $items[$index] = $item;
+        $items = array_values($items);
 
         $content = $this->saveSectionPayload(
-            'gallery',
-            $gallery
+            $sectionKey,
+            $items
         );
 
         $savedItem = $content->content_payload[$index] ?? $item;
@@ -1305,68 +1391,73 @@ class CmsAdminController extends Controller
             $request,
             'UPDATE',
             (string) $item['id'],
-            "Memperbarui foto galeri kegiatan: {$item['title']}"
+            "{$auditVerb}: {$item['title']}"
         );
 
         $this->refreshPublicCache();
 
         return response()->json([
             'success' => true,
-            'message' => 'Galeri berhasil diperbarui.',
+            'message' => $successMessage,
             'data' => $this->formatImageUrls($savedItem),
         ]);
     }
 
-    public function deleteGallery(Request $request, $id)
-    {
-        $oldPayload = $this->getSectionPayload('gallery');
+    private function deleteMediaCollectionItem(
+        Request $request,
+        $id,
+        string $sectionKey,
+        string $successMessage,
+        string $auditVerb
+    ) {
+        $oldPayload = $this->getSectionPayload($sectionKey);
 
-        $gallery = $this->normalizeItems(
-            'gallery',
+        $items = $this->normalizeItems(
+            $sectionKey,
             $oldPayload
         );
 
         $index = $this->findItemIndex(
-            'gallery',
-            $gallery,
+            $sectionKey,
+            $items,
             (string) $id
         );
 
         if ($index === null) {
             return response()->json([
                 'success' => true,
-                'message' => 'Galeri berhasil dihapus.',
+                'message' => $successMessage,
             ]);
         }
 
-        $item = $gallery[$index];
+        $item = $items[$index];
 
-        unset($gallery[$index]);
+        unset($items[$index]);
 
-        $gallery = array_values($gallery);
+        $items = array_values($items);
 
         $this->saveSectionPayload(
-            'gallery',
-            $gallery
+            $sectionKey,
+            $items
         );
 
         $this->cleanupReplacedImages(
             $oldPayload,
-            $gallery
+            $items
         );
 
         $this->writeAuditLog(
             $request,
             'DELETE',
             (string) $item['id'],
-            "Menghapus foto galeri: {$item['title']}"
+            "{$auditVerb}: {$item['title']}"
         );
 
         $this->refreshPublicCache();
 
         return response()->json([
             'success' => true,
-            'message' => 'Galeri berhasil dihapus.',
+            'message' => $successMessage,
         ]);
     }
 

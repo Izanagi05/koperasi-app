@@ -15,7 +15,7 @@ import {
   Wallet,
 } from "lucide-react";
 
-import { ADMIN_MENU, SYSTEM_NAV_ITEMS } from "@/config/navigation";
+import { ADMIN_MENU } from "@/config/navigation";
 import { canAccess } from "@/config/access";
 import { ROUTES } from "@/config/routes";
 import { useAppSelector } from "@/store/hooks";

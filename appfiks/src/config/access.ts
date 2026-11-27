@@ -34,7 +34,6 @@ export const ACCESS_RULES: AccessRule[] = [
 
 // Satu tempat untuk menentukan halaman awal setiap role.
 export const HOME_BY_ROLE: Record<Role, string> = {
-  admin: ROUTES.admin.dashboard.ketua,
   calon_anggota: ROUTES.calonAnggota.dashboard,
   anggota: ROUTES.anggota.dashboard,
   admin: ROUTES.admin.dashboard.ketua,

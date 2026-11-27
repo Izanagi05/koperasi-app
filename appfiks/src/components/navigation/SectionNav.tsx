@@ -30,7 +30,7 @@ import {
   Users,
   Wallet,
 } from "lucide-react";
-import { SECTION_NAV, SYSTEM_NAV_ITEMS } from "@/config/navigation";
+import { SECTION_NAV } from "@/config/navigation";
 import { ROUTES } from "@/config/routes";
 import { canAccess } from "@/config/access";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";

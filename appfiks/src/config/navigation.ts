@@ -28,15 +28,11 @@ export const ADMIN_MENU: NavItem[] = [
   { label: "Laporan", to: ROUTES.admin.laporan.root },
   { label: "SHU", to: ROUTES.admin.shu.root },
   { label: "Konten", to: ROUTES.admin.konten.root },
-<<<<<<< HEAD
-  { label: "Sistem", to: ROUTES.admin.sistem },
-=======
   {
     label: "Sistem",
     to: ROUTES.admin.pengguna.root,
     matchPrefixes: SYSTEM_NAV_ITEMS.map((item) => item.to),
   },
->>>>>>> ea2b4ec925305239fa1a27ebfff85aaf991b95f7
 ];
 
 export const MEMBER_MENU: Record<'calon' | 'anggota', NavItem[]> = {

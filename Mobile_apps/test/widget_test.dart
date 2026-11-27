@@ -240,7 +240,7 @@ void main() {
           onLoginWithCredentials: (u, p) async {
             passedUser = u;
             passedPass = p;
-            return u == 'anggota@koperasi.id' && p == 'password123';
+            return u == 'eha@koperasi.id' && p == 'default123';
           },
         ),
       ),

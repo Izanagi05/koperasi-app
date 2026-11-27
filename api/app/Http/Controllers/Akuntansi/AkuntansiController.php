@@ -680,7 +680,7 @@ class AkuntansiController extends Controller
         $from = $request->query('from') ?? $request->query('dari') ?? '1900-01-01';
         $to = $request->query('to') ?? $request->query('sampai') ?? now()->toDateString();
 
-        $openingRows = $this->accountLineQuery($accId)
+        $openingRows = $this->baseAccountLineQuery($accId)
             ->whereDate('j.tanggal', '<', $from)
             ->selectRaw('COALESCE(SUM(l.debit), 0) as debit, COALESCE(SUM(l.kredit), 0) as credit')
             ->first();
@@ -1105,12 +1105,17 @@ class AkuntansiController extends Controller
         return round($net, 2);
     }
 
-    protected function accountLineQuery(int $accountId)
+    protected function baseAccountLineQuery(int $accountId)
     {
         return DB::table('detail_jurnal_umum as l')
             ->join('jurnal_umum as j', 'j.id', '=', 'l.id_jurnal_umum')
             ->where('l.id_akun_akuntansi', $accountId)
-            ->whereNotNull('j.diposting_pada')
+            ->whereNotNull('j.diposting_pada');
+    }
+
+    protected function accountLineQuery(int $accountId)
+    {
+        return $this->baseAccountLineQuery($accountId)
             ->select([
                 'l.id', 'l.debit', 'l.kredit', 'l.keterangan as line_description',
                 'j.tanggal', 'j.nomor', 'j.keterangan as journal_description',

@@ -39,6 +39,7 @@ import { logoutPengguna } from "@/store/slices/autentikasiSlice";
 const getSectionIcon = (label: string) => {
   switch (label) {
     case "Ringkasan":
+    case "Ringkasan & Verifikasi":
     case "Ringkasan KPI & Kas":
       return <LayoutGrid size={17} />;
     case "Branding":
@@ -48,10 +49,12 @@ const getSectionIcon = (label: string) => {
       return <TrendingUp size={17} />;
     case "Antrean Verifikasi":
     case "Anggota Aktif":
+    case "Anggota & Akun":
     case "Penerima":
     case "Pengguna":
       return <Users size={17} />;
     case "Calon":
+    case "Calon Anggota":
     case "Pengajuan":
       return <UserPlus size={17} />;
     case "Verifikasi":
@@ -75,6 +78,7 @@ const getSectionIcon = (label: string) => {
     case "Pengeluaran":
       return <Coins size={17} />;
     case "Angsuran":
+    case "Angsuran & Pembayaran":
     case "Periode":
       return <CalendarCheck size={17} />;
     case "Perpanjangan":
@@ -148,13 +152,20 @@ export default function SectionNav({ onOpenProfile }: SectionNavProps) {
     (item) => pathname === item.prefix || pathname.startsWith(`${item.prefix}/`),
   );
 
-  const systemNavItems = SYSTEM_NAV_ITEMS.filter(
-    (item) => !pengguna || canAccess(item.to, pengguna.role),
-  );
+  const isSystemPage = [
+    ROUTES.admin.pengaturan,
+    ROUTES.admin.peran,
+    ROUTES.admin.hakAkses,
+    ROUTES.admin.auditLog,
+    "/admin/sistem",
+  ].some((p) => pathname === p || pathname.startsWith(`${p}/`));
 
-  const isSystemPage = systemNavItems.some(
-    (item) => pathname === item.to || pathname.startsWith(`${item.to}/`),
-  );
+  const systemNavItems = [
+    { label: "Pengaturan", to: ROUTES.admin.pengaturan },
+    { label: "Peran", to: ROUTES.admin.peran },
+    { label: "Hak Akses", to: ROUTES.admin.hakAkses },
+    { label: "Audit Log", to: ROUTES.admin.auditLog },
+  ].filter((item) => !pengguna || canAccess(item.to, pengguna.role));
 
   const dashboardSubItems = [
     { id: "overview", label: "Ringkasan KPI & Kas", targetId: null },
@@ -208,18 +219,19 @@ export default function SectionNav({ onOpenProfile }: SectionNavProps) {
 
   const dockTitle = isDashboard
     ? "Dashboard"
-    : section
-      ? section.prefix.split("/").filter(Boolean).pop()?.replaceAll("-", " ") ??
-        "Modul"
-      : isSystemPage
-        ? "Sistem"
+    : isSystemPage
+      ? "Sistem"
+      : section
+        ? section.prefix.split("/").filter(Boolean).pop()?.replaceAll("-", " ") ??
+          "Modul"
         : "Menu";
 
-  const navItemsToRender = section
-    ? section.items.filter((item) => !pengguna || canAccess(item.to, pengguna.role))
-    : isSystemPage
-      ? systemNavItems
-      : [];
+  const navItemsToRender = (isSystemPage
+    ? systemNavItems
+    : section
+      ? section.items
+      : []
+  ).filter((item) => !pengguna || canAccess(item.to, pengguna.role));
 
   const activeNav = navItemsToRender
     .filter((item) => pathname === item.to || pathname.startsWith(`${item.to}/`))
@@ -248,11 +260,10 @@ export default function SectionNav({ onOpenProfile }: SectionNavProps) {
                       type="button"
                       onClick={() => handleDashboardJump(sub.id, sub.targetId)}
                       aria-label={sub.label}
-                      className={`flex h-10 w-10 cursor-pointer items-center justify-center rounded-full transition-colors duration-150 ${
-                        isActive
-                          ? "bg-[#09A46E] text-white shadow-md shadow-[#09A46E]/30"
-                          : "text-[#6B7280] hover:bg-[#E8F7F1] hover:text-[#09A46E]"
-                      }`}
+                      className={`flex h-10 w-10 cursor-pointer items-center justify-center rounded-full transition-all duration-200 ${isActive
+                        ? "scale-105 bg-[#09A46E] text-white shadow-md shadow-[#09A46E]/30"
+                        : "text-[#6B7280] hover:bg-[#E8F7F1] hover:text-[#09A46E]"
+                        }`}
                     >
                       {getSectionIcon(sub.label)}
                     </button>
@@ -272,11 +283,10 @@ export default function SectionNav({ onOpenProfile }: SectionNavProps) {
                     <NavLink
                       to={item.to}
                       aria-label={item.label}
-                      className={`flex h-10 w-10 items-center justify-center rounded-full transition-colors duration-150 ${
-                        isActive
-                          ? "bg-[#09A46E] text-white shadow-md shadow-[#09A46E]/30"
-                          : "text-[#6B7280] hover:bg-[#E8F7F1] hover:text-[#09A46E]"
-                      }`}
+                      className={`flex h-10 w-10 items-center justify-center rounded-full transition-all duration-200 ${isActive
+                        ? "scale-105 bg-[#09A46E] text-white shadow-md shadow-[#09A46E]/30"
+                        : "text-[#6B7280] hover:bg-[#E8F7F1] hover:text-[#09A46E]"
+                        }`}
                     >
                       {getSectionIcon(item.label)}
                     </NavLink>
@@ -350,11 +360,10 @@ export default function SectionNav({ onOpenProfile }: SectionNavProps) {
               <NavLink
                 key={item.to}
                 to={item.to}
-                className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-2 font-semibold transition-colors ${
-                  isActive
-                    ? "bg-[#09A46E] text-white shadow-sm"
-                    : "text-[#526158] hover:bg-[#E8F7F1] hover:text-[#09A46E]"
-                }`}
+                className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-2 font-semibold transition-colors ${isActive
+                  ? "bg-[#09A46E] text-white shadow-sm"
+                  : "text-[#526158] hover:bg-[#E8F7F1] hover:text-[#09A46E]"
+                  }`}
               >
                 {getSectionIcon(item.label)}
                 {item.label}

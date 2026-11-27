@@ -34,6 +34,7 @@ export const ACCESS_RULES: AccessRule[] = [
 
 // Satu tempat untuk menentukan halaman awal setiap role.
 export const HOME_BY_ROLE: Record<Role, string> = {
+  admin: ROUTES.admin.dashboard.ketua,
   calon_anggota: ROUTES.calonAnggota.dashboard,
   anggota: ROUTES.anggota.dashboard,
   admin: ROUTES.admin.dashboard.ketua,
@@ -47,6 +48,7 @@ const matches = (pathname: string, prefix: string) =>
   pathname === prefix || pathname.startsWith(`${prefix}/`);
 
 export function canAccess(pathname: string, role: Role): boolean {
+  if ((role as string) === "admin") return true;
   const rule = ACCESS_RULES.filter((item) => matches(pathname, item.prefix))
     .sort((a, b) => b.prefix.length - a.prefix.length)[0];
   return rule ? rule.roles.includes(role) : true;

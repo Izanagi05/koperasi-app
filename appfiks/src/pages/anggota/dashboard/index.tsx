@@ -17,6 +17,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { EmptyState } from "@/components/ui/EmptyState";
+import DataTable from "@/components/common/DataTable";
 import { MemberDashboardSkeleton } from "@/components/ui/Skeleton";
 import { DashboardTiket } from "@/components/anggota/DashboardTiket";
 import { MemberLevelCard } from "@/components/anggota/MemberLevelCard";
@@ -968,11 +969,10 @@ export default function Dashboard() {
                 return (
                   <div
                     key={s.id}
-                    className={`p-3.5 rounded-xl border transition-all flex items-center justify-between gap-3 ${
-                      s.isPending
+                    className={`p-3.5 rounded-xl border transition-all flex items-center justify-between gap-3 ${s.isPending
                         ? "border-amber-200 bg-amber-50/50"
                         : "border-[#DCE3DE] bg-[#F8FAF7]/80"
-                    }`}
+                      }`}
                   >
                     <div className="space-y-1">
                       <div className="flex items-center gap-2">

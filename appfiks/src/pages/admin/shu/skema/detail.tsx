@@ -11,6 +11,7 @@ import ConfirmModal from "@/components/common/ConfirmModal";
 import { Field, FormError, SelectInput, TextInput } from "@/components/common/Field";
 import { useNotice } from "@/hooks/useNotice";
 import { validateScheme } from "@/services/shuEngine";
+import { matchesPublicId } from "@/utils/identifier";
 import type { ShuSchemeComponent } from "@/types/cooperative-modules";
 import { useAppDispatch } from "@/store/hooks";
 import { approveShuScheme, deleteShuSchemeComponent, fetchShuSchemeComponents, saveShuSchemeComponent } from "@/store/slices/shuSlice";
@@ -27,16 +28,17 @@ export default function AdminShuSkemaDetailPage() {
   const [error, setError] = useState("");
   const [dialog, setDialog] = useState<"approve" | { del: ShuSchemeComponent } | null>(null);
 
-  useEffect(() => {
-    if (id && shu.schemeComponentsSchemeId !== id) {
-      void dispatch(fetchShuSchemeComponents(id));
-    }
-  }, [dispatch, id, shu.schemeComponentsSchemeId]);
-
   const safeSchemes = Array.isArray(shu.schemes) ? shu.schemes : [];
   const safeComponents = Array.isArray(shu.schemeComponents) ? shu.schemeComponents : [];
 
-  const scheme = safeSchemes.find((s) => String(s.id) === String(id));
+  const scheme = safeSchemes.find((s) => matchesPublicId(id, s.id, s.code));
+
+  useEffect(() => {
+    if (scheme?.id && shu.schemeComponentsSchemeId !== scheme.id) {
+      void dispatch(fetchShuSchemeComponents(scheme.id));
+    }
+  }, [dispatch, scheme?.id, shu.schemeComponentsSchemeId]);
+
   if (!scheme) return <EmptyState title="Skema Tidak Ditemukan" action={<Link to={ROUTES.admin.shu.skema.root} className="text-[#09A46E] font-semibold text-sm">← Daftar skema</Link>} />;
 
   const comps = safeComponents.filter((c) => String(c.schemeId) === String(scheme.id)).sort((a, b) => a.displayOrder - b.displayOrder);

@@ -37,9 +37,6 @@ export default function Footer(_props: FooterProps) {
                 src={logoUrl}
                 alt={siteTitle}
                 className="h-11 sm:h-12 w-auto max-w-[240px] object-contain"
-                onError={(e) => {
-                  (e.target as HTMLImageElement).src = DEFAULT_IMAGE_FALLBACK;
-                }}
               />
             </div>
 

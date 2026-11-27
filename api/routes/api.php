@@ -188,8 +188,14 @@ Route::delete('pengaturan-sistem/{id_pengaturan}', [PengaturanSistemController::
 
 // MANAJEMEN PENGGUNA (ADMIN, KETUA, SEKRETARIS)
 Route::get('admin/users', [PenggunaController::class, 'index'])->middleware('role:admin,ketua,sekretaris');
-Route::patch('admin/users/{id}/status', [PenggunaController::class, 'updateStatus'])->middleware('role:admin,ketua');
+Route::post('admin/users/query', [PenggunaController::class, 'index'])->middleware('role:admin,ketua,sekretaris');
+Route::post('admin/users', [PenggunaController::class, 'store'])->middleware('role:admin,ketua,sekretaris');
+Route::get('admin/users/{id}', [PenggunaController::class, 'show'])->middleware('role:admin,ketua,sekretaris');
+Route::put('admin/users/{id}', [PenggunaController::class, 'update'])->middleware('role:admin,ketua,sekretaris');
+Route::patch('admin/users/{id}', [PenggunaController::class, 'update'])->middleware('role:admin,ketua,sekretaris');
+Route::patch('admin/users/{id}/status', [PenggunaController::class, 'updateStatus'])->middleware('role:admin,ketua,sekretaris');
 Route::patch('admin/users/{id}/role', [PenggunaController::class, 'updateRole'])->middleware('role:admin,ketua');
+Route::delete('admin/users/{id}', [PenggunaController::class, 'destroy'])->middleware('role:admin,ketua');
 
 // NOTIFIKASI & SIARAN PENGURUS
 Route::get('notifications', [NotifikasiSiaranController::class, 'index']);
@@ -199,6 +205,7 @@ Route::delete('admin/notifications/{id}', [NotifikasiSiaranController::class, 'd
 // KEANGGOTAAN
 
 Route::get('anggota', [AnggotaController::class, 'index']);
+Route::post('anggota/query', [AnggotaController::class, 'index']);
 Route::get('anggota/{id_anggota}/foto-ktp', [AnggotaController::class, 'streamFotoKtp']);
 Route::get('anggota/{id_anggota}/documents', [AnggotaController::class, 'documents']);
 Route::post('anggota/{id_anggota}/documents', [AnggotaController::class, 'uploadDocument']);
@@ -237,6 +244,7 @@ Route::get('transaksi-keuangan/overview', [TransaksiKeuanganController::class, '
 Route::get('transaksi-keuangan/ringkasan', [TransaksiKeuanganController::class, 'overview']);
 Route::get('keuangan/overview', [TransaksiKeuanganController::class, 'overview']);
 Route::get('transaksi-keuangan', [TransaksiKeuanganController::class, 'index']);
+Route::post('transaksi-keuangan/query', [TransaksiKeuanganController::class, 'index']);
 Route::post('transaksi-keuangan', [TransaksiKeuanganController::class, 'store'])->middleware('role:admin,ketua,bendahara');
 Route::get('transaksi-keuangan/{id_transaksi_keuangan}', [TransaksiKeuanganController::class, 'show']);
 Route::put('transaksi-keuangan/{id_transaksi_keuangan}', [TransaksiKeuanganController::class, 'update'])->middleware('role:admin,ketua,bendahara');
@@ -256,6 +264,8 @@ Route::post('savings/rules', [JenisSimpananController::class, 'saveRule'])->midd
 Route::put('savings/rules/{id}', [JenisSimpananController::class, 'saveRule'])->middleware('role:admin,ketua');
 
 Route::get('simpanan', [SimpananController::class, 'index']);
+Route::post('simpanan/query', [SimpananController::class, 'index']);
+Route::post('simpanan/ringkasan-anggota', [SimpananController::class, 'ringkasanAnggota']);
 Route::get('simpanan/saya', [SimpananController::class, 'saya']);
 Route::post('simpanan', [SimpananController::class, 'store'])->middleware('role:admin,ketua,bendahara');
 Route::get('simpanan/{id_simpanan}', [SimpananController::class, 'show']);
@@ -264,6 +274,7 @@ Route::patch('simpanan/{id_simpanan}', [SimpananController::class, 'update'])->m
 Route::delete('simpanan/{id_simpanan}', [SimpananController::class, 'destroy'])->middleware('role:admin,ketua');
 
 Route::get('transaksi-simpanan', [TransaksiSimpananController::class, 'index']);
+Route::post('transaksi-simpanan/query', [TransaksiSimpananController::class, 'index']);
 Route::get('transaksi-simpanan/saya', [TransaksiSimpananController::class, 'saya']);
 Route::post('transaksi-simpanan', [TransaksiSimpananController::class, 'store']);
 Route::post('transaksi-simpanan-pending', [TransaksiSimpananController::class, 'storeAnggotaPending']);
@@ -286,6 +297,7 @@ Route::delete('transaksi-simpanan/{id_transaksi_simpanan}', [TransaksiSimpananCo
 // Route::middleware('api-auth')->get('pinjaman', [PinjamanController::class, 'index']);
 Route::prefix('pinjaman')->group(function () {
     Route::get('/', [PinjamanController::class, 'index']);
+    Route::post('/query', [PinjamanController::class, 'index']);
     Route::post('/storeDariAnggota', [PinjamanController::class, 'storeDariAnggota']);
     Route::post('/storeDariPengurus', [PinjamanController::class, 'storeDariPengurus'])->middleware('role:admin,bendahara,ketua,sekretaris');
     Route::get('/{id_pinjaman}', [PinjamanController::class, 'show']);
@@ -298,17 +310,17 @@ Route::prefix('pinjaman')->group(function () {
 
  Route::prefix('pencairan-pinjaman')->group(function () {
         Route::get('/', [PencairanPinjamanController::class, 'index']);
+        Route::post('/query', [PencairanPinjamanController::class, 'index']);
         Route::post('/', [PencairanPinjamanController::class, 'store'])->middleware('role:admin,bendahara,ketua');
-        Route::get('/{id_pencairan}', [PencairanPinjamanController::class, 'show'])
-            ->whereNumber('id_pencairan');
+        Route::get('/{id_pencairan}', [PencairanPinjamanController::class, 'show']);
         Route::match(['put', 'patch'], '/{id_pencairan}', [
             PencairanPinjamanController::class,
             'update'
-        ])->whereNumber('id_pencairan')->middleware('role:admin,ketua,bendahara');
+        ])->middleware('role:admin,ketua,bendahara');
         Route::delete('/{id_pencairan}', [
             PencairanPinjamanController::class,
             'destroy'
-        ])->whereNumber('id_pencairan')->middleware('role:admin,ketua');
+        ])->middleware('role:admin,ketua');
     });
 
 Route::get('periode-pinjaman', [PeriodePinjamanController::class, 'index']);
@@ -331,6 +343,7 @@ Route::put('loan-rules/{id}', [JenisPinjamanController::class, 'saveRule'])->mid
 Route::get('persetujuan-pinjaman', [PinjamanController::class, 'persetujuanPinjaman']);
 
 Route::get('pembayaran-pinjaman', [PembayaranPinjamanController::class, 'index']);
+Route::post('pembayaran-pinjaman/query', [PembayaranPinjamanController::class, 'index']);
 Route::post('pembayaran-pinjaman', [PembayaranPinjamanController::class, 'store']);
 Route::get('pembayaran-pinjaman/{id_pembayaran_pinjaman}', [PembayaranPinjamanController::class, 'show']);
 Route::put('pembayaran-pinjaman/{id_pembayaran_pinjaman}', [PembayaranPinjamanController::class, 'update'])->middleware('role:admin,ketua,bendahara');

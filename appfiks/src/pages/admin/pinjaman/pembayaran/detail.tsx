@@ -1,8 +1,14 @@
 import { useParams } from "react-router-dom";
 import { ROUTES } from "@/config/routes";
-import PaymentsView from "@/components/loans/PaymentsView";
+import AdminPinjamanAngsuranPage from "@/pages/admin/pinjaman/angsuran";
 
 export default function AdminPinjamanPembayaranDetailPage() {
   const { id } = useParams();
-  return <PaymentsView openDetailId={id} returnTo={ROUTES.admin.pinjaman.pembayaran.root} />;
+  return (
+    <AdminPinjamanAngsuranPage
+      openDetailId={id}
+      returnTo={ROUTES.admin.pinjaman.angsuran}
+      defaultMainTab="PAYMENTS"
+    />
+  );
 }

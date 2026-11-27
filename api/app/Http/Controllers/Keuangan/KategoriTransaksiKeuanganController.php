@@ -15,7 +15,7 @@ class KategoriTransaksiKeuanganController extends Controller
     public function index(Request $request): JsonResponse
     {
         try {
-            $perPage = min(max((int) $request->query('per_page', 15), 1), 100);
+            $perPage = $this->resolvePerPage($request, 200, 1000);
             $items = KategoriTransaksiKeuangan::query()->orderBy('id_kategori_transaksi', 'desc')->paginate($perPage);
             return $this->success('Data kategori transaksi keuangan berhasil diambil.', $items);
         } catch (ValidationException $e) {

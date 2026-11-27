@@ -1,14 +1,19 @@
+import { useEffect } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ROUTES } from "@/config/routes";
-import { useAppSelector } from "@/store/hooks";
+import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import { fetchPinjaman } from "@/store/slices/pinjamanSlice";
+import { fetchAnggota } from "@/store/slices/anggotaSlice";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { StatCard } from "@/components/ui/StatCard";
 import PageHeader, { Card } from "@/components/common/PageHeader";
 import StatusBadge from "@/components/common/StatusBadge";
 import { fmtDate, rp } from "@/utils/format";
+import { matchesPublicId } from "@/utils/identifier";
 
 export default function AdminPinjamanDetailPage() {
   const { id } = useParams();
+  const dispatch = useAppDispatch();
   const daftarPinjaman = useAppSelector((state) => state.pinjaman.allItems);
   const loadingPinjaman = useAppSelector((state) => state.pinjaman.loadingAll);
   const daftarAnggota = useAppSelector((state) => state.anggota.allItems);

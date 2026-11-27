@@ -42,6 +42,16 @@ const getCategory = (to: string, label?: string) => {
     return "operations";
   }
 
+  if (
+    to.startsWith("/admin/pengaturan") ||
+    to.startsWith("/admin/peran") ||
+    to.startsWith("/admin/hak-akses") ||
+    to.startsWith("/admin/audit-log") ||
+    to.startsWith("/admin/sistem")
+  ) {
+    return "system";
+  }
+
   return "reports";
 };
 
@@ -53,8 +63,11 @@ const getIcon = (to: string) => {
   if (to.includes("simpanan")) return <IconSimpanan size={18} />;
   if (to.includes("pinjaman")) return <IconPinjaman size={18} />;
   if (to.includes("keuangan")) return <IconCash size={18} />;
-  if (to.includes("audit") || to.includes("hak-akses")) {
+  if (to.includes("audit") || to.includes("hak-akses") || to.includes("peran")) {
     return <IconLogAudit size={18} />;
+  }
+  if (to.includes("pengaturan") || to.includes("sistem")) {
+    return <Settings size={18} />;
   }
   return <IconReports size={18} />;
 };
@@ -63,7 +76,8 @@ const GROUPS = [
   { id: "main", label: "Ikhtisar Eksekutif" },
   { id: "members", label: "Keanggotaan" },
   { id: "operations", label: "Operasional Simpan Pinjam" },
-  { id: "reports", label: "Transparansi & Pengawasan" },
+  { id: "reports", label: "Laporan & Transparansi" },
+  { id: "system", label: "Sistem & Konfigurasi" },
 ] as const;
 
 export default function AdminSidebar({
@@ -81,20 +95,37 @@ export default function AdminSidebar({
   const navigate = useNavigate();
   const { pathname } = useLocation();
 
-  const items = ADMIN_MENU.map((item) => {
-    if (item.matchPrefixes && item.matchPrefixes.length > 0) {
-      const firstAllowed = SYSTEM_NAV_ITEMS.find(
-        (sub) => !pengguna || canAccess(sub.to, pengguna.role),
-      );
-      if (!firstAllowed) return null;
-      return { ...item, to: firstAllowed.to };
-    }
-    return !pengguna || canAccess(item.to, pengguna.role) ? item : null;
-  }).filter((item): item is NonNullable<typeof item> => item !== null);
+  const isSystemRoute = (path: string) =>
+    [
+      ROUTES.admin.pengaturan,
+      ROUTES.admin.peran,
+      ROUTES.admin.hakAkses,
+      ROUTES.admin.auditLog,
+      "/admin/sistem",
+    ].some((p) => path === p || path.startsWith(`${p}/`));
 
-  const isSystemPath = SYSTEM_NAV_ITEMS.some(
-    (sub) => pathname === sub.to || pathname.startsWith(`${sub.to}/`),
-  );
+  const items = ADMIN_MENU.filter((item) => {
+    if (item.label === "Sistem") {
+      return (
+        !pengguna ||
+        canAccess(ROUTES.admin.pengaturan, pengguna.role) ||
+        canAccess(ROUTES.admin.auditLog, pengguna.role) ||
+        canAccess(ROUTES.admin.peran, pengguna.role) ||
+        canAccess(ROUTES.admin.hakAkses, pengguna.role)
+      );
+    }
+    return !pengguna || canAccess(item.to, pengguna.role);
+  }).map((item) => {
+    if (item.label === "Sistem" && pengguna) {
+      const targetTo = canAccess(ROUTES.admin.pengaturan, pengguna.role)
+        ? ROUTES.admin.pengaturan
+        : canAccess(ROUTES.admin.auditLog, pengguna.role)
+        ? ROUTES.admin.auditLog
+        : item.to;
+      return { ...item, to: targetTo };
+    }
+    return item;
+  });
 
   const activeSection = isSystemPath
     ? {
@@ -284,26 +315,33 @@ export default function AdminSidebar({
                 <div className="space-y-1">
                   {groupItems.map((item) => {
                     const badge = getBadgeCount(item.to);
+                    const isSistem = item.label === "Sistem";
+                    const isItemActive = isSistem
+                      ? isSystemRoute(pathname)
+                      : item.to === ROUTES.admin.dashboard.root
+                      ? pathname === ROUTES.admin.dashboard.root
+                      : pathname === item.to || pathname.startsWith(`${item.to}/`);
+
                     return (
                       <NavLink
                         key={item.to}
                         to={item.to}
                         end={item.to === ROUTES.admin.dashboard.root}
                         onClick={onClose}
-                        className={({ isActive }) =>
+                        className={
                           `flex w-full items-center justify-between rounded-2xl px-3.5 py-2.5 text-xs font-semibold transition-all duration-200 ${
-                            isActive
+                            isItemActive
                               ? "bg-[#09A46E] text-white shadow-sm shadow-[#09A46E]/25"
                               : "text-[#526158] hover:bg-[#E8F7F1] hover:text-[#09A46E]"
                           }`
                         }
                       >
-                        {({ isActive }) => (
+                        {() => (
                           <>
                             <div className="flex min-w-0 items-center gap-3">
                               <span
                                 className={
-                                  isActive ? "text-white" : "text-[#09A46E]"
+                                  isItemActive ? "text-white" : "text-[#09A46E]"
                                 }
                               >
                                 {getIcon(item.to)}
@@ -314,14 +352,14 @@ export default function AdminSidebar({
                             {badge ? (
                               <span
                                 className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
-                                  isActive
+                                  isItemActive
                                     ? "bg-white text-[#09A46E]"
                                     : "bg-[#E8F7F1] text-[#09A46E]"
                                 }`}
                               >
                                 {badge}
                               </span>
-                            ) : isActive ? (
+                            ) : isItemActive ? (
                               <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-white" />
                             ) : null}
                           </>
@@ -337,10 +375,10 @@ export default function AdminSidebar({
           {activeSection && activeSection.items.length > 0 && (
             <div className="pt-3 border-t border-[#E4EDE8]">
               <div className="mb-2 px-3 font-mono text-[10px] font-extrabold uppercase tracking-wider text-[#09A46E]">
-                Sub-Fitur Modul Aktif
+                Sub-Fitur Modul: {isSystemRoute(pathname) ? "Sistem" : activeSection.prefix.split("/").filter(Boolean).pop()?.replaceAll("-", " ") ?? "Modul"}
               </div>
               <div className="space-y-1">
-                {activeSection.items.map((sub) => (
+                {activeSection.items.filter((sub) => !pengguna || canAccess(sub.to, pengguna.role)).map((sub) => (
                   <NavLink
                     key={sub.to}
                     to={sub.to}

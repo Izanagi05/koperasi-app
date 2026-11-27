@@ -24,7 +24,7 @@ class PinjamanController extends Controller
     public function index(Request $request): JsonResponse
     {
         try {
-            $perPage = min(max((int) $request->query('per_page', $request->query('limit', 200)), 1), 500);
+            $perPage = $this->resolvePerPage($request, 200, 1000);
             $query = Pinjaman::query();
 
             $user = $request->user('api');
@@ -38,6 +38,28 @@ class PinjamanController extends Controller
                 } else {
                     $query->whereRaw('1 = 0');
                 }
+            } else {
+                $memberId = $request->input('memberId') ?? $request->input('id_anggota');
+                if ($memberId) {
+                    $resolvedMemberId = $this->resolveEntityId($memberId, 'anggota', 'id_anggota', ['nomor_anggota', 'nik']);
+                    $query->where('id_anggota', $resolvedMemberId);
+                }
+
+                if ($request->filled('status')) {
+                    $query->where('status', (string) $request->input('status'));
+                }
+
+                if ($request->filled('search')) {
+                    $search = trim((string) $request->input('search'));
+                    $query->where(function ($q) use ($search) {
+                        $q->where('nomor_pengajuan', 'ILIKE', "%{$search}%")
+                          ->orWhere('tujuan', 'ILIKE', "%{$search}%")
+                          ->orWhereHas('anggota', function ($qa) use ($search) {
+                              $qa->where('nama_lengkap', 'ILIKE', "%{$search}%")
+                                 ->orWhere('nomor_anggota', 'ILIKE', "%{$search}%");
+                          });
+                    });
+                }
             }
 
             $items = $query
@@ -46,6 +68,9 @@ class PinjamanController extends Controller
                     'anggota:id_anggota,nomor_anggota,nama_lengkap,status_keanggotaan',
                     'jenisPinjaman:id_jenis_pinjaman,nama,minimal_pinjaman,maksimal_pinjaman,biaya_administrasi,periode_biaya_bulan',
                     'periode',
+                    'periode.angsuran',
+                    'pembayaran',
+                    'pencairan',
                 ])
                 ->paginate($perPage);
 
@@ -197,9 +222,10 @@ class PinjamanController extends Controller
     /**
      * Mengambil detail pinjaman.
      */
-    public function show(Request $request, int $id_pinjaman): JsonResponse
+    public function show(Request $request, int|string $id_pinjaman): JsonResponse
     {
         try {
+            $id_pinjaman = $this->resolveEntityId($id_pinjaman, 'pinjaman', 'id_pinjaman', ['nomor_pengajuan']);
             $user = $request->user('api');
             $role = $this->getRole($user);
 
@@ -207,7 +233,10 @@ class PinjamanController extends Controller
                 ->with([
                     'anggota:id_anggota,nomor_anggota,nama_lengkap,status_keanggotaan',
                     'jenisPinjaman:id_jenis_pinjaman,nama,minimal_pinjaman,maksimal_pinjaman,biaya_administrasi,periode_biaya_bulan',
-                    'periode','periode.angsuran', 'pencairan',
+                    'periode',
+                    'periode.angsuran',
+                    'pembayaran',
+                    'pencairan',
                 ])
                 ->find($id_pinjaman);
 
@@ -235,9 +264,10 @@ class PinjamanController extends Controller
     }
 
 
-    public function update(Request $request, int $id_pinjaman): JsonResponse
+    public function update(Request $request, int|string $id_pinjaman): JsonResponse
     {
         try {
+            $id_pinjaman = $this->resolveEntityId($id_pinjaman, 'pinjaman', 'id_pinjaman', ['nomor_pengajuan']);
             $user = $request->user('api');
             $role = $this->getRole($user);
 
@@ -511,9 +541,10 @@ class PinjamanController extends Controller
      * Urutan persetujuan fleksibel (tidak harus berurutan Bendahara dahulu baru Ketua, atau sebaliknya),
      * status pinjaman otomatis berubah menjadi 'disetujui' setelah kedua persetujuan terpenuhi.
      */
-    public function setujui(Request $request, int $id_pinjaman): JsonResponse
+    public function setujui(Request $request, int|string $id_pinjaman): JsonResponse
     {
         try {
+            $id_pinjaman = $this->resolveEntityId($id_pinjaman, 'pinjaman', 'id_pinjaman', ['nomor_pengajuan']);
             $user = $request->user('api');
             $role = $this->getRole($user);
 
@@ -685,9 +716,10 @@ class PinjamanController extends Controller
      * Penolakan tidak menghapus data pengajuan.
      * Hanya Ketua atau Admin yang dapat menolak.
      */
-    public function tolak(Request $request, int $id_pinjaman): JsonResponse
+    public function tolak(Request $request, int|string $id_pinjaman): JsonResponse
     {
         try {
+            $id_pinjaman = $this->resolveEntityId($id_pinjaman, 'pinjaman', 'id_pinjaman', ['nomor_pengajuan']);
             $user = $request->user('api');
             $role = $this->getRole($user);
 
@@ -742,9 +774,10 @@ class PinjamanController extends Controller
      * Pengurus operasional dapat membatalkan pengajuan.
      * Pembatalan hanya sebelum pencairan.
      */
-    public function batal(Request $request, int $id_pinjaman): JsonResponse
+    public function batal(Request $request, int|string $id_pinjaman): JsonResponse
     {
         try {
+            $id_pinjaman = $this->resolveEntityId($id_pinjaman, 'pinjaman', 'id_pinjaman', ['nomor_pengajuan']);
             $user = $request->user('api');
             $role = $this->getRole($user);
 
@@ -821,9 +854,10 @@ class PinjamanController extends Controller
      *
      * Penggunaan normal tetap disarankan melalui method batal().
      */
-    public function destroy(Request $request, int $id_pinjaman): JsonResponse
+    public function destroy(Request $request, int|string $id_pinjaman): JsonResponse
     {
         try {
+            $id_pinjaman = $this->resolveEntityId($id_pinjaman, 'pinjaman', 'id_pinjaman', ['nomor_pengajuan']);
             $user = $request->user('api');
             $role = $this->getRole($user);
 

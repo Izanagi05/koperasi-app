@@ -18,7 +18,7 @@ class PembelianBarangController extends Controller
     public function index(Request $request): JsonResponse
     {
         try {
-            $perPage = min(max((int) $request->query('per_page', 50), 1), 200);
+            $perPage = $this->resolvePerPage($request, 200, 1000);
             $items = PembelianBarang::query()
                 ->with(['detail.barang', 'pencatat'])
                 ->orderBy('id_pembelian_barang', 'desc')

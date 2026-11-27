@@ -18,7 +18,7 @@ export const SYSTEM_NAV_ITEMS: NavItem[] = [
 
 export const ADMIN_MENU: NavItem[] = [
   { label: "Dashboard", to: ROUTES.admin.dashboard.root },
-  { label: "Keanggotaan", to: ROUTES.admin.keanggotaan.root },
+  { label: "Anggota & Akun", to: ROUTES.admin.keanggotaan.root },
   { label: "Simpanan", to: ROUTES.admin.simpanan.root },
   { label: "Pinjaman", to: ROUTES.admin.pinjaman.root },
   { label: "Keuangan", to: ROUTES.admin.keuangan.root },
@@ -28,11 +28,15 @@ export const ADMIN_MENU: NavItem[] = [
   { label: "Laporan", to: ROUTES.admin.laporan.root },
   { label: "SHU", to: ROUTES.admin.shu.root },
   { label: "Konten", to: ROUTES.admin.konten.root },
+<<<<<<< HEAD
+  { label: "Sistem", to: ROUTES.admin.sistem },
+=======
   {
     label: "Sistem",
     to: ROUTES.admin.pengguna.root,
     matchPrefixes: SYSTEM_NAV_ITEMS.map((item) => item.to),
   },
+>>>>>>> ea2b4ec925305239fa1a27ebfff85aaf991b95f7
 ];
 
 export const MEMBER_MENU: Record<'calon' | 'anggota', NavItem[]> = {
@@ -59,10 +63,9 @@ export const SECTION_NAV: Array<{ prefix: string; items: NavItem[] }> = [
   {
     prefix: "/admin/keanggotaan",
     items: [
-      { label: "Ringkasan", to: ROUTES.admin.keanggotaan.root },
-      { label: "Calon", to: ROUTES.admin.keanggotaan.calon },
-      { label: "Anggota Aktif", to: ROUTES.admin.keanggotaan.anggotaAktif },
-      { label: "Verifikasi", to: ROUTES.admin.keanggotaan.verifikasi },
+      { label: "Ringkasan & Verifikasi", to: ROUTES.admin.keanggotaan.root },
+      { label: "Calon Anggota", to: ROUTES.admin.keanggotaan.calon },
+      { label: "Anggota & Akun", to: ROUTES.admin.keanggotaan.anggotaAktif },
     ],
   },
   {
@@ -70,7 +73,6 @@ export const SECTION_NAV: Array<{ prefix: string; items: NavItem[] }> = [
     items: [
       { label: "Ringkasan", to: ROUTES.admin.simpanan.root },
       { label: "Rekening", to: ROUTES.admin.simpanan.rekening.root },
-      { label: "Transaksi", to: ROUTES.admin.simpanan.transaksi.root },
       { label: "Jenis", to: ROUTES.admin.simpanan.jenis },
       { label: "Aturan", to: ROUTES.admin.simpanan.aturan },
     ],
@@ -79,14 +81,10 @@ export const SECTION_NAV: Array<{ prefix: string; items: NavItem[] }> = [
     prefix: "/admin/pinjaman",
     items: [
       { label: "Ringkasan", to: ROUTES.admin.pinjaman.root },
-      { label: "Pengajuan", to: ROUTES.admin.pinjaman.pengajuan },
-      { label: "Persetujuan", to: ROUTES.admin.pinjaman.persetujuan },
       { label: "Pencairan", to: ROUTES.admin.pinjaman.pencairan },
-      { label: "Angsuran", to: ROUTES.admin.pinjaman.angsuran },
-      { label: "Pembayaran", to: ROUTES.admin.pinjaman.pembayaran.root },
+      { label: "Angsuran & Pembayaran", to: ROUTES.admin.pinjaman.angsuran },
       { label: "Perpanjangan", to: ROUTES.admin.pinjaman.refinancing },
       { label: "Jenis", to: ROUTES.admin.pinjaman.jenis },
-      { label: "Aturan", to: ROUTES.admin.pinjaman.aturan },
     ],
   },
   {
@@ -166,5 +164,49 @@ export const SECTION_NAV: Array<{ prefix: string; items: NavItem[] }> = [
     { label: "FAQ", to: ROUTES.admin.konten.faqs },
   ],
 },
-
+{
+  prefix: "/admin/pengaturan",
+  items: [
+    { label: "Pengaturan", to: ROUTES.admin.pengaturan },
+    { label: "Peran", to: ROUTES.admin.peran },
+    { label: "Hak Akses", to: ROUTES.admin.hakAkses },
+    { label: "Audit Log", to: ROUTES.admin.auditLog },
+  ],
+},
+{
+  prefix: "/admin/peran",
+  items: [
+    { label: "Pengaturan", to: ROUTES.admin.pengaturan },
+    { label: "Peran", to: ROUTES.admin.peran },
+    { label: "Hak Akses", to: ROUTES.admin.hakAkses },
+    { label: "Audit Log", to: ROUTES.admin.auditLog },
+  ],
+},
+{
+  prefix: "/admin/hak-akses",
+  items: [
+    { label: "Pengaturan", to: ROUTES.admin.pengaturan },
+    { label: "Peran", to: ROUTES.admin.peran },
+    { label: "Hak Akses", to: ROUTES.admin.hakAkses },
+    { label: "Audit Log", to: ROUTES.admin.auditLog },
+  ],
+},
+{
+  prefix: "/admin/audit-log",
+  items: [
+    { label: "Pengaturan", to: ROUTES.admin.pengaturan },
+    { label: "Peran", to: ROUTES.admin.peran },
+    { label: "Hak Akses", to: ROUTES.admin.hakAkses },
+    { label: "Audit Log", to: ROUTES.admin.auditLog },
+  ],
+},
+{
+  prefix: "/admin/sistem",
+  items: [
+    { label: "Pengaturan", to: ROUTES.admin.pengaturan },
+    { label: "Peran", to: ROUTES.admin.peran },
+    { label: "Hak Akses", to: ROUTES.admin.hakAkses },
+    { label: "Audit Log", to: ROUTES.admin.auditLog },
+  ],
+},
 ];

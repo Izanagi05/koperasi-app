@@ -2,7 +2,6 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import '../../models/member_model.dart';
 import '../../providers/app_state.dart';
@@ -31,14 +30,11 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
-  final ImagePicker _imagePicker = ImagePicker();
-
   // State Pengaturan Aplikasi (Disimpan ke SharedPreferences)
   bool _notifInstallmentReminder = true;
   bool _notifSavingsMutation = true;
   bool _notifAiDailyInsight = true;
   bool _notifCooperativeNews = true;
-  bool _privacyHideBalanceDefault = false;
   String _aiLanguageStyle = 'Ramah Khas Indramayu (Sampurasun)';
 
   @override
@@ -55,7 +51,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
       _notifSavingsMutation = prefs['notifSavingsMutation'] ?? true;
       _notifAiDailyInsight = prefs['notifAiDailyInsight'] ?? true;
       _notifCooperativeNews = prefs['notifCooperativeNews'] ?? true;
-      _privacyHideBalanceDefault = widget.appState.isBalanceSensorActive;
       _aiLanguageStyle = widget.appState.aiLanguageStyle;
     });
   }
@@ -3307,8 +3302,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     subtitle: 'Sembunyikan nominal simpanan di seluruh layar',
                     value: widget.appState.isBalanceSensorActive,
                     onChanged: (v) {
-                      setState(() => _privacyHideBalanceDefault = v);
                       widget.appState.toggleBalanceSensor(v);
+                      setState(() {});
                       _savePreferences(
                         toastMsg:
                             v

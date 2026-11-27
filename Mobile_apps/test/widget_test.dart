@@ -430,8 +430,14 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pumpAndSettle();
 
-    // Verify user message appeared in chat
-    expect(find.textContaining('Bantu saya hitung modal usaha warung sembako'), findsOneWidget);
+    // Verify user message & AI reply recorded in chat state cleanly (long AI reply auto-scrolls ListView)
+    expect(
+      appState.chatMessages.any(
+        (m) => m.isUser && m.text.contains('Bantu saya hitung modal usaha warung sembako'),
+      ),
+      isTrue,
+    );
+    expect(appState.chatMessages.length, greaterThanOrEqualTo(3));
 
     expect(tester.takeException(), isNull);
   });

@@ -252,6 +252,46 @@ class ApiService {
     return [];
   }
 
+  Future<List<Map<String, dynamic>>> _fetchAllPaginated({
+    required String path,
+    Map<String, String> query = const {},
+    int perPage = 100,
+    int maxPages = 20,
+  }) async {
+    final rows = <Map<String, dynamic>>[];
+    int page = 1;
+    int lastPage = 1;
+
+    do {
+      final qp = <String, String>{
+        ...query,
+        'per_page': perPage.toString(),
+        'page': page.toString(),
+      };
+      final response = await _runWithAutoHost((activeUrl) {
+        final uri = Uri.parse('$activeUrl$path').replace(queryParameters: qp);
+        return http
+            .get(uri, headers: _buildHeaders())
+            .timeout(const Duration(seconds: 12));
+      });
+      final body = _decodeJson(response.body);
+      if (!_isOk(response, body)) break;
+
+      rows.addAll(_extractList(body));
+
+      final dataObj = body['data'];
+      if (dataObj is Map) {
+        final lp = dataObj['last_page'];
+        lastPage = lp is int ? lp : (int.tryParse(lp?.toString() ?? '') ?? 1);
+      } else {
+        lastPage = 1;
+      }
+      page++;
+    } while (page <= lastPage && page <= maxPages);
+
+    return rows;
+  }
+
   String _extractErrorMessage(Map<String, dynamic> body, String fallback) {
     String msg = (body['message'] ?? fallback).toString();
     final errSource = body['errors'] ?? body['error'];
@@ -1241,6 +1281,54 @@ class ApiService {
     }
   }
 
+  /// Asisten Konten CMS Pengurus (Opsi A Hybrid: teks terstruktur + generate/rekomendasi foto).
+  Future<Map<String, dynamic>> generateCmsAssistant({
+    required String prompt,
+    String target = 'news',
+    bool generateImage = true,
+    List<Map<String, String>>? history,
+  }) async {
+    if (!hasToken) {
+      return {'success': false, 'message': 'Sesi Anda belum login.'};
+    }
+    try {
+      final response = await _runWithAutoHost(
+        (activeUrl) => http
+            .post(
+              Uri.parse('$activeUrl/ai/cms-assistant'),
+              headers: _buildHeaders(),
+              body: jsonEncode({
+                'prompt': prompt,
+                'target': target,
+                'generate_image': generateImage,
+                if (history != null && history.isNotEmpty) 'history': history,
+              }),
+            )
+            .timeout(const Duration(seconds: 32)),
+      );
+
+      final data = _decodeJson(response.body);
+      if (_isOk(response, data)) {
+        return {
+          'success': true,
+          'message':
+              data['message']?.toString() ?? 'Draf konten CMS siap digunakan.',
+          'data': _extractData(data),
+        };
+      }
+      return {
+        'success': false,
+        'message': _extractErrorMessage(
+          data,
+          'Gagal menghasilkan draf konten CMS.',
+        ),
+      };
+    } catch (e) {
+      debugPrint('ApiService.generateCmsAssistant error: $e');
+      return {'success': false, 'message': _formatConnectionError(e)};
+    }
+  }
+
   /// Membuat link pembayaran DOKU Checkout (/checkout/v1/payment) via backend Laravel.
   Future<Map<String, dynamic>> createDokuPayment({
     required String purposeType,
@@ -1523,6 +1611,395 @@ class ApiService {
     }
   }
 
+  String resolveMediaUrl(String? rawUrl) {
+    final trimmed = (rawUrl ?? '').trim();
+    if (trimmed.isEmpty) return '';
+    if (trimmed.startsWith('http://') ||
+        trimmed.startsWith('https://') ||
+        trimmed.startsWith('data:')) {
+      return trimmed;
+    }
+    final apiOrigin = baseUrl.replaceFirst(RegExp(r'/api/?$'), '');
+    if (trimmed.startsWith('/')) {
+      return '$apiOrigin$trimmed';
+    }
+    return '$apiOrigin/$trimmed';
+  }
+
+  Future<Map<String, dynamic>> getAdminCmsContent() async {
+    if (!hasToken) {
+      return {'success': false, 'message': 'Sesi Anda belum login.'};
+    }
+    try {
+      final response = await _runWithAutoHost(
+        (activeUrl) => http
+            .get(
+              Uri.parse('$activeUrl/cms/admin/content'),
+              headers: _buildHeaders(),
+            )
+            .timeout(const Duration(seconds: 15)),
+      );
+      final data = _decodeJson(response.body);
+      final ok = _isOk(response, data);
+      return {
+        'success': ok,
+        'message':
+            ok
+                ? 'Konten CMS berhasil dimuat.'
+                : _extractErrorMessage(data, 'Gagal memuat konten CMS admin.'),
+        'data': data['data'] is Map ? Map<String, dynamic>.from(data['data']) : null,
+      };
+    } catch (e) {
+      debugPrint('ApiService.getAdminCmsContent error: $e');
+      return {'success': false, 'message': _formatConnectionError(e)};
+    }
+  }
+
+  Future<Map<String, dynamic>> updateCmsBranding({
+    required String logoUrl,
+    String? siteTitle,
+    String? tagline,
+    String? faviconUrl,
+  }) async {
+    if (!hasToken) {
+      return {'success': false, 'message': 'Sesi Anda belum login.'};
+    }
+    try {
+      String resolvedLogo = logoUrl;
+      if (logoUrl.trim().startsWith('data:')) {
+        final uploadRes = await uploadCmsImage(logoUrl, folder: 'branding');
+        if (uploadRes['success'] != true || uploadRes['url'] == null) {
+          return {
+            'success': false,
+            'message': uploadRes['message'] ?? 'Gagal mengunggah logo.',
+          };
+        }
+        resolvedLogo = uploadRes['url'].toString();
+      }
+
+      String? resolvedFavicon = faviconUrl;
+      if (faviconUrl != null && faviconUrl.trim().startsWith('data:')) {
+        final uploadRes = await uploadCmsImage(faviconUrl, folder: 'branding');
+        if (uploadRes['success'] == true && uploadRes['url'] != null) {
+          resolvedFavicon = uploadRes['url'].toString();
+        }
+      }
+
+      final response = await _runWithAutoHost(
+        (activeUrl) => http
+            .put(
+              Uri.parse('$activeUrl/cms/admin/branding'),
+              headers: _buildHeaders(),
+              body: jsonEncode({
+                'logo_url': resolvedLogo,
+                if (siteTitle != null) 'site_title': siteTitle,
+                if (tagline != null) 'tagline': tagline,
+                if (resolvedFavicon != null) 'favicon_url': resolvedFavicon,
+              }),
+            )
+            .timeout(const Duration(seconds: 15)),
+      );
+      final data = _decodeJson(response.body);
+      final ok = _isOk(response, data);
+      return {
+        'success': ok,
+        'message':
+            ok
+                ? (data['message'] ?? 'Branding berhasil diperbarui.')
+                : _extractErrorMessage(data, 'Gagal memperbarui branding.'),
+        'data': data['data'],
+      };
+    } catch (e) {
+      debugPrint('ApiService.updateCmsBranding error: $e');
+      return {'success': false, 'message': _formatConnectionError(e)};
+    }
+  }
+
+  Future<Map<String, dynamic>> updateCmsAbout({
+    String? badge,
+    required String headline,
+    required String description,
+    required String imageUrl,
+    required String imageCaption,
+    required String legalNumber,
+    required String legalDate,
+    required String jurisdiction,
+    required String foundationPrinciple,
+    required String vision,
+  }) async {
+    if (!hasToken) {
+      return {'success': false, 'message': 'Sesi Anda belum login.'};
+    }
+    try {
+      String resolvedImage = imageUrl;
+      if (imageUrl.trim().startsWith('data:')) {
+        final uploadRes = await uploadCmsImage(imageUrl, folder: 'about');
+        if (uploadRes['success'] != true || uploadRes['url'] == null) {
+          return {
+            'success': false,
+            'message': uploadRes['message'] ?? 'Gagal mengunggah foto Tentang Kami.',
+          };
+        }
+        resolvedImage = uploadRes['url'].toString();
+      }
+
+      final response = await _runWithAutoHost(
+        (activeUrl) => http
+            .put(
+              Uri.parse('$activeUrl/cms/admin/about'),
+              headers: _buildHeaders(),
+              body: jsonEncode({
+                'badge': badge ?? '( Tentang Kami )',
+                'headline': headline,
+                'description': description,
+                'image_url': resolvedImage,
+                'image_caption': imageCaption,
+                'legal_number': legalNumber,
+                'legal_date': legalDate,
+                'jurisdiction': jurisdiction,
+                'foundation_principle': foundationPrinciple,
+                'vision': vision,
+              }),
+            )
+            .timeout(const Duration(seconds: 15)),
+      );
+      final data = _decodeJson(response.body);
+      final ok = _isOk(response, data);
+      return {
+        'success': ok,
+        'message':
+            ok
+                ? (data['message'] ?? 'Section Tentang Kami berhasil diperbarui.')
+                : _extractErrorMessage(data, 'Gagal memperbarui Section Tentang Kami.'),
+        'data': data['data'],
+      };
+    } catch (e) {
+      debugPrint('ApiService.updateCmsAbout error: $e');
+      return {'success': false, 'message': _formatConnectionError(e)};
+    }
+  }
+
+  Future<Map<String, dynamic>> postCmsMission({
+    required String numLabel,
+    required String title,
+    required String description,
+    required String tag,
+  }) async {
+    if (!hasToken) {
+      return {'success': false, 'message': 'Sesi Anda belum login.'};
+    }
+    try {
+      final response = await _runWithAutoHost(
+        (activeUrl) => http
+            .post(
+              Uri.parse('$activeUrl/cms/admin/missions'),
+              headers: _buildHeaders(),
+              body: jsonEncode({
+                'num_label': numLabel,
+                'title': title,
+                'description': description,
+                'tag': tag,
+              }),
+            )
+            .timeout(const Duration(seconds: 12)),
+      );
+      final data = _decodeJson(response.body);
+      final ok = _isOk(response, data);
+      return {
+        'success': ok,
+        'message':
+            ok
+                ? (data['message'] ?? 'Butir misi berhasil ditambahkan.')
+                : _extractErrorMessage(data, 'Gagal menambahkan butir misi.'),
+        'data': data['data'],
+      };
+    } catch (e) {
+      debugPrint('ApiService.postCmsMission error: $e');
+      return {'success': false, 'message': _formatConnectionError(e)};
+    }
+  }
+
+  Future<Map<String, dynamic>> updateCmsMission({
+    required String id,
+    required String numLabel,
+    required String title,
+    required String description,
+    required String tag,
+  }) async {
+    if (!hasToken) {
+      return {'success': false, 'message': 'Sesi Anda belum login.'};
+    }
+    try {
+      final encodedId = Uri.encodeComponent(id);
+      final response = await _runWithAutoHost(
+        (activeUrl) => http
+            .put(
+              Uri.parse('$activeUrl/cms/admin/missions/$encodedId'),
+              headers: _buildHeaders(),
+              body: jsonEncode({
+                'num_label': numLabel,
+                'title': title,
+                'description': description,
+                'tag': tag,
+              }),
+            )
+            .timeout(const Duration(seconds: 12)),
+      );
+      final data = _decodeJson(response.body);
+      final ok = _isOk(response, data);
+      return {
+        'success': ok,
+        'message':
+            ok
+                ? (data['message'] ?? 'Butir misi berhasil diperbarui.')
+                : _extractErrorMessage(data, 'Gagal memperbarui butir misi.'),
+        'data': data['data'],
+      };
+    } catch (e) {
+      debugPrint('ApiService.updateCmsMission error: $e');
+      return {'success': false, 'message': _formatConnectionError(e)};
+    }
+  }
+
+  Future<Map<String, dynamic>> deleteCmsMission(String id) async {
+    if (!hasToken) {
+      return {'success': false, 'message': 'Sesi Anda belum login.'};
+    }
+    try {
+      final encodedId = Uri.encodeComponent(id);
+      final response = await _runWithAutoHost(
+        (activeUrl) => http
+            .delete(
+              Uri.parse('$activeUrl/cms/admin/missions/$encodedId'),
+              headers: _buildHeaders(),
+            )
+            .timeout(const Duration(seconds: 10)),
+      );
+      final data = _decodeJson(response.body);
+      final ok = _isOk(response, data);
+      return {
+        'success': ok,
+        'message':
+            ok
+                ? (data['message'] ?? 'Butir misi berhasil dihapus.')
+                : _extractErrorMessage(data, 'Gagal menghapus butir misi.'),
+      };
+    } catch (e) {
+      debugPrint('ApiService.deleteCmsMission error: $e');
+      return {'success': false, 'message': _formatConnectionError(e)};
+    }
+  }
+
+  Future<Map<String, dynamic>> updateCmsContact({
+    required String address,
+    required String phone,
+    required String whatsapp,
+    required String email,
+    required String operatingHours,
+    String? googleMapsUrl,
+    String? mapTitle,
+    String? mapAddress,
+    double? latitude,
+    double? longitude,
+    int? zoom,
+  }) async {
+    if (!hasToken) {
+      return {'success': false, 'message': 'Sesi Anda belum login.'};
+    }
+    try {
+      final response = await _runWithAutoHost(
+        (activeUrl) => http
+            .put(
+              Uri.parse('$activeUrl/cms/admin/contact'),
+              headers: _buildHeaders(),
+              body: jsonEncode({
+                'address': address,
+                'phone': phone,
+                'whatsapp': whatsapp,
+                'email': email,
+                'operating_hours': operatingHours,
+                if (googleMapsUrl != null) 'google_maps_url': googleMapsUrl,
+                if (mapTitle != null) 'map_title': mapTitle,
+                if (mapAddress != null) 'map_address': mapAddress,
+                if (latitude != null) 'latitude': latitude,
+                if (longitude != null) 'longitude': longitude,
+                if (zoom != null) 'zoom': zoom,
+              }),
+            )
+            .timeout(const Duration(seconds: 15)),
+      );
+      final data = _decodeJson(response.body);
+      final ok = _isOk(response, data);
+      return {
+        'success': ok,
+        'message':
+            ok
+                ? (data['message'] ?? 'Informasi kontak berhasil diperbarui.')
+                : _extractErrorMessage(data, 'Gagal memperbarui informasi kontak.'),
+        'data': data['data'],
+      };
+    } catch (e) {
+      debugPrint('ApiService.updateCmsContact error: $e');
+      return {'success': false, 'message': _formatConnectionError(e)};
+    }
+  }
+
+  Future<Map<String, dynamic>> postCmsMobileNews({
+    required String title,
+    required String category,
+    required String date,
+    String? location,
+    required String imageUrl,
+    String? description,
+    bool isFeatured = false,
+  }) =>
+      _postCmsMediaCollection(
+        endpoint: 'cms/admin/mobile-news',
+        uploadFolder: 'mobile_news',
+        defaultSuccess: 'Kabar & Info Desa berhasil dipublikasikan.',
+        defaultError: 'Gagal mempublikasikan kabar mobile.',
+        title: title,
+        category: category,
+        date: date,
+        location: location,
+        imageUrl: imageUrl,
+        description: description,
+        isFeatured: isFeatured,
+      );
+
+  Future<Map<String, dynamic>> updateCmsMobileNews({
+    required String id,
+    required String title,
+    required String category,
+    required String date,
+    String? location,
+    required String imageUrl,
+    String? description,
+    bool isFeatured = false,
+  }) =>
+      _updateCmsMediaCollection(
+        endpoint: 'cms/admin/mobile-news',
+        uploadFolder: 'mobile_news',
+        defaultSuccess: 'Kabar & Info Desa berhasil diperbarui.',
+        defaultError: 'Gagal memperbarui kabar mobile.',
+        id: id,
+        title: title,
+        category: category,
+        date: date,
+        location: location,
+        imageUrl: imageUrl,
+        description: description,
+        isFeatured: isFeatured,
+      );
+
+  Future<Map<String, dynamic>> deleteCmsMobileNews(String id) =>
+      _deleteCmsMediaCollection(
+        endpoint: 'cms/admin/mobile-news',
+        defaultSuccess: 'Kabar & Info Desa berhasil dihapus.',
+        defaultError: 'Gagal menghapus kabar mobile.',
+        id: id,
+      );
+
   Future<Map<String, dynamic>> postCmsGallery({
     required String title,
     required String category,
@@ -1531,17 +2008,78 @@ class ApiService {
     required String imageUrl,
     String? description,
     bool isFeatured = false,
+  }) =>
+      _postCmsMediaCollection(
+        endpoint: 'cms/admin/gallery',
+        uploadFolder: 'gallery',
+        defaultSuccess: 'Foto galeri berhasil ditambahkan.',
+        defaultError: 'Gagal mempublikasikan galeri.',
+        title: title,
+        category: category,
+        date: date,
+        location: location,
+        imageUrl: imageUrl,
+        description: description,
+        isFeatured: isFeatured,
+      );
+
+  Future<Map<String, dynamic>> updateCmsGallery({
+    required String id,
+    required String title,
+    required String category,
+    required String date,
+    String? location,
+    required String imageUrl,
+    String? description,
+    bool isFeatured = false,
+  }) =>
+      _updateCmsMediaCollection(
+        endpoint: 'cms/admin/gallery',
+        uploadFolder: 'gallery',
+        defaultSuccess: 'Galeri berhasil diperbarui.',
+        defaultError: 'Gagal memperbarui galeri.',
+        id: id,
+        title: title,
+        category: category,
+        date: date,
+        location: location,
+        imageUrl: imageUrl,
+        description: description,
+        isFeatured: isFeatured,
+      );
+
+  Future<Map<String, dynamic>> deleteCmsGallery(String id) =>
+      _deleteCmsMediaCollection(
+        endpoint: 'cms/admin/gallery',
+        defaultSuccess: 'Galeri berhasil dihapus.',
+        defaultError: 'Gagal menghapus galeri.',
+        id: id,
+      );
+
+  Future<Map<String, dynamic>> _postCmsMediaCollection({
+    required String endpoint,
+    required String uploadFolder,
+    required String defaultSuccess,
+    required String defaultError,
+    required String title,
+    required String category,
+    required String date,
+    String? location,
+    required String imageUrl,
+    String? description,
+    bool isFeatured = false,
   }) async {
-    if (!hasToken)
+    if (!hasToken) {
       return {'success': false, 'message': 'Sesi Anda belum login.'};
+    }
     try {
       String resolvedImageUrl = imageUrl;
       if (imageUrl.trim().startsWith('data:')) {
-        final uploadRes = await uploadCmsImage(imageUrl, folder: 'gallery');
+        final uploadRes = await uploadCmsImage(imageUrl, folder: uploadFolder);
         if (uploadRes['success'] != true || uploadRes['url'] == null) {
           return {
             'success': false,
-            'message': uploadRes['message'] ?? 'Gagal mengunggah foto galeri.',
+            'message': uploadRes['message'] ?? 'Gagal mengunggah foto.',
           };
         }
         resolvedImageUrl = uploadRes['url'].toString();
@@ -1550,7 +2088,7 @@ class ApiService {
       final response = await _runWithAutoHost(
         (activeUrl) => http
             .post(
-              Uri.parse('$activeUrl/cms/admin/gallery'),
+              Uri.parse('$activeUrl/$endpoint'),
               headers: _buildHeaders(),
               body: jsonEncode({
                 'title': title,
@@ -1571,25 +2109,96 @@ class ApiService {
         'success': ok,
         'message':
             ok
-                ? (data['message'] ??
-                    'Berita kegiatan berhasil dipublikasikan.')
-                : _extractErrorMessage(data, 'Gagal mempublikasikan galeri.'),
+                ? (data['message'] ?? defaultSuccess)
+                : _extractErrorMessage(data, defaultError),
         'data': data['data'],
       };
     } catch (e) {
-      debugPrint('ApiService.postCmsGallery error: $e');
+      debugPrint('ApiService._postCmsMediaCollection ($endpoint) error: $e');
       return {'success': false, 'message': _formatConnectionError(e)};
     }
   }
 
-  Future<Map<String, dynamic>> deleteCmsGallery(String id) async {
-    if (!hasToken)
+  Future<Map<String, dynamic>> _updateCmsMediaCollection({
+    required String endpoint,
+    required String uploadFolder,
+    required String defaultSuccess,
+    required String defaultError,
+    required String id,
+    required String title,
+    required String category,
+    required String date,
+    String? location,
+    required String imageUrl,
+    String? description,
+    bool isFeatured = false,
+  }) async {
+    if (!hasToken) {
       return {'success': false, 'message': 'Sesi Anda belum login.'};
+    }
     try {
+      String resolvedImageUrl = imageUrl;
+      if (imageUrl.trim().startsWith('data:')) {
+        final uploadRes = await uploadCmsImage(imageUrl, folder: uploadFolder);
+        if (uploadRes['success'] != true || uploadRes['url'] == null) {
+          return {
+            'success': false,
+            'message': uploadRes['message'] ?? 'Gagal mengunggah foto.',
+          };
+        }
+        resolvedImageUrl = uploadRes['url'].toString();
+      }
+
+      final encodedId = Uri.encodeComponent(id);
+      final response = await _runWithAutoHost(
+        (activeUrl) => http
+            .put(
+              Uri.parse('$activeUrl/$endpoint/$encodedId'),
+              headers: _buildHeaders(),
+              body: jsonEncode({
+                'title': title,
+                'category': category,
+                'date': date,
+                'location': location ?? 'Indramayu',
+                'image_url': resolvedImageUrl,
+                'description': description ?? '',
+                'is_featured': isFeatured,
+              }),
+            )
+            .timeout(const Duration(seconds: 15)),
+      );
+
+      final data = _decodeJson(response.body);
+      final ok = _isOk(response, data);
+      return {
+        'success': ok,
+        'message':
+            ok
+                ? (data['message'] ?? defaultSuccess)
+                : _extractErrorMessage(data, defaultError),
+        'data': data['data'],
+      };
+    } catch (e) {
+      debugPrint('ApiService._updateCmsMediaCollection ($endpoint) error: $e');
+      return {'success': false, 'message': _formatConnectionError(e)};
+    }
+  }
+
+  Future<Map<String, dynamic>> _deleteCmsMediaCollection({
+    required String endpoint,
+    required String defaultSuccess,
+    required String defaultError,
+    required String id,
+  }) async {
+    if (!hasToken) {
+      return {'success': false, 'message': 'Sesi Anda belum login.'};
+    }
+    try {
+      final encodedId = Uri.encodeComponent(id);
       final response = await _runWithAutoHost(
         (activeUrl) => http
             .delete(
-              Uri.parse('$activeUrl/cms/admin/gallery/$id'),
+              Uri.parse('$activeUrl/$endpoint/$encodedId'),
               headers: _buildHeaders(),
             )
             .timeout(const Duration(seconds: 10)),
@@ -1601,11 +2210,11 @@ class ApiService {
         'success': ok,
         'message':
             ok
-                ? (data['message'] ?? 'Berita/galeri berhasil dihapus.')
-                : _extractErrorMessage(data, 'Gagal menghapus galeri.'),
+                ? (data['message'] ?? defaultSuccess)
+                : _extractErrorMessage(data, defaultError),
       };
     } catch (e) {
-      debugPrint('ApiService.deleteCmsGallery error: $e');
+      debugPrint('ApiService._deleteCmsMediaCollection ($endpoint) error: $e');
       return {'success': false, 'message': _formatConnectionError(e)};
     }
   }
@@ -1656,14 +2265,64 @@ class ApiService {
     }
   }
 
+  Future<Map<String, dynamic>> updateCmsService({
+    required String id,
+    required String code,
+    required String tag,
+    required String title,
+    required String description,
+    List<String>? points,
+    required String footerNote,
+    int? orderIndex,
+  }) async {
+    if (!hasToken) {
+      return {'success': false, 'message': 'Sesi Anda belum login.'};
+    }
+    try {
+      final encodedId = Uri.encodeComponent(id);
+      final response = await _runWithAutoHost(
+        (activeUrl) => http
+            .put(
+              Uri.parse('$activeUrl/cms/admin/services/$encodedId'),
+              headers: _buildHeaders(),
+              body: jsonEncode({
+                'code': code,
+                'tag': tag,
+                'title': title,
+                'description': description,
+                'points': points ?? [],
+                'footer_note': footerNote,
+                if (orderIndex != null) 'order_index': orderIndex,
+              }),
+            )
+            .timeout(const Duration(seconds: 12)),
+      );
+
+      final data = _decodeJson(response.body);
+      final ok = _isOk(response, data);
+      return {
+        'success': ok,
+        'message':
+            ok
+                ? (data['message'] ?? 'Layanan berhasil diperbarui.')
+                : _extractErrorMessage(data, 'Gagal memperbarui layanan CMS.'),
+        'data': data['data'],
+      };
+    } catch (e) {
+      debugPrint('ApiService.updateCmsService error: $e');
+      return {'success': false, 'message': _formatConnectionError(e)};
+    }
+  }
+
   Future<Map<String, dynamic>> deleteCmsService(String id) async {
     if (!hasToken)
       return {'success': false, 'message': 'Sesi Anda belum login.'};
     try {
+      final encodedId = Uri.encodeComponent(id);
       final response = await _runWithAutoHost(
         (activeUrl) => http
             .delete(
-              Uri.parse('$activeUrl/cms/admin/services/$id'),
+              Uri.parse('$activeUrl/cms/admin/services/$encodedId'),
               headers: _buildHeaders(),
             )
             .timeout(const Duration(seconds: 10)),
@@ -1680,6 +2339,273 @@ class ApiService {
       };
     } catch (e) {
       debugPrint('ApiService.deleteCmsService error: $e');
+      return {'success': false, 'message': _formatConnectionError(e)};
+    }
+  }
+
+  Future<Map<String, dynamic>> postCmsFaq({
+    required String question,
+    required String answer,
+  }) async {
+    if (!hasToken) {
+      return {'success': false, 'message': 'Sesi Anda belum login.'};
+    }
+    try {
+      final response = await _runWithAutoHost(
+        (activeUrl) => http
+            .post(
+              Uri.parse('$activeUrl/cms/admin/faqs'),
+              headers: _buildHeaders(),
+              body: jsonEncode({
+                'question': question,
+                'answer': answer,
+              }),
+            )
+            .timeout(const Duration(seconds: 12)),
+      );
+      final data = _decodeJson(response.body);
+      final ok = _isOk(response, data);
+      return {
+        'success': ok,
+        'message':
+            ok
+                ? (data['message'] ?? 'FAQ berhasil ditambahkan.')
+                : _extractErrorMessage(data, 'Gagal menambahkan FAQ.'),
+        'data': data['data'],
+      };
+    } catch (e) {
+      debugPrint('ApiService.postCmsFaq error: $e');
+      return {'success': false, 'message': _formatConnectionError(e)};
+    }
+  }
+
+  Future<Map<String, dynamic>> updateCmsFaq({
+    required String id,
+    required String question,
+    required String answer,
+  }) async {
+    if (!hasToken) {
+      return {'success': false, 'message': 'Sesi Anda belum login.'};
+    }
+    try {
+      final encodedId = Uri.encodeComponent(id);
+      final response = await _runWithAutoHost(
+        (activeUrl) => http
+            .put(
+              Uri.parse('$activeUrl/cms/admin/faqs/$encodedId'),
+              headers: _buildHeaders(),
+              body: jsonEncode({
+                'question': question,
+                'answer': answer,
+              }),
+            )
+            .timeout(const Duration(seconds: 12)),
+      );
+      final data = _decodeJson(response.body);
+      final ok = _isOk(response, data);
+      return {
+        'success': ok,
+        'message':
+            ok
+                ? (data['message'] ?? 'FAQ berhasil diperbarui.')
+                : _extractErrorMessage(data, 'Gagal memperbarui FAQ.'),
+        'data': data['data'],
+      };
+    } catch (e) {
+      debugPrint('ApiService.updateCmsFaq error: $e');
+      return {'success': false, 'message': _formatConnectionError(e)};
+    }
+  }
+
+  Future<Map<String, dynamic>> deleteCmsFaq(String id) async {
+    if (!hasToken) {
+      return {'success': false, 'message': 'Sesi Anda belum login.'};
+    }
+    try {
+      final encodedId = Uri.encodeComponent(id);
+      final response = await _runWithAutoHost(
+        (activeUrl) => http
+            .delete(
+              Uri.parse('$activeUrl/cms/admin/faqs/$encodedId'),
+              headers: _buildHeaders(),
+            )
+            .timeout(const Duration(seconds: 10)),
+      );
+      final data = _decodeJson(response.body);
+      final ok = _isOk(response, data);
+      return {
+        'success': ok,
+        'message':
+            ok
+                ? (data['message'] ?? 'FAQ berhasil dihapus.')
+                : _extractErrorMessage(data, 'Gagal menghapus FAQ.'),
+      };
+    } catch (e) {
+      debugPrint('ApiService.deleteCmsFaq error: $e');
+      return {'success': false, 'message': _formatConnectionError(e)};
+    }
+  }
+
+  Future<Map<String, dynamic>> postCmsOfficer({
+    required String fullName,
+    required String positionTitle,
+    required String role,
+    String? roleTag,
+    String? avatarUrl,
+    String? duty,
+    String? skNumber,
+    int? termStartYear,
+    int? termEndYear,
+    bool isPublicDisplayed = true,
+    String status = 'ACTIVE',
+  }) async {
+    if (!hasToken) {
+      return {'success': false, 'message': 'Sesi Anda belum login.'};
+    }
+    try {
+      String? resolvedAvatar = avatarUrl;
+      if (avatarUrl != null && avatarUrl.trim().startsWith('data:')) {
+        final uploadRes = await uploadCmsImage(avatarUrl, folder: 'officers');
+        if (uploadRes['success'] != true || uploadRes['url'] == null) {
+          return {
+            'success': false,
+            'message': uploadRes['message'] ?? 'Gagal mengunggah foto pengurus.',
+          };
+        }
+        resolvedAvatar = uploadRes['url'].toString();
+      }
+
+      final response = await _runWithAutoHost(
+        (activeUrl) => http
+            .post(
+              Uri.parse('$activeUrl/cms/admin/officers'),
+              headers: _buildHeaders(),
+              body: jsonEncode({
+                'fullName': fullName,
+                'positionTitle': positionTitle,
+                'role': role,
+                if (roleTag != null && roleTag.isNotEmpty) 'roleTag': roleTag,
+                if (resolvedAvatar != null && resolvedAvatar.isNotEmpty)
+                  'avatarUrl': resolvedAvatar,
+                if (duty != null) 'duty': duty,
+                if (skNumber != null) 'skNumber': skNumber,
+                if (termStartYear != null) 'termStartYear': termStartYear,
+                if (termEndYear != null) 'termEndYear': termEndYear,
+                'isPublicDisplayed': isPublicDisplayed,
+                'status': status,
+              }),
+            )
+            .timeout(const Duration(seconds: 15)),
+      );
+      final data = _decodeJson(response.body);
+      final ok = _isOk(response, data);
+      return {
+        'success': ok,
+        'message':
+            ok
+                ? (data['message'] ?? 'Pengurus berhasil ditambahkan.')
+                : _extractErrorMessage(data, 'Gagal menambahkan pengurus CMS.'),
+        'data': data['data'],
+      };
+    } catch (e) {
+      debugPrint('ApiService.postCmsOfficer error: $e');
+      return {'success': false, 'message': _formatConnectionError(e)};
+    }
+  }
+
+  Future<Map<String, dynamic>> updateCmsOfficer({
+    required String id,
+    required String fullName,
+    required String positionTitle,
+    required String role,
+    String? roleTag,
+    String? avatarUrl,
+    String? duty,
+    String? skNumber,
+    int? termStartYear,
+    int? termEndYear,
+    bool isPublicDisplayed = true,
+    String status = 'ACTIVE',
+  }) async {
+    if (!hasToken) {
+      return {'success': false, 'message': 'Sesi Anda belum login.'};
+    }
+    try {
+      String? resolvedAvatar = avatarUrl;
+      if (avatarUrl != null && avatarUrl.trim().startsWith('data:')) {
+        final uploadRes = await uploadCmsImage(avatarUrl, folder: 'officers');
+        if (uploadRes['success'] != true || uploadRes['url'] == null) {
+          return {
+            'success': false,
+            'message': uploadRes['message'] ?? 'Gagal mengunggah foto pengurus.',
+          };
+        }
+        resolvedAvatar = uploadRes['url'].toString();
+      }
+
+      final encodedId = Uri.encodeComponent(id);
+      final response = await _runWithAutoHost(
+        (activeUrl) => http
+            .put(
+              Uri.parse('$activeUrl/cms/admin/officers/$encodedId'),
+              headers: _buildHeaders(),
+              body: jsonEncode({
+                'fullName': fullName,
+                'positionTitle': positionTitle,
+                'role': role,
+                if (roleTag != null) 'roleTag': roleTag,
+                if (resolvedAvatar != null) 'avatarUrl': resolvedAvatar,
+                if (duty != null) 'duty': duty,
+                if (skNumber != null) 'skNumber': skNumber,
+                if (termStartYear != null) 'termStartYear': termStartYear,
+                if (termEndYear != null) 'termEndYear': termEndYear,
+                'isPublicDisplayed': isPublicDisplayed,
+                'status': status,
+              }),
+            )
+            .timeout(const Duration(seconds: 15)),
+      );
+      final data = _decodeJson(response.body);
+      final ok = _isOk(response, data);
+      return {
+        'success': ok,
+        'message':
+            ok
+                ? (data['message'] ?? 'Pengurus berhasil diperbarui.')
+                : _extractErrorMessage(data, 'Gagal memperbarui pengurus CMS.'),
+        'data': data['data'],
+      };
+    } catch (e) {
+      debugPrint('ApiService.updateCmsOfficer error: $e');
+      return {'success': false, 'message': _formatConnectionError(e)};
+    }
+  }
+
+  Future<Map<String, dynamic>> deleteCmsOfficer(String id) async {
+    if (!hasToken) {
+      return {'success': false, 'message': 'Sesi Anda belum login.'};
+    }
+    try {
+      final encodedId = Uri.encodeComponent(id);
+      final response = await _runWithAutoHost(
+        (activeUrl) => http
+            .delete(
+              Uri.parse('$activeUrl/cms/admin/officers/$encodedId'),
+              headers: _buildHeaders(),
+            )
+            .timeout(const Duration(seconds: 10)),
+      );
+      final data = _decodeJson(response.body);
+      final ok = _isOk(response, data);
+      return {
+        'success': ok,
+        'message':
+            ok
+                ? (data['message'] ?? 'Pengurus berhasil dihapus.')
+                : _extractErrorMessage(data, 'Gagal menghapus pengurus CMS.'),
+      };
+    } catch (e) {
+      debugPrint('ApiService.deleteCmsOfficer error: $e');
       return {'success': false, 'message': _formatConnectionError(e)};
     }
   }
@@ -1723,8 +2649,9 @@ class ApiService {
                 'description': description,
                 'cta_text': ctaText,
                 'image_url': resolvedImageUrl,
-                'member_count_badge': memberCountBadge ?? '500+ Anggota Aktif',
-                'tagline_badge': taglineBadge ?? 'Berizin Kemenkop UKM',
+                if (memberCountBadge != null)
+                  'member_count_badge': memberCountBadge,
+                if (taglineBadge != null) 'tagline_badge': taglineBadge,
               }),
             )
             .timeout(const Duration(seconds: 15)),
@@ -1778,59 +2705,53 @@ class ApiService {
   }) async {
     if (!hasToken) return [];
     try {
-      final queryParams = <String, String>{'per_page': '200'};
+      final queryParams = <String, String>{};
       if (status != null && status.isNotEmpty) queryParams['status'] = status;
       if (search != null && search.isNotEmpty) queryParams['search'] = search;
-      final response = await _runWithAutoHost((activeUrl) {
-        final uri = Uri.parse(
-          '$activeUrl/anggota',
-        ).replace(queryParameters: queryParams);
-        return http
-            .get(uri, headers: _buildHeaders())
-            .timeout(const Duration(seconds: 12));
-      });
-      final body = _decodeJson(response.body);
-      if (_isOk(response, body)) {
-        return _extractList(body).map((raw) {
-          final st =
-              (raw['status_keanggotaan'] ?? raw['status'] ?? '')
-                  .toString()
-                  .toLowerCase()
-                  .trim();
-          final totalSp = _parseIntAmount(raw['total_simpanan_pokok']);
-          String normalizedStatus = 'PENDING_VERIFICATION';
-          if (st == 'aktif' || st == 'active') {
-            normalizedStatus = 'ACTIVE';
-          } else if (st == 'menunggu_sp' || st == 'payment_pending') {
-            normalizedStatus = 'PAYMENT_PENDING';
-          } else if (st == 'keluar' || st == 'inactive') {
-            normalizedStatus = 'INACTIVE';
-          }
-          return {
-            ...raw,
-            'id': (raw['id_anggota'] ?? raw['id'] ?? '').toString(),
-            'fullName':
-                (raw['nama_lengkap'] ?? raw['fullName'] ?? 'Anggota')
-                    .toString(),
-            'memberNumber':
-                (raw['nomor_anggota'] ??
-                        raw['nomor_register'] ??
-                        raw['memberNumber'] ??
-                        'CALON ANGGOTA')
-                    .toString(),
-            'nik': (raw['nik'] ?? '-').toString(),
-            'phone': (raw['nomor_telepon'] ?? raw['phone'] ?? '-').toString(),
-            'address': (raw['alamat'] ?? raw['address'] ?? '-').toString(),
-            'occupation':
-                (raw['pekerjaan'] ?? raw['occupation'] ?? 'Purna PMI')
-                    .toString(),
-            'status': normalizedStatus,
-            'isSimpananPokokPaid': totalSp >= 100000 || st == 'aktif',
-            'simpananPokokPaidAmount': totalSp,
-            'totalPokokWajib': totalSp,
-          };
-        }).toList();
-      }
+      final rawRows = await _fetchAllPaginated(
+        path: '/anggota',
+        query: queryParams,
+        perPage: 200,
+      );
+      return rawRows.map((raw) {
+        final st =
+            (raw['status_keanggotaan'] ?? raw['status'] ?? '')
+                .toString()
+                .toLowerCase()
+                .trim();
+        final totalSp = _parseIntAmount(raw['total_simpanan_pokok']);
+        String normalizedStatus = 'PENDING_VERIFICATION';
+        if (st == 'aktif' || st == 'active') {
+          normalizedStatus = 'ACTIVE';
+        } else if (st == 'menunggu_sp' || st == 'payment_pending') {
+          normalizedStatus = 'PAYMENT_PENDING';
+        } else if (st == 'keluar' || st == 'inactive') {
+          normalizedStatus = 'INACTIVE';
+        }
+        return {
+          ...raw,
+          'id': (raw['id_anggota'] ?? raw['id'] ?? '').toString(),
+          'fullName':
+              (raw['nama_lengkap'] ?? raw['fullName'] ?? 'Anggota')
+                  .toString(),
+          'memberNumber':
+              (raw['nomor_anggota'] ??
+                      raw['nomor_register'] ??
+                      raw['memberNumber'] ??
+                      'CALON ANGGOTA')
+                  .toString(),
+          'nik': (raw['nik'] ?? '-').toString(),
+          'phone': (raw['nomor_telepon'] ?? raw['phone'] ?? '-').toString(),
+          'address': (raw['alamat'] ?? raw['address'] ?? '-').toString(),
+          'occupation':
+              (raw['pekerjaan'] ?? raw['occupation'] ?? 'Purna PMI')
+                  .toString(),
+          'status': normalizedStatus,
+          'isSimpananPokokPaid': totalSp >= 100000 || st == 'aktif',
+          'simpananPokokPaidAmount': totalSp,
+          'totalPokokWajib': totalSp,
+        };
+      }).toList();
     } catch (e) {
       debugPrint('ApiService.getAdminMembers error: $e');
     }
@@ -2112,73 +3033,67 @@ class ApiService {
   Future<List<Map<String, dynamic>>> getAdminSavings({String? type}) async {
     if (!hasToken) return [];
     try {
-      final qp = <String, String>{'per_page': '200'};
+      final qp = <String, String>{};
       if (type != null && type.isNotEmpty) qp['kode'] = type;
-      final response = await _runWithAutoHost((activeUrl) {
-        final uri = Uri.parse(
-          '$activeUrl/transaksi-simpanan',
-        ).replace(queryParameters: qp);
-        return http
-            .get(uri, headers: _buildHeaders())
-            .timeout(const Duration(seconds: 12));
-      });
-      final body = _decodeJson(response.body);
-      if (_isOk(response, body)) {
-        return _extractList(body).map((raw) {
-          final anggota =
-              raw['anggota'] is Map
-                  ? Map<String, dynamic>.from(raw['anggota'] as Map)
-                  : <String, dynamic>{};
-          final simpanan =
-              raw['simpanan'] is Map
-                  ? Map<String, dynamic>.from(raw['simpanan'] as Map)
-                  : <String, dynamic>{};
-          final jenis =
-              simpanan['jenis_simpanan'] is Map
-                  ? Map<String, dynamic>.from(simpanan['jenis_simpanan'] as Map)
-                  : (simpanan['jenisSimpanan'] is Map
-                      ? Map<String, dynamic>.from(
-                        simpanan['jenisSimpanan'] as Map,
-                      )
-                      : <String, dynamic>{});
-          final st = (raw['status'] ?? '').toString().toLowerCase().trim();
-          String normalizedStatus = 'CONFIRMED';
-          if (st == 'menunggu' ||
-              st == 'pending' ||
-              st == 'pending_verifikasi') {
-            normalizedStatus = 'PENDING';
-          } else if (st == 'ditolak' || st == 'rejected') {
-            normalizedStatus = 'REJECTED';
-          }
-          return {
-            ...raw,
-            'id': (raw['id_transaksi_simpanan'] ?? raw['id'] ?? '').toString(),
-            'memberId':
-                (raw['id_anggota'] ?? anggota['id_anggota'] ?? '').toString(),
-            'memberName':
-                (anggota['nama_lengkap'] ?? raw['memberName'] ?? 'Anggota')
-                    .toString(),
-            'memberNumber':
-                (anggota['nomor_anggota'] ??
-                        anggota['nomor_register'] ??
-                        raw['memberNumber'] ??
-                        '-')
-                    .toString(),
-            'type':
-                (jenis['kode'] ?? raw['type'] ?? 'SUKARELA')
-                    .toString()
-                    .toUpperCase(),
-            'typeName': (jenis['nama'] ?? 'Simpanan').toString(),
-            'transactionKind': (raw['jenis_transaksi'] ?? 'setor').toString(),
-            'amount': _parseIntAmount(raw['nominal'] ?? raw['amount']),
-            'status': normalizedStatus,
-            'transactionDate': _extractDateOnly(
-              raw['tanggal_pembayaran'] ?? raw['created_at'],
-            ),
-            'notes': (raw['catatan'] ?? raw['notes'] ?? '').toString(),
-          };
-        }).toList();
-      }
+      final rawRows = await _fetchAllPaginated(
+        path: '/transaksi-simpanan',
+        query: qp,
+        perPage: 200,
+      );
+      return rawRows.map((raw) {
+        final anggota =
+            raw['anggota'] is Map
+                ? Map<String, dynamic>.from(raw['anggota'] as Map)
+                : <String, dynamic>{};
+        final simpanan =
+            raw['simpanan'] is Map
+                ? Map<String, dynamic>.from(raw['simpanan'] as Map)
+                : <String, dynamic>{};
+        final jenis =
+            simpanan['jenis_simpanan'] is Map
+                ? Map<String, dynamic>.from(simpanan['jenis_simpanan'] as Map)
+                : (simpanan['jenisSimpanan'] is Map
+                    ? Map<String, dynamic>.from(
+                      simpanan['jenisSimpanan'] as Map,
+                    )
+                    : <String, dynamic>{});
+        final st = (raw['status'] ?? '').toString().toLowerCase().trim();
+        String normalizedStatus = 'CONFIRMED';
+        if (st == 'menunggu' ||
+            st == 'pending' ||
+            st == 'pending_verifikasi') {
+          normalizedStatus = 'PENDING';
+        } else if (st == 'ditolak' || st == 'rejected') {
+          normalizedStatus = 'REJECTED';
+        }
+        return {
+          ...raw,
+          'id': (raw['id_transaksi_simpanan'] ?? raw['id'] ?? '').toString(),
+          'memberId':
+              (raw['id_anggota'] ?? anggota['id_anggota'] ?? '').toString(),
+          'memberName':
+              (anggota['nama_lengkap'] ?? raw['memberName'] ?? 'Anggota')
+                  .toString(),
+          'memberNumber':
+              (anggota['nomor_anggota'] ??
+                      anggota['nomor_register'] ??
+                      raw['memberNumber'] ??
+                      '-')
+                  .toString(),
+          'type':
+              (jenis['kode'] ?? raw['type'] ?? 'SUKARELA')
+                  .toString()
+                  .toUpperCase(),
+          'typeName': (jenis['nama'] ?? 'Simpanan').toString(),
+          'transactionKind': (raw['jenis_transaksi'] ?? 'setor').toString(),
+          'amount': _parseIntAmount(raw['nominal'] ?? raw['amount']),
+          'status': normalizedStatus,
+          'transactionDate': _extractDateOnly(
+            raw['tanggal_pembayaran'] ?? raw['created_at'],
+          ),
+          'notes': (raw['catatan'] ?? raw['notes'] ?? '').toString(),
+        };
+      }).toList();
     } catch (e) {
       debugPrint('ApiService.getAdminSavings error: $e');
     }
@@ -2528,49 +3443,73 @@ class ApiService {
     return [];
   }
 
+  Future<List<Map<String, dynamic>>> getCashBankAccounts() async {
+    if (!hasToken) return [];
+    try {
+      final rawRows = await _fetchAllPaginated(
+        path: '/akun-kas-bank',
+        perPage: 100,
+      );
+      return rawRows.map((raw) {
+        return {
+          ...raw,
+          'id': (raw['id_akun_kas_bank'] ?? raw['id'] ?? '').toString(),
+          'type': (raw['jenis'] ?? raw['type'] ?? 'CASH').toString(),
+          'openingBalance': _parseIntAmount(
+            raw['saldo_awal'] ?? raw['openingBalance'],
+          ),
+        };
+      }).toList();
+    } catch (e) {
+      debugPrint('ApiService.getCashBankAccounts error: $e');
+    }
+    return [];
+  }
+
   Future<List<Map<String, dynamic>>> getCashTransactions() async {
     if (!hasToken) return [];
     try {
-      final response = await _runWithAutoHost(
-        (activeUrl) => http
-            .get(
-              Uri.parse('$activeUrl/transaksi-keuangan?per_page=100'),
-              headers: _buildHeaders(),
-            )
-            .timeout(const Duration(seconds: 12)),
+      final rawRows = await _fetchAllPaginated(
+        path: '/transaksi-keuangan',
+        perPage: 100,
       );
-      final body = _decodeJson(response.body);
-      if (_isOk(response, body)) {
-        return _extractList(body).map((raw) {
-          final kat =
-              raw['kategori'] is Map
-                  ? Map<String, dynamic>.from(raw['kategori'] as Map)
-                  : <String, dynamic>{};
-          final arah =
-              (kat['arah_transaksi'] ?? 'masuk')
-                  .toString()
-                  .toLowerCase()
-                  .trim();
-          final type = arah == 'keluar' ? 'OUT' : 'IN';
-          return {
-            ...raw,
-            'id': (raw['id_transaksi_keuangan'] ?? raw['id'] ?? '').toString(),
-            'type': type,
-            'amount': _parseIntAmount(raw['nominal'] ?? raw['amount']),
-            'description':
-                (raw['deskripsi'] ??
-                        kat['nama'] ??
-                        raw['nomor_transaksi'] ??
-                        '-')
-                    .toString(),
-            'category':
-                (kat['nama'] ?? kat['kode'] ?? 'OPERASIONAL').toString(),
-            'transactionDate': _extractDateOnly(
-              raw['tanggal_transaksi'] ?? raw['created_at'],
-            ),
-          };
-        }).toList();
-      }
+      return rawRows.map((raw) {
+        final kat =
+            raw['kategori'] is Map
+                ? Map<String, dynamic>.from(raw['kategori'] as Map)
+                : <String, dynamic>{};
+        final arah =
+            (kat['arah_transaksi'] ?? raw['arah_transaksi'] ?? 'masuk')
+                .toString()
+                .toLowerCase()
+                .trim();
+        final String type;
+        if (arah == 'mutasi' || arah == 'transfer') {
+          type = 'TRANSFER';
+        } else if (arah == 'keluar' || arah == 'expense') {
+          type = 'OUT';
+        } else {
+          type = 'IN';
+        }
+        return {
+          ...raw,
+          'id': (raw['id_transaksi_keuangan'] ?? raw['id'] ?? '').toString(),
+          'type': type,
+          'status': (raw['status'] ?? 'dibukukan').toString(),
+          'amount': _parseIntAmount(raw['nominal'] ?? raw['amount']),
+          'description':
+              (raw['deskripsi'] ??
+                      kat['nama'] ??
+                      raw['nomor_transaksi'] ??
+                      '-')
+                  .toString(),
+          'category':
+              (kat['nama'] ?? kat['kode'] ?? 'OPERASIONAL').toString(),
+          'transactionDate': _extractDateOnly(
+            raw['tanggal_transaksi'] ?? raw['created_at'],
+          ),
+        };
+      }).toList();
     } catch (e) {
       debugPrint('ApiService.getCashTransactions error: $e');
     }

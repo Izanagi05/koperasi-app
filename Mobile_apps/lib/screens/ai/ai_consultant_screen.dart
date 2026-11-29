@@ -96,7 +96,7 @@ class _AiConsultantScreenState extends State<AiConsultantScreen> {
       context: context,
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       builder: (ctx) {
         return SafeArea(
@@ -108,10 +108,10 @@ class _AiConsultantScreenState extends State<AiConsultantScreen> {
               children: [
                 Center(
                   child: Container(
-                    width: 40,
+                    width: 42,
                     height: 4,
                     decoration: BoxDecoration(
-                      color: const Color(0xFFE5E7EB),
+                      color: AppColors.cardBorder,
                       borderRadius: BorderRadius.circular(2),
                     ),
                   ),
@@ -175,6 +175,7 @@ class _AiConsultantScreenState extends State<AiConsultantScreen> {
       appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 0,
+        scrolledUnderElevation: 0.5,
         title: Row(
           children: [
             InkWell(
@@ -183,18 +184,18 @@ class _AiConsultantScreenState extends State<AiConsultantScreen> {
                 initialState: KikoState.aiConsultant,
                 memberName: widget.appState.member?.fullName.split(' ').first ?? 'Anggota',
               ),
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(12),
               child: Container(
-                width: 34,
-                height: 34,
+                width: 38,
+                height: 38,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF1F5F9),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                  color: AppColors.primaryLight,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppColors.primaryBorder),
                 ),
                 child: const Icon(
                   Icons.auto_awesome_rounded,
-                  size: 18,
+                  size: 19,
                   color: AppColors.primary,
                 ),
               ),
@@ -203,15 +204,21 @@ class _AiConsultantScreenState extends State<AiConsultantScreen> {
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                children: const [
+                children: [
                   Text(
                     'Sahabat AI Usaha',
-                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.dark),
+                    style: iOSTypography.headline(
+                      color: AppColors.dark,
+                      weight: FontWeight.w700,
+                    ),
                     overflow: TextOverflow.ellipsis,
                   ),
                   Text(
                     'Konsultan Bisnis & Kas PMI Purna',
-                    style: TextStyle(fontSize: 10, color: AppColors.mutedText),
+                    style: iOSTypography.caption2(
+                      color: AppColors.mutedText,
+                      weight: FontWeight.w500,
+                    ),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ],
@@ -220,20 +227,28 @@ class _AiConsultantScreenState extends State<AiConsultantScreen> {
           ],
         ),
         automaticallyImplyLeading: false,
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1, color: AppColors.cardBorder),
+        ),
         actions: [
           Padding(
-            padding: const EdgeInsets.only(right: 10),
-            child: InkWell(
-              onTap: _showStylePickerSheet,
-              borderRadius: BorderRadius.circular(12),
-              child: Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF1F5F9),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
+            padding: const EdgeInsets.only(right: 12),
+            child: Tooltip(
+              message: 'Gaya Bahasa AI',
+              child: InkWell(
+                onTap: _showStylePickerSheet,
+                borderRadius: BorderRadius.circular(12),
+                child: Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: AppColors.background,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: AppColors.cardBorder),
+                  ),
+                  child: const Icon(Icons.tune_rounded, color: AppColors.textMain, size: 19),
                 ),
-                child: const Icon(Icons.tune_rounded, color: AppColors.textMain, size: 18),
               ),
             ),
           ),
@@ -288,15 +303,15 @@ class _AiConsultantScreenState extends State<AiConsultantScreen> {
                 return Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 4),
                   child: ActionChip(
-                    avatar: Icon(chipIcon, size: 14, color: AppColors.mutedText),
+                    avatar: Icon(chipIcon, size: 15, color: AppColors.primary),
                     label: Text(item['label'] as String),
                     labelStyle: const TextStyle(
-                      fontSize: 11,
+                      fontSize: 11.5,
                       fontWeight: FontWeight.w600,
                       color: AppColors.dark,
                     ),
                     backgroundColor: Colors.white,
-                    side: const BorderSide(color: Color(0xFFE2E8F0)),
+                    side: const BorderSide(color: AppColors.cardBorder),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
                     onPressed: () => _sendMessage(item['prompt'] as String),
                   ),
@@ -417,7 +432,7 @@ class _AiConsultantScreenState extends State<AiConsultantScreen> {
                 FormattedAiText(
                   text: msg.text,
                   style: TextStyle(
-                    fontSize: 12,
+                    fontSize: 13,
                     color: isUser ? Colors.white : AppColors.dark,
                     height: 1.45,
                   ),
@@ -430,7 +445,7 @@ class _AiConsultantScreenState extends State<AiConsultantScreen> {
                   child: Text(
                     msg.timestamp,
                     style: TextStyle(
-                      fontSize: 8,
+                      fontSize: 9.5,
                       color: isUser ? Colors.white70 : AppColors.lightText,
                     ),
                   ),
@@ -448,13 +463,13 @@ class _AiConsultantScreenState extends State<AiConsultantScreen> {
               children: msg.quickReplies!.map((qr) {
                 return InkWell(
                   onTap: () => _sendMessage(qr),
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(14),
                   child: Container(
                     padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                        const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
                     decoration: BoxDecoration(
                       color: Colors.white,
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(14),
                       border: Border.all(color: AppColors.primaryBorder),
                     ),
                     child: Row(
@@ -467,7 +482,7 @@ class _AiConsultantScreenState extends State<AiConsultantScreen> {
                           child: Text(
                             qr,
                             style: const TextStyle(
-                              fontSize: 10,
+                              fontSize: 11,
                               fontWeight: FontWeight.w700,
                               color: AppColors.primary,
                             ),

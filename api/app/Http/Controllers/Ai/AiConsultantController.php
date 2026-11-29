@@ -7,6 +7,7 @@ use App\Models\Pinjaman\JenisPinjaman;
 use App\Models\Pinjaman\Pinjaman;
 use App\Models\Simpanan\JenisSimpanan;
 use App\Models\Simpanan\TransaksiSimpanan;
+use App\Services\CmsAiAssistantService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
@@ -352,6 +353,38 @@ class AiConsultantController extends Controller
             'summaryNote' => 'Layanan Gemini Vision sementara tidak terjangkau. Bukti tetap dapat dikirim untuk diverifikasi bendahara.',
             'source' => 'ocr-unavailable-fallback',
         ]);
+    }
+
+    /**
+     * Endpoint Asisten Konten CMS Pengurus (Opsi A Hybrid: teks terstruktur + generate/rekomendasi foto).
+     */
+    public function cmsAssistant(Request $request, CmsAiAssistantService $assistantService): JsonResponse
+    {
+        $validated = $request->validate([
+            'prompt' => ['required', 'string', 'max:1500'],
+            'target' => ['nullable', 'string', 'in:notification,news,hero,service,faq,general'],
+            'generate_image' => ['nullable', 'boolean'],
+            'history' => ['nullable', 'array', 'max:12'],
+        ]);
+
+        $user = auth('api')->user() ?? $request->user('api');
+        $user?->loadMissing('peran');
+        $roleName = (string) ($user?->peran?->nama ?? 'pengurus');
+
+        $target = (string) ($validated['target'] ?? 'news');
+        $generateImage = array_key_exists('generate_image', $validated)
+            ? (bool) $validated['generate_image']
+            : in_array($target, ['news', 'hero'], true);
+
+        $result = $assistantService->generateDraft(
+            prompt: trim((string) $validated['prompt']),
+            target: $target,
+            generateImage: $generateImage,
+            history: is_array($validated['history'] ?? null) ? $validated['history'] : [],
+            officerRole: $roleName
+        );
+
+        return $this->success('Draf konten CMS berhasil disiapkan.', $result);
     }
 
     private function resolveActiveModels(): array

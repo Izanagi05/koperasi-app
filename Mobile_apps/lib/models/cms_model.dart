@@ -6,6 +6,7 @@ class CmsPublicData {
   final CmsAbout about;
   final List<CmsServiceItem> services;
   final List<CmsGalleryItem> gallery;
+  final List<CmsGalleryItem> mobileNews;
   final List<CmsFaqItem> faqs;
   final CmsContact contact;
 
@@ -17,11 +18,14 @@ class CmsPublicData {
     required this.about,
     required this.services,
     required this.gallery,
+    this.mobileNews = const [],
     required this.faqs,
     required this.contact,
   });
 
   factory CmsPublicData.fromJson(Map<String, dynamic> json) {
+    final rawMobileNews =
+        (json['mobileNews'] ?? json['mobile_news']) as List<dynamic>? ?? [];
     return CmsPublicData(
       siteTitle: json['siteTitle'] ?? 'Koperasi Konsumen Desa Peduli Buruh Migran Indramayu',
       tagline: json['tagline'] ?? 'Peduli Buruh Migran Indramayu',
@@ -32,6 +36,9 @@ class CmsPublicData {
           .map((item) => CmsServiceItem.fromJson(item))
           .toList(),
       gallery: (json['gallery'] as List<dynamic>? ?? [])
+          .map((item) => CmsGalleryItem.fromJson(item))
+          .toList(),
+      mobileNews: rawMobileNews
           .map((item) => CmsGalleryItem.fromJson(item))
           .toList(),
       faqs: (json['faqs'] as List<dynamic>? ?? [])
@@ -113,39 +120,62 @@ class CmsAbout {
 }
 
 class CmsServiceItem {
-  final int id;
+  final String id;
+  final String code;
+  final String tag;
   final String title;
   final String description;
+  final List<String> points;
+  final String footerNote;
   final String icon;
   final String badge;
 
+  String get desc => description;
+
   CmsServiceItem({
     required this.id,
+    this.code = '',
+    this.tag = '',
     required this.title,
     required this.description,
+    this.points = const [],
+    this.footerNote = '',
     required this.icon,
     required this.badge,
   });
 
   factory CmsServiceItem.fromJson(Map<String, dynamic> json) {
+    final code = json['code']?.toString() ?? '';
+    final tag = json['tag']?.toString() ?? json['badge']?.toString() ?? '';
+    final rawId = json['id']?.toString() ?? '';
+    final rawPoints = json['points'];
     return CmsServiceItem(
-      id: json['id'] is int ? json['id'] : int.tryParse(json['id'].toString()) ?? 0,
-      title: json['title'] ?? '',
-      description: json['desc'] ?? json['description'] ?? '',
-      icon: json['icon'] ?? 'Sparkles',
-      badge: json['tag'] ?? json['badge'] ?? '',
+      id: rawId.isNotEmpty ? rawId : code,
+      code: code,
+      tag: tag,
+      title: json['title']?.toString() ?? '',
+      description:
+          json['desc']?.toString() ?? json['description']?.toString() ?? '',
+      points: rawPoints is List
+          ? rawPoints.map((e) => e.toString()).toList()
+          : const [],
+      footerNote:
+          json['footerNote']?.toString() ?? json['footer_note']?.toString() ?? '',
+      icon: json['icon']?.toString() ?? 'Sparkles',
+      badge: tag,
     );
   }
 }
 
 class CmsGalleryItem {
-  final int id;
+  final String id;
   final String title;
   final String category;
   final String imageUrl;
   final String date;
   final String description;
   final String location;
+  final bool isFeatured;
 
   CmsGalleryItem({
     required this.id,
@@ -155,23 +185,25 @@ class CmsGalleryItem {
     required this.date,
     this.description = '',
     this.location = '',
+    this.isFeatured = false,
   });
 
   factory CmsGalleryItem.fromJson(Map<String, dynamic> json) {
     return CmsGalleryItem(
-      id: json['id'] is int ? json['id'] : int.tryParse(json['id'].toString()) ?? 0,
-      title: json['title'] ?? '',
-      category: json['category'] ?? 'Kegiatan Desa',
-      imageUrl: json['imageUrl'] ?? '',
-      date: json['date'] ?? '',
-      description: json['description'] ?? '',
-      location: json['location'] ?? '',
+      id: json['id']?.toString() ?? '',
+      title: json['title']?.toString() ?? '',
+      category: json['category']?.toString() ?? 'Kegiatan Desa',
+      imageUrl: json['imageUrl']?.toString() ?? json['image_url']?.toString() ?? '',
+      date: json['date']?.toString() ?? '',
+      description: json['description']?.toString() ?? '',
+      location: json['location']?.toString() ?? '',
+      isFeatured: json['isFeatured'] == true || json['is_featured'] == true,
     );
   }
 }
 
 class CmsFaqItem {
-  final int id;
+  final String id;
   final String question;
   final String answer;
 
@@ -183,9 +215,9 @@ class CmsFaqItem {
 
   factory CmsFaqItem.fromJson(Map<String, dynamic> json) {
     return CmsFaqItem(
-      id: json['id'] is int ? json['id'] : int.tryParse(json['id'].toString()) ?? 0,
-      question: json['question'] ?? '',
-      answer: json['answer'] ?? '',
+      id: json['id']?.toString() ?? '',
+      question: json['question']?.toString() ?? '',
+      answer: json['answer']?.toString() ?? '',
     );
   }
 }

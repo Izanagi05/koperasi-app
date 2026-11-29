@@ -17,7 +17,6 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { EmptyState } from "@/components/ui/EmptyState";
-import DataTable from "@/components/common/DataTable";
 import { MemberDashboardSkeleton } from "@/components/ui/Skeleton";
 import { DashboardTiket } from "@/components/anggota/DashboardTiket";
 import { MemberLevelCard } from "@/components/anggota/MemberLevelCard";

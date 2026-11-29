@@ -2,8 +2,6 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import '../../models/member_model.dart';
 import '../../providers/app_state.dart';
@@ -13,6 +11,7 @@ import '../../theme/app_theme.dart';
 import '../../utils/file_downloader.dart';
 import '../../widgets/logout_dialog.dart';
 import '../../widgets/social_account_sheets.dart';
+import '../../widgets/tim_desa_sheet.dart';
 import '../../widgets/top_notification.dart';
 import '../admin/admin_management_screen.dart';
 
@@ -31,14 +30,11 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
-  final ImagePicker _imagePicker = ImagePicker();
-
   // State Pengaturan Aplikasi (Disimpan ke SharedPreferences)
   bool _notifInstallmentReminder = true;
   bool _notifSavingsMutation = true;
   bool _notifAiDailyInsight = true;
   bool _notifCooperativeNews = true;
-  bool _privacyHideBalanceDefault = false;
   String _aiLanguageStyle = 'Ramah Khas Indramayu (Sampurasun)';
 
   @override
@@ -55,7 +51,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
       _notifSavingsMutation = prefs['notifSavingsMutation'] ?? true;
       _notifAiDailyInsight = prefs['notifAiDailyInsight'] ?? true;
       _notifCooperativeNews = prefs['notifCooperativeNews'] ?? true;
-      _privacyHideBalanceDefault = widget.appState.isBalanceSensorActive;
       _aiLanguageStyle = widget.appState.aiLanguageStyle;
     });
   }
@@ -2573,201 +2568,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
   // 6. MODAL HUBUNGI PENDAMPING LAPANGAN DESA & PENGURUS (WHATSAPP LANGSUNG)
   // =========================================================================
   void _showContactSupportSheet() {
-    final contact = widget.appState.cmsData?.contact;
-    final officeWa = '6281323850043';
-
-    final contactsList = [
-      {
-        'name': 'Sekretariat & Verifikasi Anggota',
-        'person': 'Nurliawati (Sekretaris)',
-        'phone': '+62 813-2385-0043',
-        'wa': officeWa,
-        'msg':
-            'Sampurasun Ibu Nurliawati, saya ${widget.member.fullName} (${widget.member.memberNumber}) ingin berkonsultasi terkait administrasi keanggotaan koperasi.',
-      },
-      {
-        'name': 'Layanan Simpanan & Angsuran Pinjaman',
-        'person': 'Wiwin C (Bendahara)',
-        'phone': '+62 812-3456-7892',
-        'wa': '6281234567892',
-        'msg':
-            'Sampurasun Ibu Wiwin, saya ${widget.member.fullName} (${widget.member.memberNumber}) ingin konfirmasi transaksi simpan pinjam koperasi.',
-      },
-      {
-        'name': 'Pendamping Lapangan UMKM Desa Indramayu',
-        'person': 'Tim Pemberdayaan Usaha Purna PMI',
-        'phone': '+62 813-2385-0043',
-        'wa': officeWa,
-        'msg':
-            'Sampurasun Pendamping Desa, saya ${widget.member.fullName} ingin konsultasi pendampingan usaha ${widget.member.activeBusinessName}.',
-      },
-    ];
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
-      builder: (ctx) {
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Center(
-                child: Container(
-                  width: 42,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFE5E7EB),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 14),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Expanded(
-                    child: Text(
-                      'Hubungi Pendamping & Pengurus Desa',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w900,
-                        color: AppColors.dark,
-                      ),
-                    ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.close_rounded),
-                    onPressed: () => Navigator.pop(ctx),
-                  ),
-                ],
-              ),
-              Text(
-                contact?.address ??
-                    'Kantor: Perumahan Wijaya kusuma, Jalan Melati II Blok C1 Nomor 44, Karangampel - Indramayu',
-                style: const TextStyle(
-                  fontSize: 11.5,
-                  color: AppColors.mutedText,
-                ),
-              ),
-              const SizedBox(height: 14),
-
-              ...contactsList.map((c) {
-                return Container(
-                  margin: const EdgeInsets.only(bottom: 10),
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF9FAFB),
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: const Color(0xFFE5E7EB)),
-                  ),
-                  child: Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: AppColors.primaryLight,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: const Icon(
-                          Icons.support_agent_rounded,
-                          color: AppColors.primary,
-                          size: 22,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              c['name']!,
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w800,
-                                color: AppColors.dark,
-                              ),
-                            ),
-                            Text(
-                              c['person']!,
-                              style: const TextStyle(
-                                fontSize: 10.5,
-                                color: AppColors.mutedText,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              c['phone']!,
-                              style: const TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.primary,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      IconButton(
-                        tooltip: 'Salin Nomor',
-                        icon: const Icon(
-                          Icons.copy_rounded,
-                          size: 18,
-                          color: AppColors.mutedText,
-                        ),
-                        onPressed: () {
-                          Clipboard.setData(ClipboardData(text: c['phone']!));
-                          TopNotification.info(
-                            context,
-                            'Nomor ${c['phone']} disalin ke clipboard.',
-                          );
-                        },
-                      ),
-                      ElevatedButton.icon(
-                        onPressed: () async {
-                          final url =
-                              'https://wa.me/${c['wa']}?text=${Uri.encodeComponent(c['msg']!)}';
-                          final opened = await FileDownloader.openUrl(url);
-                          if (!opened && mounted) {
-                            Clipboard.setData(ClipboardData(text: c['phone']!));
-                            TopNotification.info(
-                              context,
-                              'Membuka WhatsApp gagal. Nomor ${c['phone']} telah disalin ke clipboard.',
-                            );
-                          }
-                        },
-                        icon: const Icon(Icons.chat_rounded, size: 14),
-                        label: const Text(
-                          'Chat WA',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.primary,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 8,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-              }),
-            ],
-          ),
-        );
-      },
+    showTimDesaSupportSheet(
+      context,
+      member: widget.member,
+      appState: widget.appState,
     );
   }
 
@@ -2785,7 +2589,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       context: context,
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       builder: (ctx) {
         return SafeArea(
@@ -2795,6 +2599,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                Center(
+                  child: Container(
+                    width: 42,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: AppColors.cardBorder,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
                 const Text(
                   'Gaya Bahasa Konsultan Sahabat AI',
                   style: TextStyle(
@@ -3009,13 +2824,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
               // 2. BODY CONTENT
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 10, 16, 110),
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     // QUICK ACTION DOCK (UNDUH e-KTA, QR ANGGOTA, EDIT PROFIL)
                     _buildCardActionRow(),
-                    const SizedBox(height: 18),
+                    const SizedBox(height: 16),
 
                     // ===============================================================
                     // RINGKASAN SIMPANAN (MENDUKUNG SENSOR PRIVASI SALDO)
@@ -3026,60 +2841,47 @@ class _ProfileScreenState extends State<ProfileScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Row(
-                        children: const [
-                          Icon(
-                            Icons.account_balance_wallet_outlined,
-                            size: 16,
-                            color: AppColors.primary,
-                          ),
-                          SizedBox(width: 8),
-                          Text(
-                            'Ringkasan Simpanan Anggota',
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w900,
-                              color: AppColors.dark,
+                  _buildSectionHeader(
+                    icon: Icons.account_balance_wallet_outlined,
+                    title: 'Ringkasan Simpanan Anggota',
+                    trailing: InkWell(
+                      onTap: () => widget.appState.toggleBalanceSensor(),
+                      borderRadius: BorderRadius.circular(20),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.primaryLight,
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: AppColors.primaryBorder),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              widget.appState.isBalanceSensorActive
+                                  ? Icons.visibility_off_outlined
+                                  : Icons.visibility_outlined,
+                              size: 14,
+                              color: AppColors.primaryDark,
                             ),
-                          ),
-                        ],
-                      ),
-                      InkWell(
-                        onTap: () => widget.appState.toggleBalanceSensor(),
-                        borderRadius: BorderRadius.circular(12),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 2,
-                          ),
-                          child: Row(
-                            children: [
-                              Icon(
-                                widget.appState.isBalanceSensorActive
-                                    ? Icons.visibility_off_outlined
-                                    : Icons.visibility_outlined,
-                                size: 14,
-                                color: AppColors.primary,
+                            const SizedBox(width: 4),
+                            Text(
+                              widget.appState.isBalanceSensorActive
+                                  ? 'Tersensor'
+                                  : 'Terlihat',
+                              style: const TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.primaryDark,
                               ),
-                              const SizedBox(width: 4),
-                              Text(
-                                widget.appState.isBalanceSensorActive
-                                    ? 'Tersensor'
-                                    : 'Terlihat',
-                                style: const TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w800,
-                                  color: AppColors.primary,
-                                ),
-                              ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
                       ),
-                    ],
+                    ),
                   ),
                   const SizedBox(height: 12),
                   Row(
@@ -3088,11 +2890,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         child: Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 12,
-                            vertical: 10,
+                            vertical: 11,
                           ),
                           decoration: BoxDecoration(
                             color: AppColors.primaryLight,
-                            borderRadius: BorderRadius.circular(14),
+                            borderRadius: BorderRadius.circular(16),
                             border: Border.all(color: AppColors.primaryBorder),
                           ),
                           child: Column(
@@ -3101,18 +2903,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               const Text(
                                 'Total Simpanan',
                                 style: TextStyle(
-                                  fontSize: 9.5,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
                                   color: AppColors.mutedText,
                                 ),
                               ),
-                              const SizedBox(height: 2),
+                              const SizedBox(height: 3),
                               Text(
                                 widget.appState.isBalanceSensorActive
                                     ? 'Rp ••••••••••'
                                     : _formatRupiah(member.totalSimpanan),
                                 style: const TextStyle(
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.w900,
+                                  fontSize: 14.5,
+                                  fontWeight: FontWeight.w800,
                                   color: AppColors.primary,
                                 ),
                               ),
@@ -3120,17 +2923,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           ),
                         ),
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: 10),
                       Expanded(
                         child: Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 12,
-                            vertical: 10,
+                            vertical: 11,
                           ),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFF9FAFB),
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(color: const Color(0xFFE5E7EB)),
+                            color: AppColors.background,
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: AppColors.cardBorder),
                           ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -3138,18 +2941,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               const Text(
                                 'Simpanan Sukarela',
                                 style: TextStyle(
-                                  fontSize: 9.5,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
                                   color: AppColors.mutedText,
                                 ),
                               ),
-                              const SizedBox(height: 2),
+                              const SizedBox(height: 3),
                               Text(
                                 widget.appState.isBalanceSensorActive
                                     ? 'Rp ••••••'
                                     : _formatRupiah(member.simpananSukarela),
                                 style: const TextStyle(
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.w900,
+                                  fontSize: 14.5,
+                                  fontWeight: FontWeight.w800,
                                   color: AppColors.dark,
                                 ),
                               ),
@@ -3173,31 +2977,40 @@ class _ProfileScreenState extends State<ProfileScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text(
-                        'Data Identitas & Domisili',
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w900,
-                          color: AppColors.dark,
+                  _buildSectionHeader(
+                    icon: Icons.badge_outlined,
+                    title: 'Data Identitas & Domisili',
+                    trailing: InkWell(
+                      onTap: _showEditProfileSheet,
+                      borderRadius: BorderRadius.circular(12),
+                      child: const Padding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 4,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              'Ubah Data',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.primary,
+                              ),
+                            ),
+                            SizedBox(width: 2),
+                            Icon(
+                              Icons.arrow_forward_ios_rounded,
+                              size: 11,
+                              color: AppColors.primary,
+                            ),
+                          ],
                         ),
                       ),
-                      InkWell(
-                        onTap: _showEditProfileSheet,
-                        child: const Text(
-                          'Ubah Data',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.primary,
-                          ),
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 14),
                   _buildDataRow(
                     Icons.badge_rounded,
                     'Nomor Induk Kependudukan (NIK)',
@@ -3222,6 +3035,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     Icons.storefront_rounded,
                     'Unit Usaha / Pekerjaan',
                     member.activeBusinessName,
+                    isLast: true,
                   ),
                 ],
               ),
@@ -3237,25 +3051,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: const [
-                      Icon(
-                        Icons.notifications_active_outlined,
-                        size: 17,
-                        color: AppColors.primary,
-                      ),
-                      SizedBox(width: 8),
-                      Text(
-                        'Pengaturan Notifikasi & Pengingat',
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w900,
-                          color: AppColors.dark,
-                        ),
-                      ),
-                    ],
+                  _buildSectionHeader(
+                    icon: Icons.notifications_active_outlined,
+                    title: 'Pengaturan Notifikasi & Pengingat',
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 10),
                   _buildSwitchTile(
                     icon: Icons.event_repeat_rounded,
                     title: 'Pengingat Jatuh Tempo Angsuran',
@@ -3332,16 +3132,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF09A46E), Color(0xFF089664), Color(0xFF31B285)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  borderRadius: BorderRadius.circular(22),
+                  gradient: AppColors.primaryGradient,
+                  borderRadius: BorderRadius.circular(20),
                   boxShadow: [
                     BoxShadow(
-                      color: const Color(0xFF09A46E).withValues(alpha: 0.24),
-                      blurRadius: 10,
+                      color: AppColors.primary.withValues(alpha: 0.20),
+                      blurRadius: 12,
                       offset: const Offset(0, 4),
                     ),
                   ],
@@ -3354,8 +3150,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         Container(
                           padding: const EdgeInsets.all(8),
                           decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.15),
-                            borderRadius: BorderRadius.circular(10),
+                            color: Colors.white.withValues(alpha: 0.18),
+                            borderRadius: BorderRadius.circular(12),
                           ),
                           child: const Icon(
                             Icons.admin_panel_settings_rounded,
@@ -3370,41 +3166,44 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             children: [
                               Row(
                                 children: [
-                                  const Text(
-                                    'Pusat Manajemen Pengurus',
-                                    style: TextStyle(
-                                      fontSize: 13.5,
-                                      fontWeight: FontWeight.w800,
-                                      color: Colors.white,
+                                  const Flexible(
+                                    child: Text(
+                                      'Pusat Manajemen Pengurus',
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w800,
+                                        color: Colors.white,
+                                      ),
                                     ),
                                   ),
                                   const SizedBox(width: 6),
                                   Container(
                                     padding: const EdgeInsets.symmetric(
-                                      horizontal: 6,
-                                      vertical: 2,
+                                      horizontal: 8,
+                                      vertical: 2.5,
                                     ),
                                     decoration: BoxDecoration(
-                                      color: Colors.amber[400],
-                                      borderRadius: BorderRadius.circular(4),
+                                      color: AppColors.accentLight,
+                                      borderRadius: BorderRadius.circular(20),
                                     ),
                                     child: Text(
                                       widget.appState.userRole.toUpperCase(),
                                       style: const TextStyle(
-                                        fontSize: 9,
-                                        fontWeight: FontWeight.w900,
-                                        color: AppColors.primaryDark,
+                                        fontSize: 9.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: AppColors.accentDark,
                                       ),
                                     ),
                                   ),
                                 ],
                               ),
                               const SizedBox(height: 2),
-                              const Text(
+                              Text(
                                 'Kelola Notifikasi Siaran, Berita & CMS Website Langsung dari HP',
                                 style: TextStyle(
                                   fontSize: 11,
-                                  color: Colors.white70,
+                                  color: Colors.white.withValues(alpha: 0.88),
                                 ),
                               ),
                             ],
@@ -3415,7 +3214,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     const SizedBox(height: 14),
                     SizedBox(
                       width: double.infinity,
-                      height: 48,
+                      height: 46,
                       child: ElevatedButton.icon(
                         onPressed: () {
                           Navigator.push(
@@ -3430,7 +3229,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         },
                         icon: const Icon(
                           Icons.dashboard_customize_rounded,
-                          size: 16,
+                          size: 17,
                         ),
                         label: const Flexible(
                           child: Text(
@@ -3438,7 +3237,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: 12.5,
+                              fontSize: 13,
                               fontWeight: FontWeight.w800,
                             ),
                           ),
@@ -3449,7 +3248,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           elevation: 0,
                           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 0),
                           shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(16),
                           ),
                         ),
                       ),
@@ -3457,7 +3256,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ],
                 ),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 16),
             ],
 
             // ===============================================================
@@ -3475,25 +3274,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: const [
-                      Icon(
-                        Icons.shield_outlined,
-                        size: 17,
-                        color: AppColors.primary,
-                      ),
-                      SizedBox(width: 8),
-                      Text(
-                        'Keamanan PIN, Sandi & Asisten AI',
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w900,
-                          color: AppColors.dark,
-                        ),
-                      ),
-                    ],
+                  _buildSectionHeader(
+                    icon: Icons.shield_outlined,
+                    title: 'Keamanan PIN, Sandi & Asisten AI',
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 10),
                   _buildSettingItem(
                     icon: Icons.shield_outlined,
                     label: 'Keamanan PIN & Biometrik / Face ID',
@@ -3517,8 +3302,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     subtitle: 'Sembunyikan nominal simpanan di seluruh layar',
                     value: widget.appState.isBalanceSensorActive,
                     onChanged: (v) {
-                      setState(() => _privacyHideBalanceDefault = v);
                       widget.appState.toggleBalanceSensor(v);
+                      setState(() {});
                       _savePreferences(
                         toastMsg:
                             v
@@ -3547,25 +3332,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: const [
-                      Icon(
-                        Icons.folder_special_outlined,
-                        size: 17,
-                        color: AppColors.primary,
-                      ),
-                      SizedBox(width: 8),
-                      Text(
-                        'Layanan & Dokumen Resmi',
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w900,
-                          color: AppColors.dark,
-                        ),
-                      ),
-                    ],
+                  _buildSectionHeader(
+                    icon: Icons.folder_special_outlined,
+                    title: 'Layanan & Dokumen Resmi',
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 8),
                   _buildSettingItem(
                     icon: Icons.receipt_long_rounded,
                     label: 'Laporan Tahunan RAT & Bukti SHU',
@@ -3652,11 +3423,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   },
                 );
               },
-              icon: const Icon(Icons.logout_rounded, color: Color(0xFFE11D48)),
+              icon: const Icon(Icons.logout_rounded, color: AppColors.alertRed),
               label: const Text(
                 'Keluar dari Akun Koperasi',
                 style: TextStyle(
-                  color: Color(0xFFE11D48),
+                  color: AppColors.alertRed,
                   fontWeight: FontWeight.w800,
                 ),
               ),
@@ -3665,7 +3436,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 minimumSize: const Size.fromHeight(50),
                 side: const BorderSide(color: Color(0xFFFECDD3), width: 1.5),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(18),
+                  borderRadius: BorderRadius.circular(24),
                 ),
               ),
             ),
@@ -3680,13 +3451,64 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   // --- Helper Widgets ---
-  Widget _buildDataRow(IconData icon, String label, String value) {
+  Widget _buildSectionHeader({
+    required IconData icon,
+    required String title,
+    Widget? trailing,
+  }) {
+    return Row(
+      children: [
+        Container(
+          width: 32,
+          height: 32,
+          decoration: BoxDecoration(
+            color: AppColors.primaryLight,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Icon(icon, size: 17, color: AppColors.primary),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w800,
+              color: AppColors.dark,
+              letterSpacing: -0.2,
+            ),
+          ),
+        ),
+        if (trailing != null) ...[
+          const SizedBox(width: 8),
+          trailing,
+        ],
+      ],
+    );
+  }
+
+  Widget _buildDataRow(
+    IconData icon,
+    String label,
+    String value, {
+    bool isLast = false,
+  }) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
+      padding: EdgeInsets.only(bottom: isLast ? 0 : 12),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 16, color: AppColors.primary),
+          Container(
+            width: 30,
+            height: 30,
+            decoration: BoxDecoration(
+              color: AppColors.background,
+              borderRadius: BorderRadius.circular(9),
+            ),
+            child: Icon(icon, size: 16, color: AppColors.primary),
+          ),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -3695,14 +3517,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 Text(
                   label,
                   style: const TextStyle(
-                    fontSize: 9.5,
-                    color: AppColors.lightText,
+                    fontSize: 11,
+                    color: AppColors.mutedText,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
+                const SizedBox(height: 1),
                 Text(
                   value,
                   style: const TextStyle(
-                    fontSize: 11.5,
+                    fontSize: 13,
                     fontWeight: FontWeight.w700,
                     color: AppColors.dark,
                   ),
@@ -3723,11 +3547,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
     required ValueChanged<bool> onChanged,
   }) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.symmetric(vertical: 5),
       child: Row(
         children: [
           Container(
-            padding: const EdgeInsets.all(8),
+            width: 36,
+            height: 36,
             decoration: BoxDecoration(
               color: AppColors.primaryLight,
               borderRadius: BorderRadius.circular(10),
@@ -3742,21 +3567,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 Text(
                   title,
                   style: const TextStyle(
-                    fontSize: 11.5,
+                    fontSize: 12.5,
                     fontWeight: FontWeight.w700,
                     color: AppColors.dark,
                   ),
                 ),
+                const SizedBox(height: 1),
                 Text(
                   subtitle,
                   style: const TextStyle(
-                    fontSize: 10,
+                    fontSize: 11,
                     color: AppColors.mutedText,
+                    height: 1.3,
                   ),
                 ),
               ],
             ),
           ),
+          const SizedBox(width: 8),
           Switch(
             value: value,
             activeColor: AppColors.primary,
@@ -3775,13 +3603,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(14),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
         child: Row(
           children: [
             Container(
-              padding: const EdgeInsets.all(8),
+              width: 36,
+              height: 36,
               decoration: BoxDecoration(
                 color: AppColors.primaryLight,
                 borderRadius: BorderRadius.circular(10),
@@ -3796,25 +3625,28 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   Text(
                     label,
                     style: const TextStyle(
-                      fontSize: 11.5,
+                      fontSize: 12.5,
                       fontWeight: FontWeight.w700,
                       color: AppColors.dark,
                     ),
                   ),
-                  if (subtitle != null)
+                  if (subtitle != null) ...[
+                    const SizedBox(height: 1),
                     Text(
                       subtitle,
                       style: const TextStyle(
-                        fontSize: 10,
+                        fontSize: 11,
                         color: AppColors.mutedText,
+                        height: 1.3,
                       ),
                     ),
+                  ],
                 ],
               ),
             ),
             const Icon(
               Icons.chevron_right_rounded,
-              size: 18,
+              size: 19,
               color: AppColors.lightText,
             ),
           ],

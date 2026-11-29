@@ -113,12 +113,7 @@ class _DepositScreenState extends State<DepositScreen> {
     } catch (e) {
       setState(() => _isPickingReceipt = false);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Gagal memilih foto struk: $e'),
-            backgroundColor: Colors.redAccent,
-          ),
-        );
+        TopNotification.error(context, 'Gagal memilih foto struk: $e');
       }
     }
   }
@@ -133,18 +128,22 @@ class _DepositScreenState extends State<DepositScreen> {
       setState(() => _ocrResult = res);
       if (mounted) {
         final isOk = res.isAmountMatching && res.confidenceScore > 0;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              res.confidenceScore <= 0
-                  ? 'AI OCR belum menemukan nominal yang jelas di foto struk.'
-                  : (isOk
-                      ? 'AI Vision memvalidasi bukti! Nominal cocok (${_formatRupiah(res.detectedAmount)}).'
-                      : 'Peringatan AI: Terbaca ${_formatRupiah(res.detectedAmount)}, berbeda dengan setoran ${_formatRupiah(_amount)}.'),
-            ),
-            backgroundColor: isOk ? AppColors.primary : const Color(0xFFD97706),
-          ),
-        );
+        if (res.confidenceScore <= 0) {
+          TopNotification.warning(
+            context,
+            'AI OCR belum menemukan nominal yang jelas di foto struk.',
+          );
+        } else if (isOk) {
+          TopNotification.success(
+            context,
+            'AI Vision memvalidasi bukti! Nominal cocok (${_formatRupiah(res.detectedAmount)}).',
+          );
+        } else {
+          TopNotification.warning(
+            context,
+            'Peringatan AI: Terbaca ${_formatRupiah(res.detectedAmount)}, berbeda dengan setoran ${_formatRupiah(_amount)}.',
+          );
+        }
       }
     } finally {
       if (mounted) setState(() => _isScanning = false);
@@ -296,12 +295,29 @@ class _DepositScreenState extends State<DepositScreen> {
     }
 
     return Scaffold(
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: Text('Setor Simpanan $typeName'),
+        backgroundColor: Colors.white,
+        elevation: 0,
+        scrolledUnderElevation: 0.5,
+        title: Text(
+          'Setor Simpanan $typeName',
+          style: iOSTypography.headline(
+            color: AppColors.dark,
+            weight: FontWeight.w700,
+          ),
+        ),
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded),
+          icon: const Icon(
+            Icons.arrow_back_ios_new_rounded,
+            size: 18,
+            color: AppColors.dark,
+          ),
           onPressed: () => Navigator.pop(context),
+        ),
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1, color: AppColors.cardBorder),
         ),
       ),
       body: SingleChildScrollView(

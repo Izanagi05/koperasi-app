@@ -6,6 +6,7 @@ import '../../providers/app_state.dart';
 import '../../services/api_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/kiko_mascot.dart';
+import '../../widgets/tim_desa_sheet.dart';
 import '../notifications/notification_screen.dart';
 import '../admin/admin_management_screen.dart';
 
@@ -618,35 +619,35 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      children: [
-                        Text(
-                          'Cicilan Bulan ke-${dueInstallment.monthIndex}',
-                          style: const TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.mutedText,
+                    Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(
+                            text: 'Cicilan Bulan ke-${dueInstallment.monthIndex}',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.mutedText,
+                            ),
                           ),
-                        ),
-                        if (shortDue.isNotEmpty) ...[
-                          const Text(
-                            ' • ',
-                            style: TextStyle(fontSize: 11, color: AppColors.lightText),
-                          ),
-                          Flexible(
-                            child: Text(
-                              'Jatuh tempo $shortDue',
+                          if (shortDue.isNotEmpty) ...[
+                            const TextSpan(
+                              text: ' • ',
+                              style: TextStyle(fontSize: 11, color: AppColors.lightText),
+                            ),
+                            TextSpan(
+                              text: 'Jatuh tempo $shortDue',
                               style: const TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w700,
                                 color: AppColors.alertRed,
                               ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
                             ),
-                          ),
+                          ],
                         ],
-                      ],
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: 2),
                     Text(
@@ -735,25 +736,29 @@ class _HomeScreenState extends State<HomeScreen> {
                   children: [
                     Row(
                       children: [
-                        const Text(
-                          'Portal Pengurus Aktif',
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w800,
-                            color: Color(0xFF1E293B),
+                        const Flexible(
+                          child: Text(
+                            'Portal Pengurus Aktif',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFF1E293B),
+                            ),
                           ),
                         ),
                         const SizedBox(width: 6),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF09A46E),
-                            borderRadius: BorderRadius.circular(4),
+                            color: AppColors.primary,
+                            borderRadius: BorderRadius.circular(20),
                           ),
                           child: Text(
                             title.toUpperCase(),
                             style: const TextStyle(
-                              fontSize: 9,
+                              fontSize: 9.5,
                               fontWeight: FontWeight.w800,
                               color: Colors.white,
                             ),
@@ -931,7 +936,11 @@ class _HomeScreenState extends State<HomeScreen> {
         label: 'Tim Desa',
         color: const Color(0xFF10B981),
         bgColor: const Color(0xFFECFDF5),
-        onTap: () => widget.onNavigateTab(4),
+        onTap: () => showTimDesaSupportSheet(
+          context,
+          member: widget.member,
+          appState: widget.appState,
+        ),
       ),
     ];
 
@@ -1273,15 +1282,15 @@ class _HomeScreenState extends State<HomeScreen> {
   List<_NewsDealItem> _buildNewsDealItems() {
     final deals = <_NewsDealItem>[];
 
-    // 1. Ambil berita & kegiatan terkini dari CMS backend (yang dikelola pengurus)
-    final cmsGallery = widget.appState?.cmsData?.gallery ?? [];
+    // 1. Ambil kabar & info desa khusus Mobile dari CMS backend (`mobileNews`)
+    final cmsMobileNews = widget.appState?.cmsData?.mobileNews ?? [];
     const fallbackCovers = [
       'assets/images/news_pelatihan.jpg',
       'assets/images/news_umkm.jpg',
       'assets/images/news_shu.jpg',
     ];
-    for (var i = 0; i < cmsGallery.length; i++) {
-      final g = cmsGallery[i];
+    for (var i = 0; i < cmsMobileNews.length; i++) {
+      final g = cmsMobileNews[i];
       final hasDesc = g.description.trim().isNotEmpty;
       final metaSummary = [
         if (g.date.trim().isNotEmpty) g.date.trim(),

@@ -127,7 +127,7 @@ export default function AdminSidebar({
     return item;
   });
 
-  const activeSection = isSystemPath
+  const activeSection = isSystemRoute(pathname)
     ? {
         prefix: "/admin/sistem",
         items: SYSTEM_NAV_ITEMS.filter(

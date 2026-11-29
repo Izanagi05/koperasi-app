@@ -84,12 +84,12 @@ const PAGE_KEYWORD_ALIASES: Record<string, string> = {
   [ROUTES.admin.pengguna.root]: "user akun login staf petugas pengguna",
   [ROUTES.admin.peran]: "role jabatan pengurus peran",
   [ROUTES.admin.hakAkses]: "permission otorisasi akses hak akses",
+  [ROUTES.admin.konten.root]: "cms branding logo ikon identitas warna media gambar",
   [ROUTES.admin.konten.hero]: "cms landing page beranda hero banner",
   [ROUTES.admin.konten.gallery]: "cms foto kegiatan gambar galeri",
   [ROUTES.admin.konten.services]: "cms produk layanan koperasi",
   [ROUTES.admin.konten.contact]: "cms alamat whatsapp email telepon lokasi peta",
-  [ROUTES.admin.konten.faqs]: "cms pertanyaan bantuan tanya jawab",
-  [ROUTES.admin.konten.media]: "cms logo ikon media gambar identitas",
+  [ROUTES.admin.konten.faqs]: "cms pertanyaan bantuan tanya jawab faq",
   [ROUTES.admin.konten.about]: "cms profil tentang misi visi koperasi",
   [ROUTES.admin.konten.officers]: "cms struktur pengurus koperasi",
   [ROUTES.admin.akuntansi.jurnal.root]: "jurnal umum akuntansi pembukuan",
@@ -355,8 +355,8 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
         const alreadyExists = byPath.has(sub.to);
         const displayLabel =
           !alreadyExists &&
-          genericSubLabels.has(sub.label) &&
-          !sub.label.toLowerCase().includes(parentLabel.toLowerCase())
+            genericSubLabels.has(sub.label) &&
+            !sub.label.toLowerCase().includes(parentLabel.toLowerCase())
             ? `${parentLabel} — ${sub.label}`
             : sub.label;
 
@@ -505,11 +505,10 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
             iconClass: "bg-[#E8F7F1] text-[#09A46E] rounded-full",
             trailing: (
               <span
-                className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                  isActive
-                    ? "bg-[#E8F7F1] text-[#09A46E]"
-                    : "bg-amber-50 text-amber-700"
-                }`}
+                className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${isActive
+                  ? "bg-[#E8F7F1] text-[#09A46E]"
+                  : "bg-amber-50 text-amber-700"
+                  }`}
               >
                 {isActive ? "Aktif" : st.replaceAll("_", " ")}
               </span>
@@ -542,9 +541,9 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
       if (score > 0) {
         const amount = Number(
           l.jumlah_pokok_disetujui ??
-            l.jumlah_pokok_pengajuan ??
-            l.principalAmount ??
-            0,
+          l.jumlah_pokok_pengajuan ??
+          l.principalAmount ??
+          0,
         );
         scoredLoans.push({
           score,
@@ -690,11 +689,10 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
               : "bg-red-50 text-red-600",
             trailing: (
               <span
-                className={`text-[11px] font-bold font-mono px-2 py-0.5 rounded-lg ${
-                  isIncome
-                    ? "bg-[#E8F7F1] text-[#09A46E]"
-                    : "bg-red-50 text-red-700"
-                }`}
+                className={`text-[11px] font-bold font-mono px-2 py-0.5 rounded-lg ${isIncome
+                  ? "bg-[#E8F7F1] text-[#09A46E]"
+                  : "bg-red-50 text-red-700"
+                  }`}
               >
                 {isIncome ? "+" : "−"}
                 {formatRupiah(amt)}
@@ -915,21 +913,19 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
                   type="button"
                   disabled={disabled}
                   onClick={() => setFilter(chip.key)}
-                  className={`px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap flex items-center gap-1.5 transition-all cursor-pointer ${
-                    active
-                      ? "bg-[#09A46E] text-white font-bold shadow-xs shadow-[#09A46E]/20"
-                      : disabled
-                        ? "text-[#9CA3AF] opacity-50 cursor-not-allowed"
-                        : "bg-white text-[#526158] hover:text-[#17211C] hover:bg-[#E8F7F1] border border-[#DCE3DE]"
-                  }`}
+                  className={`px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap flex items-center gap-1.5 transition-all cursor-pointer ${active
+                    ? "bg-[#09A46E] text-white font-bold shadow-xs shadow-[#09A46E]/20"
+                    : disabled
+                      ? "text-[#9CA3AF] opacity-50 cursor-not-allowed"
+                      : "bg-white text-[#526158] hover:text-[#17211C] hover:bg-[#E8F7F1] border border-[#DCE3DE]"
+                    }`}
                 >
                   <span>{chip.label}</span>
                   <span
-                    className={`min-w-4 h-4 px-1 rounded-full text-[9px] font-bold flex items-center justify-center ${
-                      active
-                        ? "bg-white text-[#09A46E]"
-                        : "bg-[#F2F6F4] text-[#6B7280]"
-                    }`}
+                    className={`min-w-4 h-4 px-1 rounded-full text-[9px] font-bold flex items-center justify-center ${active
+                      ? "bg-white text-[#09A46E]"
+                      : "bg-[#F2F6F4] text-[#6B7280]"
+                      }`}
                   >
                     {chip.count}
                   </span>
@@ -972,26 +968,23 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
                           navigate(item.path);
                           onClose();
                         }}
-                        className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer flex items-center gap-2.5 min-w-0 ${
-                          active
-                            ? "bg-[#E8F7F1] border-[#09A46E] text-[#09A46E] font-bold shadow-xs"
-                            : "bg-white border-[#E4EDE8] hover:border-[#09A46E]/40 hover:bg-[#F8FAF7] text-[#17211C]"
-                        }`}
+                        className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer flex items-center gap-2.5 min-w-0 ${active
+                          ? "bg-[#E8F7F1] border-[#09A46E] text-[#09A46E] font-bold shadow-xs"
+                          : "bg-white border-[#E4EDE8] hover:border-[#09A46E]/40 hover:bg-[#F8FAF7] text-[#17211C]"
+                          }`}
                       >
                         <div
-                          className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 transition-colors ${
-                            active
-                              ? "bg-[#09A46E] text-white"
-                              : "bg-[#F2F6F4] text-[#09A46E]"
-                          }`}
+                          className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 transition-colors ${active
+                            ? "bg-[#09A46E] text-white"
+                            : "bg-[#F2F6F4] text-[#09A46E]"
+                            }`}
                         >
                           {item.icon}
                         </div>
                         <div className="min-w-0 flex-1">
                           <div
-                            className={`text-xs font-bold truncate ${
-                              active ? "text-[#09A46E]" : "text-[#17211C]"
-                            }`}
+                            className={`text-xs font-bold truncate ${active ? "text-[#09A46E]" : "text-[#17211C]"
+                              }`}
                           >
                             {item.shortLabel}
                           </div>
@@ -1040,9 +1033,8 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
                 )}
 
                 <div
-                  className={`bg-[#E8F7F1]/70 rounded-xl border border-[#09A46E]/20 p-3 flex items-start gap-2.5 ${
-                    !onOpenProfile ? "sm:col-span-2" : ""
-                  }`}
+                  className={`bg-[#E8F7F1]/70 rounded-xl border border-[#09A46E]/20 p-3 flex items-start gap-2.5 ${!onOpenProfile ? "sm:col-span-2" : ""
+                    }`}
                 >
                   <div className="w-8 h-8 rounded-lg bg-white text-[#09A46E] flex items-center justify-center shrink-0 border border-[#09A46E]/20">
                     <Sparkles size={16} />
@@ -1110,11 +1102,10 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
                           data-index={idx}
                           onMouseEnter={() => setActiveIndex(idx)}
                           onClick={() => openItem(item)}
-                          className={`w-full p-2.5 sm:p-3 rounded-xl border text-left transition-all cursor-pointer flex items-center justify-between gap-3 ${
-                            active
-                              ? "bg-[#E8F7F1]/80 border-[#09A46E] shadow-2xs"
-                              : "bg-white border-[#E4EDE8] hover:border-[#09A46E]/40 hover:bg-[#F8FAF7]"
-                          }`}
+                          className={`w-full p-2.5 sm:p-3 rounded-xl border text-left transition-all cursor-pointer flex items-center justify-between gap-3 ${active
+                            ? "bg-[#E8F7F1]/80 border-[#09A46E] shadow-2xs"
+                            : "bg-white border-[#E4EDE8] hover:border-[#09A46E]/40 hover:bg-[#F8FAF7]"
+                            }`}
                         >
                           <div className="flex items-center gap-3 min-w-0">
                             <div
@@ -1124,9 +1115,8 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
                             </div>
                             <div className="min-w-0">
                               <div
-                                className={`text-xs sm:text-sm font-bold truncate ${
-                                  active ? "text-[#09A46E]" : "text-[#17211C]"
-                                }`}
+                                className={`text-xs sm:text-sm font-bold truncate ${active ? "text-[#09A46E]" : "text-[#17211C]"
+                                  }`}
                               >
                                 <Highlight text={item.title} query={q} />
                               </div>
